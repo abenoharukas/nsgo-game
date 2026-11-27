@@ -26,6 +26,8 @@ type RunGameOptions struct {
 	StartAtOpenScene bool
 	// Automation passes `-automation` to `game dev` and connects the editor's remote scene tree and inspector to the running game over MCP.
 	Automation bool
+	// Debug passes `-debug` to `game dev`, running the game under the Delve debugger; the editor surfaces Delve's listen address (GameDebugAddress) so an IDE can attach.
+	Debug bool
 	// ExtraArgs are optional extra arguments appended after `go tool game dev` (and `-scene <path>` when set).
 	ExtraArgs []string
 }
@@ -58,6 +60,9 @@ type gameRun struct {
 	done     chan struct{}
 	stopping atomic.Bool
 	waitErr  error
+	// debug is whether this run passes -debug to game dev, and debugAddress is Delve's listen address parsed from its output (empty until Delve announces it); both are guarded by gameRunState.mu.
+	debug        bool
+	debugAddress string
 }
 
 type gameRunState struct {
@@ -177,6 +182,9 @@ func (e *Editor) RunGameWith(opts RunGameOptions) error {
 	if opts.Automation && !hasAutomationArg {
 		args = append(args, "-automation")
 	}
+	if opts.Debug {
+		args = append(args, "-debug")
+	}
 	if len(opts.ExtraArgs) > 0 {
 		args = append(args, opts.ExtraArgs...)
 	}
@@ -190,11 +198,17 @@ func (e *Editor) RunGameWith(opts RunGameOptions) error {
 		Scene: scenePath,
 	}
 
+	run := &gameRun{
+		done:  make(chan struct{}),
+		debug: opts.Debug,
+	}
 	stdoutWriter := newOutputStreamWriter(func(line string) {
 		e.appendGameOutput(OutputStdout, OutputInfo, line, projectDir)
+		e.noteDebugListenLine(run, line, projectDir)
 	})
 	stderrWriter := newOutputStreamWriter(func(line string) {
 		e.appendGameOutput(OutputStderr, OutputError, line, projectDir)
+		e.noteDebugListenLine(run, line, projectDir)
 	})
 
 	proc, err := runner(spec, stdoutWriter, stderrWriter)
@@ -202,12 +216,8 @@ func (e *Editor) RunGameWith(opts RunGameOptions) error {
 		e.reportStatusError("Run error: " + err.Error())
 		return err
 	}
-
-	run := &gameRun{
-		proc: proc,
-		spec: spec,
-		done: make(chan struct{}),
-	}
+	run.proc = proc
+	run.spec = spec
 	e.gameRun.mu.Lock()
 	e.gameRun.active = run
 	e.gameRun.lastErr = nil

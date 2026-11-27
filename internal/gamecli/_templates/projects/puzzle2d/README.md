@@ -49,6 +49,14 @@ go tool nsgo dev -target ios_simulator
 go tool nsgo dev -target android
 ```
 
+Debug the game's Go code with [Delve](https://github.com/go-delve/delve) (`dlv` on `PATH`):
+
+```sh
+go tool nsgo dev -target native -debug
+```
+
+Attach from VS Code with the `Attach to game` configuration in `.vscode/launch.json`, replacing `40000` with the port in Delve's `API server listening at` line, or from GoLand with a **Go Remote** configuration at the same host and port.
+
 Run the tests, which play every level and check every level can be won in its par:
 
 ```sh

@@ -40,6 +40,14 @@ go tool nsgo test ./...               # headless tests
 go tool nsgo check -target macos,windows,linux,android,web
 ```
 
+Debug the game's Go code with [Delve](https://github.com/go-delve/delve) (`dlv` on `PATH`):
+
+```sh
+go tool nsgo dev -target native -debug
+```
+
+Attach from VS Code with the `Attach to game` configuration in `.vscode/launch.json`, replacing `40000` with the port in Delve's `API server listening at` line, or from GoLand with a **Go Remote** configuration at the same host and port.
+
 Edit the name and identifier in `game.yaml` before shipping, then write them into `nsgo.yaml` and check the project:
 
 ```sh

@@ -2,18 +2,22 @@ package gamecli
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 	"text/template"
+
+	"github.com/nsgo-dev/game/pkg/tooling/godebug"
 )
 
 // repoRoot is this repository's root, relative to this package.
@@ -75,7 +79,7 @@ func TestTemplateRegistry(t *testing.T) {
 		}
 
 		files := collectFiles(t, tmpl.files)
-		for _, need := range []string{"go.mod.tmpl", "go.sum", "game.yaml", "nsgo.yaml", "main.go", "README.md", ".gitignore", ".gitattributes"} {
+		for _, need := range []string{"go.mod.tmpl", "go.sum", "game.yaml", "nsgo.yaml", "main.go", "README.md", ".gitignore", ".gitattributes", ".vscode/launch.json"} {
 			if _, ok := files[need]; !ok {
 				t.Errorf("template %s has no %s", tmpl.name, need)
 			}
@@ -177,6 +181,55 @@ func TestTemplatesMatchTemplateModules(t *testing.T) {
 	for _, problem := range checkTemplateModules(repoRoot, projectTemplates) {
 		t.Error(problem)
 	}
+}
+
+// TestTemplateDebugConfigs keeps every template's .vscode/launch.json attach configuration identical to what godebug.AttachConfig produces for the placeholder port 40000, and its README pointing at `nsgo dev -target native -debug`: game dev -debug and the editor write the real port Delve announces.
+func TestTemplateDebugConfigs(t *testing.T) {
+	for _, tmpl := range projectTemplates {
+		files := collectFiles(t, tmpl.files)
+		launch, ok := files[".vscode/launch.json"]
+		if !ok {
+			t.Errorf("template %s has no .vscode/launch.json", tmpl.name)
+			continue
+		}
+		var file struct {
+			Version        string             `json:"version"`
+			Configurations []json.RawMessage  `json:"configurations"`
+		}
+		if err := json.Unmarshal(launch, &file); err != nil {
+			t.Errorf("template %s: .vscode/launch.json does not parse: %v", tmpl.name, err)
+			continue
+		}
+		if file.Version != "0.2.0" {
+			t.Errorf("template %s: .vscode/launch.json version = %q, want 0.2.0", tmpl.name, file.Version)
+		}
+		want, err := json.Marshal(godebug.AttachConfig("127.0.0.1", 40000))
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, raw := range file.Configurations {
+			if !jsonEqual(raw, want) {
+				continue
+			}
+			found = true
+		}
+		if !found {
+			t.Errorf("template %s: .vscode/launch.json has no %q configuration matching godebug.AttachConfig", tmpl.name, godebug.AttachConfigName)
+		}
+		if readme := string(files["README.md"]); !strings.Contains(readme, "nsgo dev -target native -debug") || !strings.Contains(readme, ".vscode/launch.json") {
+			t.Errorf("template %s: README.md does not explain debugging with nsgo dev -target native -debug and .vscode/launch.json", tmpl.name)
+		}
+	}
+}
+
+// jsonEqual reports whether two JSON documents decode to the same value.
+func jsonEqual(a, b []byte) bool {
+	var va, vb any
+	if json.Unmarshal(a, &va) != nil || json.Unmarshal(b, &vb) != nil {
+		return false
+	}
+	return reflect.DeepEqual(va, vb)
 }
 
 // TestCheckTemplateModulesNested runs checkTemplateModules against a repository made up here, with starter and a nested template x, so that what only a template other than the default reaches is covered before one is registered.

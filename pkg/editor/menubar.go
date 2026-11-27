@@ -305,6 +305,7 @@ func (e *Editor) ApplicationMenu() []desktop.MenuItem {
 		cmdItem(CmdPlayMark, e.T("menu.playMark"), false),
 		cmdItem(CmdAskFrozenFrame, e.T("menu.askFrozenFrame"), false),
 		cmdItem(CmdRunGame, e.T("menu.runGame"), false),
+		cmdItem(CmdDebugGame, e.T("menu.debugGame"), false),
 		sep,
 		cmdItem(CmdProjectSettings, e.T("menu.projectSettings"), false),
 		cmdItem(CmdAudioMixer, e.T("menu.audioMixer"), false),

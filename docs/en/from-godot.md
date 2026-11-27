@@ -101,6 +101,10 @@ The 2D physics package works in the same screen space as the drawing and steps o
 
 2D shapes are boxes, circles, convex polygons (up to 8 vertices, optionally rounded), capsules, segments and chains (see [physics](physics.md#polygons-capsules-segments-and-chains)); a concave outline is built from several convex polygons or, for static level edges, a chain. Scene files can place only box and circle colliders so far (#1379). In 3D, bodies are boxes, spheres and capsules, and static level geometry can collide as a triangle mesh or a heightfield: `ConcavePolygonShape3D` maps to `physics3d.TriMeshCollider` added with `World.AddTriMesh`, and `HeightMapShape3D` to `physics3d.HeightfieldCollider` added with `World.AddHeightfield`.
 
+## Debugging
+
+Godot's built-in script debugger maps to the Go toolchain's debugger, [Delve](https://github.com/go-delve/delve), which is stronger than GDScript's: breakpoints, stepping and variable inspection all work, and the game rebuilds and restarts around them. Run `go tool game dev -debug` (or press the editor's **Debug** button, **Mod+Shift+D**) to run the native build under Delve; the printed or status-bar address goes into the `Attach to game` VS Code configuration every template ships in `.vscode/launch.json`, or into a GoLand **Go Remote** configuration, and stays the same across rebuilds so the IDE reconnects after every build. A `file:line` line in the editor's Output panel — every Go stack frame of a panic included — opens the Go file at that line in the external editor. See [Command Line](cli.md#dev) and [Editor](editor.md).
+
 ## Export
 
 Export presets become `nsgo.yaml` at the project root: the app's name, identifier, version, icons and the targets to build. There are no export templates to download, because Go cross-compiles; only iOS and signed macOS builds need a Mac with Xcode.

@@ -2,6 +2,7 @@ package editor
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
@@ -190,7 +191,7 @@ func (e *Editor) ClearOutput() {
 	e.notify()
 }
 
-// OpenOutputEntry navigates to the file:line location carried by entry: if it names a scene file (*.scene.yaml, *.scene.yml, or a scene listed under Project.Autoload.Scenes), it opens that scene in the editor (and updates ScenePath and SelectedFile when a project is open); otherwise it selects the file in the file browser when a project is open. Entries without a file:line location are a no-op.
+// OpenOutputEntry navigates to the file:line location carried by entry: if it names a scene file (*.scene.yaml, *.scene.yml, or a scene listed under Project.Autoload.Scenes), it opens that scene in the editor (and updates ScenePath and SelectedFile when a project is open); a Go source file opens in the external editor at that line (OpenGoFileAtLine); otherwise it selects the file in the file browser when a project is open. Entries without a file:line location are a no-op.
 func (e *Editor) OpenOutputEntry(entry OutputEntry) error {
 	if e == nil {
 		return nil
@@ -210,6 +211,10 @@ func (e *Editor) OpenOutputEntry(entry OutputEntry) error {
 	file = normalizeOutputFile(file, projectDir)
 	if file == "" {
 		return nil
+	}
+
+	if strings.HasSuffix(file, ".go") {
+		return e.OpenGoFileAtLine(file, line)
 	}
 
 	if isProjectScene(e.Project, file) {
@@ -256,6 +261,35 @@ func (e *Editor) OpenOutputEntry(entry OutputEntry) error {
 	} else {
 		e.Status = "Selected " + file
 	}
+	e.notify()
+	return nil
+}
+
+// OpenGoFileAtLine opens the Go source file file (project-relative, or absolute as a stack trace from a dependency prints it) at the 1-based line in the author's external editor, through Editor.OnOpenSourceFile or Editor.OnOpenFileAtLine when set and the OS's default handler otherwise.
+func (e *Editor) OpenGoFileAtLine(file string, line int) error {
+	if e == nil {
+		return errors.New("editor: nil editor")
+	}
+	target := filepath.FromSlash(file)
+	if e.ProjectPath != "" && !filepath.IsAbs(target) {
+		target = filepath.Join(filepath.Dir(e.ProjectPath), target)
+	}
+	if line < 1 {
+		line = 1
+	}
+	switch {
+	case e.OnOpenSourceFile != nil:
+		if err := e.OnOpenSourceFile(target, line); err != nil {
+			return err
+		}
+	case e.OnOpenFileAtLine != nil:
+		e.OnOpenFileAtLine(target, line)
+	default:
+		if err := openExternalSourceFileOS(target); err != nil {
+			return err
+		}
+	}
+	e.Status = fmt.Sprintf("Opened %s:%d", file, line)
 	e.notify()
 	return nil
 }
