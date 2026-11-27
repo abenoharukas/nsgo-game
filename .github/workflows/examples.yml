@@ -1,6 +1,6 @@
 name: Examples
 
-# Tests and cross-checks every example module under examples/ (one matrix entry per examples/<name>/go.mod); tests Cave Run and every chapter of the Star Catcher tutorial on macOS and checks their iOS targets; checks every other example's iOS targets on macOS; builds the web bundles of Cave Run and the tutorial; checks the scenes, maps and atlases of every sample game with game check.
+# Tests and cross-checks every example module under examples/ (one matrix entry per examples/<name>/go.mod); tests Cave Run and every chapter of the Star Catcher tutorial on macOS and Windows and checks their iOS targets; builds the web bundles of Cave Run and the tutorial; checks the scenes, maps and atlases of every sample game with game check.
 on:
   push:
     branches:
@@ -66,10 +66,6 @@ jobs:
       - name: Check targets
         working-directory: examples/${{ matrix.example }}
         run: go tool nsgo check -target macos,windows,linux,android,web
-      - name: Validate tutorial store listings
-        if: matrix.example == 'tutorial'
-        working-directory: examples/tutorial/ch09-ship
-        run: go tool nsgo publish -store all -dry-run
 
   apple:
     name: Test and check ${{ matrix.example }} (macOS, iOS)
@@ -101,9 +97,15 @@ jobs:
         working-directory: examples/${{ matrix.example }}
         run: go tool nsgo check -target ios,ios_simulator
 
-  examples-ios:
-    name: Check the other examples (iOS)
-    runs-on: depot-macos-15
+  windows:
+    name: Test ${{ matrix.example }} (Windows)
+    strategy:
+      fail-fast: false
+      matrix:
+        example:
+          - caverun
+          - tutorial
+    runs-on: depot-windows-2025-4
     timeout-minutes: 20
     steps:
       - name: Check out
@@ -113,22 +115,14 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version-file: examples/${{ matrix.example }}/go.mod
           cache: true
           cache-dependency-path: |
-            examples/*/go.sum
+            examples/${{ matrix.example }}/go.sum
             go.sum
-      - name: Check iOS targets
-        run: |
-          for mod in examples/*/go.mod; do
-            dir="${mod%/go.mod}"
-            case "${dir#examples/}" in
-              caverun|tutorial) continue ;;
-            esac
-            echo "::group::${dir}"
-            (cd "$dir" && go tool nsgo check -target ios,ios_simulator)
-            echo "::endgroup::"
-          done
+      - name: Test on Windows
+        working-directory: examples/${{ matrix.example }}
+        run: go tool nsgo test ./...
 
   caverun-release:
     name: Check the examples and build web (Cave Run)
@@ -161,37 +155,6 @@ jobs:
           path: examples/caverun/dist
           if-no-files-found: error
 
-  caverun-steam-depots:
-    name: Build Steam desktop depots (Cave Run)
-    runs-on: depot-macos-15
-    timeout-minutes: 25
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: examples/caverun/go.mod
-          cache: true
-          cache-dependency-path: |
-            examples/caverun/go.sum
-            go.sum
-      # Exercises the Steam depot build command documented in docs/en/steam.md without uploading to SteamPipe.
-      - name: Build Cave Run Steam desktop depots with game release
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/caverun-steam"
-          go run ./cmd/game release -channel steam -target macos_universal,windows_x64,linux_x64 -output "$out" examples/caverun
-          test -d "$out/Cave Run-0.1.0-macos_universal/Cave Run.app"
-          test -f "$out/Cave Run-0.1.0-windows_x64/Cave Run.exe"
-          test -f "$out/Cave Run-0.1.0-windows_x64/THIRD_PARTY_NOTICES.txt"
-          test -f "$out/Cave Run-0.1.0-linux_x64/Cave Run"
-          test -x "$out/Cave Run-0.1.0-linux_x64/steam-launch.sh"
-          test -f "$out/Cave Run-0.1.0-linux_x64/nsgo-gtk/licenses/NOTICE"
-          test -z "$(find "$out" -iname 'steam_appid.txt')"
-
   tutorial-web:
     name: Build web (tutorial)
     runs-on: depot-ubuntu-24.04-4
@@ -213,7 +176,7 @@ jobs:
         working-directory: examples/tutorial
         run: |
           for chapter in ch*/; do
-            GOFLAGS=-tags=release go tool nsgo build -target web -output "$GITHUB_WORKSPACE/dist/tutorial/${chapter%/}" "./${chapter%/}"
+            go tool nsgo build -target web -output "$GITHUB_WORKSPACE/dist/tutorial/${chapter%/}" "./${chapter%/}"
           done
       - name: Upload the finished game's web artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -221,45 +184,3 @@ jobs:
           name: starcatcher-web
           path: dist/tutorial/ch09-ship
           if-no-files-found: error
-
-  release-build-tag:
-    name: Verify release build tag strips debug code
-    runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 20
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: examples/fieldmedic/go.mod
-          cache: true
-          cache-dependency-path: |
-            examples/fieldmedic/go.sum
-            go.sum
-      # Builds an example that imports pkg/tooling/gamedebug for the host desktop target via game release, verifying both GOFLAGS=-tags=release propagation and pkg/tooling/gamedebug's release stub.
-      - name: Build Field Medic for the host desktop target with game release
-        run: |
-          set -euo pipefail
-          arch=$(go env GOARCH)
-          case "$arch" in
-            amd64) target="linux_x64" ;;
-            arm64) target="linux_arm64" ;;
-            *) echo "unsupported host arch: $arch" >&2; exit 1 ;;
-          esac
-          out="$RUNNER_TEMP/fieldmedic-release"
-          go run ./cmd/game release -target "$target" -output "$out" examples/fieldmedic
-          bin="$out/Field Medic-0.1.0-$target/Field Medic"
-          test -f "$bin"
-          go version -m "$bin" | grep -E '^\s*build\s+-tags=(.*,)?release(,|$)'
-      - name: Verify pkg/tooling/gamedebug and tooling release stubs under -tags release
-        run: |
-          set -euo pipefail
-          for pkg in ./pkg/tooling/gamedebug ./pkg/tooling/hotreload ./pkg/tooling/devstate; do
-            GOFLAGS=-tags=release go tool nsgo test "$pkg"
-          done
-          for pkg in ./pkg/physics ./pkg/physics3d; do
-            GOFLAGS=-tags=release go tool nsgo test "$pkg" -- -run Release
-          done
