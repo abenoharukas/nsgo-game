@@ -108,6 +108,7 @@ type TimelinePlayer struct {
 
 	// Audio trigger tracking indexed by [trackIndex][clipIndex].
 	fired       [][]bool
+	signalFired map[[2]int]bool
 	playingMus  []*activeMusic
 	onStateHook func()
 }
@@ -132,6 +133,7 @@ func NewTimelinePlayer(c Cutscene, target TimelineTarget) (*TimelinePlayer, erro
 		actorStates:  make(map[string]string),
 		skippable:    c.Skippable && c.SkipAfter <= 0,
 		fired:        make([][]bool, len(c.Tracks)),
+		signalFired:  make(map[[2]int]bool),
 	}
 
 	// Index scene objects if a scene or document was provided.
@@ -275,6 +277,7 @@ func (p *TimelinePlayer) Reset() {
 	for ti := range p.fired {
 		clear(p.fired[ti])
 	}
+	clear(p.signalFired)
 	for _, id := range p.actorOrder {
 		initPos := p.initActors[id]
 		p.curActors[id] = initPos
@@ -331,13 +334,15 @@ func (p *TimelinePlayer) fireSignals(prev, cur time.Duration, first bool) {
 	if p.target.OnSignal == nil {
 		return
 	}
-	for _, tr := range p.c.Tracks {
+	for ti, tr := range p.c.Tracks {
 		if tr.Kind != TrackSignal {
 			continue
 		}
-		for _, cl := range tr.Clips {
+		for ci, cl := range tr.Clips {
 			at := time.Duration(cl.Start)
-			if (first && at == 0) || (at > prev && at <= cur) {
+			key := [2]int{ti, ci}
+			if !p.signalFired[key] && ((first && at == 0) || (at >= prev && at <= cur)) {
+				p.signalFired[key] = true
 				args := map[string]any{}
 				for k, v := range cl.Args {
 					args[k] = v
