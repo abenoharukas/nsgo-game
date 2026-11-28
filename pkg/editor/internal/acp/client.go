@@ -42,6 +42,7 @@ type RPCError struct {
 }
 type Notification struct {
 	JSONRPC string          `json:"jsonrpc"`
+	ID      *uint64         `json:"id,omitempty"`
 	Method  string          `json:"method"`
 	Params  json.RawMessage `json:"params"`
 }
@@ -76,9 +77,12 @@ func (c *Client) Call(ctx context.Context, method string, params any, onNotifica
 		if err := json.Unmarshal(line, &envelope); err != nil {
 			return nil, fmt.Errorf("acp: decode response: %w", err)
 		}
-		if envelope.Method != "" && envelope.ID == nil {
+		if envelope.Method != "" {
 			if onNotification != nil {
-				if err := onNotification(Notification{JSONRPC: "2.0", Method: envelope.Method, Params: envelope.Params}); err != nil {
+				c.mu.Unlock()
+				err := onNotification(Notification{JSONRPC: "2.0", ID: envelope.ID, Method: envelope.Method, Params: envelope.Params})
+				c.mu.Lock()
+				if err != nil {
 					return nil, err
 				}
 			}
@@ -96,6 +100,27 @@ func (c *Client) Call(ctx context.Context, method string, params any, onNotifica
 		}
 		return response.Result, nil
 	}
+}
+
+// Respond answers a server request received by the notification callback.
+func (c *Client) Respond(id uint64, result any, rpcErr *RPCError) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.respond(id, result, rpcErr)
+}
+
+func (c *Client) respond(id uint64, result any, rpcErr *RPCError) error {
+	b, err := json.Marshal(struct {
+		JSONRPC string    `json:"jsonrpc"`
+		ID      uint64    `json:"id"`
+		Result  any       `json:"result,omitempty"`
+		Error   *RPCError `json:"error,omitempty"`
+	}{"2.0", id, result, rpcErr})
+	if err != nil {
+		return err
+	}
+	_, err = c.w.Write(append(b, '\n'))
+	return err
 }
 
 func readContext(ctx context.Context, r *bufio.Reader) ([]byte, error) {
