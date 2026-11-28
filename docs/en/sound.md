@@ -359,3 +359,7 @@ door.SetCaption("Door creaks", func(label string, pan float32) {
 	emitter.Emit(label, a11y.CaptionSFX, pan, 0)
 })
 ```
+
+### Adaptive music resources
+
+`resource.Music` files define BPM, clips, synchronized stems, bar-synced transitions and deterministic playlists. Sources are project-relative paths validated during resource parsing.
