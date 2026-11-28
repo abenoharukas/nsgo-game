@@ -41,6 +41,8 @@ if err := store.Load("slot1", &p); errors.Is(err, save.ErrNotFound) {
 
 每个槽位都以 `{"version": N, "data": ...}` 信封格式写入。存档结构升级时，提高 `WithVersion(N)` 并通过 `WithMigration`、`WithMigrations` 或 `RegisterMigration` 注册逐级迁移函数（`v -> v+1`）：
 
+如果需要检测编辑存档或把存档复制到另一个账号，请使用 `WithSeal(SealOptions{Key: key, Bind: accountID})`。seal 是对版本号、数据和绑定值计算的 `hmac-sha256:` 字段，JSON 其余部分仍可读、可比较。`SealRefuse` 返回 `ErrTampered`（同时匹配 `ErrCorrupt`，因此会尝试备份）；`SealReport` 仍加载数据并调用 `Report`。没有 seal 的旧存档可以加载，在下次保存时获得 seal。密钥应来自每次安装独立的系统密钥链，或其他不与存档放在一起的秘密。
+
 ```go
 store := save.NewFileStore(cx.DataDir(),
 	save.WithVersion(2),

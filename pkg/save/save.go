@@ -1,6 +1,6 @@
 // Package save stores a game's save slots as versioned JSON in either the app's key-value storage (core.Storage) or files in a directory such as cx.DataDir.
 //
-// Each slot holds a {"version": N, "data": ...} envelope, with an optional "header" object between them when it was written by SaveWithHeader, which Headers lists without unmarshaling the data; an envelope with any other field, or with a field given twice, is corrupt. When a Store loads a save written by an older version, it runs its registered migrations one version at a time (v to v+1) before unmarshaling into the caller's value; a save from a newer version is refused with ErrFutureVersion rather than read into an older shape.
+// Each slot holds a {"version": N, "data": ...} envelope, with optional "header" and "seal" fields; an envelope with any other field, or with a field given twice, is corrupt. When a Store loads a save written by an older version, it runs its registered migrations one version at a time (v to v+1) before unmarshaling into the caller's value; a save from a newer version is refused with ErrFutureVersion rather than read into an older shape.
 //
 // Writes keep the previous valid save as a backup before replacing the primary copy (with a write, sync and rename on disk, or a backup key in core.Storage), so a failed write leaves the last good save intact and a corrupted primary falls back to the backup on Load.
 //
@@ -33,6 +33,7 @@ var (
 	ErrMissingMigration = errors.New("save: missing migration")
 	// ErrCorrupt reports that a save's stored payload is not a valid save envelope.
 	ErrCorrupt  = errors.New("save: corrupt data")
+	// ErrTampered reports a configured seal that does not match the envelope. It also wraps ErrCorrupt.
 	ErrTampered = errors.New("save: tampered data")
 )
 
@@ -425,7 +426,7 @@ func decodeEnvelopeData(payload []byte, target int, migrations map[int]Migration
 		}
 		return err
 	}
-	if seal.Key != nil {
+	if seal.Key != nil && env.Seal != "" {
 		if err := verifySeal(env, seal); err != nil {
 			if seal.Report != nil {
 				seal.Report(err)
@@ -532,19 +533,19 @@ func (s *Store) applySeal(e *envelope) error {
 func verifySeal(e envelope, opts SealOptions) error {
 	key, err := opts.Key()
 	if err != nil {
-		return fmt.Errorf("%w: key unavailable", ErrTampered)
+		return errors.Join(ErrTampered, ErrCorrupt, fmt.Errorf("key unavailable: %w", err))
 	}
 	if len(key) == 0 || !strings.HasPrefix(e.Seal, "hmac-sha256:") {
-		return ErrTampered
+		return errors.Join(ErrTampered, ErrCorrupt)
 	}
 	got, err := hex.DecodeString(strings.TrimPrefix(e.Seal, "hmac-sha256:"))
 	if err != nil {
-		return ErrTampered
+		return errors.Join(ErrTampered, ErrCorrupt)
 	}
 	mac := hmac.New(sha256.New, key)
 	mac.Write(sealMessage(e, opts.Bind))
 	if !hmac.Equal(got, mac.Sum(nil)) {
-		return ErrTampered
+		return errors.Join(ErrTampered, ErrCorrupt)
 	}
 	return nil
 }

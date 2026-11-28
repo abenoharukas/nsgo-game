@@ -41,6 +41,8 @@ Inspect and manage slots with `store.Exists(slot)`, `store.Slots()` (sorted slic
 
 Every slot is written inside a `{"version": N, "data": ...}` envelope. When your save schema evolves, bump `WithVersion(N)` and register one-step `Migration` functions (`v -> v+1`) with `WithMigration`, `WithMigrations`, or `RegisterMigration`:
 
+Use `WithSeal(SealOptions{Key: key, Bind: accountID})` when edits or copying a save between accounts should be detectable. The seal is an `hmac-sha256:` field over the version, data and binding while the rest of the JSON remains readable and diffable. `SealRefuse` returns `ErrTampered` (also matching `ErrCorrupt`, so the backup is tried); `SealReport` loads the data and calls `Report`. Legacy unsealed slots load once and acquire a seal when saved. The key must come from a per-install keychain or another secret kept outside the save file.
+
 ```go
 store := save.NewFileStore(cx.DataDir(),
 	save.WithVersion(2),
