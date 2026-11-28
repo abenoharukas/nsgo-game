@@ -172,6 +172,9 @@ func (b *Batch) Draw(d *core.Drawing) {
 			t, ok := s.atlasForm()
 			if !ok {
 				b.flush(d, img)
+				if b.Stats != nil {
+					b.Stats.single(s.atlasBreakReason())
+				}
 				if s.effectActive() {
 					s.drawEffect(d, b.Atlas, b.nextEffectSlot(&fxIdx))
 				} else {
@@ -181,6 +184,9 @@ func (b *Batch) Draw(d *core.Drawing) {
 			}
 			faded := s.Alpha < 1
 			if len(b.rects) > 0 && faded != b.faded {
+				if b.Stats != nil {
+					b.Stats.breakReason("alphaChange")
+				}
 				b.flush(d, img)
 			}
 			if len(b.rects) == 0 {
@@ -259,6 +265,27 @@ func (s *Sprite) atlasForm() (core.RSXform, bool) {
 	}
 	f := s.Frame
 	return core.RSXform{SCos: m.A, SSin: m.B, TX: m.Tx + m.A*f.OffsetX + m.C*f.OffsetY, TY: m.Ty + m.B*f.OffsetX + m.D*f.OffsetY}, true
+}
+
+func (s *Sprite) atlasBreakReason() string {
+	switch {
+	case s.tinted():
+		return "tint"
+	case s.Blend != core.CompositeSourceOver:
+		return "blend"
+	case s.Mask != nil && s.Mask.state() == maskActive:
+		return "mask"
+	case s.effectActive():
+		return "effect"
+	}
+	m := s.Transform()
+	if m.A != m.D || m.B != -m.C {
+		if m.A*m.D-m.B*m.C < 0 {
+			return "mirror"
+		}
+		return "unevenScale"
+	}
+	return "imageChange"
 }
 
 func (s *Sprite) draw(d *core.Drawing, img core.ImageSource) {
