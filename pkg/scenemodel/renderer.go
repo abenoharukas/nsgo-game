@@ -388,6 +388,8 @@ type RendererOptions struct {
 	DisableProbes bool
 	// ClusterConfig configures the internal render3d.ClusteredLightSystem used for unshadowed point and spot lights; the zero value uses render3d.DefaultClusterConfig() (and falls back automatically to the uniform-buffer fallback path if the device's MaxStorageBufferBindingSize cannot fit the default storage buffers).
 	ClusterConfig render3d.ClusterConfig
+	// PrecompileUnlit creates the unlit pipeline set during renderer construction so the first SetShading(ShadingUnlit) does not compile on a frame.
+	PrecompileUnlit bool
 }
 
 // Shading says how Renderer shades the parts it draws (Renderer.SetShading).
@@ -422,8 +424,9 @@ type partDraw struct {
 
 // Renderer draws a Built scene's drawables, lights, shadows, reflection probes, light probe grids and environment on a gpu.Device, culled and ordered by a render3d.Queue (frustum culling, software occlusion culling when Built has occluders, LOD selection with hysteresis, opaque surfaces front to back by pipeline, material and mesh, blended ones back to front). Each frame, call PrepareScene (or Prepare with custom lights), call RecordShadows before the main render pass when any light casts shadows, and call DrawSky and Draw inside the render pass. Its GPU resources belong to the scope given to NewRenderer, or are released by Close. Use it from the engine goroutine, like the device.
 type Renderer struct {
-	built *Built
-	dev   *gpu.Device
+	built         *Built
+	dev           *gpu.Device
+	pipelineCache *gpu.PipelineCache
 
 	cam           *render3d.CameraBuffer
 	clustered     *render3d.ClusteredLightSystem
@@ -500,11 +503,30 @@ func NewRenderer(cx *core.Scope, dev *gpu.Device, b *Built, opts RendererOptions
 		return nil, errors.New("scenemodel: nil Built")
 	}
 	r := &Renderer{built: b, dev: dev, cx: cx, opts: opts}
+	cache, err := render3d.AttachPipelineCache(cx, dev)
+	if err != nil {
+		return nil, fmt.Errorf("scenemodel: pipeline cache: %w", err)
+	}
+	r.pipelineCache = cache
 	if err := r.setup(cx, opts); err != nil {
 		_ = r.Close()
 		return nil, err
 	}
+	if opts.PrecompileUnlit {
+		if err := r.createPipelines(ShadingUnlit); err != nil {
+			_ = r.Close()
+			return nil, fmt.Errorf("scenemodel: precompile unlit pipelines: %w", err)
+		}
+	}
 	return r, nil
+}
+
+// PipelineCacheStats reports persistent pipeline cache activity for this renderer.
+func (r *Renderer) PipelineCacheStats() gpu.PipelineCacheStats {
+	if r == nil {
+		return gpu.PipelineCacheStats{}
+	}
+	return r.pipelineCache.CacheStats()
 }
 
 // setup creates r's resources.

@@ -11,3 +11,14 @@ func TestAttachPipelineCacheNeedsDevice(t *testing.T) {
 		t.Fatalf("err=%v", err)
 	}
 }
+
+func TestAttachPipelineCacheUsesMemoryWithoutScope(t *testing.T) {
+	sr := gpu.NewSoftwareRenderer(4, 4, gpu.FormatUndefined)
+	cache, err := render3d.AttachPipelineCache(nil, sr.Device())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cache.Dir() != "" {
+		t.Fatalf("cache dir = %q, want in-memory cache", cache.Dir())
+	}
+}
