@@ -3,6 +3,7 @@ package accounts
 import (
 	"context"
 	"errors"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -66,6 +67,9 @@ func (d *PublicDirectory) now() time.Time {
 	return time.Now()
 }
 func (d *PublicDirectory) Set(ctx context.Context, id string, u ProfileUpdate) (PublicProfile, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if err := ctx.Err(); err != nil {
 		return PublicProfile{}, err
 	}
@@ -110,6 +114,9 @@ func (d *PublicDirectory) Set(ctx context.Context, id string, u ProfileUpdate) (
 	return copyPublic(cp), nil
 }
 func (d *PublicDirectory) Users(ctx context.Context, ids []string, usernames []string) ([]PublicProfile, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -130,6 +137,7 @@ func (d *PublicDirectory) Users(ctx context.Context, ids []string, usernames []s
 			out = append(out, copyPublic(p))
 		}
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].AccountID < out[j].AccountID })
 	return out, nil
 }
 func cloneMetadata(m map[string]any) map[string]any {
