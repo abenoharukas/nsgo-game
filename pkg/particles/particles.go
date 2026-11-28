@@ -15,6 +15,8 @@ const (
 	pcgStream           = 0x9e3779b97f4a7c15
 )
 
+func lerpRange(a, b, t float32) float32 { return a + (b-a)*t }
+
 // Particle is the live state of one emitted particle.
 type Particle struct {
 	// Frame is the atlas frame this particle draws.
@@ -87,6 +89,12 @@ type Emitter struct {
 	AngleMin, AngleMax float32
 	// GravityX and GravityY are constant acceleration applied to live particles, in points per second squared.
 	GravityX, GravityY float32
+	// DampingMin and DampingMax slow velocity by points per second squared.
+	DampingMin, DampingMax float32
+	// RadialAccelMin and RadialAccelMax accelerate away from or toward emitter position.
+	RadialAccelMin, RadialAccelMax float32
+	// TangentialAccelMin and TangentialAccelMax accelerate perpendicular to radial direction.
+	TangentialAccelMin, TangentialAccelMax float32
 	// InitialRotationMin and InitialRotationMax give each particle's starting rotation in radians.
 	InitialRotationMin, InitialRotationMax float32
 	// RotationSpeedMin and RotationSpeedMax give each particle's angular velocity in radians per second.
@@ -213,6 +221,30 @@ func (e *Emitter) Update(dt time.Duration) {
 		prevPX, prevPY := p.X, p.Y
 		p.VX += e.GravityX * dtSec
 		p.VY += e.GravityY * dtSec
+		if e.DampingMin != 0 || e.DampingMax != 0 || e.RadialAccelMin != 0 || e.RadialAccelMax != 0 || e.TangentialAccelMin != 0 || e.TangentialAccelMax != 0 {
+			t := float32(0)
+			if p.Lifetime > 0 {
+				t = float32(p.Age) / float32(p.Lifetime)
+			}
+			damping := lerpRange(e.DampingMin, e.DampingMax, t)
+			if damping != 0 {
+				speed := float32(math.Hypot(float64(p.VX), float64(p.VY)))
+				if speed > 0 {
+					factor := float32(math.Max(0, float64(speed-damping*dtSec)) / float64(speed))
+					p.VX *= factor
+					p.VY *= factor
+				}
+			}
+			dx, dy := p.X-e.X, p.Y-e.Y
+			dist := float32(math.Hypot(float64(dx), float64(dy)))
+			if dist > 0 {
+				nx, ny := dx/dist, dy/dist
+				radial := lerpRange(e.RadialAccelMin, e.RadialAccelMax, t)
+				tangential := lerpRange(e.TangentialAccelMin, e.TangentialAccelMax, t)
+				p.VX += (nx*radial - ny*tangential) * dtSec
+				p.VY += (ny*radial + nx*tangential) * dtSec
+			}
+		}
 		p.X += p.VX * dtSec
 		p.Y += p.VY * dtSec
 

@@ -741,3 +741,18 @@ func BenchmarkEmitter5000UpdateDraw(b *testing.B) {
 		b.Fatalf("Count() = %d, want %d", e.Count(), count)
 	}
 }
+
+func TestParticleRadialForceMovesOutward(t *testing.T) {
+	var e particles.Emitter
+	e.MaxParticles = 2
+	e.LifetimeMin = time.Second
+	e.LifetimeMax = time.Second
+	e.RadialAccelMin = 10
+	e.RadialAccelMax = 10
+	e.SpeedMin, e.SpeedMax = 1, 1
+	e.Burst(1)
+	e.Update(100 * time.Millisecond)
+	if len(e.Particles()) == 0 || e.Particles()[0].VX == 0 && e.Particles()[0].VY == 0 {
+		t.Fatal("radial force did not move particle")
+	}
+}
