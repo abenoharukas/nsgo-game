@@ -40,6 +40,8 @@ var (
 	ErrInvalidAccount = errors.New("selfhost: invalid account ID")
 	// ErrScoreOutOfRange means the score is outside the board's min and max.
 	ErrScoreOutOfRange = errors.New("selfhost: score out of range")
+	// ErrInvalidMetadata means metadata is not valid JSON or exceeds the board limit.
+	ErrInvalidMetadata = errors.New("selfhost: invalid metadata")
 	// ErrProofRequired means the board validates scores and the submission has no proof.
 	ErrProofRequired = errors.New("selfhost: the board needs a game server's proof")
 	// ErrInvalidProof means the proof is malformed, signed by a key the configuration does not list, issued in the future, or not for this board, account and score.
@@ -99,7 +101,7 @@ type Entry struct {
 }
 
 func (e entry) public(rank int) Entry {
-	return Entry{Rank: rank, Account: e.account, Score: e.score, Achieved: time.Unix(0, e.achieved).UTC()}
+	return Entry{Rank: rank, Account: e.account, Score: e.score, Subscore: e.subscore, Metadata: json.RawMessage(e.metadata), Achieved: time.Unix(0, e.achieved).UTC()}
 }
 
 // Page is the result of a query: some entries of one period of a board.
@@ -122,6 +124,10 @@ type Submission struct {
 	Account string
 	// Score is the score.
 	Score int64
+	// Subscore breaks ties between equal scores, with higher values ranked first.
+	Subscore int64
+	// Metadata is a JSON object stored with the resulting entry.
+	Metadata json.RawMessage
 	// Proof is a game server's ProofSigner proof of the score; a board with validation: signed needs it, other boards ignore it.
 	Proof string
 }
@@ -208,7 +214,7 @@ func New(ctx context.Context, cfg Config, opts Options) (*Service, error) {
 		if p.Start.After(b.current.Start) {
 			ahead[rec.Board+"/"+rec.Period] = true
 		}
-		if !validAccount(rec.Account) || rec.Score < -MaxSafeScore || rec.Score > MaxSafeScore || !inNanoRange(rec.Achieved) {
+		if !validAccount(rec.Account) || rec.Score < -MaxSafeScore || rec.Score > MaxSafeScore || len(rec.Metadata) > b.def.metadataLimit() || len(rec.Metadata) != 0 && !json.Valid(rec.Metadata) || !inNanoRange(rec.Achieved) {
 			return fmt.Errorf("selfhost: store holds an invalid record for board %q period %q", rec.Board, rec.Period)
 		}
 		idx := b.periods[rec.Period]
@@ -216,7 +222,7 @@ func New(ctx context.Context, cfg Config, opts Options) (*Service, error) {
 			idx = newIndex(b.def.Order)
 			b.periods[rec.Period] = idx
 		}
-		idx.set(entry{account: rec.Account, score: rec.Score, achieved: rec.Achieved.UnixNano()})
+		idx.set(entry{account: rec.Account, score: rec.Score, subscore: rec.Subscore, metadata: string(rec.Metadata), achieved: rec.Achieved.UnixNano()})
 		return nil
 	})
 	if err != nil {
@@ -303,6 +309,14 @@ func (s *Service) Submit(ctx context.Context, sub Submission) (Result, error) {
 	if !validAccount(sub.Account) {
 		return Result{}, ErrInvalidAccount
 	}
+	if len(sub.Metadata) > b.def.metadataLimit() || !json.Valid(sub.Metadata) && len(sub.Metadata) != 0 {
+		return Result{}, ErrInvalidMetadata
+	}
+	if b.def.Operator == OperatorIncrement || b.def.Operator == OperatorDecrement {
+		if sub.Score < 0 {
+			return Result{}, ErrScoreOutOfRange
+		}
+	}
 	if lo, hi := b.def.bounds(); sub.Score < lo || sub.Score > hi {
 		return Result{}, ErrScoreOutOfRange
 	}
@@ -348,11 +362,16 @@ func (s *Service) Submit(ctx context.Context, sub Submission) (Result, error) {
 	if idx == nil {
 		idx = newIndex(b.def.Order)
 	}
-	if old, ok := idx.get(sub.Account); ok && !idx.better(sub.Score, old) {
+	old, ok := idx.get(sub.Account)
+	newScore, overflow := b.def.applyScore(sub.Score, old, ok)
+	if overflow {
+		return Result{}, ErrScoreOutOfRange
+	}
+	if ok && !b.def.replaces(newScore, sub.Subscore, old) {
 		return Result{Period: cur, Entry: old.public(idx.rank(sub.Account)), Total: idx.n}, nil
 	}
-	e := entry{account: sub.Account, score: sub.Score, achieved: now.UnixNano()}
-	if err := s.store.Save(ctx, Record{Board: sub.Board, Period: cur.ID, Account: sub.Account, Score: sub.Score, Achieved: time.Unix(0, e.achieved).UTC()}); err != nil {
+	e := entry{account: sub.Account, score: newScore, subscore: sub.Subscore, metadata: string(sub.Metadata), achieved: now.UnixNano()}
+	if err := s.store.Save(ctx, Record{Board: sub.Board, Period: cur.ID, Account: sub.Account, Score: newScore, Subscore: sub.Subscore, Metadata: append(json.RawMessage(nil), sub.Metadata...), Achieved: time.Unix(0, e.achieved).UTC()}); err != nil {
 		s.log.Error("selfhost: save a score", "board", sub.Board, "period", cur.ID, "err", err)
 		return Result{}, fmt.Errorf("selfhost: save: %w", err)
 	}

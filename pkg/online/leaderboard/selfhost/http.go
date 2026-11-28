@@ -71,7 +71,7 @@ func (s *Service) newMux() (*http.ServeMux, []string) {
 		}
 		resp := boardsResponse{Boards: []boardResponse{}}
 		for _, info := range s.Boards(r.Context()) {
-			br := boardResponse{Name: info.Board.Name, Order: string(info.Board.Order), Reset: string(info.Board.Reset), Validation: string(info.Board.Validation), Current: periodJSON(info.Current), Previous: []periodResponse{}}
+			br := boardResponse{Name: info.Board.Name, Order: string(info.Board.Order), Operator: string(info.Board.Operator), MetadataMaxBytes: info.Board.MetadataMaxBytes, Reset: string(info.Board.Reset), Validation: string(info.Board.Validation), Current: periodJSON(info.Current), Previous: []periodResponse{}}
 			for _, p := range info.Previous {
 				br.Previous = append(br.Previous, periodJSON(p))
 			}
@@ -92,7 +92,7 @@ func (s *Service) newMux() (*http.ServeMux, []string) {
 			writeJSON(w, http.StatusBadRequest, errorResponse{"bad_request"})
 			return
 		}
-		res, err := s.Submit(r.Context(), Submission{Board: r.PathValue("board"), Account: account, Score: *req.Score, Proof: req.Proof})
+		res, err := s.Submit(r.Context(), Submission{Board: r.PathValue("board"), Account: account, Score: *req.Score, Subscore: req.Subscore, Metadata: req.Metadata, Proof: req.Proof})
 		if err != nil {
 			writeError(w, err)
 			return
@@ -150,8 +150,10 @@ func writeOpenAPI(w http.ResponseWriter, _ *http.Request) {
 }
 
 type scoreRequest struct {
-	Score *int64 `json:"score"`
-	Proof string `json:"proof,omitempty"`
+	Score    *int64          `json:"score"`
+	Subscore int64           `json:"subscore,omitempty"`
+	Metadata json.RawMessage `json:"metadata,omitempty"`
+	Proof    string          `json:"proof,omitempty"`
 }
 
 type friendsRequest struct {
@@ -165,19 +167,23 @@ type periodResponse struct {
 }
 
 type entryResponse struct {
-	Rank     int    `json:"rank"`
-	Account  string `json:"account"`
-	Score    int64  `json:"score"`
-	Achieved string `json:"achieved"`
+	Rank     int             `json:"rank"`
+	Account  string          `json:"account"`
+	Score    int64           `json:"score"`
+	Subscore int64           `json:"subscore,omitempty"`
+	Metadata json.RawMessage `json:"metadata,omitempty"`
+	Achieved string          `json:"achieved"`
 }
 
 type boardResponse struct {
-	Name       string           `json:"name"`
-	Order      string           `json:"order"`
-	Reset      string           `json:"reset"`
-	Validation string           `json:"validation,omitempty"`
-	Current    periodResponse   `json:"current"`
-	Previous   []periodResponse `json:"previous"`
+	Name             string           `json:"name"`
+	Order            string           `json:"order"`
+	Operator         string           `json:"operator,omitempty"`
+	MetadataMaxBytes int              `json:"metadataMaxBytes,omitempty"`
+	Reset            string           `json:"reset"`
+	Validation       string           `json:"validation,omitempty"`
+	Current          periodResponse   `json:"current"`
+	Previous         []periodResponse `json:"previous"`
 }
 
 type boardsResponse struct {
@@ -212,7 +218,7 @@ func periodJSON(p Period) periodResponse {
 }
 
 func entryJSON(e Entry) entryResponse {
-	return entryResponse{Rank: e.Rank, Account: e.Account, Score: e.Score, Achieved: e.Achieved.Format(time.RFC3339Nano)}
+	return entryResponse{Rank: e.Rank, Account: e.Account, Score: e.Score, Subscore: e.Subscore, Metadata: append(json.RawMessage(nil), e.Metadata...), Achieved: e.Achieved.Format(time.RFC3339Nano)}
 }
 
 func writePage(w http.ResponseWriter, f func() (Page, error)) {
@@ -292,6 +298,7 @@ var errorMappings = []errorMapping{
 	{ErrNotRanked, http.StatusNotFound, "not_ranked"},
 	{ErrInvalidAccount, http.StatusBadRequest, "invalid_account"},
 	{ErrScoreOutOfRange, http.StatusBadRequest, "score_out_of_range"},
+	{ErrInvalidMetadata, http.StatusBadRequest, "invalid_metadata"},
 	{ErrInvalidQuery, http.StatusBadRequest, "bad_request"},
 	{ErrProofRequired, http.StatusForbidden, "proof_required"},
 	{ErrInvalidProof, http.StatusForbidden, "invalid_proof"},

@@ -147,4 +147,4 @@ Self-hosted boards may declare `operator`, `metadataMaxBytes` and `reset: monthl
 
 ### Operators, metadata and monthly periods
 
-Boards can declare `operator: best|set|increment|decrement`, `metadataMaxBytes` and `reset: monthly`. Records and entries carry a subscore and JSON metadata for deterministic tie breaks and replay details. Monthly period IDs use `YYYY-MM` and handle short months through calendar arithmetic. Existing configurations remain valid with the default operator.
+Boards can declare `operator: best|set|increment|decrement`, `metadataMaxBytes` and `reset: monthly`. `best` is the default and keeps the better score. `set` replaces the score, `increment` adds the submitted delta and `decrement` subtracts it. These three operators require `validation: signed`. Records and entries carry a subscore and JSON metadata. Higher subscores rank first when scores tie, and metadata is limited to 4 KiB by default or the configured byte limit. Monthly period IDs use `YYYY-MM` and handle short months through calendar arithmetic. Existing configurations remain valid with the default operator.

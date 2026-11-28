@@ -147,4 +147,4 @@ leaderboardd serve  -config leaderboards.yaml -keyset keys.yaml -data scores -ad
 
 ### 操作符、元数据与月度周期
 
-排行榜可以声明 `operator: best|set|increment|decrement`、`metadataMaxBytes` 和 `reset: monthly`。记录与条目包含子分数和 JSON 元数据，用于确定性同分排序和重放详情。月度周期 ID 使用 `YYYY-MM`，通过日历运算处理短月份。现有配置在默认操作符下继续有效。
+排行榜可以声明 `operator: best|set|increment|decrement`、`metadataMaxBytes` 和 `reset: monthly`。`best` 是默认值，保留更好的分数。`set` 替换分数，`increment` 加上提交的增量，`decrement` 减去提交的增量。这三个操作符都要求 `validation: signed`。记录与条目包含子分数和 JSON 元数据，分数相同时子分数较高者排名靠前；元数据默认限制为 4 KiB，也可用配置的字节数限制。月度周期 ID 使用 `YYYY-MM`，通过日历运算处理短月份。现有配置在默认操作符下继续有效。
