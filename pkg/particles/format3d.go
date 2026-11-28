@@ -68,38 +68,40 @@ type shape3DDoc struct {
 }
 
 type config3DDoc struct {
-	Version            docInt         `json:"version,omitempty" yaml:"version,omitempty"`
-	Position           *vec3Doc       `json:"position,omitempty" yaml:"position,omitempty"`
-	Direction          *vec3Doc       `json:"direction,omitempty" yaml:"direction,omitempty"`
-	Up                 *vec3Doc       `json:"up,omitempty" yaml:"up,omitempty"`
-	Rotation           *quatDoc       `json:"rotation,omitempty" yaml:"rotation,omitempty"`
-	Space              string         `json:"space,omitempty" yaml:"space,omitempty"`
-	Shape              *shape3DDoc    `json:"shape,omitempty" yaml:"shape,omitempty"`
-	Billboard          string         `json:"billboard,omitempty" yaml:"billboard,omitempty"`
-	Blend              string         `json:"blend,omitempty" yaml:"blend,omitempty"`
-	StretchFactor      float32        `json:"stretchFactor,omitempty" yaml:"stretchFactor,omitempty"`
-	Axis               *vec3Doc       `json:"axis,omitempty" yaml:"axis,omitempty"`
-	Rate               float32        `json:"rate,omitempty" yaml:"rate,omitempty"`
-	MaxParticles       docInt         `json:"maxParticles,omitempty" yaml:"maxParticles,omitempty"`
-	LifetimeMin        docDuration    `json:"lifetimeMin,omitempty" yaml:"lifetimeMin,omitempty"`
-	LifetimeMax        docDuration    `json:"lifetimeMax,omitempty" yaml:"lifetimeMax,omitempty"`
-	SpeedMin           float32        `json:"speedMin,omitempty" yaml:"speedMin,omitempty"`
-	SpeedMax           float32        `json:"speedMax,omitempty" yaml:"speedMax,omitempty"`
-	Spread             float32        `json:"spread,omitempty" yaml:"spread,omitempty"`
-	Drag               float32        `json:"drag,omitempty" yaml:"drag,omitempty"`
-	Gravity            *vec3Doc       `json:"gravity,omitempty" yaml:"gravity,omitempty"`
-	SizeMin            float32        `json:"sizeMin,omitempty" yaml:"sizeMin,omitempty"`
-	SizeMax            float32        `json:"sizeMax,omitempty" yaml:"sizeMax,omitempty"`
-	InitialRotationMin float32        `json:"initialRotationMin,omitempty" yaml:"initialRotationMin,omitempty"`
-	InitialRotationMax float32        `json:"initialRotationMax,omitempty" yaml:"initialRotationMax,omitempty"`
-	RotationSpeedMin   float32        `json:"rotationSpeedMin,omitempty" yaml:"rotationSpeedMin,omitempty"`
-	RotationSpeedMax   float32        `json:"rotationSpeedMax,omitempty" yaml:"rotationSpeedMax,omitempty"`
-	SizeCurve          []floatStopDoc `json:"sizeCurve,omitempty" yaml:"sizeCurve,omitempty"`
-	AlphaCurve         []floatStopDoc `json:"alphaCurve,omitempty" yaml:"alphaCurve,omitempty"`
-	RotationCurve      []floatStopDoc `json:"rotationCurve,omitempty" yaml:"rotationCurve,omitempty"`
-	ColorCurve         []colorStopDoc `json:"colorCurve,omitempty" yaml:"colorCurve,omitempty"`
-	Color              *docColor      `json:"color,omitempty" yaml:"color,omitempty"`
-	Seed               docUint64      `json:"seed,omitempty" yaml:"seed,omitempty"`
+	Simulation           string         `json:"simulation,omitempty" yaml:"simulation,omitempty"`
+	FallbackMaxParticles docInt         `json:"fallbackMaxParticles,omitempty" yaml:"fallbackMaxParticles,omitempty"`
+	Version              docInt         `json:"version,omitempty" yaml:"version,omitempty"`
+	Position             *vec3Doc       `json:"position,omitempty" yaml:"position,omitempty"`
+	Direction            *vec3Doc       `json:"direction,omitempty" yaml:"direction,omitempty"`
+	Up                   *vec3Doc       `json:"up,omitempty" yaml:"up,omitempty"`
+	Rotation             *quatDoc       `json:"rotation,omitempty" yaml:"rotation,omitempty"`
+	Space                string         `json:"space,omitempty" yaml:"space,omitempty"`
+	Shape                *shape3DDoc    `json:"shape,omitempty" yaml:"shape,omitempty"`
+	Billboard            string         `json:"billboard,omitempty" yaml:"billboard,omitempty"`
+	Blend                string         `json:"blend,omitempty" yaml:"blend,omitempty"`
+	StretchFactor        float32        `json:"stretchFactor,omitempty" yaml:"stretchFactor,omitempty"`
+	Axis                 *vec3Doc       `json:"axis,omitempty" yaml:"axis,omitempty"`
+	Rate                 float32        `json:"rate,omitempty" yaml:"rate,omitempty"`
+	MaxParticles         docInt         `json:"maxParticles,omitempty" yaml:"maxParticles,omitempty"`
+	LifetimeMin          docDuration    `json:"lifetimeMin,omitempty" yaml:"lifetimeMin,omitempty"`
+	LifetimeMax          docDuration    `json:"lifetimeMax,omitempty" yaml:"lifetimeMax,omitempty"`
+	SpeedMin             float32        `json:"speedMin,omitempty" yaml:"speedMin,omitempty"`
+	SpeedMax             float32        `json:"speedMax,omitempty" yaml:"speedMax,omitempty"`
+	Spread               float32        `json:"spread,omitempty" yaml:"spread,omitempty"`
+	Drag                 float32        `json:"drag,omitempty" yaml:"drag,omitempty"`
+	Gravity              *vec3Doc       `json:"gravity,omitempty" yaml:"gravity,omitempty"`
+	SizeMin              float32        `json:"sizeMin,omitempty" yaml:"sizeMin,omitempty"`
+	SizeMax              float32        `json:"sizeMax,omitempty" yaml:"sizeMax,omitempty"`
+	InitialRotationMin   float32        `json:"initialRotationMin,omitempty" yaml:"initialRotationMin,omitempty"`
+	InitialRotationMax   float32        `json:"initialRotationMax,omitempty" yaml:"initialRotationMax,omitempty"`
+	RotationSpeedMin     float32        `json:"rotationSpeedMin,omitempty" yaml:"rotationSpeedMin,omitempty"`
+	RotationSpeedMax     float32        `json:"rotationSpeedMax,omitempty" yaml:"rotationSpeedMax,omitempty"`
+	SizeCurve            []floatStopDoc `json:"sizeCurve,omitempty" yaml:"sizeCurve,omitempty"`
+	AlphaCurve           []floatStopDoc `json:"alphaCurve,omitempty" yaml:"alphaCurve,omitempty"`
+	RotationCurve        []floatStopDoc `json:"rotationCurve,omitempty" yaml:"rotationCurve,omitempty"`
+	ColorCurve           []colorStopDoc `json:"colorCurve,omitempty" yaml:"colorCurve,omitempty"`
+	Color                *docColor      `json:"color,omitempty" yaml:"color,omitempty"`
+	Seed                 docUint64      `json:"seed,omitempty" yaml:"seed,omitempty"`
 }
 
 // MarshalConfig3DYAML encodes cfg as a versioned YAML 3D emitter definition (version: 1) with fixed key order and 2-space indentation, so saving the same Emitter3DConfig always yields the same bytes.
@@ -304,6 +306,12 @@ func config3DFromDoc(doc *config3DDoc) (Emitter3DConfig, error) {
 	blend, err := parseParticleBlendMode(doc.Blend)
 	if err != nil {
 		return Emitter3DConfig{}, &loaderr.Error{Field: "blend", Problem: err.Error(), Expected: `"alpha", "additive" or "premultiplied"`, Fix: "set blend to alpha, additive or premultiplied, or remove it for alpha", Err: err}
+	}
+	if doc.Simulation != "" && doc.Simulation != "cpu" && doc.Simulation != "gpu" {
+		return Emitter3DConfig{}, loaderr.Errorf("simulation", "set simulation to cpu or gpu", "particles: unknown simulation %q", doc.Simulation)
+	}
+	if doc.FallbackMaxParticles < 0 {
+		return Emitter3DConfig{}, loaderr.Errorf("fallbackMaxParticles", "set fallbackMaxParticles to a non-negative integer", "particles: fallbackMaxParticles must not be negative")
 	}
 	if doc.MaxParticles < 0 {
 		return Emitter3DConfig{}, loaderr.Errorf("maxParticles", "set maxParticles to a non-negative integer", "particles: maxParticles must not be negative")
