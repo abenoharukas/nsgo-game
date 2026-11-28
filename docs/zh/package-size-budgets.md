@@ -24,7 +24,9 @@
 
 针对本仓库最小的 `./internal/sizeprobe` CI 探针，[`benchmarks/`](../../benchmarks/) 目录维护了更严格的基线预算文件：
 
-- [`benchmarks/web-budget.json`](../../benchmarks/web-budget.json)：原始 `.wasm` 8 MiB / gzip 后 2.25 MiB
+- [`benchmarks/web-budget.json`](../../benchmarks/web-budget.json)：四包探针原始 `.wasm` 8.01 MiB / gzip 后 2.16 MiB
+- [`benchmarks/caverun-web-budget.json`](../../benchmarks/caverun-web-budget.json)：Cave Run 原始 `.wasm` 27.67 MiB / gzip 后 6.72 MiB
+- [`benchmarks/caverun-android-aab-budget.json`](../../benchmarks/caverun-android-aab-budget.json)：Cave Run `.aab` 总计 20 MiB / 每 ABI 12 MiB
 - [`benchmarks/android-aab-budget.json`](../../benchmarks/android-aab-budget.json)：`.aab` 总计 6 MiB / 单 ABI 4 MiB
 - [`benchmarks/ios-ipa-budget.json`](../../benchmarks/ios-ipa-budget.json)：`.ipa` 总计 6 MiB / 主程序 4 MiB
 
@@ -111,11 +113,13 @@ go tool game size -kind wasm -budget benchmarks/web-budget.json -markdown
 
 ## CI 强制检查
 
-[`.github/workflows/quality.yml`](../../.github/workflows/quality.yml) 在每次推送到 `main` 和每次 Pull Request 上运行三个独立的包体积预算任务：
+[`.github/workflows/quality.yml`](../../.github/workflows/quality.yml) 在每次推送到 `main` 和每次 Pull Request 上运行五个独立的包体积预算任务：
 
 1. **`web-size-budget`**（`depot-ubuntu-24.04-4`）：构建 `GOOS=js GOARCH=wasm` 的 `./internal/sizeprobe`，对照 `benchmarks/web-budget.json` 检查体积。
-2. **`android-size-budget`**（`depot-ubuntu-24.04-4`）：执行 `go tool nsgo build -target android -channel store ./internal/sizeprobe`，对照 `benchmarks/android-aab-budget.json` 检查生成的 `.aab`，并将 Markdown 报告写入 `$GITHUB_STEP_SUMMARY`。
-3. **`ios-size-budget`**（`depot-macos-15`）：执行 `go tool nsgo build -target ios ./internal/sizeprobe`，对照 `benchmarks/ios-ipa-budget.json` 检查生成的 `.ipa`，并将 Markdown 报告写入 `$GITHUB_STEP_SUMMARY`。
+2. **`caverun-web-size-budget`**（`depot-ubuntu-24.04-4`）：执行 `game release -target web` 构建 `examples/caverun`，再对照 `benchmarks/caverun-web-budget.json` 检查生成的 `.wasm`。
+3. **`caverun-android-size-budget`**（`depot-ubuntu-24.04-4`）：构建 Cave Run 商店 AAB，对照 `benchmarks/caverun-android-aab-budget.json` 检查体积。
+4. **`android-size-budget`**（`depot-ubuntu-24.04-4`）：执行 `go tool nsgo build -target android -channel store ./internal/sizeprobe`，对照 `benchmarks/android-aab-budget.json` 检查生成的 `.aab`，并将 Markdown 报告写入 `$GITHUB_STEP_SUMMARY`。
+5. **`ios-size-budget`**（`depot-macos-15`）：执行 `go tool nsgo build -target ios ./internal/sizeprobe`，对照 `benchmarks/ios-ipa-budget.json` 检查生成的 `.ipa`，并将 Markdown 报告写入 `$GITHUB_STEP_SUMMARY`。
 
 当预算超限时，`game size` 依然会把完整的违规列表、分类表、单 ABI 表和 Top 10 最大文件写入 CI 摘要，然后以退出码 `1` 终止任务。
 
