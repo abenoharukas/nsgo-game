@@ -274,6 +274,11 @@ func glob(pattern, name string) bool {
 	var b strings.Builder
 	b.WriteByte('^')
 	for i := 0; i < len(pattern); i++ {
+		if pattern[i] == '*' && i+2 < len(pattern) && pattern[i+1] == '*' && pattern[i+2] == '/' {
+			i += 2
+			b.WriteString("(?:.*/)?")
+			continue
+		}
 		switch pattern[i] {
 		case '*':
 			if i+1 < len(pattern) && pattern[i+1] == '*' {
