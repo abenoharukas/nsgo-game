@@ -34,6 +34,18 @@ var statusWords = map[string]map[string]string{
 var (
 	stabilityRowPattern = regexp.MustCompile("^\\| `([^`]+)` \\| ([^|]+?) \\| (.*?) ?\\|$")
 	guideLinkPattern    = regexp.MustCompile(`^\[[^\]]+\]\(([a-z0-9-]+\.md)\)$`)
+	packageGuide        = map[string]string{
+		"game/pkg/datatable":                "datatable.md",
+		"game/pkg/datatable/datatablewatch": "datatable.md",
+		"game/pkg/gametest":                 "gametest.md",
+		"game/pkg/ktx2":                     "render3d.md",
+		"game/pkg/tooling/atlaspack":        "cli.md",
+		"game/pkg/tooling/audioconv":        "cli.md",
+		"game/pkg/tooling/devstate":         "formats.md",
+		"game/pkg/tooling/hotreload":        "resources.md",
+		"game/pkg/tooling/manifest":         "cli.md",
+		"game/pkg/tooling/refs":             "packages.md",
+	}
 )
 
 // readStabilityTable parses the package table of docs/<lang>/stability.md.
@@ -169,6 +181,21 @@ func TestStabilityTable(t *testing.T) {
 			if status[imp] != "stable" {
 				t.Errorf("stable package %s imports %s, which is %s", row.pkg, imp, cmp.Or(status[imp], "not listed"))
 			}
+		}
+	}
+
+	byPackage := make(map[string]stabilityRow, len(en))
+	for _, row := range en {
+		byPackage[row.pkg] = row
+	}
+	for pkg, guide := range packageGuide {
+		row, ok := byPackage[pkg]
+		if !ok {
+			t.Errorf("package %s has no stability row for guide %s", pkg, guide)
+			continue
+		}
+		if row.guide != guide {
+			t.Errorf("package %s should use %s as its guide, got %q", pkg, guide, row.guide)
 		}
 	}
 }
