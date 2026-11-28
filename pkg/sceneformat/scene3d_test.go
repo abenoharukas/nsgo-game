@@ -213,3 +213,17 @@ func TestSceneV4ResolveInheritanceAndOverrides(t *testing.T) {
 		t.Fatalf("resolved cam = %+v", got)
 	}
 }
+
+func TestLightmapSceneSettings(t *testing.T) {
+	data := []byte("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: wall\n        lightmap: {static: true, texelScale: 2}\n      - id: sun\n        light: {kind: directional, bake: static}\n")
+	doc, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !doc.Layers[0].Objects[0].Lightmap.Static || doc.Layers[0].Objects[1].Light.Bake != "static" {
+		t.Fatal("lightmap fields not decoded")
+	}
+	if _, err := sceneformat.Encode(doc); err != nil {
+		t.Fatal(err)
+	}
+}
