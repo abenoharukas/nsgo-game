@@ -433,6 +433,11 @@ type Budgets struct {
 
 // Preset is the export preset of one platform.
 type Preset struct {
+	Name     string   `yaml:"name,omitempty"`
+	Features []string `yaml:"features,omitempty,flow"`
+	Tags     []string `yaml:"tags,omitempty,flow"`
+	Include  []string `yaml:"include,omitempty,flow"`
+	Exclude  []string `yaml:"exclude,omitempty,flow"`
 	// Platform is one of Platforms, such as "web" or "macos".
 	Platform string `yaml:"platform" schema:"required,enum=macos|windows|linux|ios|tvos|watchos|android|harmonyos|web|miniprogram"`
 	// Targets are the NSGo build targets of the platform to build, such as macos_arm64; empty builds the platform name itself, which NSGo expands to its default targets.
