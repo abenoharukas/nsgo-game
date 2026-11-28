@@ -221,6 +221,60 @@ func (sh *Hash[ID]) QueryPoint(p core.Point, out []ID) []ID {
 	return out
 }
 
+// QueryCircle appends all IDs whose bounds intersect the circle centered at
+// center with radius. Results follow the hash's deterministic cell order.
+func (sh *Hash[ID]) QueryCircle(center core.Point, radius float32, out []ID) []ID {
+	if sh.count == 0 || !isFinitePoint(center) || !isFiniteFloat(radius) || radius < 0 {
+		return out
+	}
+	area := core.Bounds{Origin: core.Point{X: center.X - core.Points(radius), Y: center.Y - core.Points(radius)}, Size: core.Size{Width: core.Points(radius * 2), Height: core.Points(radius * 2)}}
+	minX, maxX, minY, maxY, ok := sh.boundsCells(area)
+	if !ok {
+		return out
+	}
+	gen := sh.nextQueryVisit()
+	r2 := float64(radius) * float64(radius)
+	for cy := minY; cy <= maxY; cy++ {
+		for cx := minX; cx <= maxX; cx++ {
+			bIdx, exists := sh.cellToBucket[cellKey{cx, cy}]
+			if !exists {
+				continue
+			}
+			for _, eIdx := range sh.buckets[bIdx] {
+				e := &sh.entries[eIdx]
+				if e.queryVisit == gen {
+					continue
+				}
+				e.queryVisit = gen
+				if circleIntersectsBounds(center, r2, e.bounds) {
+					out = append(out, e.id)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func circleIntersectsBounds(center core.Point, radiusSquared float64, b core.Bounds) bool {
+	minX, minY := float64(b.Origin.X), float64(b.Origin.Y)
+	maxX, maxY := minX+float64(b.Size.Width), minY+float64(b.Size.Height)
+	x, y := float64(center.X), float64(center.Y)
+	if x < minX {
+		x = minX
+	} else if x > maxX {
+		x = maxX
+	}
+	if y < minY {
+		y = minY
+	} else if y > maxY {
+		y = maxY
+	}
+	dx, dy := x-float64(center.X), y-float64(center.Y)
+	return dx*dx+dy*dy <= radiusSquared
+}
+
+func isFiniteFloat(v float32) bool { return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) }
+
 // QueryPairs invokes fn once for every unordered pair (a, b) of distinct
 // intersecting items in the spatial hash, without duplicates and with zero
 // allocations. Callers must not mutate the spatial hash during fn.

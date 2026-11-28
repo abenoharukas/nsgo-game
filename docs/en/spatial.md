@@ -39,3 +39,13 @@ culler.Draw(spriteBatch, cameraViewBounds, d)
 
 - `BatchCuller.Draw(batch, view, d)` reuses an internal scratch `sprite.Batch` for zero per-frame allocations (use the one-liner `spatial.CullBatch(batch, view, d)` when convenience matters more than reusing scratch memory).
 - Use `spatial.CullSprites(view, src, dst[:0])`, `spatial.SpriteBounds(s)`, `spatial.Intersects(a, b)`, or generic `spatial.Cull(view, items, boundsOf, dst[:0])` to cull arbitrary world objects.
+
+## Circle queries
+
+`Hash.QueryCircle` and `Quadtree.QueryCircle` append entries whose bounds intersect a circle, in each index's deterministic traversal order. Reuse the output slice across frames:
+
+```go
+hits = grid.QueryCircle(playerPos, 96, hits[:0])
+```
+
+The broad-phase first visits the circle's bounding cells or quadrants, then checks the closest point on each entry's bounds. Negative, non-finite and empty circles return the output unchanged.

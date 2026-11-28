@@ -210,6 +210,35 @@ func (qt *Quadtree[ID]) QueryPoint(p core.Point, out []ID) []ID {
 	}
 }
 
+// QueryCircle appends all IDs whose bounds intersect the circle centered at
+// center with radius. Results follow the quadtree's deterministic traversal.
+func (qt *Quadtree[ID]) QueryCircle(center core.Point, radius float32, out []ID) []ID {
+	if qt.count == 0 || !isFinitePoint(center) || !isFiniteFloat(radius) || radius < 0 {
+		return out
+	}
+	area := core.Bounds{Origin: core.Point{X: center.X - core.Points(radius), Y: center.Y - core.Points(radius)}, Size: core.Size{Width: core.Points(radius * 2), Height: core.Points(radius * 2)}}
+	r2 := float64(radius) * float64(radius)
+	var walk func(int32)
+	walk = func(nodeIdx int32) {
+		n := &qt.nodes[nodeIdx]
+		if !Intersects(n.bounds, area) {
+			return
+		}
+		for _, eIdx := range n.items {
+			if circleIntersectsBounds(center, r2, qt.entries[eIdx].bounds) {
+				out = append(out, qt.entries[eIdx].id)
+			}
+		}
+		if n.divided {
+			for _, child := range n.children {
+				walk(child)
+			}
+		}
+	}
+	walk(0)
+	return out
+}
+
 func (qt *Quadtree[ID]) queryNode(nodeIdx int32, area core.Bounds, out []ID) []ID {
 	n := &qt.nodes[nodeIdx]
 	for _, eIdx := range n.items {

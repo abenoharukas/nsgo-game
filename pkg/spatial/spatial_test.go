@@ -835,3 +835,28 @@ func BenchmarkCullSprites1000(b *testing.B) {
 	}
 	_ = dst
 }
+
+func TestQueryCircleMatchesHashAndQuadtree(t *testing.T) {
+	bounds := core.Bounds{Origin: core.Point{X: -100, Y: -100}, Size: core.Size{Width: 200, Height: 200}}
+	hash := spatial.NewHash[int](10)
+	quad := spatial.NewQuadtree[int](bounds, 2, 4)
+	items := []struct {
+		id     int
+		bounds core.Bounds
+	}{
+		{1, core.Bounds{Origin: core.Point{X: -2, Y: -2}, Size: core.Size{Width: 4, Height: 4}}},
+		{2, core.Bounds{Origin: core.Point{X: 8, Y: -1}, Size: core.Size{Width: 3, Height: 3}}},
+		{3, core.Bounds{Origin: core.Point{X: 30, Y: 30}, Size: core.Size{Width: 2, Height: 2}}},
+	}
+	for _, item := range items {
+		hash.Insert(item.id, item.bounds)
+		quad.Insert(item.id, item.bounds)
+	}
+	want := []int{1, 2}
+	if got := hash.QueryCircle(core.Point{}, 10, nil); !slices.Equal(got, want) {
+		t.Fatalf("hash = %v, want %v", got, want)
+	}
+	if got := quad.QueryCircle(core.Point{}, 10, nil); !slices.Equal(got, want) {
+		t.Fatalf("quadtree = %v, want %v", got, want)
+	}
+}

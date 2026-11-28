@@ -39,3 +39,13 @@ culler.Draw(spriteBatch, cameraViewBounds, d)
 
 - `BatchCuller.Draw(batch, view, d)` 复用内部临时 `sprite.Batch`，做到每帧零分配；若只需一次性便捷调用，可使用 `spatial.CullBatch(batch, view, d)`。
 - 使用 `spatial.CullSprites(view, src, dst[:0])`、`spatial.SpriteBounds(s)`、`spatial.Intersects(a, b)` 或泛型 `spatial.Cull(view, items, boundsOf, dst[:0])` 裁剪任意 2D 世界对象。
+
+## 圆形查询
+
+`Hash.QueryCircle` 和 `Quadtree.QueryCircle` 会按各自确定性的遍历顺序，把包围盒与圆相交的实体追加到结果中。跨帧复用输出切片：
+
+```go
+hits = grid.QueryCircle(playerPos, 96, hits[:0])
+```
+
+宽相阶段先访问圆的包围单元格或象限，再检查每个实体包围盒上距离圆心最近的点。负数、非有限或空圆会原样返回输出切片。
