@@ -12,7 +12,7 @@ Add a core-free evaluator with bool, int, float and string values, ordered perce
 
 ## Consequences
 
-Clients and servers can share deterministic assignment and change values only at explicit activation boundaries. Fetching, Ed25519 signature verification, YAML loading and HTTP ETags remain host integrations.
+Clients and servers can share deterministic assignment and change values only at explicit activation boundaries. `Sign` and `Verify` authenticate the exact published bytes with Ed25519. Fetching, YAML loading and HTTP ETags remain host integrations.
 
 ## Alternatives considered
 

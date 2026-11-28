@@ -3,12 +3,16 @@
 package remoteconfig
 
 import (
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 )
+
+var ErrInvalidSignature = errors.New("remoteconfig: invalid signature")
 
 type ValueType string
 
@@ -30,6 +34,23 @@ type Override struct {
 	Variant any
 }
 type Config struct{ Values map[string]Value }
+
+// Sign returns an Ed25519 signature over the exact published document bytes.
+func Sign(document []byte, key ed25519.PrivateKey) ([]byte, error) {
+	if len(key) != ed25519.PrivateKeySize {
+		return nil, errors.New("remoteconfig: invalid signing key")
+	}
+	return ed25519.Sign(key, document), nil
+}
+
+// Verify checks an Ed25519 signature over the exact published document bytes.
+func Verify(document, signature []byte, key ed25519.PublicKey) error {
+	if len(key) != ed25519.PublicKeySize || len(signature) != ed25519.SignatureSize || !ed25519.Verify(key, document, signature) {
+		return ErrInvalidSignature
+	}
+	return nil
+}
+
 type Resolver struct {
 	active Config
 	staged Config
@@ -99,7 +120,21 @@ func Validate(c Config) error {
 				return fmt.Errorf("remoteconfig: %s default is not bool", k)
 			}
 		case Int:
+			switch x := v.Default.(type) {
+			case int, int64:
+			case float64:
+				if math.Trunc(x) != x {
+					return fmt.Errorf("remoteconfig: %s default is not int", k)
+				}
+			default:
+				return fmt.Errorf("remoteconfig: %s default is not int", k)
+			}
 		case Float:
+			switch v.Default.(type) {
+			case float32, float64, int, int64:
+			default:
+				return fmt.Errorf("remoteconfig: %s default is not float", k)
+			}
 		case String:
 			if v.Type == String {
 				if _, ok := v.Default.(string); !ok {
@@ -112,6 +147,44 @@ func Validate(c Config) error {
 		for _, o := range v.Overrides {
 			if o.Percent < 0 || o.Percent > 10000 {
 				return fmt.Errorf("remoteconfig: %s override percent %d", k, o.Percent)
+			}
+		}
+		if err := validateOverride(k, v.Type, v.Overrides); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateOverride(key string, typ ValueType, overrides []Override) error {
+	for _, o := range overrides {
+		if o.Variant == nil {
+			return fmt.Errorf("remoteconfig: %s override has no variant", key)
+		}
+		switch typ {
+		case Bool:
+			if _, ok := o.Variant.(bool); !ok {
+				return fmt.Errorf("remoteconfig: %s override is not bool", key)
+			}
+		case String:
+			if _, ok := o.Variant.(string); !ok {
+				return fmt.Errorf("remoteconfig: %s override is not string", key)
+			}
+		case Int:
+			switch x := o.Variant.(type) {
+			case int, int64:
+			case float64:
+				if math.Trunc(x) != x {
+					return fmt.Errorf("remoteconfig: %s override is not int", key)
+				}
+			default:
+				return fmt.Errorf("remoteconfig: %s override is not int", key)
+			}
+		case Float:
+			switch o.Variant.(type) {
+			case float32, float64, int, int64:
+			default:
+				return fmt.Errorf("remoteconfig: %s override is not float", key)
 			}
 		}
 	}
