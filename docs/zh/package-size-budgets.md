@@ -133,3 +133,5 @@ go tool game size -kind wasm -budget benchmarks/web-budget.json -markdown
 
 质量检查还会使用 `benchmarks/caverun-web-budget.json` 与 `benchmarks/caverun-android-aab-budget.json` 跟踪 Cave Run Web 和 Android arm64 包。CI 在 Depot runner 上运行。
 Cave Run 的发布预算单独记录在 [`benchmarks/caverun-web-budget.json`](../../benchmarks/caverun-web-budget.json)。CI runner 使用 Depot 标签 `depot-ubuntu-24.04-4` 与 `depot-macos-15`。
+
+发布工具可以使用可导入的 `pkg/tooling/sizereport` 报告契约。报告包含包字节条目、总大小和预算，超过配置上限时 `OverBudget` 返回失败。

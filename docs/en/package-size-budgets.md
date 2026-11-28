@@ -133,3 +133,5 @@ When a budget fails, `game size` still renders the full violation list, category
 
 Quality checks also track the Cave Run web bundle and Android arm64 package using `benchmarks/caverun-web-budget.json` and `benchmarks/caverun-android-aab-budget.json`. CI runs on Depot runners.
 Cave Run's release budget is tracked separately in [`benchmarks/caverun-web-budget.json`](../../benchmarks/caverun-web-budget.json). CI runners use Depot labels `depot-ubuntu-24.04-4` and `depot-macos-15`.
+
+Release tooling can consume the importable `pkg/tooling/sizereport` report contract. A report carries package byte entries, a total and a budget, and fails through `OverBudget` when the total exceeds the configured threshold.
