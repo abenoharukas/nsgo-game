@@ -2,6 +2,7 @@ package sceneformat
 
 import (
 	"fmt"
+	"io/fs"
 	"path"
 	"slices"
 	"strings"
@@ -318,6 +319,30 @@ const (
 	TonemapAgX TonemapMode = "agx"
 )
 
+// ColorAdjustDoc configures post-tone-map brightness, contrast, saturation and an optional LUT path.
+type ColorAdjustDoc struct {
+	Brightness float32 `yaml:"brightness,omitempty"`
+	Contrast   float32 `yaml:"contrast,omitempty"`
+	Saturation float32 `yaml:"saturation,omitempty"`
+	LUT        string  `yaml:"lut,omitempty"`
+}
+
+// AutoExposureDoc configures adapted exposure limits and response speed.
+type AutoExposureDoc struct {
+	MinEV float32 `yaml:"minEV,omitempty"`
+	MaxEV float32 `yaml:"maxEV,omitempty"`
+	Speed float32 `yaml:"speed,omitempty"`
+	Scale float32 `yaml:"scale,omitempty"`
+}
+
+// SSRDoc configures screen-space reflection ray marching.
+type SSRDoc struct {
+	MaxSteps       int     `yaml:"maxSteps,omitempty"`
+	FadeIn         float32 `yaml:"fadeIn,omitempty"`
+	FadeOut        float32 `yaml:"fadeOut,omitempty"`
+	DepthTolerance float32 `yaml:"depthTolerance,omitempty"`
+}
+
 // EnvironmentDoc configures a 3D scene's sky, ambient fill, image-based lighting, fog, tone mapping and exposure (SceneDoc.Environment). Version 4.
 type EnvironmentDoc struct {
 	// Sky configures the background sky and IBL environment map; nil leaves the scene without a skybox.
@@ -333,7 +358,10 @@ type EnvironmentDoc struct {
 	// Tonemapping selects TonemapNone ("none"), TonemapReinhard ("reinhard"), TonemapACES ("aces"), TonemapNeutral ("neutral") or TonemapAgX ("agx"); empty defaults to none.
 	Tonemapping TonemapMode `yaml:"tonemapping,omitempty" schema:"enum=none|reinhard|aces|neutral|agx"`
 	// Exposure is the linear exposure multiplier applied before tone mapping; nil defaults to 1. Must be finite and non-negative.
-	Exposure *float32 `yaml:"exposure,omitempty" schema:"minimum=0"`
+	Exposure     *float32         `yaml:"exposure,omitempty" schema:"minimum=0"`
+	Adjustments  *ColorAdjustDoc  `yaml:"adjustments,omitempty"`
+	AutoExposure *AutoExposureDoc `yaml:"autoExposure,omitempty"`
+	SSR          *SSRDoc          `yaml:"ssr,omitempty"`
 }
 
 // EffectiveAmbientColor returns e.AmbientColor, defaulting to "#ffffff" when empty.
@@ -433,6 +461,15 @@ func validateEnvironment(version int, env *EnvironmentDoc) error {
 	}
 	if env.Exposure != nil && (!isFinite(*env.Exposure) || *env.Exposure < 0) {
 		return fieldErr(at(ep, "exposure"), "sceneformat: environment exposure %v must be finite and non-negative", *env.Exposure)
+	}
+	if env.Adjustments != nil && (env.Adjustments.Brightness < 0 || env.Adjustments.Contrast < 0 || env.Adjustments.Saturation < 0 || (env.Adjustments.LUT != "" && !fs.ValidPath(env.Adjustments.LUT))) {
+		return fieldErr([]string{"environment", "adjustments"}, "sceneformat: invalid color adjustment settings")
+	}
+	if env.AutoExposure != nil && (env.AutoExposure.MinEV > env.AutoExposure.MaxEV || env.AutoExposure.Speed < 0 || env.AutoExposure.Scale < 0) {
+		return fieldErr([]string{"environment", "autoExposure"}, "sceneformat: invalid auto exposure settings")
+	}
+	if env.SSR != nil && (env.SSR.MaxSteps < 0 || env.SSR.FadeIn < 0 || env.SSR.FadeOut < 0 || env.SSR.DepthTolerance < 0) {
+		return fieldErr([]string{"environment", "ssr"}, "sceneformat: invalid SSR settings")
 	}
 	return nil
 }

@@ -213,3 +213,17 @@ func TestSceneV4ResolveInheritanceAndOverrides(t *testing.T) {
 		t.Fatalf("resolved cam = %+v", got)
 	}
 }
+
+func TestColorGradingAndSSRSettings(t *testing.T) {
+	data := []byte("version: 4\nenvironment: {adjustments: {brightness: 1, contrast: 1.1, saturation: 0.9, lut: textures/look.png}, autoExposure: {minEV: -2, maxEV: 4, speed: 2, scale: 1}, ssr: {maxSteps: 32, fadeIn: 0.1, fadeOut: 0.8, depthTolerance: 0.02}}\n")
+	doc, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Environment.Adjustments == nil || doc.Environment.SSR.MaxSteps != 32 {
+		t.Fatal("settings not decoded")
+	}
+	if _, err := sceneformat.Parse([]byte("version: 4\nenvironment: {adjustments: {lut: ../bad.png}}\n")); err == nil {
+		t.Fatal("expected invalid LUT path")
+	}
+}
