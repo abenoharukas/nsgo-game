@@ -527,6 +527,11 @@ func TestOutputPanicCardParsingFoldingAndLinks(t *testing.T) {
 	}
 
 	var askedPanic *editor.PanicReport
+	var openedFile string
+	var openedLine int
+	ed.OnOpenFileAtLine = func(file string, line int) {
+		openedFile, openedLine = file, line
+	}
 	ed.OnAskPanicFix = func(p editor.PanicReport) {
 		cp := p
 		askedPanic = &cp
@@ -549,10 +554,10 @@ func TestOutputPanicCardParsingFoldingAndLinks(t *testing.T) {
 	app.Find("id:output-panic-frame-1")
 	app.Find("id:output-panic-runtime-row")
 
-	// Clicking a game stack link selects the file in the file browser.
+	// Clicking a game stack link opens the Go source at its stack line.
 	app.Press("id:output-panic-link-0")
-	if ed.SelectedFile != "game/lever/system.go" {
-		t.Fatalf("SelectedFile after clicking panic link = %q, want game/lever/system.go", ed.SelectedFile)
+	if openedFile != filepath.Join(dir, "game", "lever", "system.go") || openedLine != 83 {
+		t.Fatalf("opened source = (%q, %d), want (%q, 83)", openedFile, openedLine, filepath.Join(dir, "game", "lever", "system.go"))
 	}
 
 	// Runtime frames are folded initially; clicking Show expands them.
