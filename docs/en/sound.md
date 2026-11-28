@@ -359,3 +359,7 @@ door.SetCaption("Door creaks", func(label string, pan float32) {
 	emitter.Emit(label, a11y.CaptionSFX, pan, 0)
 })
 ```
+
+### Dynamics and EQ effects
+
+The sound effect contract includes portable compressor, limiter and EQ constructors. They can be placed in a `resource.BusLayout` effect chain and also run through offline PCM processing.

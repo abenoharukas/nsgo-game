@@ -359,3 +359,7 @@ door.SetCaption("门吱呀作响", func(label string, pan float32) {
 	emitter.Emit(label, a11y.CaptionSFX, pan, 0)
 })
 ```
+
+### 动态与 EQ 效果
+
+声音效果契约提供可移植的压缩器、限制器和 EQ 构造函数。它们可放入 `resource.BusLayout` 效果链，也可用于离线 PCM 处理。
