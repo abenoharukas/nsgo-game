@@ -21,13 +21,18 @@ type MemoryTracker struct {
 	budgets     map[string]int64
 	totalBudget int64
 	totalBytes  int64
+	// OnBudget is called once when a Track operation crosses a group or total budget.
+	OnBudget  func(GroupMemory)
+	groupOver map[string]bool
+	totalOver bool
 }
 
 // NewMemoryTracker returns an empty asset MemoryTracker.
 func NewMemoryTracker() *MemoryTracker {
 	return &MemoryTracker{
-		groups:  make(map[string]map[string]trackedAsset),
-		budgets: make(map[string]int64),
+		groups:    make(map[string]map[string]trackedAsset),
+		budgets:   make(map[string]int64),
+		groupOver: make(map[string]bool),
 	}
 }
 
@@ -50,7 +55,43 @@ func (m *MemoryTracker) Track(group, name string, kind AssetKind, bytes int64) {
 	}
 	assets[name] = trackedAsset{kind: kind, bytes: bytes}
 	m.totalBytes += bytes
+	snapshot := m.groupMemoryLocked(group)
+	crossed := snapshot.Budget > 0 && snapshot.TotalBytes > snapshot.Budget && !m.groupOver[snapshot.Group]
+	if snapshot.Budget > 0 && snapshot.TotalBytes <= snapshot.Budget {
+		m.groupOver[snapshot.Group] = false
+	}
+	if crossed {
+		m.groupOver[snapshot.Group] = true
+	}
+	totalCrossed := m.totalBudget > 0 && m.totalBytes > m.totalBudget && !m.totalOver
+	if m.totalBudget > 0 && m.totalBytes <= m.totalBudget {
+		m.totalOver = false
+	}
+	if totalCrossed {
+		m.totalOver = true
+	}
+	callback := m.OnBudget
 	m.mu.Unlock()
+	if callback != nil {
+		if crossed {
+			callback(snapshot)
+		}
+		if totalCrossed {
+			callback(GroupMemory{Group: "", TotalBytes: m.TotalBytes(), Budget: m.TotalBudget(), OverBudget: true})
+		}
+	}
+}
+
+func (m *MemoryTracker) groupMemoryLocked(name string) GroupMemory {
+	assets := m.groups[name]
+	var total int64
+	byKind := make(map[AssetKind]int64, len(assets))
+	for _, a := range assets {
+		total += a.bytes
+		byKind[a.kind] += a.bytes
+	}
+	b := m.budgets[name]
+	return GroupMemory{Group: name, TotalBytes: total, Budget: b, OverBudget: b > 0 && total > b, Count: len(assets), ByKind: byKind}
 }
 
 // Untrack removes a previously tracked asset from group.
@@ -66,6 +107,9 @@ func (m *MemoryTracker) Untrack(group, name string) {
 			if len(assets) == 0 {
 				delete(m.groups, group)
 			}
+		}
+		if m.budgets[group] == 0 || m.groupBytesLocked(group) <= m.budgets[group] {
+			m.groupOver[group] = false
 		}
 	}
 	m.mu.Unlock()

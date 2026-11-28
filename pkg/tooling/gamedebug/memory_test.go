@@ -33,6 +33,20 @@ func TestMemoryEstimates(t *testing.T) {
 }
 
 func TestMemoryTrackerGroupsReleaseAndBudgets(t *testing.T) {
+	var crossed []string
+	m := gamedebug.NewMemoryTracker()
+	m.OnBudget = func(g gamedebug.GroupMemory) { crossed = append(crossed, g.Group) }
+	m.SetBudget("level", 10)
+	m.Track("level", "atlas", gamedebug.AssetAtlas, 11)
+	m.Track("level", "atlas", gamedebug.AssetAtlas, 12)
+	if len(crossed) != 1 || crossed[0] != "level" {
+		t.Fatalf("budget callbacks = %v, want one level crossing", crossed)
+	}
+	m.Untrack("level", "atlas")
+	m.Track("level", "atlas", gamedebug.AssetAtlas, 11)
+	if len(crossed) != 2 {
+		t.Fatalf("budget callback after recrossing = %v, want 2", crossed)
+	}
 	mem := gamedebug.NewMemoryTracker()
 	mem.SetBudget("level1", 200_000)
 	mem.SetBudget("ui", 100_000)
