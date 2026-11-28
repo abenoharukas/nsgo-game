@@ -99,7 +99,7 @@ func TestConfig3DYAMLRoundTripDeterministic(t *testing.T) {
 	}
 
 	fsys := fstest.MapFS{"fx/sparks3d.yaml": {Data: data1}}
-	fromFS, err := particles.LoadConfig3DFS(fsys, "fx/sparks3d.yaml")
+	fromFS, err := particles.particles.LoadConfig3DFS(fsys, "fx/sparks3d.yaml")
 	if err != nil {
 		t.Fatalf("LoadConfig3DFS: %v", err)
 	}
@@ -200,11 +200,11 @@ func TestEmitter3DNewAndReloadConfig(t *testing.T) {
 }
 
 func TestSimulationMode3D(t *testing.T) {
-	_, err := LoadConfig3DFS(fstest.MapFS{"x.yaml": &fstest.MapFile{Data: []byte("version: 1\nsimulation: gpu\nfallbackMaxParticles: 100\n")}}, "x.yaml")
+	_, err := particles.LoadConfig3DFS(fstest.MapFS{"x.yaml": &fstest.MapFile{Data: []byte("version: 1\nsimulation: gpu\nfallbackMaxParticles: 100\n")}}, "x.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadConfig3DFS(fstest.MapFS{"x.yaml": &fstest.MapFile{Data: []byte("version: 1\nsimulation: nope\n")}}, "x.yaml"); err == nil {
+	if _, err := particles.LoadConfig3DFS(fstest.MapFS{"x.yaml": &fstest.MapFile{Data: []byte("version: 1\nsimulation: nope\n")}}, "x.yaml"); err == nil {
 		t.Fatal("expected invalid simulation")
 	}
 }
