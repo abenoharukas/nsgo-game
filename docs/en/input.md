@@ -89,10 +89,13 @@ A view hears keys only while it has the keyboard focus, and a click presses a vi
 
 ```go
 actions.WatchKeys(cx)
+actions.WatchLifecycle(cx)
 loop.Run(cx)
 ```
 
 `WatchKeys` follows NSGo's `core.KeysDown` and `core.KeyCodesDown` until the scope is disposed or the returned `stop` is called. Keys typed into a text input or composed by an input method are never held.
+
+`WatchLifecycle` calls `Reset` whenever the scope becomes inactive or backgrounded, releasing held keyboard, pointer, touch and controller input so a game cannot resume with a stuck action.
 
 `Attach` also wires `OnKeyDown` and `OnKeyUp`, which hear keys while the view itself has the keyboard focus, such as a `Focusable` game view on a desktop. `OnKeyDown` consumes a key bound to an action, so the keymap's bindings and the view's own Return and Space do not take it too; an unbound key passes on. A held key's auto-repeat changes nothing.
 

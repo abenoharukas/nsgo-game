@@ -89,10 +89,13 @@ actions.MapPoint = func(p core.Point) (core.Point, bool) {
 
 ```go
 actions.WatchKeys(cx)
+actions.WatchLifecycle(cx)
 loop.Run(cx)
 ```
 
 `WatchKeys` 跟随 NSGo 的 `core.KeysDown` 与 `core.KeyCodesDown`，直到 scope 被销毁或调用返回的 `stop`。在文本输入框中键入的按键和输入法组字中的按键永远不算按住。
+
+`WatchLifecycle` 会在 scope 进入 inactive 或 background 时调用 `Reset`，释放键盘、指针、触摸和手柄输入，避免游戏恢复时动作仍保持按下。
 
 `Attach` 同样会挂上 `OnKeyDown` 和 `OnKeyUp`，它们在视图自身拥有键盘焦点时接收按键，例如桌面上设置了 `Focusable` 的游戏视图。`OnKeyDown` 会消费绑定到动作的按键，使快捷键映射（keymap）的绑定以及视图自身的 Return 和 Space 不再处理它；未绑定的按键照常传递。按住按键产生的自动重复不改变任何状态。
 

@@ -1,12 +1,25 @@
 package game
 
 import (
+	"context"
 	"math"
 	"sync"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/mobile"
+)
+
+// LeaveMode controls which lifecycle transitions pause a Loop.
+type LeaveMode uint8
+
+const (
+	// LeaveNone leaves lifecycle handling to the caller.
+	LeaveNone LeaveMode = iota
+	// LeaveBackground pauses when the scope enters LifecycleBackground.
+	LeaveBackground
+	// LeaveInactive pauses when the scope is anything other than LifecycleActive.
+	LeaveInactive
 )
 
 // Loop runs a game's updates at a fixed rate on a scope's display frames, and draws once a frame in between.
@@ -21,6 +34,8 @@ type Loop struct {
 	MaxSteps int
 	// Paused stops Update from advancing with display time while Draw keeps running. Unpausing resumes from the current frame without a catch-up backlog.
 	Paused bool
+	// PauseOnLeave pauses the loop when its scope leaves the foreground. The pause is sticky, so returning to the foreground never resumes gameplay without an explicit SetPaused(false).
+	PauseOnLeave LeaveMode
 	// PausedAwake is how long the loop keeps the display awake (core.Scope.KeepAwake) after it is Paused or while an OnDemand loop is idle (Idle returns true with no MarkDirty or updates). Zero or negative releases the display hold at once.
 	PausedAwake time.Duration
 	// TimeScale scales simulated time, 1 when 0 or less (or not finite). Update still receives the fixed 1/Rate step, so 0.5 runs half as many updates a second and 2 runs twice as many.
@@ -41,6 +56,8 @@ type Loop struct {
 	FrameTime func(dt time.Duration)
 	// OnPause, when set, runs whenever Paused changes, so subsystems such as sound.Mixer (sound.Mixer.SetPaused) pause and resume with the loop. SetPaused calls it at once when the state changes; changing Paused directly calls it on the next frame, or in the same frame when Update changes it. If Paused is already true when Run starts, Run calls OnPause(true). Backgrounding does not call OnPause; both Loop and sound.Mixer follow core.Env.Lifecycle directly.
 	OnPause func(paused bool)
+	// OnLeave runs once when the scope leaves the foreground. background is true for LifecycleBackground.
+	OnLeave func(background bool)
 
 	pendingSteps int
 	dirty        bool
@@ -256,12 +273,33 @@ func (l *Loop) Run(cx *core.Scope) (stop func()) {
 	l.activeRun = r
 	r.unregisterWeb = l.attachWebBridge(cx)
 	stopEffect := cx.Effect(func() {
-		if cx.Env().Lifecycle() == core.LifecycleBackground {
+		lc := cx.Env().Lifecycle()
+		background := lc == core.LifecycleBackground
+		leave := lc != core.LifecycleActive
+		if leave && !r.left {
+			r.left = true
+			if l.OnLeave != nil {
+				l.OnLeave(background)
+			}
+			if (l.PauseOnLeave == LeaveInactive) || (l.PauseOnLeave == LeaveBackground && background) {
+				l.SetPaused(true)
+			}
+		}
+		if background {
 			r.pause()
 		} else {
+			r.left = false
 			r.resume()
 		}
 	})
+	if l.OnLeave != nil {
+		cx.OnQuit(func(context.Context) {
+			if !r.left {
+				r.left = true
+				l.OnLeave(cx.Env().Lifecycle() == core.LifecycleBackground)
+			}
+		})
+	}
 	cx.Cleanup(r.end)
 	return func() {
 		r.pause()
@@ -293,6 +331,7 @@ type loopRun struct {
 	awakeIdle time.Duration
 	// last is the time of the last frame, or of the start or resumption.
 	last time.Time
+	left bool
 	// acc is the time added but not yet run as updates.
 	acc time.Duration
 	// drawAcc is the frame time since the last capped Draw; drawn says Draw has run since the run started, resumed or went idle.

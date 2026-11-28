@@ -82,6 +82,49 @@ func TestASecondRunsRateUpdatesAtTheFixedStep(t *testing.T) {
 	}
 }
 
+func TestPauseOnLeavePausesOnceAndStaysPausedOnReturn(t *testing.T) {
+	updates := 0
+	leaves := 0
+	background := false
+	l := &game.Loop{
+		PauseOnLeave: game.LeaveInactive,
+		Update:       func(time.Duration) { updates++ },
+		OnLeave: func(bg bool) {
+			leaves++
+			background = bg
+		},
+	}
+	app := start(t, l)
+	app.Advance(time.Second / 60)
+	app.SetEnvironment(core.Environment{Lifecycle: core.LifecycleInactive})
+	app.Advance(time.Second)
+	if leaves != 1 || background || !l.Paused {
+		t.Fatalf("inactive transition leaves=%d background=%v paused=%v, want one leave, foreground, paused", leaves, background, l.Paused)
+	}
+	pausedUpdates := updates
+	app.SetEnvironment(core.Environment{Lifecycle: core.LifecycleActive})
+	app.Advance(time.Second)
+	if leaves != 1 || updates != pausedUpdates {
+		t.Fatalf("return resumed loop: leaves=%d updates=%d want leaves=1 updates=%d", leaves, updates, pausedUpdates)
+	}
+	l.SetPaused(false)
+	app.Advance(time.Second / 60)
+	if updates <= pausedUpdates {
+		t.Fatal("explicit unpause did not resume updates")
+	}
+}
+
+func TestOnLeaveRunsForBackground(t *testing.T) {
+	leaves := 0
+	l := &game.Loop{OnLeave: func(bool) { leaves++ }}
+	app := start(t, l)
+	app.SetEnvironment(core.Environment{Lifecycle: core.LifecycleBackground})
+	app.Advance(time.Second / 60)
+	if leaves != 1 {
+		t.Fatalf("background leaves=%d, want 1", leaves)
+	}
+}
+
 func TestDrawGetsHowFarTheFrameFallsIntoTheNextStep(t *testing.T) {
 	var alphas []float64
 	l := &game.Loop{Rate: 40, Draw: func(alpha float64) { alphas = append(alphas, alpha) }}

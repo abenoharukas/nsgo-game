@@ -153,6 +153,20 @@ type Actions struct {
 	assistState   map[string]actionAssistState
 }
 
+// WatchLifecycle resets held input whenever the app's scope leaves the active
+// lifecycle state. This releases keys, buttons, touches, controller states and
+// pending latches across focus loss and backgrounding. The watcher stops with cx.
+func (a *Actions) WatchLifecycle(cx *core.Scope) {
+	if cx == nil {
+		return
+	}
+	cx.Effect(func() {
+		if cx.Env().Lifecycle() != core.LifecycleActive {
+			a.Reset()
+		}
+	})
+}
+
 // NewActions returns an Actions with no bindings.
 func NewActions() *Actions {
 	return &Actions{}
