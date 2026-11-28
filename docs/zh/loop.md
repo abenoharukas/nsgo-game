@@ -314,3 +314,7 @@ func TestLoopSimulation(t *testing.T) {
 	}
 }
 ```
+
+### 固定步长插值
+
+物理体和 tilemap 相机会提供 `BeginStep`、`ResetInterpolation` 以及固定步之间的插值访问器，渲染平滑不会改变模拟状态。

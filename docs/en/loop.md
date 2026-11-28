@@ -314,3 +314,7 @@ func TestLoopSimulation(t *testing.T) {
 	}
 }
 ```
+
+### Fixed-step interpolation
+
+Physics bodies and tilemap cameras expose `BeginStep`, `ResetInterpolation`, and interpolation accessors for rendering between fixed updates without changing simulation state.

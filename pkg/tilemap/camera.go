@@ -24,13 +24,43 @@ type Camera struct {
 	// Bounds, when non-nil, limits where Clamp and Follow let the visible view reach.
 	Bounds *core.Bounds
 	// ShakeSeed seeds the deterministic shake offset; 0 uses a fixed default seed.
-	ShakeSeed uint64
+	ShakeSeed                  uint64
+	prevX, prevY, prevRotation float32
+	prevValid                  bool
 
 	shakeX, shakeY float32
 	shakeIntensity float32
 	shakeDuration  time.Duration
 	shakeElapsed   time.Duration
 	shakeRNG       *rand.Rand
+}
+
+// BeginStep records the camera pose before a fixed-step update.
+func (c *Camera) BeginStep() {
+	if c != nil {
+		c.prevX, c.prevY, c.prevRotation = c.X, c.Y, c.Rotation
+		c.prevValid = true
+	}
+}
+
+// ResetInterpolation snaps interpolation to the current pose.
+func (c *Camera) ResetInterpolation() { c.BeginStep() }
+
+// InterpolatedPose returns the camera pose between fixed steps.
+func (c *Camera) InterpolatedPose(a float32) (float32, float32, float32) {
+	if c == nil {
+		return 0, 0, 0
+	}
+	if !c.prevValid {
+		return c.X, c.Y, c.Rotation
+	}
+	if a < 0 {
+		a = 0
+	}
+	if a > 1 {
+		a = 1
+	}
+	return c.prevX + (c.X-c.prevX)*a, c.prevY + (c.Y-c.prevY)*a, c.prevRotation + (c.Rotation-c.prevRotation)*a
 }
 
 func (c *Camera) zoom() float64 {
