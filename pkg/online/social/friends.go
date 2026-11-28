@@ -52,6 +52,9 @@ func (g *Graph) AddFriend(a, b string) error {
 		g.set(b, a, StateFriend)
 		return nil
 	}
+	if g.MaxPendingInvites > 0 && g.count(a, StateInviteSent) >= g.MaxPendingInvites {
+		return ErrLimit
+	}
 	if g.count(a, StateFriend) >= g.MaxFriends {
 		return ErrLimit
 	}
@@ -59,7 +62,25 @@ func (g *Graph) AddFriend(a, b string) error {
 	g.set(b, a, StateInviteReceived)
 	return nil
 }
+
+// RemoveFriend cancels an outgoing invite, declines an incoming invite, or
+// removes an existing friendship on both sides.
+func (g *Graph) RemoveFriend(a, b string) bool {
+	if g == nil || a == "" || b == "" || a == b {
+		return false
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	_, left := g.edges[a][b]
+	_, right := g.edges[b][a]
+	delete(g.edges[a], b)
+	delete(g.edges[b], a)
+	return left || right
+}
 func (g *Graph) Block(a, b string) {
+	if g == nil || a == "" || b == "" || a == b {
+		return
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.set(a, b, StateBlocked)
