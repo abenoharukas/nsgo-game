@@ -1421,3 +1421,9 @@ terrainMesh.Draw(pass)
 - **光照、阴影、雾效与 HDR**：`NewTerrainMaterialPipeline` 按选项编译 `TerrainMaterialWGSL`、`TerrainMaterialShadowWGSL`（`ShadowLayout`）、`TerrainMaterialCSMWGSL`（`CSMLayout`）或 `TerrainMaterialFogWGSL`（`FogLayout`），并支持配合 `HDRTarget` / `ToneMapPass` 的 `LinearOutput` 变体。
 - **动态更新与 CPU 参考**：调用 `UpdateUniforms` 可原地更新变换矩阵、高度混合对比度、三平面参数或各层因子与平铺比例而不重建纹理；调用 `UpdateSplatMaps` 可原地上传重新绘制的权重图；`EvaluateTerrainMaterial` 提供与 WGSL 着色器一致的纯 Go CPU 参考求值器。
 - **直接从 `*.terrain.yaml` 加载**：`TerrainMaterialFromDoc(fsys, doc)` 自动解码打包 RGBA `splatMaps` 或逐层灰度 `weightMap` PNG，解析可选的 `resource.Material` 材质资源及显式 PBR 覆盖项，并返回可直接交给 `NewGPUTerrainMaterial` 的已校验 `TerrainMaterial`；`MeshFromTerrainMesh` 可将 `world3d.TerrainMesh` 区块直接转换为 `render3d.Mesh`。
+
+## 实例化网格与 MultiMesh
+
+`InstanceBuffer` 保存可增长的实例步进顶点缓冲。每条 84 字节记录包含列主序模型矩阵、RGBA8 颜色和四个自定义浮点值。使用 `Write(transforms, colors, custom)` 填充，并通过 `GPUMesh.DrawInstanced(pass, instances, first, count)` 绘制一个前缀。在顶点槽位 1 使用 `InstancedMeshLayout`，槽位 0 仍使用 `MeshVertexLayout`。颜色和自定义数据切片为空时分别使用白色和零值，稳态上传会复用暂存空间。
+
+`MultiMesh` 将网格、变换、可选的每实例颜色与自定义值以及可见前缀放在一起。`WriteMultiMesh` 可将其转换到 `InstanceBuffer`，让植被、网格瓦片和重复道具共享一次网格绘制。

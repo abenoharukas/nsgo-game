@@ -185,3 +185,7 @@ if rebased, shift := origin.Update(playerLocalPos); rebased {
 }
 streamer.Update(origin.LocalToWorld(playerLocalPos))
 ```
+
+## 为实例化渲染提供数据
+
+`FoliageField.CollectVisible` 和 `GridMap.BuildInstances` 返回分组变换。将每组数据写入 `render3d.InstanceBuffer`，再为对应的 `GPUMesh` 绘制一次。植被的 `Fade` 可写入实例自定义 `vec4`，材质无需逐对象更新 uniform 就能淡出远处实例。

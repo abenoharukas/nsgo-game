@@ -185,3 +185,7 @@ if rebased, shift := origin.Update(playerLocalPos); rebased {
 }
 streamer.Update(origin.LocalToWorld(playerLocalPos))
 ```
+
+## Feeding instanced rendering
+
+`FoliageField.CollectVisible` and `GridMap.BuildInstances` return grouped transforms. Pass each group to a `render3d.InstanceBuffer` and draw the matching `GPUMesh` once. Foliage's `Fade` belongs in the instance custom `vec4`, so a material can fade distant copies without a per-object uniform update.
