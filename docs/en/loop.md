@@ -314,3 +314,5 @@ func TestLoopSimulation(t *testing.T) {
 	}
 }
 ```
+
+`Loop.PauseOnLeave` and `HandleLeave` provide a shared leave-policy hook for pausing and save callbacks when a game loses focus or backgrounds.
