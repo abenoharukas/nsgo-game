@@ -168,3 +168,5 @@ _ = boxSize
 ```
 
 `PlatformStyle` supports `Font`, `Color` (`0` keeps the drawing's current fill color), `Alpha` (`0` means `1`), `Align`, `Baseline` (defaults to `core.BaselineAlphabetic`), `MaxWidth`, `LineHeight` (`<= 0` uses `d.TextMetrics`), and `LineSpacing`.
+
+`GenerateSDF` converts a deterministic alpha mask into a single-channel signed-distance field for generated font atlases. The range is explicit and output bytes are stable across runs.

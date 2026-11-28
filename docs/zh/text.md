@@ -168,3 +168,5 @@ _ = boxSize
 ```
 
 `PlatformStyle` 支持 `Font`、`Color`（`0` 表示沿用画布当前填充色）、`Alpha`（`0` 表示 `1`）、`Align`、`Baseline`（默认 `core.BaselineAlphabetic`）、`MaxWidth`、`LineHeight`（`<= 0` 时使用 `d.TextMetrics` 测量的行高）以及 `LineSpacing`。
+
+`GenerateSDF` 将确定性的 alpha 掩码转换为单通道有符号距离场，可用于生成字体图集。距离范围显式指定，输出字节在多次运行间保持稳定。
