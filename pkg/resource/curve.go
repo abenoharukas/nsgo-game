@@ -172,15 +172,28 @@ type Animation struct {
 	// Tracks are the clip's keyed properties; each target and property pair appears once.
 	Tracks []Track `yaml:"tracks,omitempty"`
 	// Events are named cues on the clip's timeline in time order, such as a footstep sound, which a player reports as playback crosses them.
-	Events []Event `yaml:"events,omitempty"`
+	Events []Event    `yaml:"events,omitempty"`
+	Sounds []SoundKey `yaml:"sounds,omitempty"`
+	Clips  []ClipKey  `yaml:"clips,omitempty"`
 }
 
 // Event is one named cue on an Animation's timeline.
+type SoundKey struct {
+	Time  float32 `yaml:"time"`
+	Sound string  `yaml:"sound"`
+}
+type ClipKey struct {
+	Time   float32 `yaml:"time"`
+	Target string  `yaml:"target,omitempty"`
+	Clip   string  `yaml:"clip"`
+}
+
 type Event struct {
 	// Time is where the event sits, from 0 to the clip's Length; events must be in non-decreasing Time order.
 	Time float32 `yaml:"time"`
 	// Name says what happens, such as "footstep"; it must not be empty.
-	Name string `yaml:"name"`
+	Name string         `yaml:"name"`
+	Args map[string]any `yaml:"args,omitempty"`
 }
 
 // Track keys one property of one target over an Animation's length: numeric values in Keys or discrete sprite frames in Frames.
