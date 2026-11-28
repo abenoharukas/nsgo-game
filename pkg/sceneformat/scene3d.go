@@ -84,6 +84,29 @@ const (
 	ProjectionOrthographic ProjectionKind = "orthographic"
 )
 
+// GlowDoc configures bloom/glow extraction and compositing.
+type GlowDoc struct {
+	Intensity float32 `yaml:"intensity,omitempty"`
+	Threshold float32 `yaml:"threshold,omitempty"`
+	SoftKnee  float32 `yaml:"softKnee,omitempty"`
+	Radius    int     `yaml:"radius,omitempty"`
+	HalfRes   bool    `yaml:"halfRes,omitempty"`
+}
+
+// SSAODoc configures screen-space ambient occlusion.
+type SSAODoc struct {
+	Radius    float32 `yaml:"radius,omitempty"`
+	Intensity float32 `yaml:"intensity,omitempty"`
+	Samples   int     `yaml:"samples,omitempty"`
+}
+
+// DOFDoc configures practical depth of field.
+type DOFDoc struct {
+	FocusDistance float32 `yaml:"focusDistance,omitempty"`
+	FocusRange    float32 `yaml:"focusRange,omitempty"`
+	MaxBlur       float32 `yaml:"maxBlur,omitempty"`
+}
+
 // Camera3DDoc configures a 3D camera attached to an object (ObjectDoc.Camera). Its world position and orientation (looking down local -Z with +Y up) come from the object's 3D transform. Version 4.
 type Camera3DDoc struct {
 	// Projection selects ProjectionPerspective ("perspective") or ProjectionOrthographic ("orthographic"); empty defaults to perspective.
@@ -97,7 +120,8 @@ type Camera3DDoc struct {
 	// Far is the far clip plane distance; nil defaults to 1000. Must be finite and greater than near.
 	Far *float32 `yaml:"far,omitempty"`
 	// Current marks this camera as the scene's active 3D camera. At most one camera in a scene may be current; when none is marked, the first 3D camera in document order is used.
-	Current bool `yaml:"current,omitempty"`
+	Current bool    `yaml:"current,omitempty"`
+	DOF     *DOFDoc `yaml:"dof,omitempty"`
 }
 
 // EffectiveProjection returns c.Projection, defaulting to ProjectionPerspective when empty.
@@ -333,7 +357,10 @@ type EnvironmentDoc struct {
 	// Tonemapping selects TonemapNone ("none"), TonemapReinhard ("reinhard"), TonemapACES ("aces"), TonemapNeutral ("neutral") or TonemapAgX ("agx"); empty defaults to none.
 	Tonemapping TonemapMode `yaml:"tonemapping,omitempty" schema:"enum=none|reinhard|aces|neutral|agx"`
 	// Exposure is the linear exposure multiplier applied before tone mapping; nil defaults to 1. Must be finite and non-negative.
-	Exposure *float32 `yaml:"exposure,omitempty" schema:"minimum=0"`
+	Exposure     *float32 `yaml:"exposure,omitempty" schema:"minimum=0"`
+	Glow         *GlowDoc `yaml:"glow,omitempty"`
+	SSAO         *SSAODoc `yaml:"ssao,omitempty"`
+	Antialiasing string   `yaml:"antialiasing,omitempty" schema:"enum=none|fxaa|msaa2x|msaa4x"`
 }
 
 // EffectiveAmbientColor returns e.AmbientColor, defaulting to "#ffffff" when empty.
@@ -433,6 +460,15 @@ func validateEnvironment(version int, env *EnvironmentDoc) error {
 	}
 	if env.Exposure != nil && (!isFinite(*env.Exposure) || *env.Exposure < 0) {
 		return fieldErr(at(ep, "exposure"), "sceneformat: environment exposure %v must be finite and non-negative", *env.Exposure)
+	}
+	if env.Glow != nil && (env.Glow.Intensity < 0 || env.Glow.Threshold < 0 || env.Glow.SoftKnee < 0 || env.Glow.SoftKnee > 1 || env.Glow.Radius < 0) {
+		return fieldErr([]string{"environment", "glow"}, "sceneformat: glow settings are out of range")
+	}
+	if env.SSAO != nil && (env.SSAO.Radius < 0 || env.SSAO.Intensity < 0 || env.SSAO.Samples < 0) {
+		return fieldErr([]string{"environment", "ssao"}, "sceneformat: ssao settings are out of range")
+	}
+	if env.Antialiasing != "" && !slices.Contains([]string{"none", "fxaa", "msaa2x", "msaa4x"}, env.Antialiasing) {
+		return fieldErr([]string{"environment", "antialiasing"}, "sceneformat: unknown antialiasing mode %q", env.Antialiasing)
 	}
 	return nil
 }
@@ -611,6 +647,9 @@ func validateCamera3D(version int, p []string, where string, c *Camera3DDoc) err
 	}
 	if c.EffectiveFar() <= c.EffectiveNear() {
 		return fieldErr(at(cp, "far"), "sceneformat: %s camera far %v must be greater than near %v", where, c.EffectiveFar(), c.EffectiveNear())
+	}
+	if c.DOF != nil && (c.DOF.FocusDistance < 0 || c.DOF.FocusRange < 0 || c.DOF.MaxBlur < 0) {
+		return fieldErr(at(p, "dof"), "sceneformat: camera depth-of-field settings must be non-negative")
 	}
 	return nil
 }

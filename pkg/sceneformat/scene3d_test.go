@@ -213,3 +213,17 @@ func TestSceneV4ResolveInheritanceAndOverrides(t *testing.T) {
 		t.Fatalf("resolved cam = %+v", got)
 	}
 }
+
+func TestPostProcessSceneSettings(t *testing.T) {
+	data := []byte("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: camera\n        camera: {dof: {focusDistance: 6, focusRange: 2, maxBlur: 5}}\nenvironment: {glow: {intensity: 0.8, threshold: 1, softKnee: 0.5, radius: 1, halfRes: true}, ssao: {radius: 0.5, intensity: 1, samples: 12}, antialiasing: fxaa}\n")
+	doc, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Environment.Glow == nil || doc.Environment.Antialiasing != "fxaa" {
+		t.Fatal("post settings not decoded")
+	}
+	if _, err := sceneformat.Parse([]byte("version: 4\nenvironment: {antialiasing: taa}\n")); err == nil {
+		t.Fatal("expected invalid AA mode")
+	}
+}
