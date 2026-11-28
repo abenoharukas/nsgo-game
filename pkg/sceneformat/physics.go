@@ -46,7 +46,7 @@ type PhysicsMaterialResolver interface {
 
 var physicsBodyKinds = []string{"static", "kinematic", "dynamic"}
 var physicsBody3DKinds = []string{"static", "kinematic", "dynamic", "trigger"}
-var physicsShapes2D = []string{"box", "circle", "sprite"}
+var physicsShapes2D = []string{"box", "circle", "sprite", "capsule", "segment", "chain"}
 var physicsShapes3D = []string{"box", "sphere", "capsule", "cylinder", "convex", "trimesh", "heightfield"}
 var physicsTriggerShapes3D = []string{"box", "sphere", "capsule", "cylinder", "convex"}
 
@@ -108,10 +108,14 @@ func Body2DComponent() ComponentType {
 func Collider2DComponent() ComponentType {
 	return ComponentType{
 		Name: Collider2DComponentName,
-		Doc:  "2D collision shape (box, circle, or sprite) with named collision layer and mask.",
+		Doc:  "2D collision shape (box, circle, sprite, capsule, segment, or chain) with named collision layer and mask.",
 		Fields: []Field{
 			{Name: "version", Kind: FieldInt, Default: PhysicsComponentVersion, Min: Float64(PhysicsComponentVersion), Max: Float64(PhysicsComponentVersion), Step: 1, Doc: "Component schema version (1)."},
-			{Name: "shape", Kind: FieldString, Default: "box", Enum: physicsShapes2D, Doc: `Collider shape: "box", "circle", or "sprite" (follows the current sprite frame's baked collision polygons).`},
+			{Name: "shape", Kind: FieldString, Default: "box", Enum: physicsShapes2D, Doc: `Collider shape: "box", "circle", "sprite", "capsule", "segment", or "chain".`},
+			{Name: "x1", Kind: FieldFloat, Default: 0.0, Doc: "First endpoint for capsule, segment, or chain."},
+			{Name: "y1", Kind: FieldFloat, Default: 0.0, Doc: "First endpoint for capsule, segment, or chain."},
+			{Name: "x2", Kind: FieldFloat, Default: 0.0, Doc: "Second endpoint for capsule or segment."},
+			{Name: "y2", Kind: FieldFloat, Default: 0.0, Doc: "Second endpoint for capsule or segment."},
 			{Name: "width", Kind: FieldFloat, Default: 16.0, Min: Float64(0), Step: 1, Doc: "Box width in points."},
 			{Name: "height", Kind: FieldFloat, Default: 16.0, Min: Float64(0), Step: 1, Doc: "Box height in points."},
 			{Name: "radius", Kind: FieldFloat, Default: 8.0, Min: Float64(0), Step: 1, Doc: "Circle radius in points."},
@@ -133,10 +137,14 @@ func Collider2DComponent() ComponentType {
 func Trigger2DComponent() ComponentType {
 	return ComponentType{
 		Name: Trigger2DComponentName,
-		Doc:  "2D non-solid trigger sensor (box, circle, or sprite) that fires enter, stay, and exit events.",
+		Doc:  "2D non-solid trigger sensor (box, circle, sprite, capsule, segment, or chain) that fires enter, stay, and exit events.",
 		Fields: []Field{
 			{Name: "version", Kind: FieldInt, Default: PhysicsComponentVersion, Min: Float64(PhysicsComponentVersion), Max: Float64(PhysicsComponentVersion), Step: 1, Doc: "Component schema version (1)."},
-			{Name: "shape", Kind: FieldString, Default: "box", Enum: physicsShapes2D, Doc: `Trigger shape: "box", "circle", or "sprite" (follows the current sprite frame's baked collision polygons).`},
+			{Name: "shape", Kind: FieldString, Default: "box", Enum: physicsShapes2D, Doc: `Trigger shape: "box", "circle", "sprite", "capsule", "segment", or "chain".`},
+			{Name: "x1", Kind: FieldFloat, Default: 0.0, Doc: "First endpoint for capsule, segment, or chain."},
+			{Name: "y1", Kind: FieldFloat, Default: 0.0, Doc: "First endpoint for capsule, segment, or chain."},
+			{Name: "x2", Kind: FieldFloat, Default: 0.0, Doc: "Second endpoint for capsule or segment."},
+			{Name: "y2", Kind: FieldFloat, Default: 0.0, Doc: "Second endpoint for capsule or segment."},
 			{Name: "width", Kind: FieldFloat, Default: 16.0, Min: Float64(0), Step: 1, Doc: "Box width in points."},
 			{Name: "height", Kind: FieldFloat, Default: 16.0, Min: Float64(0), Step: 1, Doc: "Box height in points."},
 			{Name: "radius", Kind: FieldFloat, Default: 8.0, Min: Float64(0), Step: 1, Doc: "Circle radius in points."},
@@ -1476,6 +1484,18 @@ func buildShape2D(objID, compName string, resolved map[string]any, wx, wy, asx, 
 	cx, cy := wx+offX, wy+offY
 
 	switch shapeKind {
+	case "capsule":
+		r := float32(resolved["radius"].(float64)) * max(asx, asy)
+		x1, y1 := wx+float32(resolved["x1"].(float64))*asx, wy+float32(resolved["y1"].(float64))*asy
+		x2, y2 := wx+float32(resolved["x2"].(float64))*asx, wy+float32(resolved["y2"].(float64))*asy
+		if r <= 0 {
+			return physics.Shape{}, 0, 0, &ComponentError{Object: objID, Component: compName, Field: "radius", Msg: "radius must be positive for capsule shape"}
+		}
+		return physics.CapsuleShape(physics.Capsule{X1: x1, Y1: y1, X2: x2, Y2: y2, R: r}), offX, offY, nil
+	case "segment":
+		x1, y1 := wx+float32(resolved["x1"].(float64))*asx, wy+float32(resolved["y1"].(float64))*asy
+		x2, y2 := wx+float32(resolved["x2"].(float64))*asx, wy+float32(resolved["y2"].(float64))*asy
+		return physics.SegmentShape(physics.Segment{X1: x1, Y1: y1, X2: x2, Y2: y2}), offX, offY, nil
 	case "circle":
 		r := float32(resolved["radius"].(float64)) * max(asx, asy)
 		if r <= 0 {
