@@ -515,6 +515,8 @@ type ObjectDoc struct {
 	ReflectionProbe *ReflectionProbeDoc `yaml:"reflectionProbe,omitempty"`
 	// LightProbeGrid optionally attaches a regular 3D lattice of diffuse L2 spherical harmonic irradiance probes to this object. Version 4.
 	LightProbeGrid *LightProbeGridDoc `yaml:"lightProbeGrid,omitempty"`
+	Sound          *SoundEmitterDoc   `yaml:"sound,omitempty"`
+	SoundZone      *SoundZoneDoc      `yaml:"soundZone,omitempty"`
 	// Components holds structured component data keyed by component type name.
 	Components map[string]any `yaml:"components,omitempty"`
 	// Properties holds arbitrary custom metadata for gameplay scripts or editors. Encode writes a whole-number float with a decimal point (2.0), so that every value reads back with the kind it was written with.
@@ -593,6 +595,8 @@ type ObjectOverride struct {
 	ReflectionProbe *ReflectionProbeDoc `yaml:"reflectionProbe,omitempty"`
 	// LightProbeGrid replaces the 3D light probe grid attached to the object. Version 4.
 	LightProbeGrid *LightProbeGridDoc `yaml:"lightProbeGrid,omitempty"`
+	Sound          *SoundEmitterDoc   `yaml:"sound,omitempty"`
+	SoundZone      *SoundZoneDoc      `yaml:"soundZone,omitempty"`
 	// Components replaces the object's components key by key, keeping the others.
 	Components map[string]any `yaml:"components,omitempty"`
 	// Properties replaces the object's custom properties key by key, keeping the others.
