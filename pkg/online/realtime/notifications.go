@@ -11,11 +11,14 @@ import (
 var ErrNotFound = errors.New("realtime: notification not found")
 
 type Notification struct {
-	ID                        uint64 `json:"id"`
-	To, Code, Subject, Sender string
-	Content                   json.RawMessage
-	Persistent                bool
-	Created                   time.Time
+	ID         uint64          `json:"id"`
+	To         string          `json:"to"`
+	Code       string          `json:"code"`
+	Subject    string          `json:"subject,omitempty"`
+	Sender     string          `json:"sender,omitempty"`
+	Content    json.RawMessage `json:"content,omitempty"`
+	Persistent bool            `json:"persistent,omitempty"`
+	Created    time.Time       `json:"created"`
 }
 type Store struct {
 	mu          sync.Mutex
@@ -34,13 +37,14 @@ func (s *Store) SetOnline(account string, online bool) {
 	s.mu.Unlock()
 }
 func (s *Store) Notify(n Notification) (Notification, error) {
-	if s == nil || n.To == "" || n.Code == "" {
+	if s == nil || n.To == "" || n.Code == "" || len(n.Code) > 128 || len(n.Subject) > 256 || len(n.Sender) > 128 || len(n.Content) > 1<<20 {
 		return Notification{}, errors.New("realtime: invalid notification")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.next++
 	n.ID = s.next
+	n.Content = append(json.RawMessage(nil), n.Content...)
 	if n.Created.IsZero() {
 		n.Created = time.Now().UTC()
 	}
@@ -94,15 +98,18 @@ func (s *Store) Subscribe(account string, buffer int) (<-chan Notification, func
 	s.mu.Lock()
 	s.subscribers[account] = append(s.subscribers[account], ch)
 	s.mu.Unlock()
+	var once sync.Once
 	return ch, func() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		for i, c := range s.subscribers[account] {
-			if c == ch {
-				s.subscribers[account] = append(s.subscribers[account][:i], s.subscribers[account][i+1:]...)
-				break
+		once.Do(func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			for i, c := range s.subscribers[account] {
+				if c == ch {
+					s.subscribers[account] = append(s.subscribers[account][:i], s.subscribers[account][i+1:]...)
+					break
+				}
 			}
-		}
-		close(ch)
+			close(ch)
+		})
 	}
 }
