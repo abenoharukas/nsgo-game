@@ -17,7 +17,8 @@ Both are Go, so most of your game logic moves over unchanged. What changes is th
 | A slice of structs you update yourself | `entities.World`, components and systems | [Entities](entities.md) |
 | `//go:embed` plus `ebitenutil.NewImageFromFile` | `"asset:"` URIs in `resources/` loaded via `assets.Manager` (optional `assets.WithFS` for `//go:embed`) | [assets](assets.md) |
 | Channels or callbacks between systems | `flow.Bus`; `core.Signal` for UI state | [flow](flow.md) |
-| `inpututil.IsKeyJustPressed`, touch IDs | `input.Actions` with `JustPressed` and touch regions | [input](input.md) |
+| `ebiten.IsKeyPressed`, `inpututil.IsKeyJustPressed` | `input.Key`, `input.Actions.JustPressed` and named bindings | [input](input.md) |
+| `ebiten.IsStandardGamepadButtonPressed`, `inpututil.IsGamepadButtonJustPressed` | `input.GamepadButton`, `BindGamepadAxis` and `WatchGamepads` | [input](input.md) |
 | Your own AABB checks | `physics` shapes, `MoveAndSlide`, `RigidWorld` | [physics](physics.md) |
 | `audio.Context`, `audio.Player` | `sound.Mixer`, `Effect` and `Music` | [sound](sound.md) |
 | `go build`, `GOOS=js GOARCH=wasm`, `ebitenmobile bind` | `go tool nsgo build` for every target | [Building and Shipping](shipping.md) |
@@ -26,13 +27,13 @@ Both are Go, so most of your game logic moves over unchanged. What changes is th
 
 Ebitengine calls `Update` 60 times a second by default and `Draw` once per display frame. `game.Loop` keeps the same split: `Update` gets a fixed `dt` of `1/Rate` seconds (60 updates a second by default), and `Draw` runs once per display frame with `alpha`, how far the frame falls into the next update. Pass `alpha` to the canvas through a `core.Signal` and interpolate between the last two states, so motion stays smooth on 120 Hz displays without changing the update rate. `Loop` also pauses while the app is in the background and caps the updates one frame may run after a hitch. See [Loop](loop.md).
 
-`ebiten.ActualTPS` and `ActualFPS` have no direct counterpart; the [gamedebug](gamedebug.md) overlay draws a frame-time graph, and `nsgo dev -fps` shows NSGo's monitor.
+`ebiten.ActualTPS` maps to `Loop.Steps` and `Loop.Elapsed` for simulation progress. `debug.FrameStats.FPS` reports measured display rate, while the [gamedebug](gamedebug.md) overlay draws a frame-time graph and `nsgo dev -fps` shows NSGo's monitor.
 
 ## Drawing
 
 An Ebitengine `Draw` receives the screen image; a canvas `Draw` receives a `*core.Drawing` and the view's size in points. A sprite sheet becomes a `sprite.Atlas` loaded from a TexturePacker or Aseprite export, or written by hand, and `SubImage` rectangles become its named frames and animations. Where you set `GeoM` translate, rotate and scale, set the fields on a `sprite.Sprite`; a `sprite.Batch` draws many sprites from one atlas in `Z` order. See [sprite](sprite.md).
 
-`Layout` becomes a `screen.Viewport`: give it the virtual resolution, choose how it fits the window, and draw inside `vp.Draw`. Integer scaling for pixel art and safe-area rectangles live in the same package. See [screen](screen.md). For maps, `tilemap` loads Tiled `.tmj` files and draws only the visible tiles through a 2D camera. See [tilemap](tilemap.md).
+`Layout` becomes a `screen.Viewport`: give it the virtual resolution, choose how it fits the window, and draw inside `vp.Draw`. Integer scaling for pixel art and safe-area rectangles live in the same package. `DrawImageOptions.Blend` maps to `sprite.Sprite.Blend`; masks and Kage shader effects use `sprite.EffectShader` and `effects`. See [screen](screen.md), [sprite](sprite.md) and [effects](effects.md). For maps, `tilemap` loads Tiled `.tmj` files and draws only the visible tiles through a 2D camera. See [tilemap](tilemap.md).
 
 ## Scenes
 
@@ -62,13 +63,17 @@ Ebitengine asks about devices directly (`ebiten.IsKeyPressed`, `inpututil.IsMous
 
 | Ebitengine | Here |
 | --- | --- |
-| `ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)` | `actions.Bind("fire", input.MouseButton(core.MouseButtonLeft))`, then `actions.Pressed("fire")` |
+| `ebiten.IsKeyPressed`, `ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)` | `input.Key` or `actions.Bind("fire", input.MouseButton(core.MouseButtonLeft))`, then `actions.Pressed("fire")` |
+| `inpututil.IsKeyJustPressed` | `actions.JustPressed` or `input.WatchKeys` |
+| `ebiten.IsStandardGamepadButtonPressed` | `input.GamepadButton`, `BindGamepadAxis` and `WatchGamepads` |
 | `inpututil.IsMouseButtonJustPressed` | `actions.JustPressed` |
 | `inpututil.IsMouseButtonJustReleased` | `actions.JustReleased` |
 | Checking touch positions against a button's rectangle | `input.TouchRegion(rect)`, or a `VirtualPad` |
 | Two opposing inputs combined into a direction | `actions.BindAxis("move_x", "left", "right")` and `actions.Axis` |
 
-Call `actions.Step()` at the start of each `Update`; a tap that starts and ends between two updates still registers for one. `actions.Save` and `Load` keep remapped bindings in `core.Storage`. Key and gamepad bindings are tracked in [#3](https://github.com/nsgo-dev/game/issues/3); until they land, a key bound with NSGo's `cx.OnKey` can call `actions.Trigger(name)`, which registers the action for one step. See [input](input.md).
+Call `actions.Step()` at the start of each `Update`; a tap that starts and ends between two updates still registers for one. `actions.Save` and `Load` keep remapped bindings in `core.Storage`. `cx.OnKey` remains available for host-level key callbacks, while `input.WatchKeys` and `WatchGamepads` cover direct device observation. See [input](input.md).
+
+`ebiten.SetFullscreen`, `SetWindowSize` and `SetTPS` map to `screen.Video` and `Loop.Rate` / `DrawRate`. `ebiten.SetCursorMode(ebiten.CursorModeCaptured)` maps to `input.Actions.LockPointer`. On mobile and when backgrounded, `Loop` pauses fixed updates and `sound.Mixer` follows the host lifecycle. Ebitengine audio streams map to `sound.Effect` for short effects and `sound.Music` for intro and loop sections; generated audio remains outside the current boundary ([#1398](https://github.com/nsgo-dev/game/issues/1398)). Text and offscreen drawing use `pkg/text` and `core.Drawing`. See [screen](screen.md), [sound](sound.md) and [text](text.md).
 
 ## Physics
 

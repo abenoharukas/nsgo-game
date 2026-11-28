@@ -17,7 +17,8 @@
 | 自己逐个更新的结构体切片 | `entities.World`、组件与系统 | [实体](entities.md) |
 | `//go:embed` 加 `ebitenutil.NewImageFromFile` | 放在 `resources/` 下、由 `assets.Manager` 加载的 `"asset:"` URI（可选 `assets.WithFS` 用于 `//go:embed`） | [assets](assets.md) |
 | 系统之间的 channel 或回调 | `flow.Bus`；界面状态用 `core.Signal` | [flow](flow.md) |
-| `inpututil.IsKeyJustPressed`、触控 ID | 带 `JustPressed` 和触控区域的 `input.Actions` | [input](input.md) |
+| `ebiten.IsKeyPressed`、`inpututil.IsKeyJustPressed` | `input.Key`、`input.Actions.JustPressed` 与命名绑定 | [input](input.md) |
+| `ebiten.IsStandardGamepadButtonPressed`、`inpututil.IsGamepadButtonJustPressed` | `input.GamepadButton`、`BindGamepadAxis` 与 `WatchGamepads` | [input](input.md) |
 | 自己写的 AABB 检测 | `physics` 形状、`MoveAndSlide`、`RigidWorld` | [physics](physics.md) |
 | `audio.Context`、`audio.Player` | `sound.Mixer`、`Effect` 和 `Music` | [sound](sound.md) |
 | `go build`、`GOOS=js GOARCH=wasm`、`ebitenmobile bind` | 所有目标平台都用 `go tool nsgo build` | [构建与发布](shipping.md) |
@@ -26,13 +27,13 @@
 
 Ebitengine 默认每秒调用 60 次 `Update`，每个显示帧调用一次 `Draw`。`game.Loop` 保持同样的分工：`Update` 得到固定的 `dt`，即 `1/Rate` 秒（默认每秒 60 次更新），`Draw` 每个显示帧运行一次，并带上 `alpha`，表示这一帧落在下一次更新之前的多远处。通过 `core.Signal` 把 `alpha` 传给画布，在最近两个状态之间插值，这样在 120 Hz 显示器上运动依然平滑，而更新频率不变。`Loop` 还会在应用进入后台时暂停，并在卡顿后限制单帧补跑的更新次数。见 [Loop](loop.md)。
 
-`ebiten.ActualTPS` 和 `ActualFPS` 没有直接对应物；[gamedebug](gamedebug.md) 叠加层会绘制帧时间曲线，`nsgo dev -fps` 会显示 NSGo 的性能监视器。
+`ebiten.ActualTPS` 可用 `Loop.Steps` 与 `Loop.Elapsed` 查看模拟进度。`debug.FrameStats.FPS` 报告测得的显示帧率；[gamedebug](gamedebug.md) 叠加层绘制帧时间曲线，`nsgo dev -fps` 显示 NSGo 的性能监视器。
 
 ## 绘制
 
 Ebitengine 的 `Draw` 收到的是屏幕图像；画布的 `Draw` 收到的是 `*core.Drawing` 和以点为单位的视图尺寸。精灵表变成从 TexturePacker 或 Aseprite 导出文件加载、或手写的 `sprite.Atlas`，`SubImage` 矩形变成其中命名的帧和动画。原来设置 `GeoM` 平移、旋转、缩放的地方，改为设置 `sprite.Sprite` 的字段；`sprite.Batch` 按 `Z` 顺序绘制同一图集中的大量精灵。见 [sprite](sprite.md)。
 
-`Layout` 变成 `screen.Viewport`：给它虚拟分辨率，选择它如何适配窗口，然后在 `vp.Draw` 内绘制。像素风的整数缩放和安全区矩形也在同一个包里。见 [screen](screen.md)。地图方面，`tilemap` 加载 Tiled `.tmj` 文件，并通过 2D 相机只绘制可见的瓦片。见 [tilemap](tilemap.md)。
+`Layout` 变成 `screen.Viewport`：给它虚拟分辨率，选择它如何适配窗口，然后在 `vp.Draw` 内绘制。`DrawImageOptions.Blend` 对应 `sprite.Sprite.Blend`；蒙版和 Kage 着色器效果使用 `sprite.EffectShader` 与 `effects`。见 [screen](screen.md)、[sprite](sprite.md) 与 [effects](effects.md)。像素风的整数缩放和安全区矩形也在同一个包里。地图方面，`tilemap` 加载 Tiled `.tmj` 文件，并通过 2D 相机只绘制可见的瓦片。见 [tilemap](tilemap.md)。
 
 ## 场景
 
@@ -62,13 +63,17 @@ Ebitengine 直接查询设备（`ebiten.IsKeyPressed`、`inpututil.IsMouseButton
 
 | Ebitengine | 这里 |
 | --- | --- |
-| `ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)` | `actions.Bind("fire", input.MouseButton(core.MouseButtonLeft))`，然后 `actions.Pressed("fire")` |
+| `ebiten.IsKeyPressed`、`ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)` | `input.Key`，或 `actions.Bind("fire", input.MouseButton(core.MouseButtonLeft))` 后调用 `actions.Pressed("fire")` |
+| `inpututil.IsKeyJustPressed` | `actions.JustPressed` 或 `input.WatchKeys` |
+| `ebiten.IsStandardGamepadButtonPressed` | `input.GamepadButton`、`BindGamepadAxis` 与 `WatchGamepads` |
 | `inpututil.IsMouseButtonJustPressed` | `actions.JustPressed` |
 | `inpututil.IsMouseButtonJustReleased` | `actions.JustReleased` |
 | 检查触控位置是否落在按钮矩形内 | `input.TouchRegion(rect)`，或 `VirtualPad` |
 | 把两个相反的输入合成一个方向 | `actions.BindAxis("move_x", "left", "right")` 和 `actions.Axis` |
 
-在每次 `Update` 开始时调用 `actions.Step()`；在两次更新之间开始并结束的轻触仍会被记录一步。`actions.Save` 和 `Load` 把重新映射的绑定保存在 `core.Storage` 中。键盘和手柄绑定在 [#3](https://github.com/nsgo-dev/game/issues/3) 中跟踪；在那之前，可以用 NSGo 的 `cx.OnKey` 绑定按键，在回调里调用 `actions.Trigger(name)`，让该动作在一个步内处于按下状态。见 [input](input.md)。
+在每次 `Update` 开始时调用 `actions.Step()`；在两次更新之间开始并结束的轻触仍会被记录一步。`actions.Save` 和 `Load` 把重新映射的绑定保存在 `core.Storage` 中。`cx.OnKey` 仍可用于宿主层按键回调，`input.WatchKeys` 与 `WatchGamepads` 则用于直接观察设备。见 [input](input.md)。
+
+`ebiten.SetFullscreen`、`SetWindowSize` 和 `SetTPS` 对应 `screen.Video` 与 `Loop.Rate` / `DrawRate`。`ebiten.SetCursorMode(ebiten.CursorModeCaptured)` 对应 `input.Actions.LockPointer`。在移动端和应用进入后台时，`Loop` 会暂停固定更新，`sound.Mixer` 会跟随宿主生命周期。Ebitengine 音频流对应 `sound.Effect`（短音效）与 `sound.Music`（前奏和循环段）；运行时生成音频仍不在当前范围内（[#1398](https://github.com/nsgo-dev/game/issues/1398)）。文字和离屏绘制使用 `pkg/text` 与 `core.Drawing`。见 [screen](screen.md)、[sound](sound.md) 与 [text](text.md)。
 
 ## 物理
 
