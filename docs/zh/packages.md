@@ -1,6 +1,6 @@
-# 包
+# 核心包
 
-每个包包含什么、各部分如何工作，内容来自包的文档注释。每个包的完整 API 见 [API 参考](https://game.nsgo.dev/zh/docs/api/)，各包读写的每种文件格式见[文件格式](formats.md)。
+本页根据包的文档注释总结核心包及其各部分的工作方式。[API 参考](https://game.nsgo.dev/zh/docs/api/) 覆盖所有包，[API 稳定性](stability.md) 将每个包对应到它的指南。各包读写的每种文件格式见[文件格式](formats.md)。
 
 ## API 参考
 

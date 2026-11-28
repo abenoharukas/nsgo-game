@@ -80,8 +80,8 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/bullets` | Experimental | [bullets](bullets.md) |
 | `game/pkg/cards` | Experimental | [cards](cards.md) |
 | `game/pkg/cutscene` | Experimental | [cutscene](cutscene.md) |
-| `game/pkg/datatable` | Experimental | |
-| `game/pkg/datatable/datatablewatch` | Experimental | |
+| `game/pkg/datatable` | Experimental | [datatable](datatable.md) |
+| `game/pkg/datatable/datatablewatch` | Experimental | [datatable](datatable.md) |
 | `game/pkg/dialogue` | Stable | [dialogue](dialogue.md) |
 | `game/pkg/editor` | Experimental | [editor](editor.md) |
 | `game/pkg/editor/editorcmd` | Experimental | [editor](editor.md) |
@@ -104,7 +104,7 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/input` | Stable | [input](input.md) |
 | `game/pkg/inventory` | Experimental | [inventory](inventory.md) |
 | `game/pkg/jsonschema` | Experimental | [Schemas for YAML files](schemas.md) |
-| `game/pkg/ktx2` | Experimental | |
+| `game/pkg/ktx2` | Experimental | [render3d](render3d.md) |
 | `game/pkg/l10n` | Experimental | [l10n](l10n.md) |
 | `game/pkg/lights2d` | Experimental | [lights2d](lights2d.md) |
 | `game/pkg/loaderr` | Stable | [Errors](errors.md) |
@@ -205,17 +205,17 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/tilemap/tileshape` | Experimental | [tileshape](tileshape.md) |
 | `game/pkg/tooling/assetbuild` | Experimental | [Command Line](cli.md) |
 | `game/pkg/tooling/assetcheck` | Experimental | [Command Line](cli.md) |
-| `game/pkg/tooling/atlaspack` | Experimental | |
-| `game/pkg/tooling/audioconv` | Experimental | |
+| `game/pkg/tooling/atlaspack` | Experimental | [Command Line](cli.md) |
+| `game/pkg/tooling/audioconv` | Experimental | [Command Line](cli.md) |
 | `game/pkg/tooling/bench` | Experimental | [Command Line](cli.md) |
 | `game/pkg/tooling/credits` | Experimental | [Command Line](cli.md) |
-| `game/pkg/tooling/devstate` | Experimental | |
+| `game/pkg/tooling/devstate` | Experimental | [File Formats](formats.md) |
 | `game/pkg/tooling/gamedebug` | Experimental | [gamedebug](gamedebug.md) |
-| `game/pkg/tooling/hotreload` | Experimental | |
+| `game/pkg/tooling/hotreload` | Experimental | [Resources](resources.md) |
 | `game/pkg/tooling/library` | Experimental | [Asset and Plugin Library](library.md) |
-| `game/pkg/tooling/manifest` | Experimental | |
+| `game/pkg/tooling/manifest` | Experimental | [Command Line](cli.md) |
 | `game/pkg/tooling/playtest` | Experimental | [playtest](playtest.md) |
-| `game/pkg/tooling/refs` | Experimental | [Project File](project.md) |
+| `game/pkg/tooling/refs` | Experimental | [Packages](packages.md) |
 | `game/pkg/tooling/sizecheck` | Experimental | [Package Size Budgets](package-size-budgets.md) |
 | `game/pkg/tooling/storecapture` | Experimental | [Building and Shipping](shipping.md) |
 | `game/pkg/tween` | Stable | [tween](tween.md) |
