@@ -287,3 +287,7 @@ claims, err := v.Verify(tok) // claims.Subject 是账号 ID
 ```
 
 玩家发来的令牌属于游戏服务器，即密钥集的受众；运营服务器的人在它过期前都可以重放它。云存档、排行榜和账号服务都拒绝这种令牌，所以服务器无法用它触及玩家的存档、成绩或账号（见[令牌受众](accounts.md#令牌受众)）。不要把玩家的令牌转发给其他服务，也不要向玩家索要其他受众的令牌或会话。
+
+## 座位预留与服务器目录
+
+`Rooms.Reserve` 在 TTL 内为指定账户保留座位，`Rooms.Claim` 将有效预留转换为已连接成员。`SignReservation` 与 `SignedReservation.Verify` 使用 Ed25519 签名封装预留，支持离线验证。`MemoryDirectory` 跟踪进程心跳、移除过期服务器，并为区域选择负载最低的活动服务器。Postgres 目录与匹配器接线仍由部署自行实现。
