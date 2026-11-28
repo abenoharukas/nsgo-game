@@ -1,0 +1,24 @@
+type: sound
+version: 1
+name: Step Grass
+bus: effects
+limit: 4
+mode: randomNoRepeat
+pitch:
+  - 0.92
+  - 1.08
+volume:
+  - 0.8
+  - 1
+variants:
+  - source: sfx/step_grass_1.wav
+    weight: 2
+  - source: sfx/step_grass_2.wav
+spatial:
+  near: 1
+  far: 25
+  rolloff: inverse
+  cone:
+    inner: 1.2
+    outer: 2.4
+    outerGain: 0.3
