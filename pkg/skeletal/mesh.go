@@ -39,7 +39,7 @@ func (m MeshAttachment) Validate(bones map[string]bool) error {
 		}
 		var sum float32
 		for _, w := range ws {
-			if !bones[w.Bone] || w.Weight < 0 {
+			if !bones[w.Bone] || !finite(w.Weight) || w.Weight < 0 {
 				return fmt.Errorf("skeletal: invalid mesh weight %q", w.Bone)
 			}
 			sum += w.Weight
@@ -51,12 +51,62 @@ func (m MeshAttachment) Validate(bones map[string]bool) error {
 	return nil
 }
 
-// DeformMesh applies linear blend skinning from local vertex positions and bone transforms.
+// ValidateDeformOffsets checks optional per-vertex offsets before deformation.
+// Offsets must contain one x/y pair per vertex or be empty. A partial or
+// oversized offset slice is rejected rather than silently producing a partial
+// deformation.
+func (m MeshAttachment) ValidateDeformOffsets(offsets []float32) error {
+	if len(offsets) != 0 && len(offsets) != len(m.Vertices) {
+		return fmt.Errorf("skeletal: mesh deform offsets must contain one x/y pair per vertex")
+	}
+	return nil
+}
+
+// DeformMeshChecked applies linear blend skinning from local vertex positions
+// and bone transforms. It validates the attachment, every referenced bone and
+// optional deform offsets before allocating the output.
+func DeformMeshChecked(m MeshAttachment, bones map[string]BoneTransform, offsets []float32) ([]float32, error) {
+	if err := m.ValidateDeformOffsets(offsets); err != nil {
+		return nil, err
+	}
+	known := make(map[string]bool, len(bones))
+	for name := range bones {
+		known[name] = true
+	}
+	if err := m.Validate(known); err != nil {
+		return nil, err
+	}
+	for name := range bones {
+		if !finite(bones[name].X) || !finite(bones[name].Y) || !finite(bones[name].Rotation) || !finite(bones[name].ScaleX) || !finite(bones[name].ScaleY) {
+			return nil, fmt.Errorf("skeletal: non-finite bone transform %q", name)
+		}
+	}
+	for i, ws := range m.Weights {
+		for _, w := range ws {
+			if _, ok := bones[w.Bone]; !ok {
+				return nil, fmt.Errorf("skeletal: missing mesh bone %q for vertex %d", w.Bone, i)
+			}
+		}
+	}
+	return deformMesh(m, bones, offsets), nil
+}
+
+// DeformMesh applies linear blend skinning from local vertex positions and
+// bone transforms. Invalid input returns nil. Call DeformMeshChecked when the
+// caller needs the validation error.
 func DeformMesh(m MeshAttachment, bones map[string]BoneTransform, offsets []float32) []float32 {
+	out, err := DeformMeshChecked(m, bones, offsets)
+	if err != nil {
+		return nil
+	}
+	return out
+}
+
+func deformMesh(m MeshAttachment, bones map[string]BoneTransform, offsets []float32) []float32 {
 	out := make([]float32, len(m.Vertices))
 	for i := 0; i < len(m.Vertices)/2; i++ {
 		x, y := m.Vertices[2*i], m.Vertices[2*i+1]
-		if 2*i+1 < len(offsets) {
+		if len(offsets) != 0 {
 			x += offsets[2*i]
 			y += offsets[2*i+1]
 		}
@@ -69,3 +119,5 @@ func DeformMesh(m MeshAttachment, bones map[string]BoneTransform, offsets []floa
 	}
 	return out
 }
+
+func finite(v float32) bool { return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) }
