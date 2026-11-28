@@ -111,6 +111,21 @@ func TestConfigYAMLHandWrittenRoundTrip(t *testing.T) {
 	}
 }
 
+func TestConfigYAMLForceFieldsRoundTrip(t *testing.T) {
+	orig := particles.Config{DampingMin: 1, DampingMax: 3, RadialAccelMin: -4, RadialAccelMax: 8, TangentialAccelMin: 2, TangentialAccelMax: 5}
+	data, err := particles.MarshalConfigYAML(orig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := particles.UnmarshalConfigYAML(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.DampingMin != orig.DampingMin || got.DampingMax != orig.DampingMax || got.RadialAccelMin != orig.RadialAccelMin || got.RadialAccelMax != orig.RadialAccelMax || got.TangentialAccelMin != orig.TangentialAccelMin || got.TangentialAccelMax != orig.TangentialAccelMax {
+		t.Fatalf("force fields changed across YAML round trip: got %+v", got)
+	}
+}
+
 func TestConfigYAMLRoundTrip(t *testing.T) {
 	orig := fullTestConfig()
 	data, err := particles.MarshalConfigYAML(orig)

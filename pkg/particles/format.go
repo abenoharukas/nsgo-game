@@ -287,6 +287,12 @@ type configDoc struct {
 	AngleMax           float32         `json:"angleMax,omitempty" yaml:"angleMax,omitempty"`
 	GravityX           float32         `json:"gravityX,omitempty" yaml:"gravityX,omitempty"`
 	GravityY           float32         `json:"gravityY,omitempty" yaml:"gravityY,omitempty"`
+	DampingMin         float32         `json:"dampingMin,omitempty" yaml:"dampingMin,omitempty"`
+	DampingMax         float32         `json:"dampingMax,omitempty" yaml:"dampingMax,omitempty"`
+	RadialAccelMin     float32         `json:"radialAccelMin,omitempty" yaml:"radialAccelMin,omitempty"`
+	RadialAccelMax     float32         `json:"radialAccelMax,omitempty" yaml:"radialAccelMax,omitempty"`
+	TangentialAccelMin float32         `json:"tangentialAccelMin,omitempty" yaml:"tangentialAccelMin,omitempty"`
+	TangentialAccelMax float32         `json:"tangentialAccelMax,omitempty" yaml:"tangentialAccelMax,omitempty"`
 	InitialRotationMin float32         `json:"initialRotationMin,omitempty" yaml:"initialRotationMin,omitempty"`
 	InitialRotationMax float32         `json:"initialRotationMax,omitempty" yaml:"initialRotationMax,omitempty"`
 	RotationSpeedMin   float32         `json:"rotationSpeedMin,omitempty" yaml:"rotationSpeedMin,omitempty"`
@@ -516,6 +522,12 @@ func configToDoc(cfg Config, includeVersion bool, depth int) (*configDoc, error)
 		AngleMax:           cfg.AngleMax,
 		GravityX:           cfg.GravityX,
 		GravityY:           cfg.GravityY,
+		DampingMin:         cfg.DampingMin,
+		DampingMax:         cfg.DampingMax,
+		RadialAccelMin:     cfg.RadialAccelMin,
+		RadialAccelMax:     cfg.RadialAccelMax,
+		TangentialAccelMin: cfg.TangentialAccelMin,
+		TangentialAccelMax: cfg.TangentialAccelMax,
 		InitialRotationMin: cfg.InitialRotationMin,
 		InitialRotationMax: cfg.InitialRotationMax,
 		RotationSpeedMin:   cfg.RotationSpeedMin,
@@ -618,6 +630,12 @@ func configFromDoc(doc *configDoc, depth int, at string) (Config, error) {
 		AngleMax:           doc.AngleMax,
 		GravityX:           doc.GravityX,
 		GravityY:           doc.GravityY,
+		DampingMin:         doc.DampingMin,
+		DampingMax:         doc.DampingMax,
+		RadialAccelMin:     doc.RadialAccelMin,
+		RadialAccelMax:     doc.RadialAccelMax,
+		TangentialAccelMin: doc.TangentialAccelMin,
+		TangentialAccelMax: doc.TangentialAccelMax,
 		InitialRotationMin: doc.InitialRotationMin,
 		InitialRotationMax: doc.InitialRotationMax,
 		RotationSpeedMin:   doc.RotationSpeedMin,
@@ -697,6 +715,9 @@ func validateConfigFloats(cfg Config) error {
 		cfg.X, cfg.Y, cfg.Rotation, cfg.Rate,
 		cfg.SpeedMin, cfg.SpeedMax, cfg.AngleMin, cfg.AngleMax,
 		cfg.GravityX, cfg.GravityY,
+		cfg.DampingMin, cfg.DampingMax,
+		cfg.RadialAccelMin, cfg.RadialAccelMax,
+		cfg.TangentialAccelMin, cfg.TangentialAccelMax,
 		cfg.InitialRotationMin, cfg.InitialRotationMax,
 		cfg.RotationSpeedMin, cfg.RotationSpeedMax,
 		cfg.Shape.radius, cfg.Shape.width, cfg.Shape.height,
@@ -947,6 +968,12 @@ func (e *Emitter) ReloadConfig(cfg Config) {
 	e.AngleMax = cloned.AngleMax
 	e.GravityX = cloned.GravityX
 	e.GravityY = cloned.GravityY
+	e.DampingMin = cloned.DampingMin
+	e.DampingMax = cloned.DampingMax
+	e.RadialAccelMin = cloned.RadialAccelMin
+	e.RadialAccelMax = cloned.RadialAccelMax
+	e.TangentialAccelMin = cloned.TangentialAccelMin
+	e.TangentialAccelMax = cloned.TangentialAccelMax
 	e.InitialRotationMin = cloned.InitialRotationMin
 	e.InitialRotationMax = cloned.InitialRotationMax
 	e.RotationSpeedMin = cloned.RotationSpeedMin

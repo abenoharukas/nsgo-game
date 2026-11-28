@@ -100,6 +100,12 @@ type Config struct {
 	AngleMax           float32
 	GravityX           float32
 	GravityY           float32
+	DampingMin         float32
+	DampingMax         float32
+	RadialAccelMin     float32
+	RadialAccelMax     float32
+	TangentialAccelMin float32
+	TangentialAccelMax float32
 	InitialRotationMin float32
 	InitialRotationMax float32
 	RotationSpeedMin   float32
@@ -175,6 +181,12 @@ func (e *Emitter) Config() Config {
 		AngleMax:           e.AngleMax,
 		GravityX:           e.GravityX,
 		GravityY:           e.GravityY,
+		DampingMin:         e.DampingMin,
+		DampingMax:         e.DampingMax,
+		RadialAccelMin:     e.RadialAccelMin,
+		RadialAccelMax:     e.RadialAccelMax,
+		TangentialAccelMin: e.TangentialAccelMin,
+		TangentialAccelMax: e.TangentialAccelMax,
 		InitialRotationMin: e.InitialRotationMin,
 		InitialRotationMax: e.InitialRotationMax,
 		RotationSpeedMin:   e.RotationSpeedMin,
