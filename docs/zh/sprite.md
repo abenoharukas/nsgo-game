@@ -311,3 +311,7 @@ if len(ops) == 0 {
 ```
 
 批次既会记录 `DrawImageFrom`，也会把精灵记录在 `DrawAtlas` 中，所以应当用 `gametest.ImageDraws(ops)` 检查绘制了什么，而不是统计 `DrawImage` 指令的数量。它返回每个绘制出的图片矩形，包括源矩形、在画布上的四个角、透明度、混合方式、着色、采样方式和裁剪，与记录方式无关。`gametest.AssertSameImages(t, got, want)` 用同样的方式比较两份记录，只比较图片（填充、描边和文字需要另外检查），例如把批次与手写的 `DrawImageFrom` 调用相比；`gametest.RenderOps` 也能渲染 `DrawAtlas`。
+
+## 运行时图集打包
+
+`DynamicAtlas` 为下载或生成的图像提供确定性的固定页面打包元数据。它拒绝超大帧，支持按名称查找与移除，并在插入顺序相同的情况下保持页面坐标稳定。
