@@ -202,3 +202,7 @@ entities.Each2[Position, entities.LOD](world, func(e entities.Entity, p *Positio
 	return true
 })
 ```
+
+## Deterministic system cadence
+
+`Scheduler.Every(n)` runs a system on its first step and then every `n`th scheduler step, preserving registration and dependency order without randomness or allocations in the step path. This is the foundation for time-sliced simulation systems.
