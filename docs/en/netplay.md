@@ -391,3 +391,5 @@ go tool game net stats session.capture.jsonl
 ### Live network debug overlay
 
 For live in-game inspection without per-frame allocations, wrap your transport with `gamedebug.NewNetMonitor` and pass `mon.Snapshot` to `gamedebug.Options.Net`. The overlay panel displays bytes/s and packets/s per channel and per peer, `InboxStats` counters (queued, dropped, refused, warnings), and the most recent decoded message types using reused `wire` codec buffers. See [gamedebug](gamedebug.md#network-inspector).
+
+`EntityLayout` and `FieldLayout` describe per-field synchronization and interpolation intent, including spawn-only fields and periodic updates for generated replication codecs.
