@@ -2,7 +2,7 @@
 
 把 Unity 的场景、GameObject 与组件、资源、事件、Input System、物理和构建对应到这个游戏层，并给出讲解每一项的页面。
 
-这里的游戏是 NSGo 组件里的 Go 代码，而不是在编辑器里挂上的 C# 脚本。场景、预制体和设置都是带版本字段的 YAML 文本，对象 ID 是 `crate_3` 这样可读、每次保存都不变的名字，而 `.unity` 文件用不透明的 `fileID` 数字引用对象，所以对场景的修改呈现为一处小小的差异。HUD 和菜单是叠在游戏画布上的原生 NSGo 视图，对应 Unity 中的 uGUI 或 UI Toolkit。
+这里的游戏是 NSGo 组件里的 Go 代码，而不是在编辑器里挂上的 C# 脚本。场景、预制体和设置都是带版本字段的 YAML 文本，对象 ID 是 `crate_3` 这样可读、每次保存都不变的名字，而 `.unity` 文件用不透明的 `fileID` 数字引用对象，所以对场景的修改呈现为一处小小的差异。HUD 和菜单使用 `gameui` 控件以及版本化的 `*.screen.yaml` 文件叠在游戏画布上，对应 Unity 中的 uGUI 或 UI Toolkit。
 
 ## 速览
 
@@ -48,7 +48,7 @@ Unity 把行为挂在对象上；这里数据和行为是分开的，与 Unity �
 
 运行时加载的图像和声音放在 `resources/` 下，在所有目标平台上都用 `"asset:<路径>"` 打开，例如 `core.Src("asset:hero.png")`，就像 `Resources.Load` 的路径。`assets.Manager` 自己读取的数据，例如图集 JSON、原始字节和你自己解析的文件，来自你交给它的文件系统：用 `//go:embed` 嵌入后传入 `assets.NewManager(cx, assets.WithFS(fsys))`，或者用 `WithReadAsset` 接入自定义存储。`assets.Manager` 按场景把资源分组，在引擎 goroutine 之外加载资源组，提供可以绑定到加载界面的进度，并在场景结束时释放，这正是大多数游戏用到的那部分 Addressables 功能。见 [assets](assets.md)。
 
-这里没有资源数据库，也没有 `.meta` 文件。文件按其工具写出的格式读取：TexturePacker 和 Aseprite 图集（[sprite](sprite.md)）、Tiled 地图（[tilemap](tilemap.md)）以及 glTF 模型（[从 Blender 导入 3D 模型](3d-models-blender.md)）。`ScriptableObject` 变成一个解码到 Go 结构体的 YAML 文件。`PlayerPrefs` 变成 `core.Storage`，存档则是 [save](save.md) 中带版本、迁移和备份的 JSON 存档槽。
+这里没有资源数据库，也没有 `.meta` 文件。文件按其工具写出的格式读取：TexturePacker 和 Aseprite 图集（[sprite](sprite.md)）、Tiled 地图（[tilemap](tilemap.md)）以及 glTF 模型（[从 Blender 导入 3D 模型](3d-models-blender.md)）。`ScriptableObject` 变成版本化 YAML 资源或数据表，再解码到 Go 结构体；见 [resources](resources.md) 和 [datatable](datatable.md)。`PlayerPrefs` 变成 `core.Storage`，存档则是 [save](save.md) 中带版本、迁移和备份的 JSON 存档槽。
 
 ## 事件
 
@@ -68,10 +68,34 @@ Unity 把行为挂在对象上；这里数据和行为是分开的，与 Unity �
 | `action.WasPressedThisFrame()` | `actions.JustPressed("jump")` |
 | `action.WasReleasedThisFrame()` | `actions.JustReleased("jump")` |
 | 1D 轴组合 | `actions.BindAxis("move_x", "left", "right")`，然后 `actions.Axis("move_x")` |
-| On-Screen Stick 和 Button | `input.VirtualPad` |
-| 保存重新绑定的覆盖设置 | 用 `actions.Save` 和 `actions.Load` 存到 `core.Storage`（`Load` 按名称合并，保留后续版本新增的默认绑定；整份替换用 `LoadReplace`） |
+| On-Screen Stick 和 Button | `input.TouchControls` 加 YAML 触控布局 |
+| 保存重新绑定的覆盖设置 | 用 [`actions.Save` / `actions.Load`](input.md#保存和加载绑定) 只把绑定覆盖设置存入 `core.Storage`；`save` 存档单独保存游戏状态（见 [#1628](https://github.com/nsgo-dev/game/issues/1628)） |
 
 在每次更新开始时调用 `actions.Step()`。目前可以绑定的是触控区域、鼠标按钮和设备体感。键盘和手柄绑定在 [#3](https://github.com/nsgo-dev/game/issues/3) 中跟踪；在那之前，可以用 NSGo 的 `cx.OnKey` 绑定按键，在回调里调用 `actions.Trigger(name)`，让该动作在一个步内处于按下状态。见 [input](input.md)。
+
+## Unity 包与工作流
+
+下面按 Unity 开发者常查找的包列出迁移入口。链接中的页面说明 NSGo 支持的数据格式和运行时 API。
+
+| Unity 包或工作流 | NSGo 入口 |
+| --- | --- |
+| ScriptableObject | [resources](resources.md) 中的版本化 YAML 资源和 [datatable](datatable.md) 类型化数据表 |
+| Timeline | [cutscene](cutscene.md) 的片段和轨道 |
+| Cinemachine | [scene3d](scene3d.md) 的相机节点与跟随、环绕辅助工具；2D 相机和瓦片流程见 [tilemap](tilemap.md) |
+| uGUI、UI Toolkit 和重新绑定界面 | [gameui](gameui.md) 中的控件和版本化 `*.screen.yaml` 文件 |
+| Localization 包 | [l10n](l10n.md) 中的 YAML 字符串表和语言回退 |
+| NavMesh、NavMeshAgent | 用 [navbake3d](navbake3d.md) 烘焙，再通过 [world3d](world3d.md) 和 [ai](ai.md) 查询代理 |
+| Terrain | [world3d](world3d.md) 中的高度图、混合图层和植被，由 [editor](editor.md) 的地形工具编辑 |
+| Splines | [math3d](math3d.md) 中的曲线和变换，[tween](tween.md) 中的按时间运动 |
+| Profiler | [gamedebug](gamedebug.md) 中的计数器和计时范围，以及编辑器 Profiler 面板 |
+| Unity Test Framework | 用 `nsgotest` 驱动 Go 测试，[replay](replay.md) 和 [playtest](playtest.md) 中的确定性测试，以及 [gametest](gametest.md) 图像断言 |
+| Addressables 和远程内容 | [assets](assets.md) 中的分组加载和远程来源，本地化资源包见 [l10n](l10n.md) |
+| Unity Gaming Services | 自托管的 [liveops](liveops.md)、[cloudsave](cloudsave.md)、[leaderboard-selfhost](leaderboard-selfhost.md) 和 [accounts](accounts.md) 服务 |
+| Shader Graph、VFX Graph | [render3d](render3d.md) 中的材质和自定义着色器，[particles](particles.md) 中的 GPU 粒子效果 |
+| Burst、Jobs | [entities](entities.md) 中的数据导向系统，[gc-and-allocations](gc-and-allocations.md) 中的分配指导，以及 [determinism](determinism.md) 中的跨运行规则 |
+| Recorder | 用 [replay](replay.md) 保存输入运行，用 [gametest](gametest.md) 捕获截图或黄金 PNG |
+
+部分 Unity 编辑器功能目前还没有对应物，尤其是包管理器兼容性和一些编辑器自动化界面，见 [#1637](https://github.com/nsgo-dev/game/issues/1637) 和 [#1634](https://github.com/nsgo-dev/game/issues/1634)。迁移游戏逻辑时可以暂时保留 Unity 包，并把缺失的编辑器步骤记录到对应 issue。
 
 ## 物理
 
@@ -106,4 +130,44 @@ Build Settings 和 Player Settings 变成项目根目录下的 `nsgo.yaml`：产
 
 ## 测试
 
-使用 `nsgotest` 测试循环和视图，使用 `replay` 回放确定性输入，使用 `gametest` 测试黄金图像，覆盖 Unity Test Framework 和 Recorder 的常见流程。
+Unity Test Framework 对应普通 Go 测试。让模拟保持确定性，并通过与游戏相同的入口运行。
+
+单元测试可以创建世界并单独运行一个系统，不需要窗口：
+
+```go
+func TestDamageSystem(t *testing.T) {
+    world := entities.NewWorld()
+    // 创建实体，运行 DamageSystem，然后断言组件值。
+}
+```
+
+循环测试用 `nsgotest` 挂载根视图、推进固定帧并检查视图：
+
+```go
+func TestMenuLoop(t *testing.T) {
+    app := nsgotest.Start(t, Root, nsgotest.Size(360, 640))
+    app.Advance(3 * time.Second)
+    app.Find("game-canvas").Ops
+}
+```
+
+回放测试加载提交到仓库的 `.replay.yaml` 记录并断言最终状态：
+
+```go
+func TestBossReplay(t *testing.T) {
+    rec, err := replay.LoadFile("testdata/boss.replay.yaml")
+    if err != nil { t.Fatal(err) }
+    replay.AssertEndState(t, rec, want, nil, runGame)
+}
+```
+
+黄金图像测试用 `gametest` 渲染绘制操作并和提交的 PNG 比较：
+
+```go
+func TestHUDGolden(t *testing.T) {
+    ops := drawHUD()
+    gametest.AssertOpsGolden(t, "hud", ops)
+}
+```
+
+用 `go tool nsgo test` 运行项目测试。只有在图像变化是有意的情况下才使用 `-update-golden`。见[无头 nsgotest 应用](tutorial-01-empty-project.md)、[replay](replay.md)、[playtest](playtest.md) 和 [gametest](gametest.md)。

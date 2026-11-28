@@ -69,9 +69,33 @@ An `input.Actions` value is an action map: names bound to inputs, read once per 
 | `action.WasReleasedThisFrame()` | `actions.JustReleased("jump")` |
 | A 1D axis composite | `actions.BindAxis("move_x", "left", "right")`, then `actions.Axis("move_x")` |
 | On-Screen Stick and Button | `input.TouchControls` with a YAML layout |
-| Saving rebinding overrides | store the override map in `core.Storage`; `save` slots persist game state separately |
+| Saving rebinding overrides | [`actions.Save` / `actions.Load`](input.md#saving-and-loading-bindings) store only binding overrides in `core.Storage`; `save` slots persist game state separately ([#1628](https://github.com/nsgo-dev/game/issues/1628)) |
 
 Call `actions.Step()` at the start of each update. Bindings today are touch regions, mouse buttons and device motion. Key and gamepad bindings are tracked in [#3](https://github.com/nsgo-dev/game/issues/3); until they land, a key bound with NSGo's `cx.OnKey` can call `actions.Trigger(name)`, which registers the action for one step. See [input](input.md).
+
+## Unity packages and workflows
+
+The package names below are the usual places to start when replacing a Unity package. Each link describes the supported NSGo data format and runtime API.
+
+| Unity package or workflow | NSGo place to start |
+| --- | --- |
+| ScriptableObject | Versioned YAML resources and typed tables in [resources](resources.md) and [datatable](datatable.md) |
+| Timeline | [cutscene](cutscene.md) clips and tracks |
+| Cinemachine | Camera nodes and follow/orbit helpers in [scene3d](scene3d.md), with 2D camera and tile workflows in [tilemap](tilemap.md) |
+| uGUI / UI Toolkit and rebinding UI | `gameui` widgets and versioned `*.screen.yaml` files in [gameui](gameui.md) |
+| Localization package | YAML string tables and locale fallback in [l10n](l10n.md) |
+| NavMesh / NavMeshAgent | Bake with [navbake3d](navbake3d.md), then query agents through [world3d](world3d.md) and [ai](ai.md) |
+| Terrain | Heightmaps, splat layers and foliage in [world3d](world3d.md), authored with the terrain tools in [editor](editor.md) |
+| Splines | Curves and transforms in [math3d](math3d.md), with time-based motion in [tween](tween.md) |
+| Profiler | Counters and timing scopes in [gamedebug](gamedebug.md), plus the editor Profiler panel |
+| Unity Test Framework | Go tests driven by `nsgotest`, deterministic cases in [replay](replay.md) and [playtest](playtest.md), and image assertions in [gametest](gametest.md) |
+| Addressables and remote content | Grouped loading and remote origins in [assets](assets.md), with localized packs in [l10n](l10n.md) |
+| Unity Gaming Services | Self-hosted [liveops](liveops.md), [cloudsave](cloudsave.md), [leaderboard-selfhost](leaderboard-selfhost.md), and [accounts](accounts.md) services |
+| Shader Graph / VFX Graph | Materials and custom shaders in [render3d](render3d.md), GPU particle effects in [particles](particles.md) |
+| Burst / Jobs | Data-oriented systems in [entities](entities.md), with allocation guidance in [gc-and-allocations](gc-and-allocations.md) and cross-run rules in [determinism](determinism.md) |
+| Recorder | Save input runs with [replay](replay.md), and capture screenshots or golden PNGs with [gametest](gametest.md) |
+
+Some Unity editor features have no counterpart yet. In particular, package-manager parity and several editor automation surfaces are tracked in [#1637](https://github.com/nsgo-dev/game/issues/1637) and [#1634](https://github.com/nsgo-dev/game/issues/1634). Keep the Unity package in the project while migrating the gameplay path, and record the missing editor step in the issue that covers it.
 
 ## Physics
 
@@ -106,4 +130,44 @@ Build Settings and Player Settings become `nsgo.yaml` at the project root: produ
 
 ## Testing
 
-Use `nsgotest` for a loop and view test, `replay` for deterministic input playback, and `gametest` for golden images. These cover Unity Test Framework and Recorder workflows without a running editor.
+The Unity Test Framework maps to ordinary Go tests. Keep simulation tests deterministic and run them through the same entry points as the game.
+
+A unit test can construct a world and exercise one system without a window:
+
+```go
+func TestDamageSystem(t *testing.T) {
+    world := entities.NewWorld()
+    // Spawn entities, run DamageSystem, and assert component values.
+}
+```
+
+A loop test uses `nsgotest` to mount the root view, advance fixed frames and inspect the view:
+
+```go
+func TestMenuLoop(t *testing.T) {
+    app := nsgotest.Start(t, Root, nsgotest.Size(360, 640))
+    app.Advance(3 * time.Second)
+    app.Find("game-canvas").Ops
+}
+```
+
+A replay test loads a committed `.replay.yaml` recording and asserts the final state:
+
+```go
+func TestBossReplay(t *testing.T) {
+    rec, err := replay.LoadFile("testdata/boss.replay.yaml")
+    if err != nil { t.Fatal(err) }
+    replay.AssertEndState(t, rec, want, nil, runGame)
+}
+```
+
+A golden image test renders draw operations with `gametest` and compares a committed PNG:
+
+```go
+func TestHUDGolden(t *testing.T) {
+    ops := drawHUD()
+    gametest.AssertOpsGolden(t, "hud", ops)
+}
+```
+
+Run the project's tests with `go tool nsgo test`. Use `-update-golden` only when the changed image is intentional. See [nsgotest and headless apps](tutorial-01-empty-project.md), [replay](replay.md), [playtest](playtest.md) and [gametest](gametest.md).
