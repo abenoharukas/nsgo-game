@@ -311,3 +311,6 @@ if len(ops) == 0 {
 ```
 
 A batch records its sprites in `DrawAtlas` operations as well as `DrawImageFrom` ones, so check what it drew with `gametest.ImageDraws(ops)` rather than by counting `DrawImage` operations. It returns each drawn rectangle of an image, with its source rectangle, its corners on the canvas, its alpha, composite, tint, sampling and clip, however it was recorded. `gametest.AssertSameImages(t, got, want)` compares two recordings that way, images only (fills, strokes and texts are checked separately), such as a batch against hand-written `DrawImageFrom` calls, and `gametest.RenderOps` renders `DrawAtlas` too.
+# Color matrices
+
+`sprite.ColorMatrix` provides straight-alpha 4x5 transforms with constructors for saturation, hue rotation, brightness, contrast, grayscale and inversion. Compose matrices with `Concat` and apply them to normalized RGBA values. The matrix contract is shared by future CPU and GPU effect stages.
