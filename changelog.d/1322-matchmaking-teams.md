@@ -1,0 +1,1 @@
+- Added deterministic matchmaking ticket expiry and party-preserving team splits.

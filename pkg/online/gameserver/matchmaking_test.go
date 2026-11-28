@@ -66,6 +66,38 @@ func TestMatchmakerKeepsPartiesTogether(t *testing.T) {
 	}
 }
 
+func TestMatchmakerExpiresTicketsAndSplitsTeamsDeterministically(t *testing.T) {
+	now := time.Unix(100, 0)
+	mm := gameserver.NewMatchmaker(4)
+	mm.Now = func() time.Time { return now }
+	mm.Teams = 2
+	mm.TicketTTL = time.Minute
+	if err := mm.Enqueue(gameserver.Ticket{ID: 99, Mode: "duel", Region: "eu", Party: []string{"expired"}}); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(time.Minute)
+	expired := mm.Expire()
+	if len(expired) != 1 || expired[0].ID != 99 || mm.Len() != 0 {
+		t.Fatalf("expired = %+v, waiting = %d", expired, mm.Len())
+	}
+	for _, ticket := range []gameserver.Ticket{
+		{ID: 1, Mode: "duel", Region: "eu", Rating: 100, Party: []string{"a", "b"}},
+		{ID: 2, Mode: "duel", Region: "eu", Rating: 90, Party: []string{"c"}},
+		{ID: 3, Mode: "duel", Region: "eu", Rating: 80, Party: []string{"d"}},
+	} {
+		if err := mm.Enqueue(ticket); err != nil {
+			t.Fatal(err)
+		}
+	}
+	matches := mm.Match()
+	if len(matches) != 1 || len(matches[0].Teams) != 2 || len(matches[0].Teams[0]) != 2 || len(matches[0].Teams[1]) != 2 {
+		t.Fatalf("matches = %+v", matches)
+	}
+	if matches[0].Teams[0][0] != "a" || matches[0].Teams[0][1] != "b" {
+		t.Fatalf("party split across teams: %+v", matches[0].Teams)
+	}
+}
+
 func TestMatchmakerCancelLeavesOthersAtThousand(t *testing.T) {
 	mm := gameserver.NewMatchmaker(4)
 	for i := uint64(1); i <= 1000; i++ {
