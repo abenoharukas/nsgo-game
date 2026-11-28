@@ -2,7 +2,6 @@ package sceneformat
 
 import (
 	"fmt"
-	"io/fs"
 	"path"
 	"slices"
 	"strings"
@@ -421,6 +420,18 @@ func (e *EnvironmentDoc) Clone() *EnvironmentDoc {
 	out.IBLIntensity = clonePtr(e.IBLIntensity)
 	out.Fog = e.Fog.Clone()
 	out.Exposure = clonePtr(e.Exposure)
+	if e.Adjustments != nil {
+		adjustments := *e.Adjustments
+		out.Adjustments = &adjustments
+	}
+	if e.AutoExposure != nil {
+		autoExposure := *e.AutoExposure
+		out.AutoExposure = &autoExposure
+	}
+	if e.SSR != nil {
+		ssr := *e.SSR
+		out.SSR = &ssr
+	}
 	return &out
 }
 
@@ -462,14 +473,40 @@ func validateEnvironment(version int, env *EnvironmentDoc) error {
 	if env.Exposure != nil && (!isFinite(*env.Exposure) || *env.Exposure < 0) {
 		return fieldErr(at(ep, "exposure"), "sceneformat: environment exposure %v must be finite and non-negative", *env.Exposure)
 	}
-	if env.Adjustments != nil && (env.Adjustments.Brightness < 0 || env.Adjustments.Contrast < 0 || env.Adjustments.Saturation < 0 || (env.Adjustments.LUT != "" && !fs.ValidPath(env.Adjustments.LUT))) {
-		return fieldErr([]string{"environment", "adjustments"}, "sceneformat: invalid color adjustment settings")
+	if env.Adjustments != nil {
+		for name, value := range map[string]float32{"brightness": env.Adjustments.Brightness, "contrast": env.Adjustments.Contrast, "saturation": env.Adjustments.Saturation} {
+			if !isFinite(value) || value < 0 {
+				return fieldErr(at(ep, "adjustments", name), "sceneformat: environment adjustment %s %v must be finite and non-negative", name, value)
+			}
+		}
+		if env.Adjustments.LUT != "" && !validFilePath(env.Adjustments.LUT) {
+			return fieldErr(at(ep, "adjustments", "lut"), "sceneformat: environment adjustment lut %q must be a slash-separated project-relative path", env.Adjustments.LUT)
+		}
 	}
-	if env.AutoExposure != nil && (env.AutoExposure.MinEV > env.AutoExposure.MaxEV || env.AutoExposure.Speed < 0 || env.AutoExposure.Scale < 0) {
-		return fieldErr([]string{"environment", "autoExposure"}, "sceneformat: invalid auto exposure settings")
+	if env.AutoExposure != nil {
+		for name, value := range map[string]float32{"minEV": env.AutoExposure.MinEV, "maxEV": env.AutoExposure.MaxEV} {
+			if !isFinite(value) {
+				return fieldErr(at(ep, "autoExposure", name), "sceneformat: environment auto exposure %s %v must be finite", name, value)
+			}
+		}
+		for name, value := range map[string]float32{"speed": env.AutoExposure.Speed, "scale": env.AutoExposure.Scale} {
+			if !isFinite(value) || value < 0 {
+				return fieldErr(at(ep, "autoExposure", name), "sceneformat: environment auto exposure %s %v must be finite and non-negative", name, value)
+			}
+		}
+		if env.AutoExposure.MinEV > env.AutoExposure.MaxEV {
+			return fieldErr(at(ep, "autoExposure", "maxEV"), "sceneformat: environment auto exposure maxEV %v must be >= minEV %v", env.AutoExposure.MaxEV, env.AutoExposure.MinEV)
+		}
 	}
-	if env.SSR != nil && (env.SSR.MaxSteps < 0 || env.SSR.FadeIn < 0 || env.SSR.FadeOut < 0 || env.SSR.DepthTolerance < 0) {
-		return fieldErr([]string{"environment", "ssr"}, "sceneformat: invalid SSR settings")
+	if env.SSR != nil {
+		if env.SSR.MaxSteps < 0 {
+			return fieldErr(at(ep, "ssr", "maxSteps"), "sceneformat: environment SSR maxSteps must be non-negative")
+		}
+		for name, value := range map[string]float32{"fadeIn": env.SSR.FadeIn, "fadeOut": env.SSR.FadeOut, "depthTolerance": env.SSR.DepthTolerance} {
+			if !isFinite(value) || value < 0 {
+				return fieldErr(at(ep, "ssr", name), "sceneformat: environment SSR %s %v must be finite and non-negative", name, value)
+			}
+		}
 	}
 	return nil
 }

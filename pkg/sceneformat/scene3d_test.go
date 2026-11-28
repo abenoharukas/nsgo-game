@@ -226,4 +226,23 @@ func TestColorGradingAndSSRSettings(t *testing.T) {
 	if _, err := sceneformat.Parse([]byte("version: 4\nenvironment: {adjustments: {lut: ../bad.png}}\n")); err == nil {
 		t.Fatal("expected invalid LUT path")
 	}
+	for name, data := range map[string]string{
+		"non-finite brightness":     "version: 4\nenvironment: {adjustments: {brightness: .nan}}\n",
+		"non-finite exposure speed": "version: 4\nenvironment: {autoExposure: {speed: .inf}}\n",
+		"negative ssr tolerance":    "version: 4\nenvironment: {ssr: {depthTolerance: -0.1}}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := sceneformat.Parse([]byte(data)); err == nil {
+				t.Fatal("accepted invalid post-processing value")
+			}
+		})
+	}
+
+	clone := doc.Clone()
+	clone.Environment.Adjustments.Brightness = 2
+	clone.Environment.AutoExposure.Speed = 3
+	clone.Environment.SSR.MaxSteps = 64
+	if doc.Environment.Adjustments.Brightness == 2 || doc.Environment.AutoExposure.Speed == 3 || doc.Environment.SSR.MaxSteps == 64 {
+		t.Fatal("environment clone shares post-processing pointers")
+	}
 }
