@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -39,6 +40,7 @@ type Chat struct {
 	MaxBytes   int
 	Retention  time.Duration
 	Now        func() time.Time
+	Blocks     func(a, b string) bool
 	mu         sync.RWMutex
 	members    map[string]map[string]struct{}
 }
@@ -119,6 +121,20 @@ func (c *Chat) Send(ch, s string, v json.RawMessage) (Message, error) {
 	}
 	if len(v) > c.MaxBytes {
 		return Message{}, errors.New("social: message too large")
+	}
+	if strings.HasPrefix(ch, string(GroupChannel)+":") {
+		c.mu.RLock()
+		_, member := c.members[ch][s]
+		c.mu.RUnlock()
+		if !member {
+			return Message{}, errors.New("social: sender is not a group member")
+		}
+	}
+	if strings.HasPrefix(ch, string(DMChannel)+":") && c.Blocks != nil {
+		parts := strings.Split(ch, ":")
+		if len(parts) == 3 && (c.Blocks(parts[1], parts[2]) || c.Blocks(parts[2], parts[1])) {
+			return Message{}, errors.New("social: direct message blocked")
+		}
 	}
 	c.mu.Lock()
 	c.next++
