@@ -1,0 +1,83 @@
+# Genres
+
+Start with the template closest to the game you want, then combine the packages named below. The templates are complete, tested projects. The examples show the same systems in a running game. A genre with no template is a contribution opportunity rather than a promise of a built-in kit.
+
+## Platformer and metroidvania
+
+Start with [platformer2d](template-platformer2d.md) or [Cave Run](https://github.com/nsgo-dev/game/tree/main/examples/caverun). Use [`platformer`](platformer.md) for coyote time and wall jumps, [`rooms`](rooms.md) for room transitions, [`worldmap`](worldmap.md) for discovery, [`save`](save.md) for checkpoints and [`undo`](undo.md) for reversible map interactions. A metroidvania still needs its own ability gates, combat and content pipeline.
+
+## Top-down RPG
+
+Start with [rpg2d](template-rpg2d.md). Combine [`scene`](scene.md), [`dialogue`](dialogue.md), [`inventory`](inventory.md), [`quest`](quest.md), [`fighting`](fighting.md), [`save`](save.md) and [`l10n`](l10n.md). The template is a starting slice, so party systems, shops and a larger content set remain game code.
+
+## Roguelike
+
+Start with [roguelike2d](template-roguelike2d.md). [`procgen`](procgen.md) makes seeded rooms and caves, [`loot`](loot.md) rolls drops, [`stats`](stats.md) applies modifiers, [`ability`](ability.md) handles cooldowns and [`replay`](replay.md) makes a run reproducible. Add your own encounters, meta-progression and run rules.
+
+## Shooter and bullet hell
+
+Start with [shmup2d](templates.md#shmup2d) or [Starburst](https://github.com/nsgo-dev/game/tree/main/examples/starburst). [`bullets`](bullets.md), [`particles`](particles.md), [`pixelfx`](pixelfx.md), [`ai`](ai.md) and [`replay`](replay.md) cover projectile patterns, effects, enemies and deterministic tests. Multiplayer, authoring tools and a large stage library are outside the kit.
+
+## Survivors-like
+
+Use [Starburst](https://github.com/nsgo-dev/game/tree/main/examples/starburst) as a small arena reference. Combine [`bullets`](bullets.md), [`particles`](particles.md), [`stats`](stats.md), [`loot`](loot.md), [`ability`](ability.md), [`procgen`](procgen.md) and [`save`](save.md). Wave pacing, targeting and meta-progression are project-specific.
+
+## Tower defense
+
+Start with [towerdefense2d](template-towerdefense2d.md). Use [`pathfind`](pathfind.md), [`rts`](rts.md), [`bullets`](bullets.md), [`stats`](stats.md) and [`procgen`](procgen.md) for routes, waves, attacks and maps. The template does not provide editor tooling for arbitrary tower catalogs or multiplayer.
+
+## RTS
+
+Start with [rts2d](template-rts2d.md). [`rts`](rts.md) supplies flow fields, crowds, formations and control groups, while [`fog`](fog.md), [`pathfind`](pathfind.md), [`worldmap`](worldmap.md) and [`save`](save.md) cover visibility, navigation, maps and persistence. Networking and economy simulation remain game code.
+
+## Puzzle and match-3
+
+Start with [puzzle2d](templates.md#puzzle2d) or [Slide Gem](https://github.com/nsgo-dev/game/tree/main/examples/slidegem). Combine [`undo`](undo.md), [`tween`](tween.md), [`input`](input.md), [`gameui`](gameui.md), [`save`](save.md) and [`datatable`](datatable.md). A match-3 board, solver and level authoring rules still belong in the project.
+
+## Cards and deckbuilders
+
+Start with [cards2d](template-cards2d.md). [`cards`](cards.md) lays out and drags cards, [`random`](determinism.md#2-use-seeded-randomstream-per-purpose) supplies deterministic deals, [`stats`](stats.md) and [`ability`](ability.md) model effects, and [`save`](save.md) persists a run. Build the rules, deck economy and opponent logic in the game.
+
+## Idle
+
+Start with [idle](template-idle.md). Combine [`stats`](stats.md), [`save`](save.md), [`l10n`](l10n.md) and [`gameui`](gameui.md). The template demonstrates offline progress and prestige. Balancing, cloud sync and monetization are not built-in.
+
+## Merge, farming and life sim
+
+There is no dedicated template yet. Combine [`datatable`](datatable.md), [`dialogue`](dialogue.md), [`inventory`](inventory.md), [`quest`](quest.md), [`worldmap`](worldmap.md), [`save`](save.md) and [`gameui`](gameui.md), starting from [rpg2d](template-rpg2d.md) when a top-down view fits.
+
+## Survival and crafting
+
+There is no dedicated template yet. Start from [rpg2d](template-rpg2d.md), then combine [`inventory`](inventory.md), [`stats`](stats.md), [`procgen`](procgen.md), [`loot`](loot.md), [`worldmap`](worldmap.md) and [`save`](save.md). Craft recipes, gathering and persistence policy are project-specific.
+
+## City builder
+
+There is no dedicated template yet. [`rts`](rts.md), [`worldmap`](worldmap.md), [`pathfind`](pathfind.md), [`datatable`](datatable.md), [`fog`](fog.md) and [`undo`](undo.md) provide useful pieces. Construction rules, zoning and simulation scheduling need a project architecture.
+
+## Racing
+
+Start with [racing3d](template-racing3d.md). [`vehicle3d`](vehicle3d.md) provides raycast cars and ghost laps, [`physics3d`](physics3d.md) supplies collisions and [`scene3d`](scene3d.md) supplies cameras and world objects. Track authoring, opponents and online racing remain game code.
+
+## Fighting
+
+Start with [fighting2d](template-fighting2d.md). [`fighting`](fighting.md) recognizes motions and combos, [`framedata`](framedata.md) resolves hitboxes and frame data, and [`replay`](replay.md) supports deterministic input. The template is local and does not include rollback netcode or a roster editor.
+
+## Rhythm
+
+Start with [rhythm](templates.md#rhythm). [`rhythm`](rhythm.md) keeps charts on an audio clock, [`input`](input.md) reads lanes, [`save`](save.md) stores clears and [`l10n`](l10n.md) localizes the interface. Chart authoring, licensing and online leaderboards remain project work.
+
+## Visual novel
+
+Start with [visualnovel](templates.md#visualnovel) or [Observatory](https://github.com/nsgo-dev/game/tree/main/examples/observatory). Combine [`vn`](vn.md), [`dialogue`](dialogue.md), [`l10n`](l10n.md), [`save`](save.md) and [`gameui`](gameui.md). Portrait and voice pipelines depend on the project's assets and content tools.
+
+## Local party games
+
+Start with [coop2d](template-coop2d.md) or [fighting2d](template-fighting2d.md). [`input`](input.md) and [`gameui`](gameui.md) handle shared controls and menus, [`rts`](rts.md) handles selection and groups, and [`save`](save.md) stores local progress. Online transport and matchmaking are separate concerns covered by [`netplay`](netplay.md).
+
+## Hyper-casual
+
+Start with [starter](templates.md) or [Slide Gem](https://github.com/nsgo-dev/game/tree/main/examples/slidegem) for a small touch-first loop. [`input`](input.md), [`gameui`](gameui.md), [`tween`](tween.md), [`save`](save.md) and [`screen`](screen.md) cover gestures, feedback, menus, persistence and phone layout. A one-touch endless template is tracked in [#1529](https://github.com/nsgo-dev/game/issues/1529).
+
+## Next steps
+
+Read [Templates](templates.md) for the complete list, then [Getting Started](getting-started.md) and [Getting Started](getting-started.md) for project setup and collaboration. Each package link above leads to its API and format guide.
