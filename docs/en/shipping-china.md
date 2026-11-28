@@ -178,3 +178,7 @@ GOFLAGS=-tags=release go tool nsgo build -target miniprogram_wechat
 - Android OEM & distribution consoles: [Xiaomi Developer](https://dev.mi.com/), [OPPO Open Platform](https://open.oppomobile.com/), [vivo Open Platform](https://dev.vivo.com.cn/), [Honor Developer](https://developer.honor.com/), [TapTap Developer](https://developer.taptap.cn/)
 - Mini program developer docs: [WeChat](https://developers.weixin.qq.com/miniprogram/dev/framework/), [QQ](https://q.qq.com/wiki/), [Douyin](https://developer.open-douyin.com/), [Alipay](https://opendocs.alipay.com/mini)
 - [NSGo Building guide](https://nsgo.dev/docs/building/) — HarmonyOS, mini programs, and Android keystore configuration details
+
+### Reusable policy checks
+
+`pkg/online/compliance` provides provider-neutral checks for a verified age, the 20:00–21:00 Beijing-time minor window on Friday, Saturday, Sunday and supplied public holidays, and the statutory CNY payment caps. Pass server-authoritative time and a holiday calendar to `MinorPlayWindow`. Keep NPPA identity verification, login/logout reporting, health-advisory presentation and consent in the publisher or channel integration.

@@ -178,3 +178,7 @@ GOFLAGS=-tags=release go tool nsgo build -target miniprogram_wechat
 - Android 厂商与分发后台：[小米开放平台](https://dev.mi.com/)、[OPPO 开放平台](https://open.oppomobile.com/)、[vivo 开放平台](https://dev.vivo.com.cn/)、[荣耀开发者服务平台](https://developer.honor.com/)、[TapTap 开发者中心](https://developer.taptap.cn/)
 - 小程序开发文档：[微信](https://developers.weixin.qq.com/miniprogram/dev/framework/)、[QQ](https://q.qq.com/wiki/)、[抖音](https://developer.open-douyin.com/)、[支付宝](https://opendocs.alipay.com/mini)
 - [NSGo 构建指南](https://nsgo.dev/docs/building/)——鸿蒙、小程序与 Android 密钥库配置详情
+
+### 可复用的合规策略检查
+
+`pkg/online/compliance` 提供与平台无关的检查：已验证年龄、周五至周日及传入法定节假日的北京时间 20:00–21:00 未成年人游戏时段，以及法定人民币支付上限。将服务器权威时间和节假日历传给 `MinorPlayWindow`。NPPA 实名验证、登录/登出上报、健康提示界面和同意流程仍由发行商或渠道集成负责。
