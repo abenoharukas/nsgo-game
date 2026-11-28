@@ -103,3 +103,9 @@ Build Settings and Player Settings become `nsgo.yaml` at the project root: produ
 | Store builds (`.aab`, Mac App Store) | `go tool nsgo build -channel store` |
 
 `go tool nsgo check -target all` vets the game for every target before a release. See [Building and Shipping](shipping.md), and [Getting Started](getting-started.md) for a first project.
+
+## Package map
+
+NSGo's `gameui` and `*.screen.yaml` cover uGUI and UI Toolkit. Use `input.TouchControls` for touch layouts, `resources` and `datatable` for ScriptableObjects, `cutscene` for Timeline, `scene3d` and `tilemap` cameras for Cinemachine-style control, `l10n` for localization, `navbake3d` and `world3d` for NavMesh and terrain, `math3d` and `tween` paths for splines, and `debug` plus the editor Profiler for profiling.
+
+Use `nsgotest`, `replay`, `playtest` and `gametest` for Unity Test Framework-style tests, golden images, replays and deterministic headless runs. Asset groups, DLC and localized catalogs cover Addressables and remote content. `liveops`, `cloudsave`, `leaderboard-selfhost` and `accounts` cover common Unity Gaming Services needs. Custom materials and particle files cover Shader Graph and VFX Graph, while `entities`, `determinism` and `gc-and-allocations` cover Jobs and Burst-oriented data-oriented workloads.
