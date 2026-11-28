@@ -125,3 +125,7 @@ go tool game size -kind wasm -budget benchmarks/web-budget.json -markdown
 - 面向 Google Play 发布 `.aab`，让商店只下发目标设备对应的 ABI，避免用户下载多余架构的原生库。
 - 背景音乐优先使用压缩格式（`.m4a` / `.ogg`），精灵图片尽量打包为图集，避免散落大量未压缩资源。
 - 引入新依赖或新资源后，留意 CI 摘要中的 `Largest Files` 表格变化。
+
+## 启动预算
+
+使用 `perf.Startup` 标记首次更新、首次绘制和首次可玩时间，再用 `perf.StartupBudget` 检查 `StartupSummary`。这样首屏回归可以和包体预算一起发现。
