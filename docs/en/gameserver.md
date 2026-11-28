@@ -290,4 +290,4 @@ The token a player sends is for the game's servers, the key set's audience, and 
 
 ### Idempotent match results
 
-`gameserver.ResultsBackend` provides the result-commit boundary for finished matches. `Commit` applies record grants, wallet grants and best-score grants under one lock keyed by `MatchID`. Retrying the same result is a no-op, while a different payload or record version conflict is rejected before any mutation. Persistent adapters can map the same contract to a database transaction and score outbox.
+`gameserver.ResultsBackend` provides the result-commit boundary for finished matches. `Commit` validates record grants and applies record and wallet changes under one lock keyed by `MatchID`. Retrying the same result is a no-op, while a different payload or record version conflict is rejected before any mutation. Score grants are retained in an outbox until `DeliverScores` succeeds, so a leaderboard outage or a crash between commit and delivery can be retried. Persistent adapters can map the same contract to a database transaction.

@@ -290,4 +290,4 @@ claims, err := v.Verify(tok) // claims.Subject 是账号 ID
 
 ### 幂等的比赛结果
 
-`gameserver.ResultsBackend` 为结束的比赛提供结果提交边界。`Commit` 在 `MatchID` 键下用同一把锁应用记录授予、钱包授予和最佳分数授予。重复提交相同结果是空操作，不同负载或记录版本冲突会在任何修改前拒绝。持久化适配器可将该契约映射到数据库事务与分数 outbox。
+`gameserver.ResultsBackend` 为结束的比赛提供结果提交边界。`Commit` 校验记录授予，并在 `MatchID` 键下用同一把锁应用记录和钱包变化。重复提交相同结果是空操作，不同负载或记录版本冲突会在任何修改前拒绝。分数授予会保留在 outbox 中，直到 `DeliverScores` 成功，因此排行榜服务中断或提交与交付之间崩溃都可以重试。持久化适配器可将该契约映射到数据库事务。
