@@ -25,3 +25,9 @@ func TestServeWebSocketUsesInheritedListenerAndStopsAccepting(t *testing.T) {
 	}
 	_ = s.Close()
 }
+
+func TestServeWebSocketRejectsNilListener(t *testing.T) {
+	if _, err := ServeWebSocket(nil, 1, Auth{}); err == nil {
+		t.Fatal("nil listener accepted")
+	}
+}

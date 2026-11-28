@@ -293,6 +293,10 @@ ENTRYPOINT ["/server"]
 
 Run it with `SIGTERM` as the stop signal (`docker stop` sends SIGTERM by default). The example uses `signal.NotifyContext`; `Runner.Run` lets the current tick finish, runs each match's `OnStop` to notify peers and flush state, then exits, so the container drains instead of losing a tick. The example opens no network listener, so the image declares no port; to expose a health port or add a container health check, mount `gameserver.NewHealth` on `:8080` in your own server (see above).
 
+### Graceful WebSocket handoff
+
+Open the listener in the parent or service manager and pass it to `netplay.ServeWebSocket`. A replacement process can inherit the same descriptor, report readiness through its own handoff protocol, then the old process calls `StopAccepting` while existing sessions continue draining. `Close` ends those sessions after the drain deadline. Systemd socket activation and parent/child descriptor passing fit this API. UDP is intentionally excluded because two processes reading one datagram socket split packets unpredictably. Windows handoff is not supported by this package.
+
 ## Player tokens
 
 A dedicated server learns who a player is from a token the player's device got from the [account service](accounts.md). It loads the service's key set file once and verifies each token offline with `accounts/authtoken`, which links none of the account service's password hashing or database drivers:
