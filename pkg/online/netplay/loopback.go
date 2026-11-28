@@ -263,6 +263,20 @@ func (t *LoopbackTransport) Send(to PeerID, ch Channel, payload []byte) error {
 	return t.hub.sendLocked(t, to, ch, payload)
 }
 
+// SendMany queues one ordered fan-out using the loopback transport's normal
+// deterministic delivery path.
+func (t *LoopbackTransport) SendMany(peers []PeerID, ch Channel, payload []byte) (failed []PeerID, err error) {
+	for _, peer := range peers {
+		if e := t.Send(peer, ch, payload); e != nil {
+			failed = append(failed, peer)
+			if err == nil {
+				err = e
+			}
+		}
+	}
+	return failed, err
+}
+
 // Recv pops the next delivered packet without blocking.
 func (t *LoopbackTransport) Recv() (Packet, bool) {
 	t.hub.mu.Lock()
