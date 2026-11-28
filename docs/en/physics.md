@@ -268,3 +268,7 @@ _ = hashAtSave
 ## Authoring in scene files
 
 2D physics bodies, colliders, and triggers can be authored directly in `*.scene.yaml` files using the built-in `body2d`, `collider2d`, and `trigger2d` components from [`sceneformat`](editor.md#built-in-physics-components-817), with project-wide gravity, solver iterations, and named collision layers configured under `physics:` in [`game.yaml`](project.md). Calling `sceneformat.BuildPhysics(built, gameProject.PhysicsSettings(), lib)` constructs the matching `physics.World` and `physics.RigidWorld`, resolves named `layer` and `mask` lists against `physics.layers`, applies optional `*.physics.yaml` resources, and steps bodies and triggers in sync with `BuiltScene` (including automatically during editor Play mode).
+
+### Floor-aware sliding
+
+`physics.MoveOptions` accepts `FloorSnapLength` to keep a moving body attached to a nearby floor after a step. `FloorStopOnSlope` and `FloorConstantSpeed` are reserved for callers that choose slope policy, while `SlideResult.RealVelocity` and `LastMotion` expose the resolved motion without inspecting the body.
