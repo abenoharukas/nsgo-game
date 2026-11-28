@@ -143,14 +143,23 @@ func configureEditorStartScreen(ed *editor.Editor, a *app) {
 	}
 }
 
-// editorTemplatesFromRegistry builds the Start Screen template cards directly from `game new`'s projectTemplates registry.
+// editorTemplatesFromRegistry builds the Start Screen template cards directly from `game new`'s projectTemplates registry and the templates' manifests, leaving out a template whose manifest does not load, as game new -list does.
 func editorTemplatesFromRegistry() []editor.ProjectTemplate {
-	out := make([]editor.ProjectTemplate, len(projectTemplates))
-	for i, t := range projectTemplates {
+	ok, _ := listedTemplates(projectTemplates)
+	out := make([]editor.ProjectTemplate, len(ok))
+	for i, t := range ok {
+		m := t.manifest
 		out[i] = editor.ProjectTemplate{
-			Name:    t.name,
-			Summary: t.summary,
-			Default: i == 0,
+			Name:        t.name,
+			Title:       m.TitleFor("en"),
+			Summary:     m.SummaryFor("en"),
+			Dimension:   m.Dimension,
+			Genre:       m.Genre,
+			Orientation: m.Orientation,
+			Inputs:      slices.Clone(m.Inputs),
+			PlayersMin:  m.Players.Min,
+			PlayersMax:  m.Players.Max,
+			Default:     t.name == projectTemplates[0].name,
 		}
 	}
 	return out

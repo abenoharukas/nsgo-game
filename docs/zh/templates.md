@@ -112,6 +112,7 @@ template/
       ├─ go.mod.tmpl
       ├─ go.sum
       ├─ game.yaml
+      ├─ template.yaml
       ├─ nsgo.yaml
       ├─ main.go
       ├─ …_test.go
@@ -134,7 +135,7 @@ internal/gamecli/
 1. 创建模块：`template/<name>/go.mod` 声明 `module github.com/nsgo-dev/game/template/<name>`，`go` 行与 `template/go.mod` 相同，项目放在 `template/<name>/template/`。名称只能用小写字母、数字和 `-`，以字母开头，且不能是 `template`。
 2. 把 `./template/<name>` 加入 `go.work` 的 `use` 列表。
 3. 在 `internal/gamecli` 中把项目复制进 `game` 命令包：`cp -R ../../template/<name>/template _templates/projects/<name>`。
-4. 在 `internal/gamecli/templates.go` 的 `projectTemplates` 中加一条：`newProjectTemplate("<name>", templateModuleRoot+"/<name>", "<一行英文，说明这是什么游戏>")`。
+4. 编写模板的 [`template.yaml`](#模板清单)，其中 `id: <name>`，`summary.en` 用一行英文说明这是什么游戏；再在 `internal/gamecli/templates.go` 的 `projectTemplates` 中加一条：`newProjectTemplate("<name>", templateModuleRoot+"/<name>")`。
 5. 在 `docs/en/templates.md` 和 `docs/zh/templates.md` 上面的表格中为模板各加一行，并在 `changelog.d/` 下加一个片段。
 
 `template/<name>/template/` 中的项目遵循以下规则，测试会尽可能检查它们：
@@ -148,6 +149,26 @@ internal/gamecli/
 缺少上述任何一步时，`internal/gamecli` 的测试都会失败：`_templates/projects` 下的副本与模块的 `template` 目录有任何一个字节不同；某个 `template/*/template` 目录没有注册；某条注册没有副本、模块或 `go.work` 条目；某个模板的 `.gitattributes` 或 `.gitignore` 缺少必需规则；本页或其英文版中没有写明模板及其模块的那一行。测试还会用每个模板创建项目，用本地游戏层构建并运行它的测试。
 
 新增模板无需修改 CI：`templates` 任务列出 `template/template` 和每个 `template/*/template` 目录，并以开发者拿到项目的方式测试每个模板：把模板复制到工作区之外，为 `example.com/<name>game` 渲染 `go.mod`，并在 `GOWORK=off` 下运行 `go tool nsgo test ./...`，因此项目依赖的是 `go.mod.tmpl` 固定的游戏层版本，而不是当前检出的代码。Windows CI 任务（`templates-windows`）还会在开启 `core.autocrlf=true` 的情况下克隆模板并运行其测试，以验证 `.gitattributes` 的 LF 规则能让规范 YAML 检查持续通过。如果模板需要尚未发布的包，等该包合入 `main` 后再提升这个固定版本。
+
+## 模板清单
+
+每个模板都在 `game.yaml` 旁边带有一份 `template.yaml`，向提供模板的工具描述它：`game new -list` 打印其中的 `summary`，`game new -list -json` 打印整份清单，编辑器开始界面从中取卡片的标题、简介和维度，编辑器 MCP 工具 `templates_list` 则按类型、维度、方向、输入方式和玩家数筛选后返回它。该格式由 `pkg/tooling/templatemeta`（`Parse`、`Validate`、`Encode`）读写，其 JSON Schema 发布在 `https://game.nsgo.dev/schemas/template.v1.json`。
+
+| 字段 | 含义 |
+| --- | --- |
+| `version` | `1` |
+| `id` | 模板名称，即 `game new -template` 接受的值 |
+| `title`、`summary` | 显示标题和一行简介，以语言代码为键；`en` 必填 |
+| `genre` | `action`、`arcade`、`card`、`co-op`、`fighting`、`fps`、`idle`、`platformer`、`puzzle`、`racing`、`rhythm`、`roguelike`、`rpg`、`rts`、`shmup`、`starter`、`tower-defense`、`visual-novel` 之一 |
+| `dimension` | `2d` 或 `3d` |
+| `orientation` | `landscape`、`portrait` 或 `any` |
+| `players` | `min` 和 `max`（至少为 1，`max` 不小于 `min`），以及 `local` 和 `online` |
+| `inputs` | `keyboard`、`gamepad`、`touch` 和 `mouse` 中的任意几项 |
+| `platforms`、`tags` | 自由填写的列表，例如 `[desktop, web, mobile]` |
+| `controls` | 操作说明，以语言代码为键 |
+| `cover`、`playtest` | 可选：图库封面图和试玩机器人配置 |
+
+清单含有格式未定义的字段、取值不在上述词表中，或缺少 `en` 标题或简介时会被拒绝，并指出字段及其所在行。`Encode` 按上表顺序写出字段，映射的键按顺序排列；模板的 `template.yaml` 与 `Encode` 为它写出的内容不一致，或其 `id` 不是模板名称时，`internal/gamecli` 的测试会失败。清单无法加载的模板不会出现在 `game new -list` 和开始界面中，并会被报告，而不会让其他模板一起消失。
 
 ## 模板图库媒体
 

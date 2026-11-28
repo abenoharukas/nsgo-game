@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://game.nsgo.dev/schemas/template.v1.json
+version: 1
+id: coop2d
+title:
+  en: Co-op Room
+summary:
+  en: 'The authoritative rules of a 2D co-op room: room codes and invite links, a fixed tick, rejoining within a grace period, teammate revival and solo respawn, with no network transport yet'
+genre: co-op
+dimension: 2d
+orientation: landscape
+players:
+  min: 1
+  max: 4
+  online: true
+inputs: [keyboard, gamepad, touch]
+platforms: [desktop, web, mobile]
+controls:
+  en: Keyboard, gamepad, or touch controls.
+tags: [co-op]

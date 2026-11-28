@@ -112,6 +112,7 @@ template/
       ├─ go.mod.tmpl
       ├─ go.sum
       ├─ game.yaml
+      ├─ template.yaml
       ├─ nsgo.yaml
       ├─ main.go
       ├─ …_test.go
@@ -134,7 +135,7 @@ A template is added in one pull request of its own:
 1. Create the module: `template/<name>/go.mod` declaring `module github.com/nsgo-dev/game/template/<name>` with the `go` line of `template/go.mod`, and the project in `template/<name>/template/`. Its name is lower-case letters, digits and `-`, starting with a letter, and not `template`.
 2. Add `./template/<name>` to the `use` list of `go.work`.
 3. Copy the project into the `game` CLI package, from `internal/gamecli`: `cp -R ../../template/<name>/template _templates/projects/<name>`.
-4. Add one entry to `projectTemplates` in `internal/gamecli/templates.go`: `newProjectTemplate("<name>", templateModuleRoot+"/<name>", "<one line saying what the game is>")`.
+4. Write the template's [`template.yaml`](#template-manifests), with `id: <name>` and a `summary.en` of one line saying what the game is, and add one entry to `projectTemplates` in `internal/gamecli/templates.go`: `newProjectTemplate("<name>", templateModuleRoot+"/<name>")`.
 5. Add a row for the template to the table above, in `docs/en/templates.md` and `docs/zh/templates.md`, and a fragment under `changelog.d/`.
 
 The project in `template/<name>/template/` follows these rules, which the tests check where they can:
@@ -148,6 +149,26 @@ The project in `template/<name>/template/` follows these rules, which the tests 
 The tests of `internal/gamecli` fail when any of these steps is missing: when the copy under `_templates/projects` differs from the module's `template` directory by a byte, when a `template/*/template` directory has no registry entry, when a registry entry has no copy, module or `go.work` entry, when any template's `.gitattributes` or `.gitignore` is missing the required rules, and when this page or its Chinese counterpart has no row naming a template and its module. They also create a project from every template, build it against the local game layer and run its tests.
 
 CI's `templates` job needs no edit for a new template: it lists `template/template` and every `template/*/template` directory and tests each template the way a developer's project gets it: it copies the template out of the workspace, renders `go.mod` for `example.com/<name>game`, and runs `go tool nsgo test ./...` with `GOWORK=off`, so the project builds against the game layer version `go.mod.tmpl` pins rather than this checkout. A Windows CI job (`templates-windows`) also clones a template with `core.autocrlf=true` and runs its tests to verify the `.gitattributes` LF rules keep canonical YAML tests green. A template that needs a package not yet published bumps that pin once the package is on `main`.
+
+## Template manifests
+
+Every template ships a `template.yaml` beside `game.yaml`, which describes it to the tools that offer it: `game new -list` prints its `summary`, `game new -list -json` prints the whole manifest, the editor Start Screen takes the card's title, summary and dimension from it, and the editor MCP tool `templates_list` returns it filtered by genre, dimension, orientation, input and player count. The format is read and written by `pkg/tooling/templatemeta` (`Parse`, `Validate`, `Encode`), and its JSON Schema is published at `https://game.nsgo.dev/schemas/template.v1.json`.
+
+| Field | Meaning |
+| --- | --- |
+| `version` | `1` |
+| `id` | the template's name, as `game new -template` takes it |
+| `title`, `summary` | the display title and the one-line description, keyed by locale code; `en` is required |
+| `genre` | one of `action`, `arcade`, `card`, `co-op`, `fighting`, `fps`, `idle`, `platformer`, `puzzle`, `racing`, `rhythm`, `roguelike`, `rpg`, `rts`, `shmup`, `starter`, `tower-defense`, `visual-novel` |
+| `dimension` | `2d` or `3d` |
+| `orientation` | `landscape`, `portrait` or `any` |
+| `players` | `min` and `max` (at least 1, `max` not below `min`), and `local` and `online` |
+| `inputs` | any of `keyboard`, `gamepad`, `touch` and `mouse` |
+| `platforms`, `tags` | free-form lists, such as `[desktop, web, mobile]` |
+| `controls` | a description of the controls, keyed by locale code |
+| `cover`, `playtest` | optional: the gallery cover image and the playtest bot profile |
+
+A manifest is refused, with the field and its line, when it has a field the format does not define, a value outside these vocabularies, or no `en` title or summary. `Encode` writes the fields in the order above with map keys sorted, and the tests of `internal/gamecli` fail when a template's `template.yaml` is not what `Encode` writes for it or its `id` is not the template's name. A template whose manifest does not load is left out of `game new -list` and the Start Screen and reported, rather than hiding the other templates.
 
 ## Template gallery media
 

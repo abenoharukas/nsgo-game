@@ -147,6 +147,7 @@ func ExampleServer_AddTool() {
 	// tasks_control edit
 	// tasks_list read
 	// tasks_submit edit
+	// templates_list read
 	// tile_autotile edit
 	// tile_erase edit
 	// tile_paint edit

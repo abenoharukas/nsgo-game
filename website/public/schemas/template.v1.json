@@ -1,0 +1,161 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://game.nsgo.dev/schemas/template.v1.json",
+  "title": "NSGo project template manifest (version 1)",
+  "description": "Manifest is a template's template.yaml.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "description": "Version is the manifest format version, 1.",
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "description": "ID is the template's name, the value game new -template takes.",
+      "type": "string"
+    },
+    "title": {
+      "description": "Title is the template's display title per locale code; en is required.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "summary": {
+      "description": "Summary is the one-line description per locale code that game new -list prints and the Start Screen shows; en is required.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "genre": {
+      "description": "Genre is one of Genres.",
+      "type": "string",
+      "enum": [
+        "action",
+        "arcade",
+        "card",
+        "co-op",
+        "fighting",
+        "fps",
+        "idle",
+        "platformer",
+        "puzzle",
+        "racing",
+        "rhythm",
+        "roguelike",
+        "rpg",
+        "rts",
+        "shmup",
+        "starter",
+        "tower-defense",
+        "visual-novel"
+      ]
+    },
+    "dimension": {
+      "description": "Dimension is 2d or 3d.",
+      "type": "string",
+      "enum": [
+        "2d",
+        "3d"
+      ]
+    },
+    "orientation": {
+      "description": "Orientation is the screen orientation the game is laid out for: landscape, portrait or any.",
+      "type": "string",
+      "enum": [
+        "landscape",
+        "portrait",
+        "any"
+      ]
+    },
+    "players": {
+      "description": "Players says how many people play and whether locally or online.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/Players"
+        }
+      ]
+    },
+    "inputs": {
+      "description": "Inputs are the input devices the game supports, each one of keyboard, gamepad, touch and mouse.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "platforms": {
+      "description": "Platforms are the platforms the template targets, such as desktop, web and mobile.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "controls": {
+      "description": "Controls describes the controls per locale code.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "tags": {
+      "description": "Tags are free-form search terms.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cover": {
+      "description": "Cover is the path of the gallery cover image, relative to the template's directory.",
+      "type": "string"
+    },
+    "playtest": {
+      "description": "Playtest names the playtest bot profile that plays the template.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "id",
+    "title",
+    "summary",
+    "genre",
+    "dimension",
+    "orientation",
+    "players"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "Players": {
+      "description": "Players says how many people play a template's game and how.",
+      "type": "object",
+      "properties": {
+        "min": {
+          "description": "Min is the fewest players the game runs with, at least 1.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9223372036854776000
+        },
+        "max": {
+          "description": "Max is the most players the game runs with, at least Min.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9223372036854776000
+        },
+        "local": {
+          "description": "Local reports whether several players share one device.",
+          "type": "boolean"
+        },
+        "online": {
+          "description": "Online reports whether players join over the network.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

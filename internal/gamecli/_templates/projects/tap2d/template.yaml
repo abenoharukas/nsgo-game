@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://game.nsgo.dev/schemas/template.v1.json
+version: 1
+id: tap2d
+title:
+  en: Tap Runner
+summary:
+  en: 'A one-touch endless game: deterministic difficulty, instant retry, a best score and a portrait-first canvas'
+genre: arcade
+dimension: 2d
+orientation: portrait
+players:
+  min: 1
+  max: 1
+  local: true
+inputs: [keyboard, gamepad, touch, mouse]
+platforms: [desktop, web, mobile]
+controls:
+  en: Tap or click the arena, press Space or Enter, or the gamepad's south button.
+tags: [arcade, endless, one-touch]
