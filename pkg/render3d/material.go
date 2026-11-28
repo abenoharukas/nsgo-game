@@ -134,6 +134,8 @@ type Material struct {
 	AlphaMode   AlphaMode
 	AlphaCutoff float32
 	DoubleSided bool
+	// Features contains optional advanced PBR effects.
+	Features MaterialFeatures
 }
 
 // MetallicRoughnessMaterial is an explicit alias for [Material] naming the glTF 2.0 metallic-roughness workflow.
@@ -252,6 +254,9 @@ func (m Material) Validate() error {
 	}
 	if !finite(m.TransmissionFactor) || m.TransmissionFactor < 0 || m.TransmissionFactor > 1 {
 		return fmt.Errorf("%w: TransmissionFactor = %v must be finite in [0, 1]", ErrInvalidMaterial, m.TransmissionFactor)
+	}
+	if err := m.Features.Validate(); err != nil {
+		return err
 	}
 	if !finite(m.IOR) || (m.IOR != 0 && m.IOR < 1) {
 		return fmt.Errorf("%w: IOR = %v must be 0 (default 1.5) or finite >= 1.0", ErrInvalidMaterial, m.IOR)
