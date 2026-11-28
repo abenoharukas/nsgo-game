@@ -347,3 +347,5 @@ On Apple Silicon (10,000 active particles with gravity, exponential drag, spin, 
 - `BenchmarkEmitter3D10kStepSortAndPack`: ~0.44 ms/frame, `0 B/op`, `0 allocs/op` (alpha-blended path with back-to-front radix sort).
 
 Both leave over 97% of a 16.6 ms (60 fps) desktop frame budget available, and all 10,000 instances upload as a single 400 KB buffer write and render in one `DrawIndexedInstanced` call.
+
+2D emitters support optional deterministic damping, radial acceleration and tangential acceleration forces. They default to zero and are serialized in the versioned emitter YAML.

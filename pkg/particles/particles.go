@@ -87,6 +87,8 @@ type Emitter struct {
 	AngleMin, AngleMax float32
 	// GravityX and GravityY are constant acceleration applied to live particles, in points per second squared.
 	GravityX, GravityY float32
+	// Damping reduces speed per second. Radial and tangential accelerations act around the emitter origin.
+	Damping, RadialAccel, TangentialAccel float32
 	// InitialRotationMin and InitialRotationMax give each particle's starting rotation in radians.
 	InitialRotationMin, InitialRotationMax float32
 	// RotationSpeedMin and RotationSpeedMax give each particle's angular velocity in radians per second.
@@ -213,6 +215,17 @@ func (e *Emitter) Update(dt time.Duration) {
 		prevPX, prevPY := p.X, p.Y
 		p.VX += e.GravityX * dtSec
 		p.VY += e.GravityY * dtSec
+		r := float32(math.Hypot(float64(p.X), float64(p.Y)))
+		if r > 1e-5 {
+			nx, ny := p.X/r, p.Y/r
+			p.VX += (nx*e.RadialAccel - ny*e.TangentialAccel) * dtSec
+			p.VY += (ny*e.RadialAccel + nx*e.TangentialAccel) * dtSec
+		}
+		if e.Damping > 0 {
+			factor := float32(math.Max(0, 1-float64(e.Damping*dtSec)))
+			p.VX *= factor
+			p.VY *= factor
+		}
 		p.X += p.VX * dtSec
 		p.Y += p.VY * dtSec
 

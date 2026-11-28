@@ -287,6 +287,9 @@ type configDoc struct {
 	AngleMax           float32         `json:"angleMax,omitempty" yaml:"angleMax,omitempty"`
 	GravityX           float32         `json:"gravityX,omitempty" yaml:"gravityX,omitempty"`
 	GravityY           float32         `json:"gravityY,omitempty" yaml:"gravityY,omitempty"`
+	Damping            float32         `json:"damping,omitempty" yaml:"damping,omitempty"`
+	RadialAccel        float32         `json:"radialAccel,omitempty" yaml:"radialAccel,omitempty"`
+	TangentialAccel    float32         `json:"tangentialAccel,omitempty" yaml:"tangentialAccel,omitempty"`
 	InitialRotationMin float32         `json:"initialRotationMin,omitempty" yaml:"initialRotationMin,omitempty"`
 	InitialRotationMax float32         `json:"initialRotationMax,omitempty" yaml:"initialRotationMax,omitempty"`
 	RotationSpeedMin   float32         `json:"rotationSpeedMin,omitempty" yaml:"rotationSpeedMin,omitempty"`
@@ -500,22 +503,23 @@ func configToDoc(cfg Config, includeVersion bool, depth int) (*configDoc, error)
 		return nil, err
 	}
 	doc := &configDoc{
-		X:                  cfg.X,
-		Y:                  cfg.Y,
-		Rotation:           cfg.Rotation,
-		Space:              cfg.Space.String(),
-		Shape:              shapeToDoc(cfg.Shape),
-		Rate:               cfg.Rate,
-		Bursts:             bursts,
-		MaxParticles:       docInt(cfg.MaxParticles),
-		LifetimeMin:        docDuration(cfg.LifetimeMin),
-		LifetimeMax:        docDuration(cfg.LifetimeMax),
-		SpeedMin:           cfg.SpeedMin,
-		SpeedMax:           cfg.SpeedMax,
-		AngleMin:           cfg.AngleMin,
-		AngleMax:           cfg.AngleMax,
-		GravityX:           cfg.GravityX,
-		GravityY:           cfg.GravityY,
+		X:            cfg.X,
+		Y:            cfg.Y,
+		Rotation:     cfg.Rotation,
+		Space:        cfg.Space.String(),
+		Shape:        shapeToDoc(cfg.Shape),
+		Rate:         cfg.Rate,
+		Bursts:       bursts,
+		MaxParticles: docInt(cfg.MaxParticles),
+		LifetimeMin:  docDuration(cfg.LifetimeMin),
+		LifetimeMax:  docDuration(cfg.LifetimeMax),
+		SpeedMin:     cfg.SpeedMin,
+		SpeedMax:     cfg.SpeedMax,
+		AngleMin:     cfg.AngleMin,
+		AngleMax:     cfg.AngleMax,
+		GravityX:     cfg.GravityX,
+		GravityY:     cfg.GravityY,
+		Damping:      cfg.Damping, RadialAccel: cfg.RadialAccel, TangentialAccel: cfg.TangentialAccel,
 		InitialRotationMin: cfg.InitialRotationMin,
 		InitialRotationMax: cfg.InitialRotationMax,
 		RotationSpeedMin:   cfg.RotationSpeedMin,
@@ -602,22 +606,23 @@ func configFromDoc(doc *configDoc, depth int, at string) (Config, error) {
 		return Config{}, err
 	}
 	cfg := Config{
-		X:                  doc.X,
-		Y:                  doc.Y,
-		Rotation:           doc.Rotation,
-		Space:              space,
-		Shape:              shape,
-		Rate:               doc.Rate,
-		Bursts:             bursts,
-		MaxParticles:       int(doc.MaxParticles),
-		LifetimeMin:        time.Duration(doc.LifetimeMin),
-		LifetimeMax:        time.Duration(doc.LifetimeMax),
-		SpeedMin:           doc.SpeedMin,
-		SpeedMax:           doc.SpeedMax,
-		AngleMin:           doc.AngleMin,
-		AngleMax:           doc.AngleMax,
-		GravityX:           doc.GravityX,
-		GravityY:           doc.GravityY,
+		X:            doc.X,
+		Y:            doc.Y,
+		Rotation:     doc.Rotation,
+		Space:        space,
+		Shape:        shape,
+		Rate:         doc.Rate,
+		Bursts:       bursts,
+		MaxParticles: int(doc.MaxParticles),
+		LifetimeMin:  time.Duration(doc.LifetimeMin),
+		LifetimeMax:  time.Duration(doc.LifetimeMax),
+		SpeedMin:     doc.SpeedMin,
+		SpeedMax:     doc.SpeedMax,
+		AngleMin:     doc.AngleMin,
+		AngleMax:     doc.AngleMax,
+		GravityX:     doc.GravityX,
+		GravityY:     doc.GravityY,
+		Damping:      doc.Damping, RadialAccel: doc.RadialAccel, TangentialAccel: doc.TangentialAccel,
 		InitialRotationMin: doc.InitialRotationMin,
 		InitialRotationMax: doc.InitialRotationMax,
 		RotationSpeedMin:   doc.RotationSpeedMin,
