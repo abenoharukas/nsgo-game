@@ -189,3 +189,7 @@ mgr := assets.NewManager(cx, assets.WithRemote(assets.RemoteOptions{
 ### 共享引用计数
 
 `assets.RefCache` 按 URI 共享已加载值，并在最后一个句柄释放后关闭它。管理器可以使用这一核心，让共享图集、声音和自定义资源在仍被任一组引用时保持存活。
+
+### 共享引用缓存
+
+`assets.RefCache[T]` 是在多个资源组之间共享已解码资源的生命周期基础。`Acquire` 增加引用计数，最后一个持有者调用 `Ref.Release` 后才关闭资源。句柄副本共享释放状态，因此可安全使用延迟清理。Manager 集成和 YAML 分组声明留待后续工作。

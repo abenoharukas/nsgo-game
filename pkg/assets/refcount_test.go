@@ -19,3 +19,18 @@ func TestRefCacheSharesAndClosesAtLastRelease(t *testing.T) {
 		t.Fatal("not closed")
 	}
 }
+
+func TestRefCacheCopiedHandleReleasesOnce(t *testing.T) {
+	c := NewRefCache[string]()
+	closed := 0
+	r, err := c.Acquire("x", func() (string, error) { return "v", nil }, func(string) { closed++ })
+	if err != nil {
+		t.Fatal(err)
+	}
+	copy := r
+	r.Release()
+	copy.Release()
+	if closed != 1 {
+		t.Fatalf("closed=%d", closed)
+	}
+}

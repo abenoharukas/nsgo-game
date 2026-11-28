@@ -17,7 +17,7 @@ type Ref[T any] struct {
 	c     *RefCache[T]
 	key   string
 	value T
-	once  sync.Once
+	once  *sync.Once
 }
 
 func NewRefCache[T any]() *RefCache[T] { return &RefCache[T]{values: map[string]*refEntry[T]{}} }
@@ -27,7 +27,7 @@ func (c *RefCache[T]) Acquire(key string, load func() (T, error), close func(T))
 		e.refs++
 		v := e.value
 		c.mu.Unlock()
-		return Ref[T]{c: c, key: key, value: v}, nil
+		return Ref[T]{c: c, key: key, value: v, once: &sync.Once{}}, nil
 	}
 	c.mu.Unlock()
 	v, err := load()
@@ -41,15 +41,18 @@ func (c *RefCache[T]) Acquire(key string, load func() (T, error), close func(T))
 		if close != nil {
 			close(v)
 		}
-		return Ref[T]{c: c, key: key, value: e.value}, nil
+		return Ref[T]{c: c, key: key, value: e.value, once: &sync.Once{}}, nil
 	}
 	c.values[key] = &refEntry[T]{value: v, refs: 1, close: close}
 	c.mu.Unlock()
-	return Ref[T]{c: c, key: key, value: v}, nil
+	return Ref[T]{c: c, key: key, value: v, once: &sync.Once{}}, nil
 }
 func (r Ref[T]) Value() T { return r.value }
 func (r *Ref[T]) Release() {
 	if r == nil || r.c == nil {
+		return
+	}
+	if r.once == nil {
 		return
 	}
 	r.once.Do(func() {

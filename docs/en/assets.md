@@ -189,3 +189,7 @@ An export preset in `game.yaml` can say where each asset group ships: `delivery.
 ### Shared reference counts
 
 `assets.RefCache` shares a loaded value by URI and closes it after the last handle releases it. Managers can use this primitive to keep shared atlases, sounds and custom resources alive while any group still refers to them.
+
+### Shared reference cache
+
+`assets.RefCache[T]` is the lifetime primitive for sharing one decoded asset across groups. `Acquire` increments the reference count, and `Ref.Release` closes the value after the last owner releases it. Copies of a handle share release state, so deferred cleanup is safe. Manager integration and YAML group declarations remain follow-up work.
