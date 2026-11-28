@@ -8,7 +8,7 @@ Inventory, ability, AI and effect systems used unrelated free-form strings for s
 
 ## Decision
 
-`pkg/tags` defines a strict versioned registry, interns dotted parent tags, tracks reference-counted grants in containers, and evaluates all/any/none queries with parent matching.
+`pkg/tags` defines a strict versioned registry, interns dotted parent tags, tracks reference-counted grants in containers, and evaluates all/any/none queries with parent matching. `ParseQueryNames` accepts strict nestable YAML query documents and resolves names once into allocation-free runtime predicates.
 
 ## Alternatives considered
 
@@ -16,4 +16,4 @@ Keeping strings avoids a registry but cannot catch typos or share hierarchy sema
 
 ## Consequences
 
-Systems can adopt a shared vocabulary incrementally while existing string fields remain compatible. Query names must be resolved once before runtime matching.
+Systems can adopt a shared vocabulary incrementally while existing string fields remain compatible. Query names must be resolved once before runtime matching. Tests cover registry/query fuzzing and a zero-allocation benchmark for `Has` and `Query.Match`. `game check` integration and `game mv -tag` remain outside this package slice.

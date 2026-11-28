@@ -313,9 +313,30 @@ func (q Query) Match(c *Container) bool {
 
 // QueryNames converts a name-based query into an interned Query.
 type QueryNames struct {
-	All  []string `yaml:"all,omitempty"`
-	Any  []string `yaml:"any,omitempty"`
-	None []string `yaml:"none,omitempty"`
+	All    []string     `yaml:"all,omitempty"`
+	Any    []string     `yaml:"any,omitempty"`
+	None   []string     `yaml:"none,omitempty"`
+	AllOf  []QueryNames `yaml:"allOf,omitempty"`
+	AnyOf  []QueryNames `yaml:"anyOf,omitempty"`
+	NoneOf []QueryNames `yaml:"noneOf,omitempty"`
+}
+
+// ParseQueryNames decodes a strict, nestable YAML query of declared tag names.
+func ParseQueryNames(data []byte) (QueryNames, error) {
+	var q QueryNames
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&q); err != nil {
+		return q, fmt.Errorf("tags: decode query: %w", err)
+	}
+	var extra any
+	if err := dec.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return q, errors.New("tags: query has trailing YAML document")
+		}
+		return q, fmt.Errorf("tags: decode query: %w", err)
+	}
+	return q, nil
 }
 
 func (r *Registry) QueryNames(q QueryNames) (Query, error) {
@@ -330,6 +351,18 @@ func (r *Registry) QueryNames(q QueryNames) (Query, error) {
 				return Query{}, fmt.Errorf("tags: undeclared tag %q", name)
 			}
 			*part.dst = append(*part.dst, t)
+		}
+	}
+	for _, part := range []struct {
+		queries []QueryNames
+		dst     *[]Query
+	}{{q.AllOf, &out.AllOf}, {q.AnyOf, &out.AnyOf}, {q.NoneOf, &out.NoneOf}} {
+		for _, nested := range part.queries {
+			converted, err := r.QueryNames(nested)
+			if err != nil {
+				return Query{}, err
+			}
+			*part.dst = append(*part.dst, converted)
 		}
 	}
 	return out, nil
