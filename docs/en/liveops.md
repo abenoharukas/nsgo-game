@@ -30,6 +30,8 @@ import "github.com/nsgo-dev/game/pkg/online/liveops"
 - `RunSafe(fn)` guards any callback and reports whether it panicked.
 - On panic, the reporter builds a JSON-marshalable `CrashReport` holding `Timestamp`, `Panic`, `Message`, `Stack` (`runtime/debug.Stack`), `Step`, chronological `LastSteps` (oldest to newest), optional `State` from `CaptureState`, and a copy of `Metadata`, then passes it to `Reporter`.
 - Set `Rethrow: true` when the process should still panic after `Reporter` finishes persisting or shipping the report.
+- Set `QueueDir` to a private data-directory path to atomically persist each recovered report before `Reporter` runs. `LoadQueuedReports` reads valid queued JSON in lexical order and skips corrupt files for the next upload attempt.
+- `CrashReport.Fingerprint()` returns a stable `sha256:` grouping key after removing runtime addresses, goroutine IDs and source line numbers from the stack.
 - `CrashReport` and `StepRecord` are aliases for the types in `pkg/online/liveops/crashreport`, a package that imports no NSGo or game package, so a headless dedicated server builds the same report schema (`gameserver.Panic.Report`, see [the server guide](gameserver.md#stopping)). Existing code keeps working unchanged.
 
 ```go

@@ -1,8 +1,12 @@
 package liveops
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 
@@ -31,6 +35,8 @@ type CrashOptions struct {
 	Metadata map[string]string
 	// Rethrow re-panics with the recovered value after Reporter returns.
 	Rethrow bool
+	// QueueDir persists reports before Reporter runs so a process exit does not lose them. Empty disables the queue.
+	QueueDir string
 	// Now returns the clock time for CrashReport.Timestamp; time.Now when nil.
 	Now func() time.Time
 }
@@ -46,6 +52,7 @@ type CrashReporter struct {
 	captureState func() any
 	metadata     map[string]string
 	rethrow      bool
+	queueDir     string
 	now          func() time.Time
 }
 
@@ -61,6 +68,7 @@ func NewCrashReporter(opts CrashOptions) *CrashReporter {
 		captureState: opts.CaptureState,
 		metadata:     copyStringMap(opts.Metadata),
 		rethrow:      opts.Rethrow,
+		queueDir:     opts.QueueDir,
 		now:          opts.Now,
 	}
 }
@@ -261,6 +269,9 @@ func (c *CrashReporter) reportPanic(r any) any {
 		State:     state,
 		Metadata:  meta,
 	}
+	if c.queueDir != "" {
+		_ = persistCrashReport(c.queueDir, rep)
+	}
 	if reporter != nil {
 		reporter(rep)
 	}
@@ -299,4 +310,60 @@ func copyStringMap(m map[string]string) map[string]string {
 		out[k] = v
 	}
 	return out
+}
+
+func persistCrashReport(dir string, rep CrashReport) error {
+	data, err := json.Marshal(rep)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	name := fmt.Sprintf("%020d-%d.json", rep.Timestamp.UnixNano(), rep.Step)
+	tmp, err := os.CreateTemp(dir, ".crash-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, filepath.Join(dir, name))
+}
+
+// LoadQueuedReports reads persisted JSON reports in lexical order. Invalid files are skipped.
+func LoadQueuedReports(dir string) ([]CrashReport, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []CrashReport
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			continue
+		}
+		var rep CrashReport
+		if json.Unmarshal(data, &rep) != nil {
+			continue
+		}
+		out = append(out, rep)
+	}
+	return out, nil
 }
