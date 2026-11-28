@@ -34,3 +34,24 @@ func (c *Call) beginWriteGuard(ed *editor.Editor, tool, requestID string, baseRe
 		c.s.mu.Unlock()
 	}, nil
 }
+
+func checkObjectVersions(ed *editor.Editor, bases map[string]string, ids []string, file string) error {
+	for id, want := range bases {
+		if len(ids) > 0 && !containsString(ids, id) {
+			continue
+		}
+		if got := ed.ObjectVersion(id); got != want {
+			return &EditError{File: file, Object: id, Problem: fmt.Sprintf("changed since you read it: object version %q is stale (current %q)", want, got), Fix: "read the object again and retry with its version"}
+		}
+	}
+	return nil
+}
+
+func containsString(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
+}
