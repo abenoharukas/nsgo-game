@@ -360,8 +360,10 @@ func TestWorldSnapshotValidation(t *testing.T) {
 			t.Fatalf("expected error for unsupported version %d", v)
 		}
 	}
-	if err := w.Restore(physics3d.WorldSnapshot{Version: 1}); err != nil {
-		t.Fatalf("expected version 1 snapshot to be accepted, got %v", err)
+	for _, oldVer := range []int{1, 2, 3, 4} {
+		if err := w.Restore(physics3d.WorldSnapshot{Version: oldVer}); err != nil {
+			t.Fatalf("expected version %d snapshot to be accepted, got %v", oldVer, err)
+		}
 	}
 	negIdx := -1
 	if err := w.Restore(physics3d.WorldSnapshot{

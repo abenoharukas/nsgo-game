@@ -15,7 +15,7 @@ import (
 // Version 3 added WorldSnapshot sleep settings (DisableSleep, SleepLinearThreshold, SleepAngularThreshold, TimeToSleep) and BodySnapshot.AllowSleep / AllowSleepSet.
 // Version 4 added BodySnapshot.Bullet for per-body continuous collision against dynamic bodies.
 // Version 5 added WorldSnapshot.Substeps and EnablePositionCleanup for the substepped solver, and the per-substep peak impulses in JointReactionSnapshot.
-// Restore still reads version 1 through 4 snapshots and refuses any other version.
+// Restore reads versions 1 through 5 and refuses any other version.
 const SnapshotVersion = 5
 
 // oldestSnapshotVersion is the oldest snapshot version Restore reads.

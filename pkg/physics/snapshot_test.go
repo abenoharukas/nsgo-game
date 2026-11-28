@@ -341,8 +341,8 @@ func TestSnapshotValidation(t *testing.T) {
 			t.Fatalf("expected error for unsupported WorldSnapshot version %d", v)
 		}
 	}
-	// Version 1, 2 and 3 snapshots still restore cleanly.
-	for _, oldVer := range []int{1, 2, 3} {
+	// Versions 1 through 4 still restore cleanly.
+	for _, oldVer := range []int{1, 2, 3, 4} {
 		if err := w.Restore(physics.WorldSnapshot{Version: oldVer}); err != nil {
 			t.Fatalf("restoring a version %d WorldSnapshot: %v", oldVer, err)
 		}
@@ -364,7 +364,7 @@ func TestSnapshotValidation(t *testing.T) {
 			t.Fatalf("expected error for unsupported RigidWorldSnapshot version %d", v)
 		}
 	}
-	for _, oldVer := range []int{1, 2, 3} {
+	for _, oldVer := range []int{1, 2, 3, 4} {
 		if err := rw.Restore(physics.RigidWorldSnapshot{Version: oldVer}); err != nil {
 			t.Fatalf("restoring a version %d RigidWorldSnapshot: %v", oldVer, err)
 		}

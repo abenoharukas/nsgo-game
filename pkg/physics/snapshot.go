@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-// SnapshotVersion is the schema version stored in WorldSnapshot and RigidWorldSnapshot. Version 2 added the kinematic and sensor flags, kinematic targets, Tiles and their settings, the contact and sensor overlap state, tile entries in the contact cache and a grid's origin; version 3 added InternalID on bodies, triggers and joints so Restore matches handles strictly by identity instead of slice index; version 4 added Substeps on RigidWorldSnapshot for the substepped soft-constraint solver; version 5 added EnablePositionCleanup on RigidWorldSnapshot and Softness on distance and revolute joints. Restore still reads version 1 through 4 snapshots and refuses any other version, so an older build refuses a newer snapshot instead of dropping what it cannot read.
+// SnapshotVersion is the schema version stored in WorldSnapshot and RigidWorldSnapshot. Version 2 added the kinematic and sensor flags, kinematic targets, Tiles and their settings, the contact and sensor overlap state, tile entries in the contact cache and a grid's origin; version 3 added InternalID on bodies, triggers and joints so Restore matches handles strictly by identity instead of slice index; version 4 added Substeps on RigidWorldSnapshot for the substepped soft-constraint solver; version 5 added EnablePositionCleanup on RigidWorldSnapshot and Softness on distance and revolute joints. Restore reads versions 1 through 5 and refuses any other version, so an older build refuses a newer snapshot instead of dropping what it cannot read.
 const SnapshotVersion = 5
 
 // oldestSnapshotVersion is the oldest snapshot version Restore reads.
