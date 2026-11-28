@@ -27,3 +27,7 @@ Add `depot-windows-2025-4` to the existing test jobs, changing no test code:
 - **Benefits**: a Windows regression in path handling, line endings, file locking or process spawning now fails CI before a release ships; the previously unused `depot-windows-2025-4` label in `actionlint.yaml` is exercised, and `check.yml`'s Depot-runner guard still passes because the label is self-hosted, not GitHub-hosted.
 - **Costs**: each push and pull request runs one more root-module test job and two more example test jobs on a Windows runner, and the release tag run grows by one job.
 - **Verification**: `go tool nsgo check` and the workflow YAML parse locally; whether `go tool nsgo test ./...` passes on `depot-windows-2025-4` (and whether any test needs a reasoned `t.Skip` or a raised timeout) can only be proven by the PR's own CI run, which is the triage pass #1305 prescribes. Any failure whose cause turns out to be in NSGo itself is recorded as an nsgo-dev/nsgo issue and linked from the skip.
+
+## Current workflow shape
+
+This change was revived on 2026-11-29 from the closed #1471 branch after the examples workflow gained additional release and iOS jobs. The current file keeps those jobs and adds the Windows matrix only for Cave Run and the tutorial, matching the existing macOS playable-example job. The root test matrix and release test matrix retain their Linux, macOS and Windows entries.
