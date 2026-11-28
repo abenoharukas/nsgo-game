@@ -10,7 +10,7 @@ func TestAdvancedStateFieldsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.States[0].Blend2D == nil || d.Transitions[0].Switch != "sync" {
+	if d.States[1].Blend2D == nil || d.Transitions[0].Switch != "sync" {
 		t.Fatal("advanced fields missing")
 	}
 }

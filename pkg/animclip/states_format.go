@@ -247,7 +247,7 @@ func ValidateStateMachine(doc *StateMachineDoc) error {
 		if _, dup := states[st.Name]; dup {
 			return smErr(fmt.Sprintf("duplicate state %q", st.Name), "states", idx, "name")
 		}
-		if strings.TrimSpace(st.Clip) == "" {
+		if strings.TrimSpace(st.Clip) == "" && st.Blend2D == nil && strings.TrimSpace(st.Nested) == "" {
 			return smErr(fmt.Sprintf("state %q must name a clip", st.Name), "states", idx, "clip")
 		}
 		if math.IsNaN(float64(st.Speed)) || math.IsInf(float64(st.Speed), 0) || st.Speed < 0 {
