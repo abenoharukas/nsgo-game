@@ -379,3 +379,5 @@ stream.Draw(d, cam)
 `m.TileRevision()` 与 `m.TileChangesSince(rev, fn)` 除了瓦片修改，也跟踪碰撞标志的修改：`SetCellFlags` 与 `ClearCellFlags` 会记录它们修改的格子，而 `SetFlags` 可能改变显示该瓦片的所有格子，因此会要求调用方完整重建。没有改变任何内容的调用不会记录。`m.Flags(gid)` 返回设置在瓦片 ID 上的标志，`m.CellFlags(col, row)` 返回单格覆盖（如果有）。
 
 [tileshape](tileshape.md) 基于这两者：它的 `View` 同样是 `physics.TileGrid`，从瓦片形状推导斜坡，并把实心格子与非整格瓦片形状合并为 `Boxes`、`StaticShapes`、`Outline` 和光照遮挡体，在每次变化后只重建附近的部分。
+
+普通正交、投影和分块图层可以调用 `Tilemap.SetAtlasBatching(true)`，将兼容图块收集为 `DrawAtlas` 批次。默认行为保留原有操作顺序。带色调、翻转和动画的图块会在不兼容批次处刷新。

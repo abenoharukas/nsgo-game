@@ -54,8 +54,15 @@ func BenchmarkTilemapDrawVisible1000x1000(b *testing.B) {
 		d.Ops = d.Ops[:0]
 		m.Draw(&d, cam)
 	}
-	if len(d.Ops) == 0 {
-		b.Fatal("expected draw ops")
+	b.StopTimer()
+	atlasRuns := 0
+	for _, op := range d.Ops {
+		if op.Kind == core.DrawAtlas {
+			atlasRuns++
+		}
+	}
+	if atlasRuns != 2 || len(d.Ops) != 2 {
+		b.Fatalf("got %d ops with %d DrawAtlas runs, want one DrawAtlas per layer", len(d.Ops), atlasRuns)
 	}
 }
 

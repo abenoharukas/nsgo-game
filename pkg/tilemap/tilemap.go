@@ -360,12 +360,17 @@ func imageSourceSize(src core.ImageSource) (w, h float32) {
 	return w, h
 }
 
-func (ts *Tileset) tileSource(localID uint32) (img core.ImageSource, sx, sy, sw, sh, ox, oy, tw, th float32, ok bool) {
+func tileFrameLocalID(ts *Tileset, localID uint32) uint32 {
 	if ts.Animations != nil {
 		if anim, found := ts.Animations[localID]; found && anim != nil && len(anim.Frames) > 0 {
-			localID = anim.CurrentTileID()
+			return anim.CurrentTileID()
 		}
 	}
+	return localID
+}
+
+func (ts *Tileset) tileSource(localID uint32) (img core.ImageSource, sx, sy, sw, sh, ox, oy, tw, th float32, ok bool) {
+	localID = tileFrameLocalID(ts, localID)
 	if len(ts.TileImages) > 0 {
 		ti, found := ts.TileImages[localID]
 		if !found {
@@ -651,16 +656,17 @@ type Tilemap struct {
 	// Neighbours lists adjacent or overlapping levels in a multi-level world (populated by LDtk loaders).
 	Neighbours []LevelNeighbour
 
-	tileFlags   map[uint32]TileFlags
-	cellFlags   map[cellKey]TileFlags
-	layerOrder  []layerRef
-	caches      map[int]*LayerCache
-	edits       *tileEditLog
-	ysortBuf    []YSortTile
-	ysortDrawer YSortDrawer
-	drawnTile   []bool
-	drawnImage  []bool
-	drawnObject []bool
+	tileFlags     map[uint32]TileFlags
+	cellFlags     map[cellKey]TileFlags
+	layerOrder    []layerRef
+	caches        map[int]*LayerCache
+	edits         *tileEditLog
+	ysortBuf      []YSortTile
+	ysortDrawer   YSortDrawer
+	atlasBatching bool
+	drawnTile     []bool
+	drawnImage    []bool
+	drawnObject   []bool
 }
 
 // New constructs an empty Tilemap of width by height tiles sized tileWidth by tileHeight points.
@@ -673,6 +679,18 @@ func New(width, height int, tileWidth, tileHeight float32, tilesets ...*Tileset)
 		Tilesets:   tilesets,
 	}
 }
+
+// SetAtlasBatching enables DrawAtlas batching for plain orthogonal tiles. It is
+// opt-in so existing draw-operation ordering remains stable for callers that
+// inspect operations; tinted, flipped and projected tiles retain their paths.
+func (m *Tilemap) SetAtlasBatching(enabled bool) {
+	if m != nil {
+		m.atlasBatching = enabled
+	}
+}
+
+// AtlasBatching reports whether plain orthogonal tiles use DrawAtlas runs.
+func (m *Tilemap) AtlasBatching() bool { return m != nil && m.atlasBatching }
 
 // WorldBounds returns the world rectangle covering the whole map for its Orientation and Origin.
 // For unbounded chunked maps with non-positive Width/Height, it returns the bounding box of currently loaded chunks.
@@ -915,6 +933,27 @@ func drawPlacedTile(d *core.Drawing, img core.ImageSource, tint core.Color, tint
 	d.Save().Transform(a, b, c, dd, e, f)
 	drawTileImage(d, img, tint, tinted, sx, sy, sw, sh, ox, oy, sw, sh)
 	d.Restore()
+}
+
+func (m *Tilemap) queueLayerTile(d *core.Drawing, layer *TileLayer, ts *Tileset, localID uint32, sx, sy, sw, sh, ox, oy, dstX, dstY, tw, th float32, flags uint32) {
+	m.ysortDrawer.Push(d, &YSortTile{
+		ts:           ts,
+		frameLocalID: tileFrameLocalID(ts, localID),
+		sx:           sx,
+		sy:           sy,
+		sw:           sw,
+		sh:           sh,
+		ox:           ox,
+		oy:           oy,
+		dstX:         dstX,
+		dstY:         dstY,
+		tw:           tw,
+		th:           th,
+		opacity:      1,
+		tint:         layer.TintColor,
+		tinted:       layer.Tinted,
+		flags:        flags,
+	})
 }
 
 // Draw draws every visible tile layer, image layer, and object layer (tile objects) into d in map layer order, culling to cam's visible world region when cam is non-nil.
@@ -1339,8 +1378,15 @@ func (m *Tilemap) DrawLayer(d *core.Drawing, layer *TileLayer, cam *Camera) {
 			}
 			dstX := offX + float32(col)*m.TileWidth + ts.TileOffsetX
 			dstY := offY + float32(row+1)*m.TileHeight - th + ts.TileOffsetY
-			drawPlacedTile(d, img, layer.TintColor, layer.Tinted, sx, sy, sw, sh, ox, oy, dstX, dstY, tw, th, gid&FlipMask)
+			if m.atlasBatching {
+				m.queueLayerTile(d, layer, ts, localID, sx, sy, sw, sh, ox, oy, dstX, dstY, tw, th, gid&FlipMask)
+			} else {
+				drawPlacedTile(d, img, layer.TintColor, layer.Tinted, sx, sy, sw, sh, ox, oy, dstX, dstY, tw, th, gid&FlipMask)
+			}
 		}
+	}
+	if m.atlasBatching {
+		m.ysortDrawer.Flush(d)
 	}
 	if savedLayer {
 		d.Restore()
@@ -1402,7 +1448,11 @@ func (m *Tilemap) drawChunkedLayer(d *core.Drawing, layer *TileLayer, cam *Camer
 				col := baseCol + lc
 				dstX := offX + float32(col)*m.TileWidth + ts.TileOffsetX
 				dstY := offY + float32(row+1)*m.TileHeight - th + ts.TileOffsetY
-				drawPlacedTile(d, img, layer.TintColor, layer.Tinted, sx, sy, sw, sh, ox, oy, dstX, dstY, tw, th, gid&FlipMask)
+				if m.atlasBatching {
+					m.queueLayerTile(d, layer, ts, localID, sx, sy, sw, sh, ox, oy, dstX, dstY, tw, th, gid&FlipMask)
+				} else {
+					drawPlacedTile(d, img, layer.TintColor, layer.Tinted, sx, sy, sw, sh, ox, oy, dstX, dstY, tw, th, gid&FlipMask)
+				}
 			}
 		}
 	}
@@ -1438,6 +1488,7 @@ func (m *Tilemap) drawChunkedLayer(d *core.Drawing, layer *TileLayer, cam *Camer
 					continue
 				}
 				if ch.cache != nil && !ch.Dirty && !ch.cache.Dirty && ch.cache.Pixels != nil {
+					m.ysortDrawer.Flush(d)
 					if savedLayer {
 						d.Restore()
 						savedLayer = false
@@ -1448,6 +1499,7 @@ func (m *Tilemap) drawChunkedLayer(d *core.Drawing, layer *TileLayer, cam *Camer
 				drawChunkLive(ch, minCol, maxCol, minRow, maxRow)
 			}
 		}
+		m.ysortDrawer.Flush(d)
 		if savedLayer {
 			d.Restore()
 		}
@@ -1461,6 +1513,7 @@ func (m *Tilemap) drawChunkedLayer(d *core.Drawing, layer *TileLayer, cam *Camer
 			continue
 		}
 		if ch.cache != nil && !ch.Dirty && !ch.cache.Dirty && ch.cache.Pixels != nil {
+			m.ysortDrawer.Flush(d)
 			if savedLayer {
 				d.Restore()
 				savedLayer = false
@@ -1472,6 +1525,7 @@ func (m *Tilemap) drawChunkedLayer(d *core.Drawing, layer *TileLayer, cam *Camer
 		baseRow := coord.Y << shift
 		drawChunkLive(ch, baseCol, baseCol+size-1, baseRow, baseRow+size-1)
 	}
+	m.ysortDrawer.Flush(d)
 	if savedLayer {
 		d.Restore()
 	}

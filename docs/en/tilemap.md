@@ -379,3 +379,5 @@ The collision object group authored on each tile in Tiled's collision editor (`.
 `m.TileRevision()` and `m.TileChangesSince(rev, fn)` track collision flag edits as well as tile edits: `SetCellFlags` and `ClearCellFlags` log the cell they change, and `SetFlags`, which can change every cell showing the tile, asks callers for a full rebuild. Calls that change nothing log nothing. `m.Flags(gid)` returns the flags set on a tile ID, and `m.CellFlags(col, row)` the per-cell override, if any.
 
 [tileshape](tileshape.md) builds on both: its `View` is also a `physics.TileGrid`, derives slopes from tile shapes, merges solid cells and partial tile shapes into `Boxes`, `StaticShapes`, `Outline`, and light occluders, and rebuilds only around each change.
+
+Plain orthogonal, projected and chunked layers can opt into `Tilemap.SetAtlasBatching(true)` to collect compatible tiles into `DrawAtlas` runs. The default keeps legacy operation ordering. Tinted, flipped and animated tiles flush around incompatible runs.
