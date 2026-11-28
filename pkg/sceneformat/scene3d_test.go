@@ -223,7 +223,25 @@ func TestPostProcessSceneSettings(t *testing.T) {
 	if doc.Environment.Glow == nil || doc.Environment.Antialiasing != "fxaa" {
 		t.Fatal("post settings not decoded")
 	}
+	clone := doc.Clone()
+	clone.Environment.Glow.Intensity = 2
+	clone.Environment.SSAO.Radius = 2
+	clone.Layers[0].Objects[0].Camera.DOF.MaxBlur = 9
+	if doc.Environment.Glow.Intensity == 2 || doc.Environment.SSAO.Radius == 2 || doc.Layers[0].Objects[0].Camera.DOF.MaxBlur == 9 {
+		t.Fatal("post-processing clone shares pointers")
+	}
 	if _, err := sceneformat.Parse([]byte("version: 4\nenvironment: {antialiasing: taa}\n")); err == nil {
 		t.Fatal("expected invalid AA mode")
+	}
+	for name, data := range map[string]string{
+		"non-finite glow": "version: 4\nenvironment: {glow: {intensity: .nan}}\n",
+		"non-finite ssao": "version: 4\nenvironment: {ssao: {radius: .inf}}\n",
+		"non-finite dof":  "version: 4\nlayers: [{name: world, objects: [{id: camera, camera: {dof: {maxBlur: .nan}}}]}]\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := sceneformat.Parse([]byte(data)); err == nil {
+				t.Fatal("accepted non-finite post-processing value")
+			}
+		})
 	}
 }
