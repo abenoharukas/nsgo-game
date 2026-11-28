@@ -90,6 +90,19 @@ overlay := gamedebug.New(gamedebug.Options{
 
 `overlay.DrawStats()` returns the current values and `overlay.HasDrawStats()` reports whether either source is set; the line stays hidden until one is. [`game/mcp`](mcp.md)'s `game_perf_readout` reports the same values.
 
+## Named monitors
+
+Use `Monitors` for counters that explain a long-running frame-time trend. Register stable names and units, then attach the registry to `Options.Monitors`. `RecordFrame` samples every callback once and keeps a bounded history for the profiler or a custom view:
+
+```go
+monitors := gamedebug.NewMonitors(120)
+monitors.Add("entities/alive", "count", func() float64 { return float64(world.Count()) })
+monitors.Add("net/bytes_in", "bytes/s", func() float64 { return netStats.BytesInPerSecond })
+overlay := gamedebug.New(gamedebug.Options{Monitors: monitors})
+```
+
+`monitors.Series()` returns registration-ordered snapshots with the latest value and chronological samples. `Reset` clears samples while preserving registrations. Monitor callbacks run once per recorded frame and should return a scalar without mutating game state. The registry and its samples compile to no-ops under `-tags release`.
+
 ## Sound voices and concurrency
 
 Pass `Sound: mixer` in `gamedebug.Options` to show live active/fading voice counts against the mixer's global voice budget, active counts per concurrency group, and any currently ducked buses in the overlay HUD. `overlay.Sound()` returns the attached `*sound.Mixer`, and [`game/mcp`](mcp.md)'s `game_sound_readout` reads the same snapshot.
