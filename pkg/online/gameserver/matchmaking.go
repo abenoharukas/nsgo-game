@@ -352,7 +352,7 @@ func splitTicketTeams(tickets []*Ticket, teamCount, teamSize int) [][]string {
 	for _, p := range parties {
 		best := 0
 		for team := 1; team < teamCount; team++ {
-			if counts[team] <= teamSize-len(p.ticket.Party) && (counts[team] < counts[best] || (counts[team] == counts[best] && ratings[team] < ratings[best])) {
+			if counts[team] <= teamSize-len(p.ticket.Party) && (ratings[team] < ratings[best] || (ratings[team] == ratings[best] && counts[team] < counts[best])) {
 				best = team
 			}
 		}
