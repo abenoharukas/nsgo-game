@@ -6,6 +6,7 @@ import (
 
 	"github.com/nsgo-dev/game"
 	"github.com/nsgo-dev/game/pkg/input"
+	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/game/pkg/scene"
 	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/nsgo/core"
@@ -29,6 +30,9 @@ func Root(cx *core.Scope) core.Node { return root(cx, nil) }
 
 // root builds the game under cx and hands it to ready, when not nil, as the tests take it.
 func root(cx *core.Scope, ready func(*shooter)) core.Node {
+	if _, err := mcp.Attach(cx, mcp.Config{}); err != nil {
+		panic(err)
+	}
 	desktop.SetTitle(cx, Project.Title())
 	// The playfield is tall: a phone stays upright while the game runs.
 	cx.RequestOrientation(core.OrientationPortrait)

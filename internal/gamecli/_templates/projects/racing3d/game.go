@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/game"
 	"github.com/nsgo-dev/game/pkg/input"
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/vehicle3d"
 	"github.com/nsgo-dev/nsgo/base"
@@ -50,6 +51,9 @@ func Root(cx *core.Scope) core.Node { return root(cx, nil) }
 
 // root builds Root, handing the game to started first when it is set, as the tests do to watch the race.
 func root(cx *core.Scope, started func(*racingGame)) core.Node {
+	if _, err := mcp.Attach(cx, mcp.Config{}); err != nil {
+		panic(err)
+	}
 	desktop.SetTitle(cx, Project.Title())
 	cx.RequestOrientation(core.OrientationLandscape)
 	g, err := newRacingGame(cx)

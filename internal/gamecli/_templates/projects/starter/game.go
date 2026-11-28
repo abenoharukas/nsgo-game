@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/game"
+	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -25,6 +26,9 @@ const (
 // Root is the game's root NSGo component: a full-screen Canvas driven by a
 // fixed-step game.Loop, with a native HUD layered on top.
 func Root(cx *core.Scope) core.Node {
+	if _, err := mcp.Attach(cx, mcp.Config{}); err != nil {
+		panic(err)
+	}
 	desktop.SetTitle(cx, Project.Title())
 	score := core.NewSignal(cx, 0)
 	frame := core.NewSignal(cx, uint64(0))

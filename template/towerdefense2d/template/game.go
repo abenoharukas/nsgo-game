@@ -6,6 +6,7 @@ import (
 
 	"github.com/nsgo-dev/game"
 	"github.com/nsgo-dev/game/pkg/input"
+	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/game/pkg/pathfind"
 	"github.com/nsgo-dev/game/pkg/screen"
 	"github.com/nsgo-dev/game/pkg/sprite"
@@ -105,6 +106,9 @@ func Root(cx *core.Scope) core.Node {
 
 // NewGameView returns a new game and the view that plays it, its loop running in cx.
 func NewGameView(cx *core.Scope) (*Game, core.Node) {
+	if _, err := mcp.Attach(cx, mcp.Config{}); err != nil {
+		panic(err)
+	}
 	desktop.SetTitle(cx, Project.Title())
 	// The 480x320 map is wide: a phone turns sideways while the game runs.
 	cx.RequestOrientation(core.OrientationLandscape)

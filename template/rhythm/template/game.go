@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/game"
 	"github.com/nsgo-dev/game/pkg/input"
+	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/game/pkg/placeholder"
 	"github.com/nsgo-dev/game/pkg/rhythm"
 	"github.com/nsgo-dev/game/pkg/sound"
@@ -160,6 +161,9 @@ type resultState struct {
 
 // Root is the game's root NSGo component: the menu, a chart being played on a full-screen Canvas driven by a fixed-step game.Loop with native views above it, the result, or a calibration.
 func Root(cx *core.Scope) core.Node {
+	if _, err := mcp.Attach(cx, mcp.Config{}); err != nil {
+		panic(err)
+	}
 	g := newRhythmGame(cx)
 	return g.view()
 }

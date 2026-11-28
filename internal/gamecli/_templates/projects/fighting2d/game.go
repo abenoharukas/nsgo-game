@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/game"
 	"github.com/nsgo-dev/game/pkg/input"
+	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/game/pkg/placeholder"
 	"github.com/nsgo-dev/game/pkg/screen"
 	"github.com/nsgo-dev/game/pkg/sound"
@@ -92,6 +93,9 @@ func Root(cx *core.Scope) core.Node { return rootWithHook(cx, nil) }
 
 // rootWithHook is Root, handing the game to hook first, for tests.
 func rootWithHook(cx *core.Scope, hook func(*fightingGame)) core.Node {
+	if _, err := mcp.Attach(cx, mcp.Config{}); err != nil {
+		panic(err)
+	}
 	desktop.SetTitle(cx, Project.Title())
 	cx.RequestOrientation(core.OrientationLandscape)
 	g := newFightingGame(cx)

@@ -16,10 +16,10 @@ bunx skills add nsgo-dev/game
 bunx skills add nsgo-dev/nsgo
 ```
 
-如需让智能体实时检查并驱动运行中的游戏，还需注册 NSGo 的 MCP 服务器：
+如需让智能体实时检查并驱动运行中的游戏，请注册项目的两个 MCP 服务器：
 
 ```sh
-claude mcp add nsgo -- go tool nsgo mcp
+go tool game mcp install
 ```
 
 ## 技能内容

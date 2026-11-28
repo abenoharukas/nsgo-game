@@ -16,10 +16,10 @@ Pair it with NSGo's own `nsgo` skill for core UI primitives, signals, `nsgotest`
 bunx skills add nsgo-dev/nsgo
 ```
 
-To let an agent inspect and drive a running game live, also register NSGo's MCP server:
+To let an agent inspect and drive a running game live, register both project MCP servers:
 
 ```sh
-claude mcp add nsgo -- go tool nsgo mcp
+go tool game mcp install
 ```
 
 ## What the skill covers

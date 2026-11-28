@@ -6,6 +6,7 @@ import (
 
 	gamelib "github.com/nsgo-dev/game"
 	"github.com/nsgo-dev/game/pkg/input"
+	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
@@ -30,6 +31,9 @@ const dragTurn = 0.008
 
 // Root is the game's root NSGo component: the 3D view, the HUD and the on-screen touch controls.
 func Root(cx *core.Scope) core.Node {
+	if _, err := mcp.Attach(cx, mcp.Config{}); err != nil {
+		panic(err)
+	}
 	_, node := newPlay(cx)
 	return node
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/game"
 	"github.com/nsgo-dev/game/pkg/idle"
 	"github.com/nsgo-dev/game/pkg/input"
+	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/game/pkg/save"
 	"github.com/nsgo-dev/game/pkg/screen"
 	"github.com/nsgo-dev/nsgo/core"
@@ -81,6 +82,9 @@ func Root(cx *core.Scope) core.Node { return rootWith(cx, nil) }
 
 // rootWith is Root, handing the game to onReady when it is not nil, as the tests do to look inside it.
 func rootWith(cx *core.Scope, onReady func(*hearthGame)) core.Node {
+	if _, err := mcp.Attach(cx, mcp.Config{}); err != nil {
+		panic(err)
+	}
 	desktop.SetTitle(cx, Project.Title())
 	// The 360x600 hearth and shop stack vertically: a phone stays upright while the game runs.
 	cx.RequestOrientation(core.OrientationPortrait)
