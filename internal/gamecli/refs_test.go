@@ -86,6 +86,21 @@ func TestIndexMvAndCheck(t *testing.T) {
 	}
 }
 
+func TestIndexCheckFailsWhenIndexNeedsChanges(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, refsProject)
+	a, _, stderr := newTestApp(t)
+	if code := run([]string{"index", "-in", dir, "-check"}, a); code == 0 {
+		t.Fatal("index -check passed with a stale index")
+	}
+	if !strings.Contains(stderr.String(), "index is out of date") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "game.index.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("index -check wrote the index: %v", err)
+	}
+}
+
 func TestMvAndIndexErrors(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, refsProject)

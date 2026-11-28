@@ -77,6 +77,7 @@ func defineMv(a *app, fs *flag.FlagSet) func() error {
 func defineIndex(a *app, fs *flag.FlagSet) func() error {
 	inArg := inFlag(fs, "", "project directory (alternative to the positional argument; defaults to the nearest directory at or above the working directory holding game.yaml, nsgo.yaml or go.mod)")
 	dryRun := fs.Bool("dry-run", false, "print what would change without changing anything")
+	check := fs.Bool("check", false, "print what would change and fail when the index is out of date")
 
 	return func() error {
 		in := strings.TrimSpace(*inArg)
@@ -99,6 +100,12 @@ func defineIndex(a *app, fs *flag.FlagSet) func() error {
 		if plan.Empty() {
 			fmt.Fprintln(a.stdout, "the index is up to date")
 			return nil
+		}
+		if *check {
+			if err := finishPlan(a.stdout, dir, plan, true); err != nil {
+				return err
+			}
+			return errors.New("game index: index is out of date")
 		}
 		return finishPlan(a.stdout, dir, plan, *dryRun)
 	}
