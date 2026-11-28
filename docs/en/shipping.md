@@ -72,6 +72,8 @@ build:
 
 Before a release build, `game release` and the editor readiness checks refuse symbolic links, dotfiles and dot-directories, credential names such as `.env`, `.npmrc`, `.ssh`, `*.p12`, `*.pem`, and private-key or service-account contents in files up to 1 MiB under `resources/`, as well as named pipes and other non-regular files. An intentionally shipped dotfile may be listed with `export.allowResources` in `game.yaml`. It remains a warning for a person to review and never prints file contents.
 
+Build downloadable packs from the same encoded `resources/` output after `game assets` completes. Keep the pack definition and generated `manifest.json` with the release artifacts, run `game dlc verify` before uploading the ZIP, and keep `GAME_PACK_KEY` in CI secret storage.
+
 ## App icons
 
 Place default icons in `assets/` and `nsgo build` picks them up automatically without extra configuration:

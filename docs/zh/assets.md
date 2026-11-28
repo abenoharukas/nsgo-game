@@ -114,6 +114,23 @@ w.WatchAssets(mgr, func(path string, names []string, err error) {
 
 ## 可下载资源包（DLC）
 
+可以从已编码的资源目录按版本化定义构建资源包。构建器会排序路径并固定 ZIP 时间戳，因此相同输入会产生逐字节相同的 ZIP。将十六进制或 base64 编码的 Ed25519 私钥放在 `GAME_PACK_KEY` 中即可签名归档摘要。上传前使用 `game dlc verify` 检查本地归档、哈希和签名。
+
+```yaml
+version: 1
+id: forest
+group: forest
+packVersion: 1.2.0
+minBuild: 42
+include: [levels/forest/**, music/forest/**]
+exclude: ["**/*.psd"]
+```
+
+```sh
+go tool game dlc build packs/forest.pack.yaml -root resources -out dist/packs -url https://cdn.example.com/packs/
+go tool game dlc verify dist/packs/manifest.json -key "$GAME_PACK_PUBLIC_KEY"
+```
+
 `assets.NewDLCManager(assets.DLCOptions{...})` 下载由 `PackSpec` 描述的 ZIP 资源包（通常用 `ParsePackManifest` 从清单解析），用 HTTP Range 请求续传中断的下载，校验大小、SHA-256 以及 Ed25519 签名，并缓存在 `PackCache` 中。`Fetch` 以 `fs.FS` 返回校验通过的资源包；`FetchGroup` 还会把它挂载到 `Group` 并完成加载。
 
 ```go

@@ -3114,6 +3114,15 @@ Each line records one plaintext transport packet (`t` elapsed nanoseconds since 
 {"packs": [{"id": "forest", "url": "https://cdn.example.com/forest.zip", "version": "1.0.0", "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}]}
 ```
 
+<!-- format: assets#pack-definition -->
+### DLC pack definition
+
+| Files | Version | Read and written by | Fields |
+| --- | --- | --- | --- |
+| A `.pack.yaml` file passed to `game dlc build` | `version: 1` | `tooling/dlc.ParseDefinition`, `EncodeDefinition` | `id`, `group`, `packVersion`, build bounds and include/exclude globs |
+
+The definition selects files from the built asset directory. Unknown fields and extra YAML documents are refused.
+
 <!-- format: assets#remote -->
 ### Remote asset manifest
 

@@ -1,0 +1,296 @@
+// Package dlc builds and verifies deterministic downloadable-content packs.
+package dlc
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/nsgo-dev/game/pkg/assets"
+	"go.yaml.in/yaml/v3"
+)
+
+// Definition is the versioned YAML input for a DLC pack.
+type Definition struct {
+	Version     int      `yaml:"version"`
+	ID          string   `yaml:"id"`
+	Group       string   `yaml:"group,omitempty"`
+	PackVersion string   `yaml:"packVersion"`
+	MinBuild    int      `yaml:"minBuild,omitempty"`
+	MaxBuild    int      `yaml:"maxBuild,omitempty"`
+	Include     []string `yaml:"include,omitempty,flow"`
+	Exclude     []string `yaml:"exclude,omitempty,flow"`
+}
+
+// CurrentDefinitionVersion is the supported pack definition schema version.
+const CurrentDefinitionVersion = 1
+
+// ParseDefinition parses one strict, versioned YAML pack definition.
+func ParseDefinition(data []byte) (*Definition, error) {
+	var d Definition
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&d); err != nil {
+		return nil, fmt.Errorf("dlc definition: %w", err)
+	}
+	var extra any
+	if err := dec.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return nil, errors.New("dlc definition: more than one YAML document")
+		}
+		return nil, fmt.Errorf("dlc definition: trailing document: %w", err)
+	}
+	if d.Version != CurrentDefinitionVersion {
+		return nil, fmt.Errorf("dlc definition: unsupported version %d", d.Version)
+	}
+	if d.ID == "" {
+		return nil, errors.New("dlc definition: id is required")
+	}
+	if d.PackVersion == "" {
+		return nil, errors.New("dlc definition: packVersion is required")
+	}
+	if d.MinBuild > 0 && d.MaxBuild > 0 && d.MinBuild > d.MaxBuild {
+		return nil, errors.New("dlc definition: minBuild exceeds maxBuild")
+	}
+	if len(d.Include) == 0 {
+		d.Include = []string{"**"}
+	}
+	return &d, nil
+}
+
+// EncodeDefinition writes a canonical YAML definition.
+func EncodeDefinition(d *Definition) ([]byte, error) {
+	if d == nil {
+		return nil, errors.New("dlc definition: nil definition")
+	}
+	var b bytes.Buffer
+	enc := yaml.NewEncoder(&b)
+	enc.SetIndent(2)
+	if err := enc.Encode(d); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
+}
+
+// BuildOptions controls Build. Root contains the already-built asset files.
+type BuildOptions struct {
+	Root       string
+	OutputDir  string
+	BaseURL    string
+	PrivateKey ed25519.PrivateKey
+}
+
+// BuildResult describes the generated archive and manifest entry.
+type BuildResult struct {
+	PackPath     string
+	ManifestPath string
+	Spec         assets.PackSpec
+}
+
+// Build creates a deterministic ZIP and merges its entry into manifest.json in OutputDir.
+func Build(d *Definition, opts BuildOptions) (BuildResult, error) {
+	if d == nil {
+		return BuildResult{}, errors.New("dlc build: nil definition")
+	}
+	if opts.Root == "" {
+		return BuildResult{}, errors.New("dlc build: root is required")
+	}
+	if opts.OutputDir == "" {
+		return BuildResult{}, errors.New("dlc build: output directory is required")
+	}
+	entries, err := files(opts.Root, d.Include, d.Exclude)
+	if err != nil {
+		return BuildResult{}, err
+	}
+	var archive bytes.Buffer
+	zw := zip.NewWriter(&archive)
+	for _, name := range entries {
+		data, err := os.ReadFile(path.Join(opts.Root, filepathFromSlash(name)))
+		if err != nil {
+			return BuildResult{}, fmt.Errorf("read %s: %w", name, err)
+		}
+		h := &zip.FileHeader{Name: name, Method: zip.Deflate}
+		h.SetModTime(epoch())
+		w, err := zw.CreateHeader(h)
+		if err != nil {
+			return BuildResult{}, err
+		}
+		if _, err := w.Write(data); err != nil {
+			return BuildResult{}, err
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return BuildResult{}, err
+	}
+	digest := sha256.Sum256(archive.Bytes())
+	name := d.ID + "-" + d.PackVersion + ".zip"
+	if err := os.MkdirAll(opts.OutputDir, 0o755); err != nil {
+		return BuildResult{}, err
+	}
+	packPath := path.Join(opts.OutputDir, name)
+	if err := os.WriteFile(filepathFromSlash(packPath), archive.Bytes(), 0o644); err != nil {
+		return BuildResult{}, err
+	}
+	spec := assets.PackSpec{ID: d.ID, Group: d.Group, Version: d.PackVersion, MinBuild: d.MinBuild, MaxBuild: d.MaxBuild, Size: int64(len(archive.Bytes())), SHA256: hex.EncodeToString(digest[:])}
+	if len(opts.PrivateKey) != 0 {
+		if len(opts.PrivateKey) != ed25519.PrivateKeySize {
+			return BuildResult{}, errors.New("dlc build: private key has wrong length")
+		}
+		spec.Signature = base64.RawStdEncoding.EncodeToString(ed25519.Sign(opts.PrivateKey, digest[:]))
+	}
+	spec.URL = name
+	if opts.BaseURL != "" {
+		spec.URL = strings.TrimRight(opts.BaseURL, "/") + "/" + name
+	}
+	manifestPath := path.Join(opts.OutputDir, "manifest.json")
+	packs := []assets.PackSpec{}
+	if old, err := os.ReadFile(filepathFromSlash(manifestPath)); err == nil {
+		packs, err = assets.ParsePackManifest(old)
+		if err != nil {
+			return BuildResult{}, fmt.Errorf("read %s: %w", manifestPath, err)
+		}
+	}
+	filtered := packs[:0]
+	for _, p := range packs {
+		if p.ID != spec.ID {
+			filtered = append(filtered, p)
+		}
+	}
+	filtered = append(filtered, spec)
+	slices.SortFunc(filtered, func(a, b assets.PackSpec) int { return strings.Compare(a.ID, b.ID) })
+	manifest, err := json.MarshalIndent(assets.PackManifest{Packs: filtered}, "", "  ")
+	if err != nil {
+		return BuildResult{}, err
+	}
+	manifest = append(manifest, '\n')
+	if err := os.WriteFile(filepathFromSlash(manifestPath), manifest, 0o644); err != nil {
+		return BuildResult{}, err
+	}
+	return BuildResult{PackPath: packPath, ManifestPath: manifestPath, Spec: spec}, nil
+}
+
+// Verify checks one manifest entry and its archive. publicKey may be nil to skip signature verification.
+func Verify(manifestPath string, publicKey ed25519.PublicKey) error {
+	data, err := os.ReadFile(manifestPath)
+	if err != nil {
+		return err
+	}
+	packs, err := assets.ParsePackManifest(data)
+	if err != nil {
+		return err
+	}
+	base := path.Dir(manifestPath)
+	for _, spec := range packs {
+		if spec.URL == "" {
+			return fmt.Errorf("pack %q has no url", spec.ID)
+		}
+		name := path.Base(spec.URL)
+		archive, err := os.ReadFile(filepathFromSlash(path.Join(base, name)))
+		if err != nil {
+			return fmt.Errorf("pack %q: %w", spec.ID, err)
+		}
+		if spec.Size > 0 && int64(len(archive)) != spec.Size {
+			return fmt.Errorf("pack %q: size mismatch", spec.ID)
+		}
+		digest := sha256.Sum256(archive)
+		want, err := hex.DecodeString(spec.SHA256)
+		if err != nil || len(want) != sha256.Size || !bytes.Equal(want, digest[:]) {
+			return fmt.Errorf("pack %q: sha256 mismatch", spec.ID)
+		}
+		if len(publicKey) > 0 {
+			sig, err := decodeKey(spec.Signature)
+			if err != nil || !ed25519.Verify(publicKey, digest[:], sig) {
+				return fmt.Errorf("pack %q: signature invalid", spec.ID)
+			}
+		}
+		zr, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+		if err != nil {
+			return fmt.Errorf("pack %q: archive corrupt", spec.ID)
+		}
+		for _, f := range zr.File {
+			if f.Name == "" || path.IsAbs(f.Name) || strings.HasPrefix(path.Clean(f.Name), "../") {
+				return fmt.Errorf("pack %q: unsafe entry %q", spec.ID, f.Name)
+			}
+		}
+	}
+	return nil
+}
+
+func decodeKey(s string) ([]byte, error) {
+	if b, err := hex.DecodeString(s); err == nil {
+		return b, nil
+	}
+	if b, err := base64.RawStdEncoding.DecodeString(s); err == nil {
+		return b, nil
+	}
+	return base64.StdEncoding.DecodeString(s)
+}
+
+func files(root string, include, exclude []string) ([]string, error) {
+	var out []string
+	err := fs.WalkDir(os.DirFS(root), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		if matches(name, include) && !matches(name, exclude) {
+			out = append(out, path.Clean(name))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+func matches(name string, patterns []string) bool {
+	for _, p := range patterns {
+		if glob(p, name) {
+			return true
+		}
+	}
+	return false
+}
+func glob(pattern, name string) bool {
+	var b strings.Builder
+	b.WriteByte('^')
+	for i := 0; i < len(pattern); i++ {
+		switch pattern[i] {
+		case '*':
+			if i+1 < len(pattern) && pattern[i+1] == '*' {
+				i++
+				b.WriteString(".*")
+			} else {
+				b.WriteString("[^/]*")
+			}
+		case '?':
+			b.WriteByte('.')
+		default:
+			b.WriteString(regexp.QuoteMeta(string(pattern[i])))
+		}
+	}
+	b.WriteByte('$')
+	ok, _ := regexp.MatchString(b.String(), name)
+	return ok
+}
+func filepathFromSlash(s string) string { return strings.ReplaceAll(s, "/", string(os.PathSeparator)) }
+func epoch() (t time.Time)              { return time.Unix(0, 0).UTC() }
