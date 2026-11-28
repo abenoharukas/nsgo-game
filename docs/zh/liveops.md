@@ -400,3 +400,7 @@ ads.ShowRewarded("revive", func(r liveops.AdResult) {
 - 广告展示前调用 `Pause(true)` 与 `ResetInput`，报告结果前调用 `Pause(false)`，因此广告遮住游戏期间循环与混音器保持暂停，也不会有按键一直处于按下状态。
 
 尚未提供：声明广告单元 ID 与广告位的 `ads.yaml`、横幅广告，以及小游戏 `AdHost`（等待 NSGo 的小游戏广告 API，[nsgo#2672](https://github.com/nsgo-dev/nsgo/issues/2672)）。发放货币类奖励请在服务端进行，并以你自己的展示 ID 作为幂等键，避免重复发放。
+
+### App Store 账户令牌与促销优惠
+
+使用 `accounts.AppAccountToken(accountID)` 生成 StoreKit 所需的 UUID app-account token，调用 `Purchases.BuyOffer` 传入服务器签名的 `core.PromotionalOffer`，即可复用现有 ledger 和验证流程。App Store JWS 证书链与通知验证仍由服务端负责。

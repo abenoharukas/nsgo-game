@@ -190,6 +190,48 @@ func (p *Purchases) Buy(product string, quantity int, done func(BuyResult, error
 	})
 }
 
+// BuyOffer buys a subscription with a server-signed promotional offer. The offer is passed through to StoreKit; other targets may reject it as unsupported.
+func (p *Purchases) BuyOffer(product string, offer *core.PromotionalOffer, done func(BuyResult, error)) {
+	if p.opts.Ledger == nil {
+		if done != nil {
+			done(BuyFailed, ErrNoLedger)
+		}
+		return
+	}
+	p.cx.Purchase(product, core.PurchaseOptions{AccountToken: p.opts.AccountToken, Offer: offer}, func(tr core.Transaction, err error) {
+		if errors.Is(err, core.PurchaseCancelled) {
+			if done != nil {
+				done(BuyCancelled, nil)
+			}
+			return
+		}
+		if errors.Is(err, core.PurchasePending) {
+			p.pending[product] = true
+			p.changed()
+			if done != nil {
+				done(BuyPending, nil)
+			}
+			return
+		}
+		if err != nil {
+			if done != nil {
+				done(BuyFailed, err)
+			}
+			return
+		}
+		p.handle(tr, func(e error) {
+			if done == nil {
+				return
+			}
+			if e != nil {
+				done(BuyFailed, e)
+			} else {
+				done(Bought, nil)
+			}
+		})
+	})
+}
+
 // Refresh reads the user's current entitlements from the store and makes them what Owned reports, then answers done, which may be nil. An unlock delivered while the answer was on its way stays, unless the answer holds a later transaction for it, and one refunded meanwhile stays gone. NewPurchases calls it; call it again as the app returns to the foreground, which is also when Owned next notices a subscription that expired. An error goes to done, or to OnError when done is nil.
 func (p *Purchases) Refresh(done func(error)) {
 	asked := p.gen
