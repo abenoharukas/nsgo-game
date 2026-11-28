@@ -978,6 +978,9 @@ func TestSettingsFailedWriteLeavesPreviousIntactAndDeleteIsolated(t *testing.T) 
 			"blob": json.RawMessage(`"` + strings.Repeat("Z", 800) + `"`),
 		}
 		err := settingsStore.Save(huge)
+		if !errors.Is(err, save.ErrStorageFull) {
+			t.Fatalf("Save oversized settings err = %v, want save.ErrStorageFull", err)
+		}
 		var fullErr *core.StorageFullError
 		if !errors.As(err, &fullErr) {
 			t.Fatalf("Save oversized settings err = %v, want *core.StorageFullError", err)

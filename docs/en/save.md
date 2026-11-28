@@ -212,3 +212,5 @@ func TestSaveRoundTrip(t *testing.T) {
 ```
 
 Passing a fresh factory saves `g` to a temporary store, loads it into the fresh `*save.Game`, verifies both register the same parts and versions, and compares every part's JSON before and after the load. Calling `savetest.RoundTrip(t, g)` without a factory resets any `save.Resetter` parts on `g` before reloading back into `g`.
+
+Use `errors.Is(err, save.ErrStorageFull)` to show one “free space and try again” message across storage backends.

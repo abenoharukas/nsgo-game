@@ -212,3 +212,5 @@ func TestSaveRoundTrip(t *testing.T) {
 ```
 
 传入新鲜实例工厂时，`RoundTrip` 会把 `g` 写入临时存储、加载到全新的 `*save.Game`、校验两边注册的部件名与版本号完全一致，并逐一比对每个部件加载前后的 JSON 状态。省略工厂直接调用 `savetest.RoundTrip(t, g)` 时，会在重新加载前调用所有 `save.Resetter` 部件的 `ResetState()`。
+
+可用 `errors.Is(err, save.ErrStorageFull)` 在所有存储后端统一显示“释放空间后重试”的提示。
