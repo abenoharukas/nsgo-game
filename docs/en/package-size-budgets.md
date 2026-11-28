@@ -129,3 +129,5 @@ When a budget fails, `game size` still renders the full violation list, category
 ## Startup budgets
 
 Use `perf.Startup` to mark first update, first draw and first playable, then check the resulting `StartupSummary` with `perf.StartupBudget`. This keeps first-screen regressions visible alongside package-size budgets.
+
+`benchmarks/startup-budget.json` stores the reviewed millisecond limits. Load it with `perf.LoadStartupBudget` in a headless or device-specific gate, mark milestones from the loop and first asset group, then call `StartupBudget.Check`. A missing milestone remains zero until marked, so a gate must require the first playable mark before treating the report as complete.

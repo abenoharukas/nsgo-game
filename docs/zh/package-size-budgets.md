@@ -129,3 +129,5 @@ go tool game size -kind wasm -budget benchmarks/web-budget.json -markdown
 ## 启动预算
 
 使用 `perf.Startup` 标记首次更新、首次绘制和首次可玩时间，再用 `perf.StartupBudget` 检查 `StartupSummary`。这样首屏回归可以和包体预算一起发现。
+
+`benchmarks/startup-budget.json` 保存经过评审的毫秒限制。无头或设备专项 gate 可用 `perf.LoadStartupBudget` 读取它，从循环和首组资源加载处标记里程碑，再调用 `StartupBudget.Check`。未标记的里程碑会保持 0，因此 gate 必须要求首个可玩标记出现后才接受报告。

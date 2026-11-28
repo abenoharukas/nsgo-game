@@ -2,8 +2,10 @@
 package perf
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"os"
 	"time"
 )
 
@@ -12,6 +14,24 @@ type Startup struct {
 	clock                            func() time.Time
 	started                          time.Time
 	firstUpdate, firstDraw, playable time.Time
+}
+
+// LoadStartupBudget reads a strict JSON startup budget file.
+func LoadStartupBudget(path string) (StartupBudget, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return StartupBudget{}, fmt.Errorf("perf: read startup budget: %w", err)
+	}
+	var b StartupBudget
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&b); err != nil {
+		return StartupBudget{}, fmt.Errorf("perf: decode startup budget: %w", err)
+	}
+	if b.FirstUpdateMS < 0 || b.FirstDrawMS < 0 || b.PlayableMS < 0 {
+		return StartupBudget{}, fmt.Errorf("perf: startup budget values must be non-negative")
+	}
+	return b, nil
 }
 
 // NewStartup starts a startup measurement. A nil clock uses time.Now.
