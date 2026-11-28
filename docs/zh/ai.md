@@ -1,5 +1,7 @@
 # ai
 
+导航代理通过 `DesiredVelocity` 暴露用于 ORCA 避障的期望速度，使用 `StepWithVelocity` 将调整后的结果重新交给走廊修复和表面跟踪。这样路径跟随与局部避障保持确定性，群体管理仍由调用方负责。
+
 `game/ai` 提供可直接运行在 `game.Loop` 固定步长上的确定性游戏 AI 组件：转向行为（steering）、2D 与 3D XZ 平面基于速度障碍的局部避障（ORCA）、行为树、效用 AI（Utility AI）评分、目标导向行动规划（GOAP）、攻击令牌与小队协作、空间影响图（Influence Maps）、EQS 风格的战术位置查询、掩体点与占位预订系统，以及带视觉、听觉与记忆的感知。网格、A*、图搜索、航点与 2D 导航网格见 [pathfind](pathfind.md)。
 
 ```go

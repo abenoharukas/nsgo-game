@@ -1,5 +1,9 @@
 # world3d
 
+## 导航网格群体衔接
+
+3D `NavAgent` 使用相同契约：读取 `DesiredVelocity`，针对邻居和边界计算避障，再调用 `StepWithVelocity` 进行受表面约束的移动。两个方法都使用固定步状态并保留走廊修复。
+
 `game/world3d` 基于 [math3d](math3d.md) 提供 3D 世界构建原语：高度图地形、模块化 3D 网格 `GridMap`、带视锥与距离裁剪的程序化植被散布，以及浮点原点重置与大世界区块流式加载。[pathfind3d](pathfind3d.md) 在它的区块坐标上构建 3D 导航网格与导航智能体。
 
 ```go

@@ -1,5 +1,7 @@
 # ai
 
+Nav agents expose `DesiredVelocity` for ORCA-style avoidance and `StepWithVelocity` to feed the adjusted result back through corridor repair and surface tracking. This keeps path following and local avoidance deterministic while crowd ownership remains with the caller.
+
 `game/ai` provides deterministic game AI building blocks stepped cleanly on `game.Loop`: steering behaviors, velocity-based local avoidance (ORCA) in 2D and 3D XZ, behavior trees, utility AI scoring, goal-oriented action planning (GOAP), attack tokens and squads, spatial influence maps, EQS-style tactical position queries with cover points and reservations, and perception with sight, hearing and memory. Grids, A*, graphs, waypoints and 2D navigation meshes are in [pathfind](pathfind.md).
 
 ```go

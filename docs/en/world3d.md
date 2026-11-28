@@ -1,5 +1,9 @@
 # world3d
 
+## Navmesh crowd handoff
+
+The 3D `NavAgent` split is the same contract: read `DesiredVelocity`, solve avoidance against neighbours and boundaries, then call `StepWithVelocity` for surface-constrained movement. Both methods use fixed-step state and preserve corridor repair.
+
 `game/world3d` provides 3D world-building primitives built on [math3d](math3d.md): heightmap terrain, modular 3D mesh `GridMap`s, procedural scattered foliage with frustum/distance culling, and floating-origin chunk streaming. [pathfind3d](pathfind3d.md) builds 3D navigation meshes and agents on its chunk coordinates.
 
 ```go
