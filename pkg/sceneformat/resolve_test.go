@@ -638,6 +638,16 @@ func TestObjectOverrideCoversEveryObjectField(t *testing.T) {
 						sz := [3]float32{8, 4, 8}
 						cnt := [3]int{2, 2, 2}
 						e.Set(reflect.ValueOf(sceneformat.LightProbeGridDoc{Size: &sz, Counts: &cnt, Data: "probes/room.probes.yaml"}))
+					case reflect.TypeFor[sceneformat.DecalDoc]():
+						e.Set(reflect.ValueOf(sceneformat.DecalDoc{Texture: "fx/decal.png", Size: [3]float32{1, 1, 1}}))
+					case reflect.TypeFor[sceneformat.Particles3DRef]():
+						e.Set(reflect.ValueOf(sceneformat.Particles3DRef{File: "fx/smoke.particles3d.yaml"}))
+					case reflect.TypeFor[sceneformat.Label3DDoc]():
+						e.Set(reflect.ValueOf(sceneformat.Label3DDoc{Text: "label", Size: 1}))
+					case reflect.TypeFor[sceneformat.Sprite3DDoc]():
+						e.Set(reflect.ValueOf(sceneformat.Sprite3DDoc{Texture: "ui/icon.png", Frames: [2]int{1, 1}}))
+					case reflect.TypeFor[sceneformat.Path3DDoc]():
+						e.Set(reflect.ValueOf(sceneformat.Path3DDoc{Points: []sceneformat.Path3DPoint{{}, {P: [3]float32{1, 0, 0}}}}))
 					default:
 						t.Fatalf("unhandled struct override field type %v", e.Type())
 					}

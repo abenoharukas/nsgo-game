@@ -304,6 +304,47 @@ func mergePtr[T comparable](m *sceneMerger, st *sideTracker, ctx conflictCtx, fi
 	return clonePtr(ours)
 }
 
+func mergeScene3DPtr[T any](m *sceneMerger, st *sideTracker, ctx conflictCtx, field string, base, ours, theirs *T) *T {
+	equal := func(a, b *T) bool { return reflect.DeepEqual(a, b) }
+	clone := func(v *T) *T {
+		if v == nil {
+			return nil
+		}
+		out := *v
+		if p, ok := any(out).(Path3DDoc); ok {
+			p.Points = slices.Clone(p.Points)
+			out = any(p).(T)
+		}
+		return &out
+	}
+	if equal(ours, theirs) {
+		if !equal(ours, base) {
+			st.mark(true, true)
+		}
+		return clone(ours)
+	}
+	if equal(ours, base) {
+		st.mark(false, true)
+		return clone(theirs)
+	}
+	if equal(theirs, base) {
+		st.mark(true, false)
+		return clone(ours)
+	}
+	var baseVal, oursVal, theirsVal any
+	if m.hasBase && base != nil {
+		baseVal = *base
+	}
+	if ours != nil {
+		oursVal = *ours
+	}
+	if theirs != nil {
+		theirsVal = *theirs
+	}
+	m.addConflict(MergeConflict{Kind: ConflictField, Scope: ctx.scope, Layer: ctx.layer, Object: ctx.object, Target: ctx.target, Field: field, Base: toYAMLValue(baseVal), Ours: toYAMLValue(oursVal), Theirs: toYAMLValue(theirsVal)})
+	return clone(ours)
+}
+
 func (m *sceneMerger) mergeCamera(st *sideTracker, base, ours, theirs *CameraDoc) *CameraDoc {
 	if cameraEqual(ours, theirs) {
 		if !cameraEqual(ours, base) {
@@ -992,6 +1033,11 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 		Camera:          m.mergeCamera3D(st, ctx, fn("camera"), b.Camera, o.Camera, t.Camera),
 		ReflectionProbe: m.mergeReflectionProbe(st, ctx, fn("reflectionProbe"), b.ReflectionProbe, o.ReflectionProbe, t.ReflectionProbe),
 		LightProbeGrid:  m.mergeLightProbeGrid(st, ctx, fn("lightProbeGrid"), b.LightProbeGrid, o.LightProbeGrid, t.LightProbeGrid),
+		Decal:           mergeScene3DPtr(m, st, ctx, fn("decal"), b.Decal, o.Decal, t.Decal),
+		Particles3D:     mergeScene3DPtr(m, st, ctx, fn("particles3d"), b.Particles3D, o.Particles3D, t.Particles3D),
+		Label3D:         mergeScene3DPtr(m, st, ctx, fn("label3d"), b.Label3D, o.Label3D, t.Label3D),
+		Sprite3D:        mergeScene3DPtr(m, st, ctx, fn("sprite3d"), b.Sprite3D, o.Sprite3D, t.Sprite3D),
+		Path3D:          mergeScene3DPtr(m, st, ctx, fn("path3d"), b.Path3D, o.Path3D, t.Path3D),
 		Components:      m.mergeAnyMap(st, ctx, fn("components"), b.Components, o.Components, t.Components),
 		Properties:      m.mergeAnyMap(st, ctx, fn("properties"), b.Properties, o.Properties, t.Properties),
 	}
@@ -1971,6 +2017,11 @@ func (m *sceneMerger) mergeObjectFields(st *sideTracker, ctx conflictCtx, b, o, 
 		Camera:          m.mergeCamera3D(st, ctx, "camera", b.Camera, o.Camera, t.Camera),
 		ReflectionProbe: m.mergeReflectionProbe(st, ctx, "reflectionProbe", b.ReflectionProbe, o.ReflectionProbe, t.ReflectionProbe),
 		LightProbeGrid:  m.mergeLightProbeGrid(st, ctx, "lightProbeGrid", b.LightProbeGrid, o.LightProbeGrid, t.LightProbeGrid),
+		Decal:           mergeScene3DPtr(m, st, ctx, "decal", b.Decal, o.Decal, t.Decal),
+		Particles3D:     mergeScene3DPtr(m, st, ctx, "particles3d", b.Particles3D, o.Particles3D, t.Particles3D),
+		Label3D:         mergeScene3DPtr(m, st, ctx, "label3d", b.Label3D, o.Label3D, t.Label3D),
+		Sprite3D:        mergeScene3DPtr(m, st, ctx, "sprite3d", b.Sprite3D, o.Sprite3D, t.Sprite3D),
+		Path3D:          mergeScene3DPtr(m, st, ctx, "path3d", b.Path3D, o.Path3D, t.Path3D),
 		Components:      m.mergeAnyMap(st, ctx, "components", b.Components, o.Components, t.Components),
 		Properties:      m.mergeAnyMap(st, ctx, "properties", b.Properties, o.Properties, t.Properties),
 		Scene:           mergeScalar(m, st, ctx, "scene", b.Scene, o.Scene, t.Scene),
@@ -2465,6 +2516,11 @@ func objectOverrideEqual(a, b ObjectOverride) bool {
 		camera3DEqual(a.Camera, b.Camera) &&
 		reflectionProbeEqual(a.ReflectionProbe, b.ReflectionProbe) &&
 		lightProbeGridEqual(a.LightProbeGrid, b.LightProbeGrid) &&
+		reflect.DeepEqual(a.Decal, b.Decal) &&
+		reflect.DeepEqual(a.Particles3D, b.Particles3D) &&
+		reflect.DeepEqual(a.Label3D, b.Label3D) &&
+		reflect.DeepEqual(a.Sprite3D, b.Sprite3D) &&
+		reflect.DeepEqual(a.Path3D, b.Path3D) &&
 		anyMapEqual(a.Components, b.Components) &&
 		anyMapEqual(a.Properties, b.Properties)
 }
@@ -2506,6 +2562,11 @@ func objectOwnEqual(a, b *ObjectDoc) bool {
 		camera3DEqual(a.Camera, b.Camera) &&
 		reflectionProbeEqual(a.ReflectionProbe, b.ReflectionProbe) &&
 		lightProbeGridEqual(a.LightProbeGrid, b.LightProbeGrid) &&
+		reflect.DeepEqual(a.Decal, b.Decal) &&
+		reflect.DeepEqual(a.Particles3D, b.Particles3D) &&
+		reflect.DeepEqual(a.Label3D, b.Label3D) &&
+		reflect.DeepEqual(a.Sprite3D, b.Sprite3D) &&
+		reflect.DeepEqual(a.Path3D, b.Path3D) &&
 		anyMapEqual(a.Components, b.Components) &&
 		anyMapEqual(a.Properties, b.Properties) &&
 		a.Scene == b.Scene &&
@@ -2636,9 +2697,26 @@ func cloneObjectOverride(o ObjectOverride) ObjectOverride {
 		Camera:          o.Camera.Clone(),
 		ReflectionProbe: o.ReflectionProbe.Clone(),
 		LightProbeGrid:  o.LightProbeGrid.Clone(),
+		Decal:           cloneScene3D(o.Decal),
+		Particles3D:     cloneScene3D(o.Particles3D),
+		Label3D:         cloneScene3D(o.Label3D),
+		Sprite3D:        cloneScene3D(o.Sprite3D),
+		Path3D:          cloneScene3D(o.Path3D),
 		Components:      cloneAnyMap(o.Components),
 		Properties:      cloneAnyMap(o.Properties),
 	}
+}
+
+func cloneScene3D[T any](v *T) *T {
+	if v == nil {
+		return nil
+	}
+	out := *v
+	if p, ok := any(out).(Path3DDoc); ok {
+		p.Points = slices.Clone(p.Points)
+		out = any(p).(T)
+	}
+	return &out
 }
 
 func cloneObjectOwn(o *ObjectDoc) *ObjectDoc {
@@ -2657,6 +2735,11 @@ func cloneObjectOwn(o *ObjectDoc) *ObjectDoc {
 	cp.Camera = o.Camera.Clone()
 	cp.ReflectionProbe = o.ReflectionProbe.Clone()
 	cp.LightProbeGrid = o.LightProbeGrid.Clone()
+	cp.Decal = cloneScene3D(o.Decal)
+	cp.Particles3D = cloneScene3D(o.Particles3D)
+	cp.Label3D = cloneScene3D(o.Label3D)
+	cp.Sprite3D = cloneScene3D(o.Sprite3D)
+	cp.Path3D = cloneScene3D(o.Path3D)
 	cp.Components = cloneAnyMap(o.Components)
 	cp.Properties = cloneAnyMap(o.Properties)
 	if len(o.Overrides) > 0 {
