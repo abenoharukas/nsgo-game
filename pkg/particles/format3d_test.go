@@ -99,7 +99,7 @@ func TestConfig3DYAMLRoundTripDeterministic(t *testing.T) {
 	}
 
 	fsys := fstest.MapFS{"fx/sparks3d.yaml": {Data: data1}}
-	fromFS, err := particles.particles.LoadConfig3DFS(fsys, "fx/sparks3d.yaml")
+	fromFS, err := particles.LoadConfig3DFS(fsys, "fx/sparks3d.yaml")
 	if err != nil {
 		t.Fatalf("LoadConfig3DFS: %v", err)
 	}
