@@ -1,6 +1,7 @@
 package netplay
 
 // SyncMode controls when a replicated field is sent.
+// SyncMode controls when a replicated field is sent.
 type SyncMode uint8
 
 const (
@@ -11,6 +12,7 @@ const (
 )
 
 // InterpolationMode controls client interpolation for a field.
+// InterpolationMode controls how a client interpolates a replicated field.
 type InterpolationMode uint8
 
 const (
@@ -21,6 +23,7 @@ const (
 )
 
 // FieldLayout describes one named replicated field.
+// FieldLayout describes one named replicated field.
 type FieldLayout struct {
 	Name        string
 	Type        string
@@ -29,6 +32,7 @@ type FieldLayout struct {
 	Every       uint32
 }
 
+// EntityLayout describes a generated entity state layout.
 // EntityLayout describes a generated entity state layout.
 type EntityLayout struct {
 	Kind   uint32
