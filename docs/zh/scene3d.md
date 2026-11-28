@@ -153,4 +153,17 @@ decalRenderer.DrawWithCamera(pass, camBuf.BindGroup())
 
 ## 虚拟摄像机导演
 
-`scene3d.Director` 按优先级选择 `VirtualCamera`，同级按名称确定性决胜，并按配置时长混合过渡。它支持 `Solo` 和衰减冲击抖动。每个固定更新调用一次 `Step(dt)`，将返回的 `Camera` 交给渲染器。
+`scene3d.Director` 按优先级选择 `VirtualCamera`，同级按名称确定性决胜，并按配置时长混合过渡。它支持 `Solo` 和衰减冲击抖动。每个固定更新调用一次 `Step(dt)`，将返回的 `Camera` 交给渲染器：
+
+```go
+director := scene3d.NewDirector(250 * time.Millisecond)
+director.Add(scene3d.VirtualCamera{Name: "gameplay", Priority: 10, Pose: gameplayCamera})
+director.Add(scene3d.VirtualCamera{Name: "cutscene", Priority: 20, Pose: cutsceneCamera})
+director.Impulse(0.15, 120*time.Millisecond)
+camera, ok := director.Step(dt)
+if ok {
+	camBuf.WriteCamera(&camera) // render3d.CameraBuffer
+}
+```
+
+用 `Solo("cutscene")` 临时覆盖优先级选择，用 `Solo("")` 返回优先级仲裁。`SetPriority` 可以在不重建导演的情况下修改已注册摄像机，`Remove` 注销摄像机。

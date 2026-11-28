@@ -91,6 +91,9 @@ func (d *Director) Impulse(strength float32, duration time.Duration) {
 
 // SetPriority changes a camera's priority. Ties resolve by name for deterministic selection.
 func (d *Director) SetPriority(name string, priority int) bool {
+	if d == nil {
+		return false
+	}
 	c, ok := d.cameras[name]
 	if !ok {
 		return false
@@ -113,6 +116,9 @@ func (d *Director) Step(dt time.Duration) (Camera, bool) {
 	if d == nil || len(d.cameras) == 0 {
 		return Camera{}, false
 	}
+	if dt < 0 {
+		dt = 0
+	}
 	best := d.active
 	if d.solo != "" {
 		best = d.solo
@@ -132,8 +138,9 @@ func (d *Director) Step(dt time.Duration) (Camera, bool) {
 	}
 	if d.active == "" {
 		d.active = best
-		d.current = list[0].Pose
-		return list[0].Pose, true
+		d.current = d.cameras[best].Pose
+		d.applyImpulse(dt)
+		return d.current, true
 	}
 	if best != d.active {
 		d.from = d.current
@@ -164,13 +171,13 @@ func (d *Director) applyImpulse(dt time.Duration) {
 	if d.impulse == 0 {
 		return
 	}
-	d.current.Pos = d.current.Pos.Add(d.current.Right().Scale(d.impulse))
 	if dt > 0 {
-		d.impulseDecay -= dt
-		if d.impulseDecay <= 0 {
+		if dt >= d.impulseDecay {
 			d.impulse, d.impulseDecay = 0, 0
-		} else {
-			d.impulse *= float32(1 - float64(dt)/float64(d.impulseDecay+dt))
+			return
 		}
+		d.impulse *= float32(1 - float64(dt)/float64(d.impulseDecay))
+		d.impulseDecay -= dt
 	}
+	d.current.Pos = d.current.Pos.Add(d.current.Right().Scale(d.impulse))
 }

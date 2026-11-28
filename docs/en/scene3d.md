@@ -153,4 +153,17 @@ Run `game check` to flag scenes whose unshadowed local light count exceeds the 1
 
 ## Virtual camera director
 
-`scene3d.Director` selects the highest-priority `VirtualCamera` with deterministic name tie-breaking, blends transitions over a configured duration, supports `Solo`, and applies decaying impulses for camera shake. Call `Step(dt)` once per fixed update and assign the returned `Camera` to the renderer.
+`scene3d.Director` selects the highest-priority `VirtualCamera` with deterministic name tie-breaking, blends transitions over a configured duration, supports `Solo`, and applies decaying impulses for camera shake. Call `Step(dt)` once per fixed update and assign the returned `Camera` to the renderer:
+
+```go
+director := scene3d.NewDirector(250 * time.Millisecond)
+director.Add(scene3d.VirtualCamera{Name: "gameplay", Priority: 10, Pose: gameplayCamera})
+director.Add(scene3d.VirtualCamera{Name: "cutscene", Priority: 20, Pose: cutsceneCamera})
+director.Impulse(0.15, 120*time.Millisecond)
+camera, ok := director.Step(dt)
+if ok {
+	camBuf.WriteCamera(&camera) // render3d.CameraBuffer
+}
+```
+
+Use `Solo("cutscene")` for a temporary cutscene override and `Solo("")` to return to priority arbitration. `SetPriority` changes a registered camera without rebuilding the director, and `Remove` unregisters it.
