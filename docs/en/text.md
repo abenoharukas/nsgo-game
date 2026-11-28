@@ -168,3 +168,9 @@ _ = boxSize
 ```
 
 `PlatformStyle` supports `Font`, `Color` (`0` keeps the drawing's current fill color), `Alpha` (`0` means `1`), `Align`, `Baseline` (defaults to `core.BaselineAlphabetic`), `MaxWidth`, `LineHeight` (`<= 0` uses `d.TextMetrics`), and `LineSpacing`.
+
+## Rich text, grapheme clusters, and RTL
+
+Rich text layout and typewriter reveal treat Unicode extended grapheme clusters as one visible unit. Combining marks, emoji modifiers, flags, and ZWJ emoji therefore stay attached to their base text. `GraphemeClusters` exposes the same segmentation for custom reveal or animation code.
+
+Set `RichOptions.Direction` to `DirectionLTR`, `DirectionRTL`, or `DirectionAuto` (the default). Each wrapped rich-text line is reordered with the Unicode bidirectional rules after wrapping, while cluster indices remain stable for typewriter limits and per-cluster effects. Platform text still reaches `FillText` in whole runs so the platform shaper can select contextual Arabic and other complex-script forms.
