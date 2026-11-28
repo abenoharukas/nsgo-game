@@ -75,7 +75,9 @@ type StateDoc struct {
 	// Name is the unique state name within the state machine, such as "idle" or "run".
 	Name string `yaml:"name" schema:"required"`
 	// Clip is the project-relative path or resolver key of the animation clip resource played while this state is active.
-	Clip string `yaml:"clip" schema:"required"`
+	Clip    string      `yaml:"clip,omitempty"`
+	Blend2D *Blend2DDoc `yaml:"blend2d,omitempty"`
+	Nested  string      `yaml:"states,omitempty"`
 	// Speed is an optional playback speed multiplier (> 0); 0 or omitted plays at 1x speed.
 	Speed float32 `yaml:"speed,omitempty" schema:"minimum=0"`
 	// Loop optionally overrides the clip's own loop setting while played in this state.
@@ -84,6 +86,19 @@ type StateDoc struct {
 	X *float32 `yaml:"x,omitempty"`
 	// Y is an optional vertical coordinate of this state node in the editor graph.
 	Y *float32 `yaml:"y,omitempty"`
+}
+
+// Blend2DDoc selects a clip sample from a two-dimensional parameter vector.
+type Blend2DDoc struct {
+	X       string           `yaml:"x"`
+	Y       string           `yaml:"y"`
+	Mode    string           `yaml:"mode,omitempty"`
+	Samples []BlendSampleDoc `yaml:"samples"`
+}
+type BlendSampleDoc struct {
+	X    float32 `yaml:"x"`
+	Y    float32 `yaml:"y"`
+	Clip string  `yaml:"clip"`
 }
 
 // TransitionDoc declares one directed transition from From (or "*" for any state) to To.
@@ -97,7 +112,10 @@ type TransitionDoc struct {
 	// When is an optional boolean expression over declared parameters, such as "|move.x| > 0.1" or "jump && on_floor".
 	When string `yaml:"when,omitempty"`
 	// OnEnd fires this transition when the source state's clip finishes playing (and When, if set, is also true).
-	OnEnd bool `yaml:"onEnd,omitempty"`
+	OnEnd    bool    `yaml:"onEnd,omitempty"`
+	Switch   string  `yaml:"switch,omitempty"`
+	XFade    float32 `yaml:"xfade,omitempty"`
+	Priority int     `yaml:"priority,omitempty"`
 }
 
 // StateMachineError reports a validation error in a StateMachineDoc together with the YAML field path that caused it, so callers such as assetcheck can locate the exact line.

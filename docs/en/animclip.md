@@ -148,3 +148,5 @@ if err := animclip.Connect(sm, sig, "knight"); err != nil {
 ```
 
 `animclip.Connect` binds `sm` on `sig` (`sig.BindAnimator`) so `animator.setState` and `animator.trigger` handlers drive it, and emits `animator.stateChanged` and `animator.clipEvent` through `sig` alongside any `OnTransition` / `OnEvent` callbacks. `NewAnimator` also registers `sm` on `built` (`BuiltScene.SetAnimator`, implementing `sceneformat.AnimatorProvider`), so passing `built` as the context to `sceneformat.Connect` lets `animator.setState` and `animator.trigger` drive it even before calling `animclip.Connect`.
+
+State machine resources now preserve blend-space samples and transition `switch`, `xfade` and `priority` fields for future crossfade and travel playback.
