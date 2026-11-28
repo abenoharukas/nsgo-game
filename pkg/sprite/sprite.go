@@ -133,6 +133,8 @@ func (s Sprite) Bounds() math2d.Rect {
 
 // Batch draws sprites of one atlas into a drawing, in Z order. A batch with no Atlas draws nothing.
 type Batch struct {
+	// Stats receives optional per-frame draw counters.
+	Stats *DrawCounter
 	// Atlas is where the sprites' frames are.
 	Atlas *Atlas
 	// Sprites are the sprites it draws.
@@ -210,10 +212,19 @@ var untinted = core.RGB(0xffffff)
 func (b *Batch) flush(d *core.Drawing, img core.ImageSource) {
 	switch {
 	case len(b.rects) == 1:
+		if b.Stats != nil {
+			b.Stats.single("lone")
+		}
 		b.lone.draw(d, img)
 	case len(b.rects) > 1 && b.faded:
+		if b.Stats != nil {
+			b.Stats.atlas(len(b.rects))
+		}
 		d.Save().SetAlpha(1).DrawAtlas(img, b.rects, b.xforms, b.alphas).Restore()
 	case len(b.rects) > 1:
+		if b.Stats != nil {
+			b.Stats.atlas(len(b.rects))
+		}
 		d.DrawAtlas(img, b.rects, b.xforms, nil)
 	}
 	b.rects, b.xforms, b.alphas, b.lone = b.rects[:0], b.xforms[:0], b.alphas[:0], nil
