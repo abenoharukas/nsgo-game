@@ -467,6 +467,8 @@ type Report struct {
 	Results []Result
 	// New are the measured benchmarks the baseline does not hold, in name order; they neither pass nor fail.
 	New []string
+	// Strict marks unbaselined measured benchmarks as failures.
+	Strict bool
 }
 
 // Passed reports whether the baseline holds at least one benchmark and every one of them passed.
@@ -479,6 +481,9 @@ func (r Report) Passed() bool {
 			return false
 		}
 	}
+	if r.Strict && len(r.New) > 0 {
+		return false
+	}
 	return true
 }
 
@@ -490,12 +495,25 @@ func (r Report) Failed() int {
 			n++
 		}
 	}
+	if r.Strict {
+		n += len(r.New)
+	}
 	return n
 }
 
 // Evaluate compares measured with b's benchmarks: a benchmark fails when it was not measured, when a measured metric is NaN, infinite or negative, or when a metric grew past b.Limits.
 func Evaluate(b *Baseline, measured map[string]Metrics) Report {
-	rep := Report{Limits: b.Limits}
+	return evaluate(b, measured, false)
+}
+
+// EvaluateStrict compares measured benchmarks and fails when any measured
+// benchmark is absent from the baseline.
+func EvaluateStrict(b *Baseline, measured map[string]Metrics) Report {
+	return evaluate(b, measured, true)
+}
+
+func evaluate(b *Baseline, measured map[string]Metrics, strict bool) Report {
+	rep := Report{Limits: b.Limits, Strict: strict}
 	names := make([]string, 0, len(b.Benchmarks))
 	for name := range b.Benchmarks {
 		names = append(names, name)
@@ -593,7 +611,11 @@ func (r Report) String() string {
 		}
 	}
 	for _, name := range r.New {
-		fmt.Fprintf(&b, "  [NEW ] %s: not in the baseline\n", name)
+		status := "NEW "
+		if r.Strict {
+			status = "FAIL"
+		}
+		fmt.Fprintf(&b, "  [%s] %s: not in the baseline\n", status, name)
 	}
 	return b.String()
 }

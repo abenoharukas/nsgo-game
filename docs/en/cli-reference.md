@@ -166,6 +166,7 @@ go tool game bench [flags] [directory ...]
 | `-benchtime duration` | `200ms` | run each benchmark for this duration, or Nx times, as go test's -benchtime |
 | `-count times` | `3` | run the benchmarks this many times and compare each one's median |
 | `-in file` |  | read benchmark results from this file of go test -bench output instead of running the benchmarks |
+| `-strict` |  | fail when a measured benchmark has no baseline entry |
 | `-update` |  | write the measured medians to the baseline instead of checking them |
 
 ## game size
