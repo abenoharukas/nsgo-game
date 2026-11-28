@@ -2289,10 +2289,12 @@ func (m *SettingsMenu) CaptureBinding(token string) bool {
 		m.settings.Bindings = make(map[string][]string)
 	}
 	m.settings.Bindings[action] = replaceBindingForClass(m.settings.Bindings[action], token)
+	swapped := false
 	for _, other := range conflicts {
 		replacement := ""
-		if m.onConflict != ConflictClear {
+		if m.onConflict != ConflictClear && !swapped {
 			replacement = replaced
+			swapped = replacement != ""
 		}
 		m.settings.Bindings[other.Name] = replaceConflictingBinding(m.settings.Bindings[other.Name], token, replacement)
 	}

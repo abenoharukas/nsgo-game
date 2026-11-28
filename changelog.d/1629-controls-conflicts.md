@@ -1,1 +1,3 @@
-- Detect settings binding conflicts and show controller-family-specific labels.
+### Changed
+
+- `gameui`: detect grouped control-binding conflicts and show controller-family labels in the settings menu (#1629).

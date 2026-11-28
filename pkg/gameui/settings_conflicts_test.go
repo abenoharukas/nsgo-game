@@ -110,6 +110,24 @@ func TestSettingsMenuSwapWithoutReplacedBindingClearsConflict(t *testing.T) {
 	}
 }
 
+func TestSettingsMenuSwapWithMultipleConflictsKeepsBindingUnique(t *testing.T) {
+	m := NewSettingsMenu(SettingsMenuConfig{Actions: []SettingsAction{
+		{Name: "first", Label: "First", Defaults: []string{"key:a"}},
+		{Name: "second", Label: "Second", Defaults: []string{"key:a"}},
+		{Name: "target", Label: "Target", Defaults: []string{"key:b"}},
+	}})
+	m.BeginCapture("target")
+	if !m.CaptureBinding("key:a") {
+		t.Fatal("CaptureBinding refused a swap")
+	}
+	if got, want := m.settings.Bindings["first"], []string{"key:b"}; !slices.Equal(got, want) {
+		t.Fatalf("first bindings = %v, want %v", got, want)
+	}
+	if got, want := m.settings.Bindings["second"], []string{}; !slices.Equal(got, want) {
+		t.Fatalf("second bindings = %v, want %v", got, want)
+	}
+}
+
 func TestFormatBindingLabelForControllerFamilies(t *testing.T) {
 	cases := []struct {
 		device input.DeviceKind
