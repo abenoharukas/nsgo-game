@@ -506,3 +506,7 @@ Explicit unbindings made with `Unbind`, `UnbindAxis`, `UnbindMotionAxis`, `Unbin
 When `key` is absent, both `Load` and `LoadReplace` return `(false, nil)` and leave existing default bindings intact. If the stored JSON is invalid, has a field they do not know or uses an unknown format, they leave bindings untouched and return `(false, err)`.
 
 `Haptics.SetPaused(true)` stops active rumble and suppresses new haptic output while a pause menu is open. Call it from the loop's pause callback and restore it on resume.
+
+## Glyph sets and prompts
+
+`GlyphSet` loads strict version-1 YAML maps from device families and input tokens to `Prompt` labels, glyphs, and icons. `PromptTable` remains the runtime override and fallback layer, while glyph files provide reviewable, deterministic platform art metadata.
