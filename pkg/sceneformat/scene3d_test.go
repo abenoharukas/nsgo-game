@@ -227,3 +227,22 @@ func TestCSGSceneRecordRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCSGValidationRejectsInvalidMetadata(t *testing.T) {
+	tests := []struct {
+		name string
+		yaml string
+	}{
+		{"unknown operation", "version: 4\nlayers: [{name: world, objects: [{id: x, csg: {op: xor, shape: box, size: [1, 1, 1]}}]}]"},
+		{"empty combiner", "version: 4\nlayers: [{name: world, objects: [{id: x, csg: {op: union}}]}]"},
+		{"primitive children", "version: 4\nlayers: [{name: world, objects: [{id: x, csg: {shape: box, size: [1, 1, 1]}, children: [{id: y}]}]}]"},
+		{"zero dimensions", "version: 4\nlayers: [{name: world, objects: [{id: x, csg: {shape: box, size: [1, 0, 1]}}]}]"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := sceneformat.Parse([]byte(tc.yaml)); err == nil {
+				t.Fatal("invalid CSG metadata accepted")
+			}
+		})
+	}
+}

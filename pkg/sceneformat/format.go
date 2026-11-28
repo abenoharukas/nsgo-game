@@ -1479,7 +1479,54 @@ func validateObject(version int, path []string, where string, o *ObjectDoc) erro
 	if err := validateLightProbeGrid(version, path, where, o.LightProbeGrid); err != nil {
 		return err
 	}
+	if err := validateCSG(path, where, o); err != nil {
+		return err
+	}
 	return validateModel(path, where, o)
+}
+
+func validateCSG(p []string, where string, o *ObjectDoc) error {
+	if o.CSG == nil {
+		return nil
+	}
+	c := o.CSG
+	if c.Op != "" && c.Op != "union" && c.Op != "intersection" && c.Op != "subtract" {
+		return fieldErr(at(p, "csg", "op"), "sceneformat: %s CSG op %q must be union, intersection or subtract", where, c.Op)
+	}
+	if c.Shape == "" {
+		if c.Op == "" {
+			return fieldErr(at(p, "csg", "op"), "sceneformat: %s CSG combiners require an op", where)
+		}
+		if len(o.Children) == 0 {
+			return fieldErr(at(p, "csg"), "sceneformat: %s CSG combiners require at least one child", where)
+		}
+		return nil
+	}
+	if c.Shape != "box" && c.Shape != "sphere" && c.Shape != "cylinder" && c.Shape != "cone" && c.Shape != "capsule" && c.Shape != "plane" {
+		return fieldErr(at(p, "csg", "shape"), "sceneformat: %s CSG shape %q is unsupported", where, c.Shape)
+	}
+	if len(o.Children) != 0 {
+		return fieldErr(at(p, "children"), "sceneformat: %s CSG primitive %q cannot have children", where, c.Shape)
+	}
+	for _, item := range []struct {
+		field string
+		value float32
+	}{{"radius", c.Radius}, {"height", c.Height}, {"size[0]", c.Size[0]}, {"size[1]", c.Size[1]}, {"size[2]", c.Size[2]}} {
+		field, value := item.field, item.value
+		if !isFinite(value) || value < 0 {
+			return fieldErr(at(p, "csg", field), "sceneformat: %s CSG %s must be finite and non-negative", where, field)
+		}
+	}
+	if c.Shape == "box" || c.Shape == "plane" {
+		if c.Size[0] <= 0 || c.Size[1] <= 0 || c.Size[2] <= 0 {
+			return fieldErr(at(p, "csg", "size"), "sceneformat: %s CSG %s size components must be positive", where, c.Shape)
+		}
+	} else if c.Shape == "sphere" && c.Radius <= 0 {
+		return fieldErr(at(p, "csg", "radius"), "sceneformat: %s CSG sphere requires a positive radius", where)
+	} else if c.Shape != "sphere" && (c.Radius <= 0 || c.Height <= 0) {
+		return fieldErr(at(p, "csg"), "sceneformat: %s CSG %s requires positive radius and height", where, c.Shape)
+	}
+	return nil
 }
 
 // The built-in primitives ObjectDoc.Mesh names.
