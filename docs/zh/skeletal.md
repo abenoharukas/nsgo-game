@@ -182,3 +182,5 @@ hero.Draw(d)
 ## 在编辑器中编辑与放置到场景
 
 `.skel.yaml` 骨骼文件可在 `game/editor` 中可视化编辑（骨骼手柄、插槽附件原点手柄、换肤、时间轴关键帧以及运行时播放与交叉淡入预览），并通过内置的 `skeletal` 组件（`sceneformat.SkeletalComponent`，字段为 `version`、`rig`、`atlas`、`skin`、`animation`、`loop`）放置到 `.scene.yaml` 场景中。详见 [2D 骨骼绑定编辑器](editor.md#2d-骨骼绑定编辑器886)。
+
+`MeshAttachment` 与 `DeformMesh` 提供经过验证的加权三角形数据和确定性的 CPU 线性蒙皮变形流程。现有刚性附件保持不变。
