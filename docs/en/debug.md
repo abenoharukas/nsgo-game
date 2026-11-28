@@ -135,6 +135,16 @@ overlay.DrawSteering(d, debug.SteeringDebug{
 
 All AI panel views and steering draw helpers compile to zero-cost no-ops under `-tags release`, so none of the inspection UI or drawing code is linked into release binaries.
 
+## Tracking asset memory
+
+`MemoryTracker` records decoded asset bytes by group and kind, checks per-group and total budgets, and supplies the same snapshots to the overlay and [`game/mcp`](mcp.md)'s performance readout. Configure budgets with `SetBudget(group, bytes)` and `SetTotalBudget(bytes)`; a non-positive budget removes that limit. Usage strictly greater than the budget is over budget.
+
+For manual accounting, `Track(group, name, kind, bytes)` adds or replaces one named asset, `Untrack` removes it, and `ReleaseGroup` removes the whole group while retaining its budget. `GroupBytes`, `TotalBytes`, `Groups`, `CheckBudget`, and `CheckAllBudgets` read the current totals. Negative sizes are clamped to zero.
+
+An [`assets.Manager`](assets.md#tracking-decoded-asset-memory) configured with `assets.WithMemoryTracker(mem)` performs this accounting automatically for atlases, images, sounds, bytes, and custom assets, including replacement on reload and cleanup on release or failed loads. `assets.WithOnBudget` reports each group or total budget crossing once without refusing the load; the callback's empty group name means the total budget. `AddCustomSized` lets a custom parser return its decoded size explicitly. The overlay highlights groups whose `GroupMemory.OverBudget` is true and highlights total usage when it exceeds the total budget.
+
+`MemoryTracker`, `WithMemoryTracker`, and `WithOnBudget` are no-ops under `-tags release`.
+
 ## Stripping debug code in release builds
 
 Release builds strip `pkg/debug`, `pkg/tooling/hotreload`, `pkg/tooling/devstate`, and physics/AI debug drawing when built with the `release` Go build tag:

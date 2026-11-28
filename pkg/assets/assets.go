@@ -10,7 +10,7 @@
 //
 // Keeping decoded atlas images pinned outside NSGo's 64-source canvas cache
 // waits on nsgo-dev/nsgo#1127; today, image assets are warmed through
-// core.Scope.PrefetchImage and dropped for GC when their group is released.
+// core.Scope's image loader and dropped for GC when their group is released.
 package assets
 
 import (
@@ -31,6 +31,9 @@ import (
 // CustomLoader parses raw asset bytes off the engine goroutine into a domain
 // value such as a tilemap, bitmap font or JSON table.
 type CustomLoader func(ctx context.Context, data []byte) (any, error)
+
+// customSizedLoader parses raw asset bytes and returns the decoded value and its memory size in bytes.
+type customSizedLoader func(ctx context.Context, data []byte) (value any, bytes int64, err error)
 
 // Option configures a Manager created by NewManager.
 type Option func(*Manager)
@@ -66,6 +69,7 @@ type Manager struct {
 
 	groups     map[string]*Group
 	groupOrder []string
+	memory     memoryState
 
 	// revision counts the Reload calls that replaced an asset; Revision reads it.
 	revision *core.Signal[int]

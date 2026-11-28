@@ -135,6 +135,16 @@ overlay.DrawSteering(d, debug.SteeringDebug{
 
 在 `-tags release` 构建下，所有 AI 检查面板与转向绘制辅助函数都会编译为零开销空操作，不会链接进发布包。
 
+## 跟踪资源内存
+
+`MemoryTracker` 按资源组与类型记录解码后的资源字节数，检查组预算和总预算，并向浮层及 [`game/mcp`](mcp.md) 的性能读数提供相同快照。使用 `SetBudget(group, bytes)` 与 `SetTotalBudget(bytes)` 配置预算；非正预算会移除对应限制。只有用量严格大于预算时才算超出。
+
+手动统计时，`Track(group, name, kind, bytes)` 添加或替换一个命名资源，`Untrack` 删除该资源，`ReleaseGroup` 删除整个资源组但保留其预算。`GroupBytes`、`TotalBytes`、`Groups`、`CheckBudget` 与 `CheckAllBudgets` 用于读取当前统计。负的大小按零记录。
+
+使用 `assets.WithMemoryTracker(mem)` 配置的 [`assets.Manager`](assets.md#跟踪解码后的资源内存) 会自动统计图集、图片、音效、字节和自定义资源，并在重载时替换统计、释放或加载失败时清理。`assets.WithOnBudget` 在资源组或总预算每次越界时报告一次，不会拒绝加载；回调中的空资源组名表示总预算。`AddCustomSized` 允许自定义解析器显式返回解码后的大小。浮层会高亮 `GroupMemory.OverBudget` 为 true 的资源组，并在总用量超出总预算时高亮总用量。
+
+在 `-tags release` 构建下，`MemoryTracker`、`WithMemoryTracker` 与 `WithOnBudget` 均为空操作。
+
 ## 在发布构建中彻底裁剪
 
 使用 `release` 构建标签时，发布包会裁剪掉 `pkg/debug`、`pkg/tooling/hotreload`、`pkg/tooling/devstate` 以及物理与 AI 的调试绘制代码：
