@@ -126,4 +126,4 @@ func TestLevel1ClearReplay(t *testing.T) {
 
 ## 验证元数据
 
-录制可以包含 `build`、`ticket` 以及带有 `score` 和 `state_hash` 的 `result` 映射。`replay.Verify` 使用 `Player` 运行确定性模拟并检查声明的结果。
+录制可以包含 `build`、`ticket` 以及带有 `score` 和 `state_hash` 的 `result` 映射。`replay.Verify` 要求两个结果声明都存在，使用 `Player` 运行确定性模拟，要求模拟消耗全部录像步数，并检查声明的结果。票据的签发、过期和单次使用跟踪由调用这个无核心依赖验证器的服务负责。

@@ -126,4 +126,4 @@ To check the whole state rather than a hand-picked struct, dump it as text with 
 
 ## Verification metadata
 
-Recordings may include `build`, `ticket`, and a `result` mapping with `score` and `state_hash`. `replay.Verify` runs a deterministic simulation through `Player` and checks the claimed result.
+Recordings may include `build`, `ticket`, and a `result` mapping with `score` and `state_hash`. `replay.Verify` requires both result claims, runs a deterministic simulation through `Player`, requires it to consume every recorded step, and checks the claimed result. Ticket issuance, expiry and single-use tracking belong to the service that calls this core-free verifier.
