@@ -547,3 +547,5 @@ v := actions.Vector("move")
 ```
 
 长度大于 1 的向量（例如同时按住两个数字轴）会缩放回长度 1，使斜向移动不会比直线更快；较短的向量（例如摇杆只推了一部分）按原值返回。设置 `Raw: true` 可得到两条轴的原始值。以空的 `X` 和 `Y` 调用 `BindVector` 会解除该向量的绑定，`VectorBinding(name)` 返回其绑定。
+
+`Actions.Pointer` 与 `Actions.Touches` 以映射后的虚拟坐标提供采样指针和触摸快照，便于确定性输入处理。
