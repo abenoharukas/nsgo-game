@@ -8,6 +8,7 @@ const SIDEBAR_GROUPS: readonly { key: Exclude<GroupKey, 'other'>; slugs: readonl
     slugs: [
       'index',
       'getting-started',
+      'troubleshooting',
       'templates',
       'template-platformer2d',
       'template-rpg2d',

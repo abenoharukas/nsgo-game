@@ -8,6 +8,12 @@ It is unrelated to NSGo DevTools (`nsgo dev -devtools`), the browser page the NS
 import "github.com/nsgo-dev/game/pkg/tooling/gamedebug"
 ```
 
+## Logs and crashes
+
+`go tool nsgo dev` writes the game's standard output and error to the terminal. Desktop builds use the terminal that launched the game. Browser builds expose `log.Print` and JavaScript errors in the browser's DevTools Console. Packaged Apple apps write the default Go logger and NSGo diagnostics to Apple's unified log under the app's bundle identifier. On macOS, filter Console by that identifier, or query it with `log show --predicate 'subsystem == "<bundle-id>"'`. Android output is available with `adb logcat` while the app is running.
+
+For recovered in-game panics, use [`gamedebug.Recover`](https://pkg.go.dev/github.com/nsgo-dev/game/pkg/tooling/gamedebug) or `RecordPanic` so the overlay and `game_log_read` can retain the panic report. A panic that reaches the process still prints its stack to the target's normal output. The [NSGo running and debugging guide](https://nsgo.dev/docs/debugging/) covers `-target` Go debugger support, runtime profiles and additional platform details.
+
 ## Wiring the overlay and frame-time graph
 
 Create an `*Overlay` with `gamedebug.New`, wrap your `game.Loop` with `WrapLoop`, and mount `overlay.View(cx)` alongside your game canvas:

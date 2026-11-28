@@ -251,4 +251,4 @@ if jump != nil {
 - 准备好检查所有目标平台并构建 macOS、Windows、Linux、Web、iOS 和 Android 发布包时，阅读[构建与发布](shipping.md)。
 
 
-See [Troubleshooting](troubleshooting.md) for setup and first-run errors.
+设置和首次运行错误见[排障](troubleshooting.md)。

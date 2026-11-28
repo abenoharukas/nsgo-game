@@ -40,6 +40,6 @@ Android 商店构建没有发布密钥库。请在发布设置中配置 `sign.ke
 
 浏览器会在用户手势前阻止自动播放。请在指针或按键事件中启动或解锁 mixer，再播放声音。这是浏览器策略，不是资源缺失。
 
-`go tool nsgo dev` 的日志出现在终端。打包后的 Apple 应用写入 bundle ID 对应的 unified log，Android 输出可用 `adb logcat` 查看，网页构建使用 DevTools Console。应用接入崩溃报告器后，panic 应包含堆栈和最近游戏状态。调试器与运行时 profile 见 NSGo 的[运行与调试指南](https://nsgo.dev/docs/running-and-debugging/)。
+`go tool nsgo dev` 的日志出现在终端。打包后的 Apple 应用写入 bundle ID 对应的 unified log，Android 输出可用 `adb logcat` 查看，网页构建使用 DevTools Console。应用接入崩溃报告器后，panic 应包含堆栈和最近游戏状态。调试器与运行时 profile 见 NSGo 的[运行与调试指南](https://nsgo.dev/zh/docs/debugging/)。
 
 游戏内覆盖层、控制台和检查器见 [gamedebug](gamedebug.md)，严格的文件加载器诊断见[错误](errors.md)。

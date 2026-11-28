@@ -177,4 +177,4 @@ NSGo Game 面向六个主要构建目标——macOS、iOS、Windows、Linux、An
 对于支持 Agent Skills 的编程智能体，可通过 `bunx skills add nsgo-dev/game` 安装游戏层技能，详见[智能体技能](agent-skill.md)。
 
 
-For setup, build and runtime first-run failures, see [Troubleshooting](troubleshooting.md).
+设置、构建和首次运行失败见[排障](troubleshooting.md)。

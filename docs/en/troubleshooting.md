@@ -40,6 +40,6 @@ The project has no declared asset manifest. Add an `assets` section before gener
 
 Browsers block autoplay before a user gesture. Start or unlock the mixer from a pointer or key event, then play the requested sound. This is expected browser policy, not a missing asset.
 
-Logs from `go tool nsgo dev` appear in the terminal. Packaged Apple apps write to the unified log under the bundle ID, Android output is available through `adb logcat`, and browser builds use DevTools Console. Panics should include the stack and the last game state in the crash reporter when the app wires one. For the debugger and runtime profiles, follow NSGo's [running and debugging guide](https://nsgo.dev/docs/running-and-debugging/).
+Logs from `go tool nsgo dev` appear in the terminal. Packaged Apple apps write to the unified log under the bundle ID, Android output is available through `adb logcat`, and browser builds use DevTools Console. Panics should include the stack and the last game state in the crash reporter when the app wires one. For the debugger and runtime profiles, follow NSGo's [running and debugging guide](https://nsgo.dev/docs/debugging/).
 
 See [gamedebug](gamedebug.md) for the in-game overlay, console and inspector, and [Errors](errors.md) for strict file-loader diagnostics.

@@ -8,7 +8,7 @@ The documentation explained file-loader errors but did not collect the setup, pl
 
 ## Decision
 
-Add mirrored English and Chinese troubleshooting pages with exact error fragments, causes and fixes. Link them from getting started and the documentation overview, and keep file-loader guidance in `errors.md`. Runtime guidance points to `gamedebug` and NSGo's running-and-debugging documentation.
+Add mirrored English and Chinese troubleshooting pages with exact error fragments, causes and fixes. Link them from getting started, the tutorial, the documentation overview and the website sidebar. Keep file-loader guidance in `errors.md`, whose title makes that scope explicit. Add target-specific log and crash guidance to the `gamedebug` pages and point it to NSGo's running-and-debugging documentation.
 
 ## Alternatives considered
 
@@ -17,4 +17,4 @@ Add mirrored English and Chinese troubleshooting pages with exact error fragment
 
 ## Consequences
 
-New users have one searchable path for setup and runtime failures in both languages. Exact messages may evolve with upstream NSGo tooling, so future command changes should update this page alongside the affected guide.
+New users have one searchable path for setup and runtime failures in both languages, and the package guide explains where output goes after the game starts. Exact messages may evolve with upstream NSGo tooling, so future command changes should update this page alongside the affected guide.
