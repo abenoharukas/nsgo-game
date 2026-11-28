@@ -183,3 +183,9 @@ if err := entities.LoadWorld(store, "slot1", fresh); err != nil {
 	return err
 }
 ```
+
+## 组件变更检测
+
+`World.ChangeTick` 是单调递增的观察点。`Store.Set` 为新组件记录 `ChangeAdded`，替换记录 `ChangeChanged`；`Mut` 会在返回指针前标记变更，`MarkChanged` 用于标记通过 `Get` 得到的指针写入。`AddedSince`、`ChangedSince`、`RemovedSince` 和底层的 `EachChange` 会按确定性顺序读取指定 tick 之后的日志。移除记录保留失效的实体句柄，组件指针为 nil。需要独立观察的系统应各自保存一个 tick。
+
+日志是增量观察边界。现有 `Each*` 查询保持不变；快照、系统集合和由调度器自动维护的 last-run 游标留待后续工作。
