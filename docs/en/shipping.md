@@ -280,6 +280,26 @@ go tool nsgo build -target web -run
 
 `dist/<name>-<version>-web/` contains the HTML, JS, WebAssembly binary and `resources/` files, and `nsgo build` also writes a `.zip` archive in the releases directory. Upload the directory contents to any static host (GitHub Pages, Cloudflare Pages, Netlify, itch.io, or S3). Remember that browsers gate audio behind the first user gesture (see [sound](sound.md)).
 
+#### Hosting and embedding
+
+Keep the generated names and headers when you upload the directory. The browser can compile a streaming module only when the `.wasm` response is `Content-Type: application/wasm`; an `application/octet-stream` response still works but buffers the module first. The `.wasm.br` and `.wasm.gz` files are useful only when the host serves them with matching `Content-Encoding` and `Vary: Accept-Encoding` headers.
+
+| Host | Recommended setup |
+| --- | --- |
+| GitHub Pages | Upload the directory as-is. Pages supplies gzip negotiation, but does not select the adjacent Brotli file, so keep the `.wasm.gz` fallback and expect the first compile after download. |
+| Netlify | Add a `_headers` file with `/*.wasm.br Content-Type: application/wasm` and `Content-Encoding: br`, and the equivalent `wasm.gz` rule. Add `Cache-Control: public, max-age=31536000, immutable` to hashed module, loader and resource names. |
+| Cloudflare Pages | Configure a static redirect or Pages Function to select `.br`/`.gz` by `Accept-Encoding`, set `Content-Type: application/wasm`, `Content-Encoding` and `Vary`, and cache hashed files for a year. |
+| S3/CloudFront | Upload each compressed object with `Content-Type: application/wasm`, its `Content-Encoding` and `Cache-Control` metadata. CloudFront must forward `Accept-Encoding` to cache Brotli and gzip variants separately. |
+| nginx | Enable `brotli_static on` and `gzip_static on`, keep `types { application/wasm wasm; }`, and send immutable caching for the hashed files. |
+
+When embedding the game, give its iframe the permissions it needs:
+
+```html
+<iframe src="game/index.html" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>
+```
+
+Add `allow-pointer-lock` when the game uses pointer-lock mouselook. A restrictive `sandbox` must include `allow-scripts`, `allow-same-origin` and `allow-pointer-lock` as needed. Without `allow-same-origin`, browser storage and an offline worker use a unique origin and cannot share the game's normal save data. Keep each game on its own origin or namespace its storage keys when a portal hosts several games, because web save storage and quota are shared by origin. Audio and fullscreen still require a user gesture, and iPhone Safari does not provide element fullscreen, so use the page's fullscreen fallback there.
+
 ### iOS
 
 Requires macOS with Xcode installed. Build for physical devices (`.ipa`) or the simulator:
