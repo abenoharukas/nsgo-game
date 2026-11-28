@@ -1,12 +1,29 @@
 package gameserver_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/online/gameserver"
 )
+
+func BenchmarkMatchmakerProperties10K(b *testing.B) {
+	for b.Loop() {
+		mm := gameserver.NewMatchmaker(10)
+		for i := 0; i < 10000; i++ {
+			_ = mm.Enqueue(gameserver.Ticket{
+				ID: uint64(i), Mode: "ranked", Region: "eu", Rating: float64(i % 100),
+				Party:   []string{fmt.Sprintf("p%d", i)},
+				Strings: map[string]string{"version": "1", "platform": "pc"},
+				Numbers: map[string]float64{"ping.eu": float64(i % 60)},
+				Query:   gameserver.Query{{Kind: gameserver.Must, Field: "version", In: []string{"1"}}, {Kind: gameserver.MustNot, Field: "platform", In: []string{"mobile"}}},
+			})
+		}
+		mm.Match()
+	}
+}
 
 func TestMatchmakerFillsRoomsByModeAndRegion(t *testing.T) {
 	mm := gameserver.NewMatchmaker(4)
