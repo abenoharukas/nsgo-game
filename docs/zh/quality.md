@@ -155,3 +155,5 @@ go tool nsgo test -run '^$' -bench 'Benchmark(AStar|HPA)1024$' ./pkg/pathfind
 ```
 
 `game bench` 默认将每个 benchmark 运行三次，并取中位数与基线比较。如果 ns/op 中位数发生回归，而 B/op 和 allocs/op 与基线完全一致，会重试一次完整测量。第一次失败但没有复现时只报告警告；复现的回归仍然失败。benchmark 缺失或分配指标回归会立即失败。`-in` 只评估提供的结果，无法重试。
+
+`Preset.Atlas()` 返回运行时精灵图集的首选缩放。内置 Low 使用 0.5，Medium 和 High 使用 1，省略或无效的自定义值回退到 1。

@@ -97,6 +97,8 @@ func NormalizeSetting(s string) (string, error) {
 
 // Preset is what one quality level turns on and how far it scales the game's costs.
 type Preset struct {
+	// AtlasScale selects the preferred runtime sprite-atlas scale for this tier.
+	AtlasScale float32 `yaml:"atlas_scale,omitempty"`
 	// ResolutionScale scales the resolution of buffers the game renders or rasterizes itself, such as render3d.OcclusionBuffer and procedurally drawn images, in (0, 1]. Read it through Scale and ScaleSize. It does not lower the resolution of a core.Canvas itself: NSGo v0.3.0 draws a canvas at the display's full pixel density and has no setting to render it smaller and upscale it. Nothing in this module applies it for the game; the game sizes its own buffers with it.
 	ResolutionScale float32 `yaml:"resolution_scale"`
 	// ParticleScale scales particle budgets and burst counts, in (0, 1]. Read it through Particles.
@@ -111,11 +113,11 @@ type Preset struct {
 func DefaultPreset(l Level) Preset {
 	switch l {
 	case Low:
-		return Preset{ResolutionScale: 0.5, ParticleScale: 0.25}
+		return Preset{ResolutionScale: 0.5, ParticleScale: 0.25, AtlasScale: 0.5}
 	case High:
-		return Preset{ResolutionScale: 1, ParticleScale: 1, Effects: true, Shadows: true}
+		return Preset{ResolutionScale: 1, ParticleScale: 1, AtlasScale: 1, Effects: true, Shadows: true}
 	default:
-		return Preset{ResolutionScale: 0.75, ParticleScale: 0.6, Effects: true}
+		return Preset{ResolutionScale: 0.75, ParticleScale: 0.6, AtlasScale: 1, Effects: true}
 	}
 }
 
@@ -138,6 +140,14 @@ func (p Preset) validateAt(prefix string) error {
 		return loaderr.Errorf(field("particle_scale"), "set particle_scale to a number in (0, 1] such as 0.6 or 1", "quality: %s %v outside (0, 1]", field("particle_scale"), p.ParticleScale)
 	}
 	return nil
+}
+
+// Atlas returns the preferred atlas scale, falling back to full resolution when omitted or invalid.
+func (p Preset) Atlas() float32 {
+	if unitScale(p.AtlasScale) {
+		return p.AtlasScale
+	}
+	return 1
 }
 
 // Particles returns n scaled by ParticleScale and rounded, at least 1 when n is positive, so it can set a particles.Emitter's MaxParticles (where 0 means the default of 256) or a Burst's count. It returns n unchanged when ParticleScale is not a valid scale, and 0 when n is not positive.

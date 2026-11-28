@@ -155,3 +155,5 @@ go tool nsgo test -run '^$' -bench 'Benchmark(AStar|HPA)1024$' ./pkg/pathfind
 ```
 
 `game bench` runs each benchmark three times by default and compares the median with its baseline. If the median ns/op regresses while B/op and allocs/op are identical to the baseline, it retries the measurement once. A first failure that does not reproduce is reported as a warning; a reproduced regression still fails. Missing benchmarks and allocation regressions fail immediately. `-in` only evaluates the supplied results and cannot retry them.
+
+`Preset.Atlas()` returns the preferred runtime sprite-atlas scale. Built-in Low uses 0.5, Medium and High use 1, while omitted or invalid custom values fall back to 1.

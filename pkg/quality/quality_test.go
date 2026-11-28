@@ -489,3 +489,12 @@ func TestSaveSettingsNormalizeLikeNormalizeSetting(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultPresetAtlasScale(t *testing.T) {
+	if quality.DefaultPreset(quality.Low).Atlas() != 0.5 || quality.DefaultPreset(quality.Medium).Atlas() != 1 || quality.DefaultPreset(quality.High).Atlas() != 1 {
+		t.Fatal("unexpected built-in atlas scales")
+	}
+	if (quality.Preset{}).Atlas() != 1 {
+		t.Fatal("omitted atlas scale did not fall back")
+	}
+}
