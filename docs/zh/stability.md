@@ -96,7 +96,7 @@
 | `game/pkg/gameplugin` | 实验性 | [插件](plugins.md) |
 | `game/pkg/gameplugin/devplugin` | 实验性 | [插件](plugins.md) |
 | `game/pkg/gameplugin/manifest` | 实验性 | [插件](plugins.md) |
-| `game/pkg/gametest` | 实验性 | [gametest](gametest.md) |
+| `game/pkg/gametest` | 实验性 | [测试游戏](testing.md) |
 | `game/pkg/gameui` | 实验性 | [gameui](gameui.md) |
 | `game/pkg/gltf` | 实验性 | [从 Blender 导入 3D 模型](3d-models-blender.md) |
 | `game/pkg/idle` | 实验性 | [idle](idle.md) |

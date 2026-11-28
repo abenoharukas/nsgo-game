@@ -37,7 +37,7 @@ go tool nsgo test ./ch05-rules
 go tool nsgo test ./...
 ```
 
-`nsgo dev` 在本机运行一章，保存时自动重新加载；加上 `-target web`、`-target ios_simulator` 或 `-target android` 可以在其他平台运行。`nsgo test` 运行一章的测试，用 `./...` 则运行所有章节的测试。
+`nsgo dev` 在本机运行一章，保存时自动重新加载；加上 `-target web`、`-target ios_simulator` 或 `-target android` 可以在其他平台运行。`nsgo test` 运行一章的测试，用 `./...` 则运行所有章节的测试。[测试游戏](testing.md) 汇总了教程中使用的循环、回放和黄金图像测试模式。
 
 ## 游戏的结构
 

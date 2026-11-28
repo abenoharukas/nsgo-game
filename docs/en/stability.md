@@ -96,7 +96,7 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/gameplugin` | Experimental | [Plugins](plugins.md) |
 | `game/pkg/gameplugin/devplugin` | Experimental | [Plugins](plugins.md) |
 | `game/pkg/gameplugin/manifest` | Experimental | [Plugins](plugins.md) |
-| `game/pkg/gametest` | Experimental | [gametest](gametest.md) |
+| `game/pkg/gametest` | Experimental | [Testing games](testing.md) |
 | `game/pkg/gameui` | Experimental | [gameui](gameui.md) |
 | `game/pkg/gltf` | Experimental | [3D Models from Blender](3d-models-blender.md) |
 | `game/pkg/idle` | Experimental | [idle](idle.md) |
