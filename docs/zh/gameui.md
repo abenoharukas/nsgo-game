@@ -265,3 +265,7 @@ screen, err := gameui.BuildScreen(doc, gameui.ScreenBuildOptions{
 `ScreenCheckOptions.TextScale` 表示游戏支持的最大缩放比例。`CheckScreen` 会在该比例和主题自身的比例下各布局一次，只在较大比例下出现的 `text_overflow` 会在消息里注明比例（`at text scale 200%`）。
 
 设置菜单的 Text Scale 行目前还不会驱动 `Root.TextScale`，也没有读取 `core.Env().FontScale()`；需要由游戏自己把玩家的设置接进来（#1772）。
+
+## 文本输入校验
+
+`NormalizeTextInput` 在文本交给原生或输入法字段前按 Unicode 安全地限制字符数并过滤控制字符。`KeyboardKind` 提供可移植的键盘提示。
