@@ -15,6 +15,7 @@ The biggest change is where a game lives. In Godot you assemble scenes in the ed
 | `Node2D` tree, `CanvasLayer` | `scene.Scene` layers in world or screen space | [scene](scene.md) |
 | `VisibleOnScreenNotifier2D`, `VisibleOnScreenEnabler2D` | A scene object's built-in `on_screen` component (`entered`/`exited` events, `pause` list), or `scene.ScreenNotifier` in Go | [scene](scene.md#on-screen-notifiers-in-scene-files) |
 | `Node3D` tree, groups | `scene3d.Node` tree, `FindByTag` | [scene3d](scene3d.md) |
+| `ShaderMaterial`, `ShaderInclude`, global uniforms | `resource.Material.shader`, typed `params`, and future global shader parameter bindings | [Resources](resources.md), [3D rendering](render3d.md) |
 | `Control`, `TextureProgressBar` | [gameui](gameui.md) widgets; `gameui.ImageProgress` fills an under/progress/over image stack directionally or radially | [gameui](gameui.md) |
 | Instantiating a scene as a template | `entities.Prefab`, or a scene object's `prefab` field | [Entities](entities.md) |
 | `Resource`, `.tres`, `ResourceLoader` | YAML resource files in a `resource.Library`; images and sounds under `resources/`; data through `assets.Manager` with `WithFS` | [resource](resources.md), [assets](assets.md) |

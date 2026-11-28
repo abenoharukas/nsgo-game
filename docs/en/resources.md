@@ -225,3 +225,7 @@ w.WatchResources(lib, func(path string, err error) {
 ```
 
 In release builds (`-tags release`) `WatchResources` does nothing.
+
+### Shader materials
+
+Set `shader` to a project-relative `.wgsl` or `.kage` file and use `params.float`, `params.vec2`, `params.vec3`, `params.vec4`, `params.color` and `params.texture` for typed uniform values. A shader material cannot mix the built-in PBR fields. The zero-value parameter maps are valid and encode deterministically.
