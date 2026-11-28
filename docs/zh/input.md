@@ -506,3 +506,7 @@ _ = found
 当 `key` 不存在时，`Load` 和 `LoadReplace` 都返回 `(false, nil)` 并保留现有默认绑定；若存储内容不是有效 JSON、包含未知字段或格式版本未知，则返回 `(false, err)` 且不改动当前绑定。
 
 `Haptics.SetPaused(true)` 会停止正在进行的震动，并在暂停菜单打开时抑制新的触觉输出。请在循环的暂停回调中调用，恢复时取消暂停。
+
+# 输入上下文与向量
+
+使用 `Actions.PushContext` 和 `SetContextEnabled` 管理模式元数据，使用 `BindVector`/`Vector` 获取归一化的二维移动向量。
