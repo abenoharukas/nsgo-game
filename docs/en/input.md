@@ -547,3 +547,7 @@ v := actions.Vector("move")
 ```
 
 A vector longer than 1, such as two digital axes held at once, is scaled back to length 1 so a diagonal is no faster than a straight line; a shorter one, such as a partly tilted stick, is returned as read. Set `Raw: true` to get the two axis values as read. `BindVector` with empty `X` and `Y` unbinds the vector, and `VectorBinding(name)` returns its binding.
+## Pointer and touch snapshots
+
+`Actions.Pointer` returns the latest pointer position through the same `MapPoint` transform used for region bindings. `Actions.Touches` returns current touch IDs in stable order, so gameplay can read them from one input owner instead of duplicating view callbacks. Wheel accumulation and replay fields remain separate extensions.
+
