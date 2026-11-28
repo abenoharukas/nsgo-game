@@ -168,3 +168,7 @@ _ = boxSize
 ```
 
 `PlatformStyle` supports `Font`, `Color` (`0` keeps the drawing's current fill color), `Alpha` (`0` means `1`), `Align`, `Baseline` (defaults to `core.BaselineAlphabetic`), `MaxWidth`, `LineHeight` (`<= 0` uses `d.TextMetrics`), and `LineSpacing`.
+
+### Wrapping and overrun
+
+`BreakLines` wraps text at whitespace and rune boundaries, while `Ellipsize` supports clipping, character ellipsis and word ellipsis policies.
