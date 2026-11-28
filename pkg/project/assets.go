@@ -21,7 +21,7 @@ import (
 const DefaultAssetsCache = ".game/assets-cache.yaml"
 
 // TextureFormats are the KTX2 formats a texture target may name, as game tex's -format flag spells them.
-var TextureFormats = []string{"rgba8", "bc1", "bc3", "etc2"}
+var TextureFormats = []string{"rgba8", "bc1", "bc3", "bc7", "etc2", "etc2-rgba", "astc4x4", "uastc"}
 
 // AudioFormats are the formats an audio target may name, as game audio's -format flag spells them.
 var AudioFormats = []string{"wav", "aac", "mp3"}
