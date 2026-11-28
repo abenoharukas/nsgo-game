@@ -1,6 +1,7 @@
 package render3d_test
 
 import (
+	"errors"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"math"
@@ -13,12 +14,12 @@ func TestFogVolumeValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	v.Shape = 99
-	if err := v.Validate(); err == nil {
-		t.Fatal("expected shape error")
+	if err := v.Validate(); !errors.Is(err, render3d.ErrInvalidFog) {
+		t.Fatalf("shape error = %v, want ErrInvalidFog", err)
 	}
 	v.Shape = render3d.FogBox
 	v.Density = float32(math.NaN())
-	if err := v.Validate(); err == nil {
-		t.Fatal("expected density error")
+	if err := v.Validate(); !errors.Is(err, render3d.ErrInvalidFog) {
+		t.Fatalf("density error = %v, want ErrInvalidFog", err)
 	}
 }

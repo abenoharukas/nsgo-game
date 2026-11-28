@@ -2,6 +2,7 @@ package render3d
 
 import (
 	"fmt"
+
 	"github.com/nsgo-dev/game/pkg/math3d"
 )
 
@@ -29,27 +30,27 @@ type FogVolume struct {
 // Validate checks the shape, density and finite color/transform controls.
 func (v FogVolume) Validate() error {
 	if v.Shape > FogCylinder {
-		return fmt.Errorf("%w: invalid fog volume shape %d", ErrInvalidMaterial, v.Shape)
+		return fmt.Errorf("%w: invalid fog volume shape %d", ErrInvalidFog, v.Shape)
 	}
 	if !finite(v.Density) || v.Density < 0 {
-		return fmt.Errorf("%w: fog volume density must be finite and non-negative", ErrInvalidMaterial)
+		return fmt.Errorf("%w: fog volume density must be finite and non-negative", ErrInvalidFog)
 	}
 	if !finite(v.HeightFalloff) || v.HeightFalloff < 0 || !finite(v.EdgeFade) || v.EdgeFade < 0 || !finite(v.Anisotropy) || v.Anisotropy < -1 || v.Anisotropy > 1 {
-		return fmt.Errorf("%w: invalid fog volume controls", ErrInvalidMaterial)
+		return fmt.Errorf("%w: invalid fog volume controls", ErrInvalidFog)
 	}
 	for _, c := range v.Color {
 		if !finite(c) || c < 0 {
-			return fmt.Errorf("%w: fog volume color must be finite and non-negative", ErrInvalidMaterial)
+			return fmt.Errorf("%w: fog volume color must be finite and non-negative", ErrInvalidFog)
 		}
 	}
 	for _, c := range v.Emission {
 		if !finite(c) || c < 0 {
-			return fmt.Errorf("%w: fog volume emission must be finite and non-negative", ErrInvalidMaterial)
+			return fmt.Errorf("%w: fog volume emission must be finite and non-negative", ErrInvalidFog)
 		}
 	}
 	for _, m := range v.Transform {
 		if !finite(m) {
-			return fmt.Errorf("%w: fog volume transform must be finite", ErrInvalidMaterial)
+			return fmt.Errorf("%w: fog volume transform must be finite", ErrInvalidFog)
 		}
 	}
 	return nil
