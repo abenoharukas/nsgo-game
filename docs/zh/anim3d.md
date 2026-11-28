@@ -126,3 +126,7 @@ characterTransform = anim3d.ApplyRootMotion(characterTransform, rm)
 ```
 
 跨过循环片段末尾的一步，无论以回绕后的时间（`currTime < prevTime`）还是单调递增的时间传入，都会在每个循环边界处切开，各段旋转按播放顺序组合，因此一大步让角色转过的角度与边界两侧的几个小步依次应用完全一致，同时俯仰和偏航的片段也是如此。`DeltaPos` 以片段根骨骼的父空间度量，各段直接相加。
+
+### 修改器栈
+
+`ModifierStack` 按顺序应用确定性的动画后姿态修改器，并为每个修改器提供 influence 权重。调用方复用姿态后可避免稳态分配，look-at、IK、关节限制和脚部贴地修改器均可接入此契约。
