@@ -33,11 +33,12 @@ const (
 	KindBusLayout Kind = "busLayout"
 	// KindPhysicsMaterial is a PhysicsMaterial: friction, bounce and damping for rigid bodies.
 	KindPhysicsMaterial Kind = "physicsMaterial"
+	KindSound           Kind = "sound"
 )
 
 // Kinds returns every resource type this package reads, in a fixed order.
 func Kinds() []Kind {
-	return []Kind{KindMaterial, KindCurve, KindGradient, KindAnimation, KindTheme, KindBusLayout, KindPhysicsMaterial}
+	return []Kind{KindMaterial, KindCurve, KindGradient, KindAnimation, KindTheme, KindBusLayout, KindPhysicsMaterial, KindSound}
 }
 
 // Header is the common start of every resource file: its type, schema version and stable ID. Every resource type embeds it, so Type, Version and UID are the first fields of each file.
@@ -95,6 +96,8 @@ func New(kind Kind) (Resource, error) {
 		return &BusLayout{Header: h}, nil
 	case KindPhysicsMaterial:
 		return &PhysicsMaterial{Header: h}, nil
+	case KindSound:
+		return &Sound{Header: h}, nil
 	}
 	return nil, fmt.Errorf("resource: unknown type %q", kind)
 }
@@ -171,6 +174,8 @@ func kindOf[T Resource]() Kind {
 		return KindBusLayout
 	case *PhysicsMaterial:
 		return KindPhysicsMaterial
+	case *Sound:
+		return KindSound
 	}
 	return ""
 }

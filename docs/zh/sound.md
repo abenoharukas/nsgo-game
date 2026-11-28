@@ -359,3 +359,7 @@ door.SetCaption("门吱呀作响", func(label string, pan float32) {
 	emitter.Emit(label, a11y.CaptionSFX, pan, 0)
 })
 ```
+
+### 声音资源
+
+`resource.Sound` 文件定义总线、声音限制、确定性变体模式、音高与音量范围、带权重的音频片段及可选 3D 衰减。
