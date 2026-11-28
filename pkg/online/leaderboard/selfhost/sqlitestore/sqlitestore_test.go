@@ -37,3 +37,26 @@ func TestConcurrentBestScore(t *testing.T) {
 		t.Fatalf("records=%+v", records)
 	}
 }
+
+func TestBestScoreKeepsTieAndRejectsWorseRetry(t *testing.T) {
+	s, err := sqlitestore.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.Configure([]selfhost.Board{{Name: "scores", Order: selfhost.Descending}})
+	first := selfhost.Record{Board: "scores", Period: "all", Account: "ada", Score: 10, Achieved: time.Unix(20, 0)}
+	if err := s.Save(context.Background(), first); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(context.Background(), selfhost.Record{Board: "scores", Period: "all", Account: "ada", Score: 10, Achieved: time.Unix(10, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(context.Background(), selfhost.Record{Board: "scores", Period: "all", Account: "ada", Score: 9, Achieved: time.Unix(1, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := s.Records(context.Background(), "scores", "all")
+	if err != nil || len(rows) != 1 || !rows[0].Achieved.Equal(first.Achieved) {
+		t.Fatalf("rows=%+v err=%v", rows, err)
+	}
+}
