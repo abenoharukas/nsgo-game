@@ -213,3 +213,20 @@ func TestSceneV4ResolveInheritanceAndOverrides(t *testing.T) {
 		t.Fatalf("resolved cam = %+v", got)
 	}
 }
+
+func TestLightShadowSettingsRoundTripAndValidation(t *testing.T) {
+	data := []byte("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: lamp\n        light:\n          kind: spot\n          shadows: true\n          shadow: {bias: 0.01, normalBias: 0.02, opacity: 0.8, softness: 2, cascades: 2, maxDistance: 80}\n          fade: {begin: 20, length: 30, shadow: 10}\n          projector: textures/window.png\n")
+	scene, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scene.Layers[0].Objects[0].Light.Shadow.Cascades != 2 {
+		t.Fatal("shadow fields not decoded")
+	}
+	if _, err := sceneformat.Encode(scene); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sceneformat.Parse([]byte("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: lamp\n        light:\n          kind: point\n          shadow: {opacity: 2}\n")); err == nil {
+		t.Fatal("expected invalid shadow opacity")
+	}
+}
