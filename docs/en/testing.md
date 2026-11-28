@@ -22,14 +22,15 @@ Construct the world directly and call the system with the same fixed `dt` as `ga
 ```go
 func TestDamageSystem(t *testing.T) {
 	world := entities.NewWorld()
-	player := entities.Spawn(&world)
-	enemy := entities.Spawn(&world)
-	entities.Set(&world, player, Health{HP: 10})
-	entities.Set(&world, enemy, ContactDamage{Amount: 3})
+	player := world.Spawn()
+	enemy := world.Spawn()
+	entities.Set(world, player, Health{HP: 10})
+	entities.Set(world, enemy, ContactDamage{Amount: 3})
 
-	DamageSystem(&world, time.Second/60)
+	DamageSystem(world, time.Second/60)
 
-	if got := entities.Get[Health](&world, player).HP; got != 7 {
+	health, _ := entities.Get[Health](world, player)
+	if got := health.HP; got != 7 {
 		t.Fatalf("health = %d, want 7", got)
 	}
 }
@@ -63,7 +64,7 @@ A canvas records `core.DrawOp` values in `nsgotest`. Pass those operations to `g
 func TestHUDGolden(t *testing.T) {
 	app := nsgotest.Start(t, Root, nsgotest.Size(320, 180))
 	app.Advance(time.Second / 60)
-	ops := ops := app.Find("game-canvas").Ops
+	ops := app.Find("game-canvas").Ops
 	_ = ops
 	frame := gametest.RenderOps(320, 180, ops)
 	gametest.AssertGolden(t, "hud", frame)

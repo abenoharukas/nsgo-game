@@ -61,8 +61,8 @@ func TestMenuOpens(t *testing.T) {
 func TestHUDGolden(t *testing.T) {
 	app := nsgotest.Start(t, Root, nsgotest.Size(320, 180))
 	app.Advance(time.Second / 60)
-	frame := gametest.RenderOps(320, 180, ops := app.Find("game-canvas").Ops
-	_ = ops)
+	ops := app.Find("game-canvas").Ops
+	frame := gametest.RenderOps(320, 180, ops)
 	gametest.AssertGolden(t, "hud", frame)
 }
 ```
