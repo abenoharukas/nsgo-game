@@ -168,3 +168,7 @@ _ = boxSize
 ```
 
 `PlatformStyle` supports `Font`, `Color` (`0` keeps the drawing's current fill color), `Alpha` (`0` means `1`), `Align`, `Baseline` (defaults to `core.BaselineAlphabetic`), `MaxWidth`, `LineHeight` (`<= 0` uses `d.TextMetrics`), and `LineSpacing`.
+
+## Text effects
+
+`TextEffects` is the shared style contract for outline, shadow, underline and strike-through settings across text backends. Backends may support a subset while preserving the same style value.

@@ -168,3 +168,7 @@ _ = boxSize
 ```
 
 `PlatformStyle` 支持 `Font`、`Color`（`0` 表示沿用画布当前填充色）、`Alpha`（`0` 表示 `1`）、`Align`、`Baseline`（默认 `core.BaselineAlphabetic`）、`MaxWidth`、`LineHeight`（`<= 0` 时使用 `d.TextMetrics` 测量的行高）以及 `LineSpacing`。
+
+## 文本效果
+
+`TextEffects` 是各文本后端共享的描边、阴影、下划线和删除线样式契约。后端可以只支持其中一部分，同时保留相同的样式值。
