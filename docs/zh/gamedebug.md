@@ -191,3 +191,5 @@ overlay := gamedebug.New(gamedebug.Options{
 ```
 
 `NetMonitor` 使用 `pkg/online/netplay/wire` 生成的编解码器解码到复用的结构体缓冲区中，因此稳态下的收发观测、速率采样以及 `Overlay.RecordFrame` 均为零堆分配。在 `-tags release` 构建下，`NewNetMonitor` 返回空实现，`Wrap` 直接返回原始传输。
+
+`ProfileCPU` 与 `ProfileHeap` 为编辑器诊断提供受控的 pprof 快照。调用方应将采集放在明确的开发者操作之后。

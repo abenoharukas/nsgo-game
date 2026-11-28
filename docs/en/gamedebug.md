@@ -191,3 +191,5 @@ overlay := gamedebug.New(gamedebug.Options{
 ```
 
 `NetMonitor` decodes sent and received packets using the generated `pkg/online/netplay/wire` codecs into reused struct buffers, so steady-state packet observation, rate sampling, and `Overlay.RecordFrame` perform zero heap allocations. Under `-tags release`, `NewNetMonitor` returns a no-op stub and `Wrap` returns the inner transport unchanged.
+
+`ProfileCPU` and `ProfileHeap` provide bounded pprof snapshots for editor diagnostics. Callers should keep collection behind an explicit developer action.
