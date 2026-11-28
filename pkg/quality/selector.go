@@ -59,6 +59,11 @@ func (s *Selector) Level() Level { return s.level }
 // Preset returns the current level's preset.
 func (s *Selector) Preset() Preset { return s.cfg.Presets.For(s.level) }
 
+// CanvasScale returns the current preset's canvas resolution scale. Callers
+// can pass it to core.Canvas.ResolutionScale when their NSGo version provides
+// that field, and receive 1 for an invalid custom preset.
+func (s *Selector) CanvasScale() float32 { return s.Preset().ResolutionScale }
+
 // StartLevel returns the level the device started at, the one auto returns to.
 func (s *Selector) StartLevel() Level { return s.start }
 
