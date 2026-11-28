@@ -15,6 +15,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -120,7 +121,7 @@ func Build(d *Definition, opts BuildOptions) (BuildResult, error) {
 	var archive bytes.Buffer
 	zw := zip.NewWriter(&archive)
 	for _, name := range entries {
-		data, err := os.ReadFile(path.Join(opts.Root, filepathFromSlash(name)))
+		data, err := os.ReadFile(filepath.Join(opts.Root, filepath.FromSlash(name)))
 		if err != nil {
 			return BuildResult{}, fmt.Errorf("read %s: %w", name, err)
 		}
