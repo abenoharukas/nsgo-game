@@ -2,11 +2,16 @@ package render3d
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
+	"math"
+
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo/core"
-	"math"
 )
+
+// ErrInvalidBillboard is wrapped by errors returned for malformed billboard instances.
+var ErrInvalidBillboard = errors.New("render3d: invalid billboard")
 
 // BillboardAlphaMode controls billboard alpha composition.
 type BillboardAlphaMode uint8
@@ -36,13 +41,12 @@ type BillboardBatch struct{ Instances []BillboardInstance }
 // Validate checks billboard geometry, UVs and alpha controls.
 func (b BillboardBatch) Validate() error {
 	for i, v := range b.Instances {
-		if !finite(v.Center.X) || !finite(v.Center.Y) || !finite(v.Center.Z) || !finite(v.Size.X) || !finite(v.Size.Y) || v.Size.X < 0 || v.Size.Y < 0 || !finite(v.Rotation) || v.AlphaMode > BillboardHash || !finite(v.AlphaCutoff) || v.AlphaCutoff < 0 || v.AlphaCutoff > 1 {
-			return fmt.Errorf("%w: invalid billboard instance %d", ErrInvalidMaterial, i)
+		if !finite(v.Center.X) || !finite(v.Center.Y) || !finite(v.Center.Z) || !finite(v.Size.X) || !finite(v.Size.Y) || v.Size.X < 0 || v.Size.Y < 0 || !finite(v.Pivot.X) || !finite(v.Pivot.Y) || !finite(v.Rotation) || v.AlphaMode > BillboardHash || !finite(v.AlphaCutoff) || v.AlphaCutoff < 0 || v.AlphaCutoff > 1 {
+			return fmt.Errorf("%w: invalid billboard instance %d", ErrInvalidBillboard, i)
 		}
-		for _, u := range v.UVRect {
-			if !finite(u) {
-				return fmt.Errorf("%w: invalid billboard UV rect %d", ErrInvalidMaterial, i)
-			}
+		u0, v0, u1, v1 := v.UVRect[0], v.UVRect[1], v.UVRect[2], v.UVRect[3]
+		if !finite(u0) || !finite(v0) || !finite(u1) || !finite(v1) || u0 < 0 || v0 < 0 || u1 > 1 || v1 > 1 || u1 < u0 || v1 < v0 {
+			return fmt.Errorf("%w: invalid billboard UV rect %d", ErrInvalidBillboard, i)
 		}
 	}
 	return nil
