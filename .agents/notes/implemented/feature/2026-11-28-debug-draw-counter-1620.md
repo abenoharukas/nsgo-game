@@ -8,11 +8,11 @@ Sprite batching costs were invisible unless each game maintained its own counter
 
 ## Decision
 
-Add an optional `sprite.DrawCounter` attached to `Batch.Stats`. It records atlas and single-sprite submissions and can be reset per frame. Nil leaves rendering unchanged.
+Add an optional `sprite.DrawCounter` attached to `Batch.Stats`. It records atlas submissions, the sprites in those submissions, single-sprite submissions and break reasons, and can be reset per frame. Nil leaves rendering unchanged.
 
 ## Consequences
 
-Debug integrations can report draw submission totals without changing gameplay code. Tilemap, particles and detailed break-reason instrumentation remain follow-up work.
+Debug integrations can report draw submission totals and sprite-level break reasons without changing gameplay code. Tilemap, particles, overlay/MCP wiring and higher-level aggregation remain follow-up work.
 
 ## Alternatives considered
 

@@ -314,4 +314,4 @@ if len(ops) == 0 {
 
 ### 可选绘制计数器
 
-`Batch.Stats` 可以接收开发诊断用的 `DrawCounter`。它记录 atlas 提交、单精灵提交和上层集成提供的批次中断原因，未设置时不会改变渲染。
+`Batch.Stats` 可以接收开发诊断用的 `DrawCounter`。它记录 atlas 提交、单精灵提交和精灵级批次中断原因（`tint`、`blend`、`mask`、`effect`、`mirror`、`unevenScale`、`alphaChange`、`lone` 和 `imageChange`），未设置时不会改变渲染。`AtlasCalls` 统计提交次数，`AtlasSprites` 统计这些提交中的精灵数量。
