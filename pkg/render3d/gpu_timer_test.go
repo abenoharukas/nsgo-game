@@ -3,10 +3,10 @@ package render3d
 import "testing"
 
 func TestGPUTimerLedger(t *testing.T) {
-	t := NewGPUTimer()
-	t.Begin("opaque")
-	t.End("opaque")
-	if len(t.Last()) != 1 || t.Last()[0].Label != "opaque" {
-		t.Fatal(t.Last())
+	timer := NewGPUTimer()
+	timer.Begin("opaque")
+	timer.End("opaque")
+	if len(timer.Last()) != 1 || timer.Last()[0].Label != "opaque" {
+		t.Fatal(timer.Last())
 	}
 }
