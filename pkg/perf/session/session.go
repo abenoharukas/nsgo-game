@@ -2,29 +2,40 @@
 package session
 
 import (
-	"runtime"
+	"encoding/json"
 	"runtime/metrics"
 	"sort"
 	"time"
 )
 
+// Summary is a deterministic snapshot of one recording session.
 type Summary struct {
-	Frames                 uint64
-	P50, P95, P99, Longest time.Duration
-	Jank2x                 uint64
-	HeapPeak, TotalMemory  uint64
-	GCCycles               uint64
-	MaxPause               time.Duration
+	Version     int           `json:"version" yaml:"version"`
+	Frames      uint64        `json:"frames" yaml:"frames"`
+	P50         time.Duration `json:"p50" yaml:"p50"`
+	P95         time.Duration `json:"p95" yaml:"p95"`
+	P99         time.Duration `json:"p99" yaml:"p99"`
+	Longest     time.Duration `json:"longest" yaml:"longest"`
+	Jank2x      uint64        `json:"jank2x" yaml:"jank2x"`
+	HeapPeak    uint64        `json:"heapPeak" yaml:"heapPeak"`
+	TotalMemory uint64        `json:"totalMemory" yaml:"totalMemory"`
+	GCCycles    uint64        `json:"gcCycles" yaml:"gcCycles"`
+	MaxPause    time.Duration `json:"maxPause" yaml:"maxPause"`
 }
+
+// Recorder keeps a bounded frame-time sample window and release-safe runtime metrics.
 type Recorder struct {
-	interval                 time.Duration
-	samples                  [4096]time.Duration
-	n                        uint64
-	jank                     uint64
-	longest                  time.Duration
-	heap, mem, gc, basePause uint64
-	maxPause                 time.Duration
-	metric                   [6]metrics.Sample
+	interval time.Duration
+	samples  [4096]time.Duration
+	n        uint64
+	jank     uint64
+	longest  time.Duration
+	heap     uint64
+	memory   uint64
+	gc       uint64
+	maxPause time.Duration
+	paused   bool
+	metric   [4]metrics.Sample
 }
 
 func New(interval time.Duration) *Recorder {
@@ -35,13 +46,20 @@ func New(interval time.Duration) *Recorder {
 	r.metric[0].Name = "/memory/classes/heap/objects:bytes"
 	r.metric[1].Name = "/memory/classes/total:bytes"
 	r.metric[2].Name = "/gc/cycles/total:gc-cycles"
-	r.metric[3].Name = "/gc/pauses:seconds"
-	r.metric[4].Name = "/gc/heap/allocs:bytes"
-	r.metric[5].Name = "/sched/pauses/total/gc:seconds"
+	r.metric[3].Name = "/sched/pauses/total/gc:seconds"
 	return r
 }
+
+// SetPaused excludes samples while the application is backgrounded.
+func (r *Recorder) SetPaused(paused bool) {
+	if r != nil {
+		r.paused = paused
+	}
+}
+
+// Observe records one foreground frame. It ignores non-positive durations and samples while paused.
 func (r *Recorder) Observe(dt time.Duration) {
-	if r == nil || dt <= 0 {
+	if r == nil || r.paused || dt <= 0 {
 		return
 	}
 	r.samples[r.n%uint64(len(r.samples))] = dt
@@ -53,24 +71,35 @@ func (r *Recorder) Observe(dt time.Duration) {
 		r.jank++
 	}
 	metrics.Read(r.metric[:])
-	if v := r.metric[0].Value.Uint64(); v > r.heap {
-		r.heap = v
+	if r.metric[0].Value.Kind() == metrics.KindUint64 {
+		if v := r.metric[0].Value.Uint64(); v > r.heap {
+			r.heap = v
+		}
 	}
-	if v := r.metric[1].Value.Uint64(); v > r.mem {
-		r.mem = v
+	if r.metric[1].Value.Kind() == metrics.KindUint64 {
+		if v := r.metric[1].Value.Uint64(); v > r.memory {
+			r.memory = v
+		}
 	}
-	if v := r.metric[2].Value.Uint64(); v > r.gc {
-		r.gc = v
+	if r.metric[2].Value.Kind() == metrics.KindUint64 {
+		if v := r.metric[2].Value.Uint64(); v > r.gc {
+			r.gc = v
+		}
 	}
-	if r.metric[5].Value.Kind() == metrics.KindFloat64Histogram {
-		h := r.metric[5].Value.Float64Histogram()
-		for i, n := range h.Counts {
-			if n > 0 && h.Buckets[i+1] > r.maxPause.Seconds() {
-				r.maxPause = time.Duration(h.Buckets[i+1] * float64(time.Second))
+	if r.metric[3].Value.Kind() == metrics.KindFloat64Histogram {
+		h := r.metric[3].Value.Float64Histogram()
+		for i, count := range h.Counts {
+			if count == 0 || i+1 >= len(h.Buckets) {
+				continue
+			}
+			pause := time.Duration(h.Buckets[i+1] * float64(time.Second))
+			if pause > r.maxPause {
+				r.maxPause = pause
 			}
 		}
 	}
 }
+
 func (r *Recorder) Summary() Summary {
 	if r == nil {
 		return Summary{}
@@ -88,11 +117,25 @@ func (r *Recorder) Summary() Summary {
 		if len(vals) == 0 {
 			return 0
 		}
-		i := int(q * float64(len(vals)-1))
-		return vals[i]
+		return vals[int(q*float64(len(vals)-1))]
 	}
-	return Summary{Frames: r.n, P50: pick(.5), P95: pick(.95), P99: pick(.99), Longest: r.longest, Jank2x: r.jank, HeapPeak: r.heap, TotalMemory: r.mem, GCCycles: r.gc, MaxPause: r.maxPause}
+	return Summary{Version: 1, Frames: r.n, P50: pick(.5), P95: pick(.95), P99: pick(.99), Longest: r.longest, Jank2x: r.jank, HeapPeak: r.heap, TotalMemory: r.memory, GCCycles: r.gc, MaxPause: r.maxPause}
 }
-func (_ Summary) MarshalJSON() ([]byte, error) { return nil, nil }
 
-var _ = runtime.MemStats{}
+// MarshalJSON keeps field order stable for analytics payloads and snapshots.
+func (s Summary) MarshalJSON() ([]byte, error) {
+	type wire struct {
+		Version     int           `json:"version"`
+		Frames      uint64        `json:"frames"`
+		P50         time.Duration `json:"p50"`
+		P95         time.Duration `json:"p95"`
+		P99         time.Duration `json:"p99"`
+		Longest     time.Duration `json:"longest"`
+		Jank2x      uint64        `json:"jank2x"`
+		HeapPeak    uint64        `json:"heapPeak"`
+		TotalMemory uint64        `json:"totalMemory"`
+		GCCycles    uint64        `json:"gcCycles"`
+		MaxPause    time.Duration `json:"maxPause"`
+	}
+	return json.Marshal(wire{Version: s.Version, Frames: s.Frames, P50: s.P50, P95: s.P95, P99: s.P99, Longest: s.Longest, Jank2x: s.Jank2x, HeapPeak: s.HeapPeak, TotalMemory: s.TotalMemory, GCCycles: s.GCCycles, MaxPause: s.MaxPause})
+}

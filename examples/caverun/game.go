@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gameui"
 	"github.com/nsgo-dev/game/pkg/input"
 	"github.com/nsgo-dev/game/pkg/l10n"
+	"github.com/nsgo-dev/game/pkg/perf/session"
 	"github.com/nsgo-dev/game/pkg/quality"
 	"github.com/nsgo-dev/game/pkg/save"
 	"github.com/nsgo-dev/game/pkg/scene"
@@ -88,6 +89,8 @@ type caveRun struct {
 	totalGems   *core.Signal[int]
 	score       *core.Signal[int]
 	frameTick   *core.Signal[int]
+	// Session records release-safe frame and runtime metrics for this play session.
+	Session *session.Recorder
 	// swarm is whether the 1000-firefly stress swarm is on; it stays on across restarts. sprites is how many sprites the level draws.
 	swarm   *core.Signal[bool]
 	sprites *core.Signal[int]
@@ -131,6 +134,7 @@ func newCaveRun(cx *core.Scope) (*caveRun, error) {
 		totalGems:    core.NewSignal(cx, 0),
 		score:        core.NewSignal(cx, 0),
 		frameTick:    core.NewSignal(cx, 0),
+		Session:      session.New(time.Second / 60),
 		swarm:        core.NewSignal(cx, false),
 		sprites:      core.NewSignal(cx, 0),
 		settingsOpen: core.NewSignal(cx, false),
@@ -162,7 +166,12 @@ func newCaveRun(cx *core.Scope) (*caveRun, error) {
 
 	// Fixed-step 60 Hz game loop driving updates and triggering Canvas redraws.
 	g.loop = game.Loop{
-		Rate:   60,
+		Rate: 60,
+		FrameTime: func(dt time.Duration) {
+			if !g.paused.Get() {
+				g.Session.Observe(dt)
+			}
+		},
 		Update: g.update,
 		Draw:   g.onLoopDraw,
 	}
