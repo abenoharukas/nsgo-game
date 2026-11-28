@@ -1,3 +1,3 @@
 ### Added
 
-- Add the authenticated `GET /v1/me/export` account data export endpoint without credentials or session secrets (#1650).
+- Add authenticated account data export and deletion endpoints. Exports omit credentials and session secrets, while deletion removes the account, identities and sessions from the accounts service (#1650).

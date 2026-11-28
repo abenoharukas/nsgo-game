@@ -207,4 +207,4 @@ ACCOUNTS_POSTGRES_DSN=postgres://... accountsd serve -config accounts.yaml -key 
 
 ### Data export
 
-An authenticated client can request `GET /v1/me/export` for a JSON document containing the account profile and linked identity providers. It intentionally excludes passwords, session secrets and bearer tokens. Erasure fan-out and `DELETE /v1/me` depend on the account-wide session and service eraser contracts.
+An authenticated client can request `GET /v1/me/export` for a JSON document containing the account profile and linked identity providers. It intentionally excludes passwords, session secrets and bearer tokens. `DELETE /v1/me` permanently removes the account, email, identities and sessions after bearer authentication. Cloud-save and leaderboard erasure fan-out remains a service-integration boundary and must be completed by the deployment before advertising full account erasure.

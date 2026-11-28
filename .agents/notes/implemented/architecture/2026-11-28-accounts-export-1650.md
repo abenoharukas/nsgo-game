@@ -4,15 +4,15 @@ Status: implemented
 
 ## Problem
 
-Players had no endpoint to obtain a portable copy of their account profile and linked identities.
+Players had no endpoint to obtain a portable copy of their account profile and linked identities, or to remove their account and sessions from the account service.
 
 ## Decision
 
-Add `Service.DataExport` and authenticated `GET /v1/me/export`. The JSON document contains account metadata and provider identities while excluding password hashes, session secrets and tokens.
+Add `Service.DataExport` and authenticated `GET /v1/me/export`, plus `Service.DeleteAccount` and `DELETE /v1/me`. Stores remove the account, identities and sessions atomically where their backend supports cascades. The JSON document contains account metadata and provider identities while excluding password hashes, session secrets and tokens.
 
 ## Consequences
 
-Clients can present a self-service export action without exposing credentials. Full account deletion and erasure fan-out remain dependent on session-list and eraser contracts from issue #1683.
+Clients can present self-service export and account deletion actions without exposing credentials. Cloud-save and leaderboard erasure fan-out remains a deployment integration boundary until their account-wide eraser contracts land.
 
 ## Alternatives considered
 

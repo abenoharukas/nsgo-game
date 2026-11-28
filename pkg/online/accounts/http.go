@@ -132,6 +132,13 @@ func (s *Service) Handler() http.Handler {
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
+	mux.HandleFunc("DELETE /v1/me", func(w http.ResponseWriter, r *http.Request) {
+		claims, ok := s.bearer(w, r)
+		if !ok {
+			return
+		}
+		writeDone(w, s.DeleteAccount(r.Context(), claims.Subject))
+	})
 	mux.HandleFunc("GET /v1/keys", func(w http.ResponseWriter, r *http.Request) {
 		data, err := s.KeySet().Marshal()
 		if err != nil {
@@ -144,7 +151,7 @@ func (s *Service) Handler() http.Handler {
 	})
 	return cors.Wrap(mux, cors.Policy{
 		Origins: s.cfg.AllowedOrigins,
-		Methods: []string{http.MethodGet, http.MethodPost},
+		Methods: []string{http.MethodGet, http.MethodPost, http.MethodDelete},
 		Headers: []string{"Authorization", "Content-Type"},
 	})
 }

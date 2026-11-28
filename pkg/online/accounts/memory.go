@@ -206,3 +206,28 @@ func (m *MemoryStore) DeleteSession(_ context.Context, id string) error {
 	delete(m.sessions, id)
 	return nil
 }
+
+// DeleteAccount implements Store.
+func (m *MemoryStore) DeleteAccount(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec, ok := m.accounts[id]
+	if !ok {
+		return ErrNotFound
+	}
+	delete(m.accounts, id)
+	if rec.a.Email != "" {
+		delete(m.emails, rec.a.Email)
+	}
+	for identity, owner := range m.identities {
+		if owner == id {
+			delete(m.identities, identity)
+		}
+	}
+	for session, value := range m.sessions {
+		if value.AccountID == id {
+			delete(m.sessions, session)
+		}
+	}
+	return nil
+}

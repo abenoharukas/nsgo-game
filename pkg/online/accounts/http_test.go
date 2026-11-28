@@ -185,7 +185,7 @@ func TestHTTPCORS(t *testing.T) {
 		hdr := rec.Header()
 		if rec.Code != http.StatusNoContent ||
 			hdr.Get("Access-Control-Allow-Origin") != tc.origin ||
-			hdr.Get("Access-Control-Allow-Methods") != "GET, POST" ||
+			hdr.Get("Access-Control-Allow-Methods") != "GET, POST, DELETE" ||
 			hdr.Get("Access-Control-Allow-Headers") != "Authorization, Content-Type" ||
 			hdr.Get("Access-Control-Max-Age") != "600" ||
 			hdr.Get("Cache-Control") != "no-store" ||

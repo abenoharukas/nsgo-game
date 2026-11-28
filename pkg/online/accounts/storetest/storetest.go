@@ -25,11 +25,31 @@ func Run(t *testing.T, open func(t *testing.T) accounts.Store) {
 		{"SetPasswordHash", testSetPasswordHash},
 		{"LinkIdentity", testLinkIdentity},
 		{"Sessions", testSessions},
+		{"DeleteAccount", testDeleteAccount},
 		{"ConcurrentClaims", testConcurrentClaims},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) { tt.f(t, open(t)) })
 	}
+}
+
+func testDeleteAccount(t *testing.T, s accounts.Store) {
+	ctx := context.Background()
+	mustCreate(t, s, account("gone", "gone@example.com"), "hash", accounts.Identity{Provider: "steam", Subject: "gone"})
+	if err := s.CreateSession(ctx, accounts.Session{ID: "gone-session", AccountID: "gone", SecretHash: "secret", Created: at}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteAccount(ctx, "gone"); err != nil {
+		t.Fatal(err)
+	}
+	wantErr(t, "account", func() error { _, err := s.Account(ctx, "gone"); return err }(), accounts.ErrNotFound)
+	wantErr(t, "email", func() error { _, _, err := s.AccountByEmail(ctx, "gone@example.com"); return err }(), accounts.ErrNotFound)
+	wantErr(t, "identity", func() error {
+		_, err := s.AccountByIdentity(ctx, accounts.Identity{Provider: "steam", Subject: "gone"})
+		return err
+	}(), accounts.ErrNotFound)
+	wantErr(t, "session", func() error { _, err := s.Session(ctx, "gone-session"); return err }(), accounts.ErrNotFound)
+	wantErr(t, "delete again", s.DeleteAccount(ctx, "gone"), accounts.ErrNotFound)
 }
 
 // at is a fixed time to the millisecond, as the service passes them.
