@@ -213,3 +213,17 @@ func TestSceneV4ResolveInheritanceAndOverrides(t *testing.T) {
 		t.Fatalf("resolved cam = %+v", got)
 	}
 }
+
+func TestScene3DObjectAttachmentsRoundTrip(t *testing.T) {
+	data := []byte("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: sign\n        label3d: {text: Guard, size: 0.25, billboard: true, outline: '#000000'}\n      - id: path\n        path3d: {closed: true, points: [{p: [0, 0, 0], out: [1, 0, 0]}]}\n")
+	doc, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Layers[0].Objects[0].Label3D.Text != "Guard" || !doc.Layers[0].Objects[1].Path3D.Closed {
+		t.Fatal("3D attachments not decoded")
+	}
+	if _, err := sceneformat.Encode(doc); err != nil {
+		t.Fatal(err)
+	}
+}

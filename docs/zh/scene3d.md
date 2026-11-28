@@ -150,3 +150,7 @@ decalRenderer.DrawWithCamera(pass, camBuf.BindGroup())
 - **非集群 `render3d.LightRig`**（`Built.LightRig()` / `Built.LightRigNear`）：最多 `4` 个方向光、`16` 个点光与 `8` 个聚光；超出时保留 0 号阴影光源并优先选取距相机最近的光源。
 
 运行 `game check` 会在场景无阴影局部光源数量超过 16 光源回退上限时报告文件、行号与被舍弃的光源数。
+
+## 场景中的 3D 对象
+
+场景对象可包含 `decal`、`particles3d`、`label3d`、`sprite3d` 与 `path3d` 记录。路径使用带进出控制柄和倾斜的显式点，标签与精灵在文本中保存纹理/字体路径及广告牌设置，便于确定性工具处理。

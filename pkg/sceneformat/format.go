@@ -438,6 +438,53 @@ func (t *TilemapDoc) TileLayer(name string) *TileLayerDoc {
 }
 
 // ObjectDoc is one entity or visual object placed on a layer.
+// DecalDoc places a projected texture on nearby geometry.
+type DecalDoc struct {
+	Texture   string     `yaml:"texture"`
+	Normal    string     `yaml:"normal,omitempty"`
+	Size      [3]float32 `yaml:"size,omitempty"`
+	Near, Far float32    `yaml:"near,omitempty"`
+	Layers    int        `yaml:"layers,omitempty"`
+}
+
+// Particles3DRef places a 3D particle emitter resource.
+type Particles3DRef struct {
+	File      string `yaml:"file"`
+	Autostart bool   `yaml:"autostart,omitempty"`
+}
+
+// Label3DDoc places world-space text.
+type Label3DDoc struct {
+	Text      string  `yaml:"text"`
+	Font      string  `yaml:"font,omitempty"`
+	Size      float32 `yaml:"size,omitempty"`
+	Billboard bool    `yaml:"billboard,omitempty"`
+	Outline   string  `yaml:"outline,omitempty"`
+}
+
+// Sprite3DDoc places a billboard sprite sheet.
+type Sprite3DDoc struct {
+	Texture   string  `yaml:"texture"`
+	Frames    [2]int  `yaml:"frames,omitempty"`
+	FPS       float32 `yaml:"fps,omitempty"`
+	PixelSize float32 `yaml:"pixelSize,omitempty"`
+	Billboard string  `yaml:"billboard,omitempty"`
+}
+
+// Path3DDoc describes a deterministic 3D curve path.
+type Path3DDoc struct {
+	Closed bool          `yaml:"closed,omitempty"`
+	Points []Path3DPoint `yaml:"points"`
+}
+
+// Path3DPoint is one curve point with handles and tilt.
+type Path3DPoint struct {
+	P    [3]float32 `yaml:"p"`
+	In   [3]float32 `yaml:"in,omitempty"`
+	Out  [3]float32 `yaml:"out,omitempty"`
+	Tilt float32    `yaml:"tilt,omitempty"`
+}
+
 type ObjectDoc struct {
 	// ID uniquely identifies the object across the entire scene.
 	ID string `yaml:"id" schema:"required,minLength=1"`
@@ -498,6 +545,11 @@ type ObjectDoc struct {
 	ReflectionProbe *ReflectionProbeDoc `yaml:"reflectionProbe,omitempty"`
 	// LightProbeGrid optionally attaches a regular 3D lattice of diffuse L2 spherical harmonic irradiance probes to this object. Version 4.
 	LightProbeGrid *LightProbeGridDoc `yaml:"lightProbeGrid,omitempty"`
+	Decal          *DecalDoc          `yaml:"decal,omitempty"`
+	Particles3D    *Particles3DRef    `yaml:"particles3d,omitempty"`
+	Label3D        *Label3DDoc        `yaml:"label3d,omitempty"`
+	Sprite3D       *Sprite3DDoc       `yaml:"sprite3d,omitempty"`
+	Path3D         *Path3DDoc         `yaml:"path3d,omitempty"`
 	// Components holds structured component data keyed by component type name.
 	Components map[string]any `yaml:"components,omitempty"`
 	// Properties holds arbitrary custom metadata for gameplay scripts or editors. Encode writes a whole-number float with a decimal point (2.0), so that every value reads back with the kind it was written with.
@@ -576,6 +628,11 @@ type ObjectOverride struct {
 	ReflectionProbe *ReflectionProbeDoc `yaml:"reflectionProbe,omitempty"`
 	// LightProbeGrid replaces the 3D light probe grid attached to the object. Version 4.
 	LightProbeGrid *LightProbeGridDoc `yaml:"lightProbeGrid,omitempty"`
+	Decal          *DecalDoc          `yaml:"decal,omitempty"`
+	Particles3D    *Particles3DRef    `yaml:"particles3d,omitempty"`
+	Label3D        *Label3DDoc        `yaml:"label3d,omitempty"`
+	Sprite3D       *Sprite3DDoc       `yaml:"sprite3d,omitempty"`
+	Path3D         *Path3DDoc         `yaml:"path3d,omitempty"`
 	// Components replaces the object's components key by key, keeping the others.
 	Components map[string]any `yaml:"components,omitempty"`
 	// Properties replaces the object's custom properties key by key, keeping the others.
