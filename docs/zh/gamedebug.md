@@ -191,3 +191,7 @@ overlay := gamedebug.New(gamedebug.Options{
 ```
 
 `NetMonitor` 使用 `pkg/online/netplay/wire` 生成的编解码器解码到复用的结构体缓冲区中，因此稳态下的收发观测、速率采样以及 `Overlay.RecordFrame` 均为零堆分配。在 `-tags release` 构建下，`NewNetMonitor` 返回空实现，`Wrap` 直接返回原始传输。
+
+## 确定性影片帧
+
+`RecordMovie` 以固定数量的更新步进暂停的 `game.Loop`，为每个输出帧写入 `frame-000001.png` 以及确定性的 `movie.yaml` 清单。`MovieOptions.FPS` 必须是循环速率的因数，并通过 `Capture` 提供完整 PNG。录制器会等待每次回调，即使渲染比实时慢也不会丢帧。MP4 编码仍由外部 `ffmpeg` 完成。

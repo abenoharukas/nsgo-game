@@ -191,3 +191,7 @@ overlay := gamedebug.New(gamedebug.Options{
 ```
 
 `NetMonitor` decodes sent and received packets using the generated `pkg/online/netplay/wire` codecs into reused struct buffers, so steady-state packet observation, rate sampling, and `Overlay.RecordFrame` perform zero heap allocations. Under `-tags release`, `NewNetMonitor` returns a no-op stub and `Wrap` returns the inner transport unchanged.
+
+## Deterministic movie frames
+
+`RecordMovie` advances a paused `game.Loop` by a fixed number of updates per output frame and writes `frame-000001.png` files plus a deterministic `movie.yaml` manifest. Set `MovieOptions.FPS` to a divisor of the loop rate and provide a complete PNG from `Capture`. The recorder waits for each callback and never drops a frame when rendering is slower than real time. MP4 encoding remains an external `ffmpeg` step.
