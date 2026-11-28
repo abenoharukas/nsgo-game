@@ -8,7 +8,7 @@ State machine files could only point each state at one clip and transitions had 
 
 ## Decision
 
-`StateDoc` accepts optional blend-space samples and nested-machine references. `TransitionDoc` preserves switch mode, crossfade duration and priority while keeping `onEnd` compatibility.
+`StateDoc` accepts one optional blend-space or nested-machine source in place of a clip. Blend-space axes reference declared float parameters, samples carry finite coordinates and clip names, and modes are limited to `discrete` and `blend`. `TransitionDoc` preserves switch mode, crossfade duration and priority while keeping `onEnd` compatibility, and validates switch values and finite non-negative crossfade durations.
 
 ## Alternatives considered
 

@@ -247,8 +247,46 @@ func ValidateStateMachine(doc *StateMachineDoc) error {
 		if _, dup := states[st.Name]; dup {
 			return smErr(fmt.Sprintf("duplicate state %q", st.Name), "states", idx, "name")
 		}
-		if strings.TrimSpace(st.Clip) == "" && st.Blend2D == nil && strings.TrimSpace(st.Nested) == "" {
+		variants := 0
+		if strings.TrimSpace(st.Clip) != "" {
+			variants++
+		}
+		if st.Blend2D != nil {
+			variants++
+		}
+		if strings.TrimSpace(st.Nested) != "" {
+			variants++
+		}
+		if variants == 0 {
 			return smErr(fmt.Sprintf("state %q must name a clip", st.Name), "states", idx, "clip")
+		}
+		if variants > 1 {
+			return smErr(fmt.Sprintf("state %q must choose exactly one of clip, blend2d or states", st.Name), "states", idx)
+		}
+		if st.Blend2D != nil {
+			b := st.Blend2D
+			if b.X == "" || b.Y == "" {
+				return smErr(fmt.Sprintf("state %q blend2d must name x and y parameters", st.Name), "states", idx, "blend2d")
+			}
+			for _, name := range []string{b.X, b.Y} {
+				if typ, ok := params[name]; !ok || typ != ParamFloat {
+					return smErr(fmt.Sprintf("state %q blend2d parameter %q must be a declared float", st.Name, name), "states", idx, "blend2d")
+				}
+			}
+			if b.Mode != "" && b.Mode != "discrete" && b.Mode != "blend" {
+				return smErr(fmt.Sprintf("state %q blend2d mode %q must be discrete or blend", st.Name, b.Mode), "states", idx, "blend2d", "mode")
+			}
+			if len(b.Samples) == 0 {
+				return smErr(fmt.Sprintf("state %q blend2d must define samples", st.Name), "states", idx, "blend2d", "samples")
+			}
+			for sample, s := range b.Samples {
+				if s.Clip == "" {
+					return smErr("blend2d sample must name a clip", "states", idx, "blend2d", "samples", strconv.Itoa(sample), "clip")
+				}
+				if math.IsNaN(float64(s.X)) || math.IsInf(float64(s.X), 0) || math.IsNaN(float64(s.Y)) || math.IsInf(float64(s.Y), 0) {
+					return smErr("blend2d sample coordinates must be finite", "states", idx, "blend2d", "samples", strconv.Itoa(sample))
+				}
+			}
 		}
 		if math.IsNaN(float64(st.Speed)) || math.IsInf(float64(st.Speed), 0) || st.Speed < 0 {
 			return smErr(fmt.Sprintf("state %q speed %v must be finite and non-negative", st.Name, st.Speed), "states", idx, "speed")
@@ -289,11 +327,17 @@ func ValidateStateMachine(doc *StateMachineDoc) error {
 		if tr.From == tr.To {
 			return smErr(fmt.Sprintf("transition from %q to itself is not allowed", tr.From), "transitions", idx, "to")
 		}
+		if tr.Switch != "" && tr.Switch != "immediate" && tr.Switch != "sync" && tr.Switch != "atEnd" {
+			return smErr(fmt.Sprintf("transition switch %q must be immediate, sync or atEnd", tr.Switch), "transitions", idx, "switch")
+		}
+		if math.IsNaN(float64(tr.XFade)) || math.IsInf(float64(tr.XFade), 0) || tr.XFade < 0 {
+			return smErr("transition xfade must be finite and non-negative", "transitions", idx, "xfade")
+		}
 		when := strings.TrimSpace(tr.When)
 		if tr.When != "" && when == "" {
 			return smErr(fmt.Sprintf("transition %s -> %s condition must not be whitespace-only", tr.From, tr.To), "transitions", idx, "when")
 		}
-		if when == "" && !tr.OnEnd {
+		if when == "" && !tr.OnEnd && tr.Switch != "atEnd" {
 			return smErr(fmt.Sprintf("transition %s -> %s must set 'when' or 'onEnd: true'", tr.From, tr.To), "transitions", idx)
 		}
 		if when != "" {
