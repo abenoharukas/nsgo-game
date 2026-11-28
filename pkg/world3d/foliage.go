@@ -279,6 +279,29 @@ type FoliageLayer struct {
 	Seed            uint64      // deterministic PRNG seed
 	// BoundingRadius is the radius, at scale 1, of a sphere around the mesh pivot that encloses the mesh. When > 0, frustum culling uses each instance's scaled sphere and the draw distance and fade are measured from the sphere's nearest point, so a large tree is kept while any part of it is within range (#546). When <= 0, culling assumes a unit-radius mesh and distances are measured from the pivot.
 	BoundingRadius float32
+	Instances      []FoliageInstanceDoc
+}
+
+// ExplicitInstances converts hand-placed records into transforms at terrain
+// height. It is deterministic and independent of procedural Seed scattering.
+func (l FoliageLayer) ExplicitInstances(hm *Heightmap) []FoliageInstance {
+	if hm == nil || len(l.Instances) == 0 {
+		return nil
+	}
+	out := make([]FoliageInstance, 0, len(l.Instances))
+	for _, p := range l.Instances {
+		y, ok := hm.HeightAt(p.Position[0], p.Position[1])
+		if !ok {
+			continue
+		}
+		s := p.Scale
+		if s <= 0 {
+			s = 1
+		}
+		tr := math3d.Transform{Pos: math3d.Vec3{X: p.Position[0], Y: y, Z: p.Position[1]}, Rot: math3d.QuatFromEuler(0, p.Yaw, 0), Scale: math3d.Vec3{X: s, Y: s, Z: s}}
+		out = append(out, FoliageInstance{Transform: tr.ToMat4(), Fade: 1})
+	}
+	return out
 }
 
 // FoliageInstance is a visible scattered instance ready for instanced rendering.

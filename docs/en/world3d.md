@@ -185,3 +185,7 @@ if rebased, shift := origin.Update(playerLocalPos); rebased {
 }
 streamer.Update(origin.LocalToWorld(playerLocalPos))
 ```
+
+### Hand-placed foliage instances
+
+A foliage layer may include `instances`, each with `position: [x, z]`, optional `yaw` and `scale`. `FoliageLayer.ExplicitInstances` resolves those landmarks against the terrain height independently of the procedural seed, so changing density or seed does not move a placed tree.
