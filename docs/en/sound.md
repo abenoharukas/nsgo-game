@@ -359,3 +359,7 @@ door.SetCaption("Door creaks", func(label string, pan float32) {
 	emitter.Emit(label, a11y.CaptionSFX, pan, 0)
 })
 ```
+
+### Opt-in software mixer
+
+`NewSoftwareMixer` provides a deterministic interleaved-float mixer for stateful effects implementing `StatefulBusEffect`. Each bus owns effect instances so filters and delays retain state across blocks. The existing native mixer remains the default path.

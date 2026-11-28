@@ -359,3 +359,7 @@ door.SetCaption("门吱呀作响", func(label string, pan float32) {
 	emitter.Emit(label, a11y.CaptionSFX, pan, 0)
 })
 ```
+
+### 可选软件混音器
+
+`NewSoftwareMixer` 为实现 `StatefulBusEffect` 的有状态效果提供确定性的交错浮点混音。每条总线拥有独立效果实例，使滤波器和延迟在数据块之间保留状态。现有原生混音器仍是默认路径。
