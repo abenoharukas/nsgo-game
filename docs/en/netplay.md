@@ -419,3 +419,5 @@ For live in-game inspection without per-frame allocations, wrap your transport w
 
 `ReconnectSupervisor` retries connection attempts with bounded exponential backoff off the game goroutine and exposes connected, reconnecting and failed states.
 
+
+`EntityLayout` and `FieldLayout` describe per-field synchronization and interpolation intent, including spawn-only fields and periodic updates for generated replication codecs.

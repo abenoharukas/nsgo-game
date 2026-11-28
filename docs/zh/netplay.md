@@ -419,3 +419,5 @@ go tool game net stats session.capture.jsonl
 
 `ReconnectSupervisor` 在游戏 goroutine 之外以有界指数退避重试连接，并暴露 connected、reconnecting 与 failed 状态。
 
+
+`EntityLayout` 与 `FieldLayout` 描述逐字段同步和插值意图，包括仅生成时发送的字段及周期更新字段，供生成的复制编解码器使用。
