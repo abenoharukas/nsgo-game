@@ -1,5 +1,7 @@
 # 教程 1：空项目
 
+本页面内容自包含。运行下面的命令前，请将完整的 `game.go` 和 `game_test.go` 代码块复制到新模块中。
+
 为 Star Catcher 创建 Go 模块，在 `nsgo.yaml` 里描述应用，打开一个用 `Canvas` 绘制场地的窗口，并在没有窗口的情况下测试它。
 
 完成后的代码在 [`examples/tutorial/ch01-empty-project`](../../examples/tutorial/ch01-empty-project/)。

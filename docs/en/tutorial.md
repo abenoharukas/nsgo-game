@@ -30,6 +30,8 @@ You need Go 1.27 and NSGo v0.3.4 or later, as [Getting Started](getting-started.
 
 To follow along in your own module, start with chapter 1, which creates one. To run the chapters from a checkout of this repository instead, work in `examples/tutorial`, a Go module that holds all nine:
 
+Chapter pages show complete files for chapter 1. Later chapters call out the files they change and link to the finished chapter directory when a snippet is abbreviated.
+
 ```sh
 cd examples/tutorial
 go tool nsgo dev ./ch05-rules
