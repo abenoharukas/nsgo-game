@@ -2,7 +2,7 @@
 
 game 是用纯 Go 编写的 [NSGo](https://nsgo.dev/zh/) 应用 2D 与 3D 游戏层。游戏绘制在一个 NSGo 视图中——可以是 `Canvas`、像素缓冲区、着色器或 GPU 视图——HUD 和菜单仍然是叠在上面的普通原生 NSGo 视图。它只使用 NSGo 的公开 API（`core`、`audio`、`gamepad` 与 GPU 视图），所以没有导入它的应用不会链接其中任何代码。
 
-> NSGo Game `v0.1.0` 需要 Go 1.27+ 与 NSGo `v0.3.4+`。可以在[API 稳定性](stability.md)中查看哪些包已稳定、哪些仍属实验性。从[快速开始](getting-started.md)创建并运行你的第一个游戏，选择一套[入门模板](templates.md)，或跟着[教程](tutorial.md)完成一款完整游戏。
+> NSGo Game `v0.1.0` 需要 Go 1.27+ 与 NSGo `v0.3.4+`。可以在[API 稳定性](stability.md)中查看哪些包已稳定、哪些仍属实验性。从[快速开始](getting-started.md)创建并运行你的第一个游戏，选择一套[入门模板](templates.md)，跟着[教程](tutorial.md)完成一款完整游戏，或使用[教学与 Game Jam](teaching-and-jams.md)清单。
 
 ## 2D 与 3D
 
