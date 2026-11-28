@@ -4,6 +4,8 @@ A map from Ebitengine's game loop, images, input, audio and builds to this layer
 
 Both are Go, so most of your game logic moves over unchanged. What changes is the host: an Ebitengine game owns the whole window and draws everything on the GPU, while a game here is an NSGo component that draws into one `core.Canvas`, with its HUD and menus as native NSGo views on top. Ebitengine leaves scenes, entities, events and physics to you; this layer ships packages for each, which you can adopt one at a time.
 
+Ebitengine's offscreen-image-plus-`DrawRectShader` post-processing pattern maps to `postfx.Over` for a canvas subtree and `postfx.OverScreen` for the whole surface. The current core bridge accepts WGSL while `postfx.Chain` is Kage, so `postfx.View` remains the active pixel-buffer path until the Kage bridge lands.
+
 ## At a glance
 
 | Ebitengine | Here | Guide |

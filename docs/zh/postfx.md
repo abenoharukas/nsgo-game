@@ -2,6 +2,8 @@
 
 `game/postfx` 让游戏画面依次经过一串着色器通道（pass）绘制，uniform 可随平台帧时钟播放动画。画面通常是游戏每帧写入的像素缓冲（`core.ImageSource.Pixels`），自 [nsgo#1052](https://github.com/nsgo-dev/nsgo/issues/1052) 起 NSGo 着色器可以读取它。
 
+`postfx.Over` 与 `postfx.OverScreen` 是面向画布的入口。`Over` 将游戏画布的子节点作为一个效果目标，因此精灵、瓦片地图、场景、粒子和文字仍保留原有的输入与布局行为；`OverScreen` 作用于整个界面。当前 NSGo 核心节点接收 WGSL，而本包的效果链使用 Kage，因此在 [nsgo#2686](https://github.com/nsgo-dev/nsgo/issues/2686) 的 Kage 桥接能力提供前，这两个节点会保持子节点原样显示。`View` 仍是 CPU 像素缓冲区的可用路径。
+
 ```go
 import "github.com/nsgo-dev/game/pkg/postfx"
 ```
