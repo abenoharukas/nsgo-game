@@ -8,6 +8,7 @@ import (
 	"errors"
 	"runtime/debug"
 	"strconv"
+	"sync"
 	"time"
 )
 
@@ -24,6 +25,16 @@ type Match struct {
 	// OnStop runs once after the match's final tick when the context ends,
 	// for notifying peers or flushing state. Optional.
 	OnStop func()
+	// PendingTimeout bounds how long Runner.Run waits for asynchronous jobs
+	// submitted through Go or Serial after the context ends. Five seconds when
+	// zero. Jobs that remain at the deadline receive context.DeadlineExceeded.
+	PendingTimeout time.Duration
+	// MaxPending caps asynchronous jobs submitted through Go or Serial. The
+	// default is DefaultMaxPending.
+	MaxPending int
+
+	jobsMu sync.Mutex
+	jobs   *jobManager
 }
 
 // Runner steps the matches in Matches concurrently, each at its own rate,
@@ -62,6 +73,15 @@ func (m *Match) interval() time.Duration {
 		return time.Nanosecond
 	}
 	return step
+}
+
+func (m *Match) ensureJobs() *jobManager {
+	m.jobsMu.Lock()
+	defer m.jobsMu.Unlock()
+	if m.jobs == nil {
+		m.jobs = newJobManager(m.MaxPending)
+	}
+	return m.jobs
 }
 
 // Run starts every match and blocks until ctx is canceled and each match has
@@ -105,6 +125,11 @@ func (r *Runner) Run(ctx context.Context) error {
 }
 
 func (r *Runner) runMatch(ctx context.Context, m *Match, cancel context.CancelFunc, ps *panicState) {
+	jobs := m.ensureJobs()
+	defer jobs.wait(m.PendingTimeout, func(fn func()) {
+		defer func() { _ = recover() }()
+		fn()
+	})
 	step := m.interval()
 	next := time.Now().Add(step)
 	timer := time.NewTimer(step)
@@ -120,6 +145,13 @@ func (r *Runner) runMatch(ctx context.Context, m *Match, cancel context.CancelFu
 			return
 		}
 		tick++
+		jobs.drain(func(fn func()) {
+			defer func() { _ = recover() }()
+			fn()
+		})
+		if ctx.Err() != nil {
+			return
+		}
 		start := time.Now()
 		if !r.guardUpdate(m, step, tick, cancel, ps) {
 			return

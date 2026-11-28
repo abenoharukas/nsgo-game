@@ -21,6 +21,22 @@ if err := r.Run(ctx); err != nil { ... }
 
 `Runner.Run` blocks until its context is canceled, then waits for each match's in-flight tick and runs its `OnStop` before returning. Each match runs on its own goroutine at its own rate.
 
+## Asynchronous jobs
+
+Use `gameserver.Go` for blocking work that must report back to a match. The function runs on a worker goroutine, while its callback runs on the match goroutine before a later `Update`, so the callback can safely mutate match state. A worker panic is recovered as `*gameserver.PanicError`.
+
+```go
+gameserver.Go(match,
+	func(ctx context.Context) (PlayerRecord, error) {
+		return loadRecord(ctx, playerID)
+	},
+	func(record PlayerRecord, err error) {
+		if err == nil { match.Apply(record) }
+	})
+```
+
+`match.Serial(key)` returns a queue whose jobs run in submission order, which is useful for writes belonging to one player. `MaxPending` bounds accepted jobs per match and defaults to 256; a rejected job calls its callback with `gameserver.ErrBusy`. On shutdown, `Runner` stops accepting jobs, waits up to `PendingTimeout` (five seconds when zero), and invokes unfinished callbacks with `context.DeadlineExceeded` before `OnStop`.
+
 ## Ticks and overruns
 
 A match's step is `1/Rate` seconds (60 Hz when `Rate` is zero or negative). `Runner` schedules each tick against a fixed deadline (`next += step`), so `Update`'s own runtime and minor timer jitter come out of the remaining step budget rather than slowing the tick rate. When an update finishes past the next tick's deadline, `Runner` calls `OnOverrun` with the lateness and the number of whole steps it covers (at least 1). Missed ticks are **not** caught up: the deadline resets to one step from the moment the slow update returns, so a slow update slows the match rather than producing a burst.
