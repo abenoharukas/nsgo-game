@@ -403,4 +403,4 @@ ads.ShowRewarded("revive", func(r liveops.AdResult) {
 
 ### 签名远程配置核心
 
-`liveops/remoteconfig` 提供类型化默认值、分阶段激活，以及针对账号或安装 ID 的确定性 SHA-256 分桶。先暂存获取的文档，再在安全边界调用 `Activate`，避免关卡运行中途改变配置。主机在暂存前应验证文档签名。
+`liveops/remoteconfig` 提供类型化默认值、分阶段激活，以及针对账号或安装 ID 的确定性 SHA-256 分桶。`Sign` 和 `Verify` 对发布的原始字节使用 Ed25519。主机必须先验证签名再暂存文档，然后在安全边界调用 `Activate`，避免关卡运行中途改变配置。

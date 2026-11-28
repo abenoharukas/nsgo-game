@@ -403,4 +403,4 @@ Not yet available: an `ads.yaml` declaring unit IDs and placements, banner ads, 
 
 ### Signed remote configuration core
 
-`liveops/remoteconfig` provides typed defaults, staged activation and deterministic SHA-256 bucketing for account or install IDs. Stage a fetched document, then call `Activate` at a safe boundary so a level never changes configuration mid-run. Hosts should verify the document signature before staging it.
+`liveops/remoteconfig` provides typed defaults, staged activation and deterministic SHA-256 bucketing for account or install IDs. `Sign` and `Verify` use Ed25519 over the exact published bytes. Stage a fetched document only after verifying its signature, then call `Activate` at a safe boundary so a level never changes configuration mid-run.
