@@ -15,6 +15,7 @@ func buildBenchTilemap1000() *tilemap.Tilemap {
 	const size = 1000
 	ts := tilemap.NewGridTileset(1, core.ImageSource{URI: "asset:bench-tiles.png"}, 16, 16, 8, 64)
 	m := tilemap.New(size, size, 16, 16, ts)
+	m.SetAtlasBatching(true)
 
 	ground := make([]uint32, size*size)
 	props := make([]uint32, size*size)
