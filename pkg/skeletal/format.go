@@ -103,6 +103,12 @@ const (
 	CurveBezier
 )
 
+// AnimationEvent marks a deterministic callback during an animation.
+type AnimationEvent struct {
+	Time time.Duration
+	Name string
+}
+
 // Animation holds the bone and slot timelines for one named motion.
 type Animation struct {
 	// Name is the animation's key in SkeletonData.Animations.
@@ -114,7 +120,8 @@ type Animation struct {
 	// Bones maps bone names to their transform timelines.
 	Bones map[string]BoneTimeline
 	// Slots maps slot names to their attachment and alpha timelines.
-	Slots map[string]SlotTimeline
+	Slots  map[string]SlotTimeline
+	Events []AnimationEvent
 
 	boneTimelines []indexedBoneTimeline
 	slotTimelines []indexedSlotTimeline

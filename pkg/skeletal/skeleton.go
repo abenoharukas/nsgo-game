@@ -34,7 +34,8 @@ type Skeleton struct {
 	// Alpha multiplies every slot's opacity, from 0 (draws nothing) to 1.
 	Alpha float32
 	// Z is passed to each sprite drawn by Draw.
-	Z int
+	Z       int
+	OnEvent func(animation, name string)
 
 	data  *SkeletonData
 	atlas *sprite.Atlas
@@ -64,6 +65,7 @@ type Skeleton struct {
 	blending         bool
 	blendElapsed     time.Duration
 	blendDuration    time.Duration
+	prevEventTime    time.Duration
 
 	sprites []sprite.Sprite
 	batch   sprite.Batch
