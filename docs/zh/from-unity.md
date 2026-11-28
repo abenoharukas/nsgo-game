@@ -63,15 +63,15 @@ Unity 把行为挂在对象上；这里数据和行为是分开的，与 Unity �
 
 | Unity Input System | 这里 |
 | --- | --- |
-| 带绑定的动作 | `actions.Bind("jump", input.TouchRegion(rect), input.MouseButton(core.MouseButtonLeft))` |
+| 带绑定的动作 | `actions.Bind("jump", input.Key("space"), input.GamepadButton(gamepad.ButtonSouth), input.TouchRegion(rect))` |
 | `action.IsPressed()` | `actions.Pressed("jump")` |
 | `action.WasPressedThisFrame()` | `actions.JustPressed("jump")` |
 | `action.WasReleasedThisFrame()` | `actions.JustReleased("jump")` |
 | 1D 轴组合 | `actions.BindAxis("move_x", "left", "right")`，然后 `actions.Axis("move_x")` |
-| On-Screen Stick 和 Button | `input.VirtualPad` |
+| On-Screen Stick 和 Button | 使用 YAML `TouchLayout` 的 `input.TouchControls`，或在 Go 中构建控件的 `input.VirtualPad` |
 | 保存重新绑定的覆盖设置 | 用 `actions.Save` 和 `actions.Load` 存到 `core.Storage`（`Load` 按名称合并，保留后续版本新增的默认绑定；整份替换用 `LoadReplace`） |
 
-在每次更新开始时调用 `actions.Step()`。目前可以绑定的是触控区域、鼠标按钮和设备体感。键盘和手柄绑定在 [#3](https://github.com/nsgo-dev/game/issues/3) 中跟踪；在那之前，可以用 NSGo 的 `cx.OnKey` 绑定按键，在回调里调用 `actions.Trigger(name)`，让该动作在一个步内处于按下状态。见 [input](input.md)。
+在每次更新开始时调用 `actions.Step()`，用 `actions.WatchKeys(cx)` 读取窗口内的按键，用 `actions.WatchGamepads(cx)` 读取手柄。`Key` 跟随键盘布局，`KeyCode` 跟随物理位置。触控层调用 `BindActions(actions)` 后，屏幕控件会驱动相同的动作和轴。见 [input](input.md)。
 
 ## 物理
 

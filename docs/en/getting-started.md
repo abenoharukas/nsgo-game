@@ -206,7 +206,24 @@ return core.View{
 }
 ```
 
-Keyboard and gamepad action mapping will live in `game/input` ([#3](https://github.com/nsgo-dev/game/issues/3)).
+## Keyboard, controllers and on-screen controls
+
+`input.Actions` binds keyboard keys, controller buttons and touch regions to the same named action. `Key` follows the keyboard layout, while `KeyCode` identifies a physical key position:
+
+```go
+func bindGettingStartedActions(actions *input.Actions) {
+	actions.Bind("jump",
+		input.Key("space"),
+		input.KeyCode("Space"),
+		input.GamepadButton(gamepad.ButtonSouth),
+		input.TouchRegion(core.Bounds{Origin: core.Point{X: 248, Y: 104}, Size: core.Size{Width: 64, Height: 64}}),
+	)
+}
+```
+
+Call `actions.WatchKeys(cx)` and `actions.WatchGamepads(cx)` once, attach the actions to the game view, and call `actions.Step()` at the start of each fixed update. Combine opposing actions into an axis with `actions.BindAxis("move_x", "left", "right")`. See [input](input.md) for event attachment, controller sticks and rebinding.
+
+For phone controls, `input.TouchControls` builds buttons, d-pads and sticks from a YAML `TouchLayout` and drives the same actions. Call `BindActions`, attach it after `Actions.Attach`, call `Update(dt)` after `Step`, and resize and draw it with the game canvas. See [on-screen touch controls](input.md#on-screen-touch-controls) and the [touch control layout format](formats.md#touch-control-layout).
 
 ## Play sound with sound.Mixer
 
