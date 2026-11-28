@@ -321,6 +321,42 @@
       ],
       "additionalProperties": false
     },
+    "DecalDoc": {
+      "description": "ObjectDoc is one entity or visual object placed on a layer. DecalDoc places a projected texture on nearby geometry.",
+      "type": "object",
+      "properties": {
+        "texture": {
+          "type": "string"
+        },
+        "normal": {
+          "type": "string"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "near": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "far": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "layers": {
+          "type": "integer",
+          "minimum": -9223372036854776000,
+          "maximum": 9223372036854776000
+        }
+      },
+      "additionalProperties": false
+    },
     "DestroyOutsideComponent": {
       "description": "Frees the object once it leaves the scene or view bounds by more than margin points.",
       "type": "object",
@@ -435,6 +471,30 @@
           "description": "When false, BuiltScene.Step pauses this behavior.",
           "type": "boolean",
           "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "Label3DDoc": {
+      "description": "Label3DDoc places world-space text.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "font": {
+          "type": "string"
+        },
+        "size": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "billboard": {
+          "type": "boolean"
+        },
+        "outline": {
+          "type": "string"
         }
       },
       "additionalProperties": false
@@ -645,7 +705,6 @@
       "additionalProperties": false
     },
     "ObjectDoc": {
-      "description": "ObjectDoc is one entity or visual object placed on a layer.",
       "type": "object",
       "properties": {
         "id": {
@@ -813,6 +872,21 @@
               "$ref": "#/definitions/ParticlesRef"
             }
           ]
+        },
+        "decal": {
+          "$ref": "#/definitions/DecalDoc"
+        },
+        "particles3d": {
+          "$ref": "#/definitions/Particles3DRef"
+        },
+        "label3d": {
+          "$ref": "#/definitions/Label3DDoc"
+        },
+        "sprite3d": {
+          "$ref": "#/definitions/Sprite3DDoc"
+        },
+        "path3d": {
+          "$ref": "#/definitions/Path3DDoc"
         },
         "components": {
           "description": "Components holds structured component data keyed by component type name.",
@@ -1112,6 +1186,21 @@
             }
           ]
         },
+        "decal": {
+          "$ref": "#/definitions/DecalDoc"
+        },
+        "particles3d": {
+          "$ref": "#/definitions/Particles3DRef"
+        },
+        "label3d": {
+          "$ref": "#/definitions/Label3DDoc"
+        },
+        "sprite3d": {
+          "$ref": "#/definitions/Sprite3DDoc"
+        },
+        "path3d": {
+          "$ref": "#/definitions/Path3DDoc"
+        },
         "components": {
           "description": "Components replaces the object's components key by key, keeping the others.",
           "type": "object",
@@ -1210,6 +1299,19 @@
       },
       "additionalProperties": false
     },
+    "Particles3DRef": {
+      "description": "Particles3DRef places a 3D particle emitter resource.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "autostart": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
     "ParticlesRef": {
       "description": "ParticlesRef binds an object to a versioned 2D particle emitter YAML file (particles.Config) and an optional sprite atlas for its frameNames.",
       "type": "object",
@@ -1227,6 +1329,58 @@
       "required": [
         "file"
       ],
+      "additionalProperties": false
+    },
+    "Path3DDoc": {
+      "description": "Path3DDoc describes a deterministic 3D curve path.",
+      "type": "object",
+      "properties": {
+        "closed": {
+          "type": "boolean"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Path3DPoint"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Path3DPoint": {
+      "description": "Path3DPoint is one curve point with handles and tilt.",
+      "type": "object",
+      "properties": {
+        "p": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "in": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "out": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "tilt": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        }
+      },
       "additionalProperties": false
     },
     "Point": {
@@ -1360,6 +1514,37 @@
           "description": "When false, BuiltScene.Step pauses this behavior.",
           "type": "boolean",
           "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "Sprite3DDoc": {
+      "description": "Sprite3DDoc places a billboard sprite sheet.",
+      "type": "object",
+      "properties": {
+        "texture": {
+          "type": "string"
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -9223372036854776000,
+            "maximum": 9223372036854776000
+          }
+        },
+        "fps": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "pixelSize": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "billboard": {
+          "type": "string"
         }
       },
       "additionalProperties": false
