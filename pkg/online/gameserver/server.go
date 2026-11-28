@@ -67,6 +67,9 @@ func (m *Match) Call(ctx context.Context, fn func() error) error {
 	if m == nil || fn == nil {
 		return ErrMatchStopped
 	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	done := make(chan error, 1)
 	if err := m.Post(func() { done <- fn() }); err != nil {
 		return err
