@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "kind": "wasm",
+  "rawBytes": 26000000,
+  "gzipBytes": 7000000,
+  "note": "Cave Run web release budget with reviewed headroom"
+}
