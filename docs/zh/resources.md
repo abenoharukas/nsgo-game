@@ -225,3 +225,7 @@ w.WatchResources(lib, func(path string, err error) {
 ```
 
 在发布构建（`-tags release`）中 `WatchResources` 不做任何事。
+
+### 3D 材质贴图与模式
+
+材质资源支持可选的 `normalMap`、`ormMap`（或单独的 `metallicMap` 与 `roughnessMap`）、`emissiveMap`、`alpha`、`cull`、`depth`、`uv`、`filter`、`repeat`、`vertexColors`、`shading` 与 `toon` 字段。纹理路径必须相对于项目根目录，并在 `resource.Parse` 时校验。`alpha.mode` 支持 `opaque`、`cutout`、`hash` 和 `blend`，`shading` 支持 `pbr`、`unlit` 和 `toon`。

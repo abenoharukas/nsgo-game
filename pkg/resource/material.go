@@ -1,6 +1,7 @@
 package resource
 
 import (
+	"fmt"
 	"io/fs"
 	"slices"
 
@@ -9,6 +10,38 @@ import (
 )
 
 // Material describes how a surface draws: its color and texture, how opaque it is and how it blends with what is beneath. 2D sprites use Opacity and Blend; 3D renderers also read the PBR fields.
+// TextureMap names an optional image map and its scalar control.
+type TextureMap struct {
+	Texture  string   `yaml:"texture"`
+	Scale    *float32 `yaml:"scale,omitempty"`
+	Strength *float32 `yaml:"strength,omitempty"`
+}
+
+// AlphaSettings controls alpha interpretation for a 3D material.
+type AlphaSettings struct {
+	Mode   string   `yaml:"mode,omitempty"`
+	Cutoff *float32 `yaml:"cutoff,omitempty"`
+}
+
+// DepthSettings controls depth testing and writes.
+type DepthSettings struct {
+	Write string `yaml:"write,omitempty"`
+	Test  *bool  `yaml:"test,omitempty"`
+}
+
+// UVSettings controls texture coordinate scale, offset and triplanar sampling.
+type UVSettings struct {
+	Scale     [2]float32 `yaml:"scale,omitempty"`
+	Offset    [2]float32 `yaml:"offset,omitempty"`
+	Triplanar bool       `yaml:"triplanar,omitempty"`
+}
+
+// ToonSettings contains the optional toon shading controls.
+type ToonSettings struct {
+	Bands float32 `yaml:"bands,omitempty"`
+	Rim   float32 `yaml:"rim,omitempty"`
+}
+
 type Material struct {
 	Header `yaml:",inline"`
 	// Name is an optional human-readable name.
@@ -31,6 +64,31 @@ type Material struct {
 	DoubleSided bool `yaml:"doubleSided,omitempty"`
 	// Unlit draws a 3D surface in its base color without lighting.
 	Unlit bool `yaml:"unlit,omitempty"`
+	// NormalMap is an optional tangent-space normal map.
+	NormalMap *TextureMap `yaml:"normalMap,omitempty"`
+	// ORMMap is an optional occlusion-roughness-metallic map.
+	ORMMap string `yaml:"ormMap,omitempty"`
+	// MetallicMap and RoughnessMap are optional separate scalar maps.
+	MetallicMap  string `yaml:"metallicMap,omitempty"`
+	RoughnessMap string `yaml:"roughnessMap,omitempty"`
+	// EmissiveMap is an optional emission map and strength.
+	EmissiveMap *TextureMap `yaml:"emissiveMap,omitempty"`
+	// Alpha selects opaque, cutout, hash or blend alpha handling.
+	Alpha AlphaSettings `yaml:"alpha,omitempty"`
+	// Cull selects back, front or no face culling.
+	Cull string `yaml:"cull,omitempty"`
+	// Depth controls depth writes and testing.
+	Depth DepthSettings `yaml:"depth,omitempty"`
+	// UV controls scale, offset and triplanar projection.
+	UV UVSettings `yaml:"uv,omitempty"`
+	// Filter and Repeat control texture sampling.
+	Filter string `yaml:"filter,omitempty"`
+	Repeat *bool  `yaml:"repeat,omitempty"`
+	// VertexColors multiplies vertex colors into the base color.
+	VertexColors bool `yaml:"vertexColors,omitempty"`
+	// Shading selects pbr, unlit or toon shading.
+	Shading string       `yaml:"shading,omitempty"`
+	Toon    ToonSettings `yaml:"toon,omitempty"`
 }
 
 var blendModes = map[string]core.CompositeOp{
@@ -114,6 +172,44 @@ func (m *Material) Validate() error {
 			return err
 		}
 	}
+	for field, path := range map[string]string{"ormMap": m.ORMMap, "metallicMap": m.MetallicMap, "roughnessMap": m.RoughnessMap} {
+		if path != "" && (!fs.ValidPath(path) || path == ".") {
+			return loaderr.Errorf(field, "set a slash-separated texture path relative to the project root", "resource: material %s %q must be a slash-separated path", field, path)
+		}
+	}
+	if m.NormalMap != nil {
+		if err := validateTextureMap("normalMap", m.NormalMap); err != nil {
+			return err
+		}
+	}
+	if m.EmissiveMap != nil {
+		if err := validateTextureMap("emissiveMap", m.EmissiveMap); err != nil {
+			return err
+		}
+	}
+	if m.Alpha.Mode != "" && !contains([]string{"opaque", "cutout", "hash", "blend"}, m.Alpha.Mode) {
+		return loaderr.Errorf("alpha.mode", "set alpha mode to opaque, cutout, hash or blend", "resource: material alpha mode %q is unknown", m.Alpha.Mode)
+	}
+	if m.Alpha.Cutoff != nil {
+		if err := checkUnit("alpha.cutoff", "material alpha cutoff", *m.Alpha.Cutoff); err != nil {
+			return err
+		}
+	}
+	if m.Cull != "" && !contains([]string{"back", "front", "none"}, m.Cull) {
+		return loaderr.Errorf("cull", "set cull to back, front or none", "resource: material cull %q is unknown", m.Cull)
+	}
+	if m.Depth.Write != "" && !contains([]string{"auto", "on", "off"}, m.Depth.Write) {
+		return loaderr.Errorf("depth.write", "set depth.write to auto, on or off", "resource: material depth write %q is unknown", m.Depth.Write)
+	}
+	if m.Filter != "" && !contains([]string{"nearest", "linear", "nearestMipmap", "linearMipmap"}, m.Filter) {
+		return loaderr.Errorf("filter", "set filter to nearest, linear, nearestMipmap or linearMipmap", "resource: material filter %q is unknown", m.Filter)
+	}
+	if m.Shading != "" && !contains([]string{"pbr", "unlit", "toon"}, m.Shading) {
+		return loaderr.Errorf("shading", "set shading to pbr, unlit or toon", "resource: material shading %q is unknown", m.Shading)
+	}
+	if m.Toon.Bands < 0 || m.Toon.Rim < 0 || m.Toon.Rim > 1 {
+		return fmt.Errorf("resource: material toon controls are out of range")
+	}
 	return nil
 }
 
@@ -166,4 +262,19 @@ func (m *Material) BlendOp() core.CompositeOp {
 		return op
 	}
 	return core.CompositeSourceOver
+}
+
+func contains(values []string, value string) bool { return slices.Contains(values, value) }
+
+func validateTextureMap(field string, m *TextureMap) error {
+	if m.Texture == "" || !fs.ValidPath(m.Texture) || m.Texture == "." {
+		return loaderr.Errorf(field+".texture", "set a slash-separated texture path relative to the project root", "resource: material %s texture %q is invalid", field, m.Texture)
+	}
+	if m.Scale != nil && *m.Scale < 0 {
+		return fmt.Errorf("resource: material %s scale must be non-negative", field)
+	}
+	if m.Strength != nil && *m.Strength < 0 {
+		return fmt.Errorf("resource: material %s strength must be non-negative", field)
+	}
+	return nil
 }
