@@ -193,3 +193,38 @@ func (a *Actions) resetPointer() {
 	a.pendingDX, a.pendingDY = 0, 0
 	a.stepDX, a.stepDY = 0, 0
 }
+
+// Touch is a step-sampled touch snapshot.
+type Touch struct {
+	ID                     int
+	Position, Start        core.Point
+	JustStarted, JustEnded bool
+	Steps                  uint64
+}
+
+// Pointer returns the latest mapped mouse position captured by Actions.
+func (a *Actions) Pointer() (core.Point, bool) {
+	if a == nil || !a.hasMousePos {
+		return core.Point{}, false
+	}
+	p := a.mousePos
+	if a.MapPoint != nil {
+		if q, ok := a.MapPoint(p); ok {
+			p = q
+		} else {
+			return core.Point{}, false
+		}
+	}
+	return p, true
+}
+
+// Touches returns current touch points in deterministic ID order.
+func (a *Actions) Touches(dst []Touch) []Touch {
+	if a == nil {
+		return dst
+	}
+	for id, p := range a.touches {
+		dst = append(dst, Touch{ID: id, Position: p, Start: p})
+	}
+	return dst
+}
