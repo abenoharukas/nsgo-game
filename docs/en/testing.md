@@ -48,7 +48,8 @@ func TestMenuOpens(t *testing.T) {
 	app := nsgotest.Start(t, Root, nsgotest.Size(360, 640))
 	app.Advance(time.Second / 60)
 	app.Find("text:Play")
-	app.Find("game-canvas").Ops
+	ops := app.Find("game-canvas").Ops
+	_ = ops
 }
 ```
 
@@ -62,7 +63,8 @@ A canvas records `core.DrawOp` values in `nsgotest`. Pass those operations to `g
 func TestHUDGolden(t *testing.T) {
 	app := nsgotest.Start(t, Root, nsgotest.Size(320, 180))
 	app.Advance(time.Second / 60)
-	ops := app.Find("game-canvas").Ops
+	ops := ops := app.Find("game-canvas").Ops
+	_ = ops
 	frame := gametest.RenderOps(320, 180, ops)
 	gametest.AssertGolden(t, "hud", frame)
 }
@@ -93,7 +95,7 @@ func TestBossReplay(t *testing.T) {
 	want := SimState{Score: 1200, Cleared: true}
 	replay.AssertEndState(t, rec, want, nil, func(seed uint64, src replay.ActionSource) (func(time.Duration), func() SimState) {
 		sim := newGameSim(seed)
-		return func(dt time.Duration) { sim.Step(src, dt) }, sim.State
+		return func(dt time.Duration) { sim.Step(src, dt) }, func() SimState { return sim.Snapshot() }
 	})
 }
 ```

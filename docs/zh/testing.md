@@ -26,7 +26,8 @@ func TestDamageSystem(t *testing.T) {
 	entities.Set(world, player, Health{HP: 10})
 	entities.Set(world, enemy, ContactDamage{Amount: 3})
 	DamageSystem(world, time.Second/60)
-	if got := entities.Get[Health](world, player).HP; got != 7 {
+	health, _ := entities.Get[Health](world, player)
+	if got := health.HP; got != 7 {
 		t.Fatalf("health = %d, want 7", got)
 	}
 }
@@ -45,7 +46,8 @@ func TestMenuOpens(t *testing.T) {
 	app := nsgotest.Start(t, Root, nsgotest.Size(360, 640))
 	app.Advance(time.Second / 60)
 	app.Find("text:Play")
-	app.Find("game-canvas").Ops
+	ops := app.Find("game-canvas").Ops
+	_ = ops
 }
 ```
 
@@ -59,7 +61,8 @@ func TestMenuOpens(t *testing.T) {
 func TestHUDGolden(t *testing.T) {
 	app := nsgotest.Start(t, Root, nsgotest.Size(320, 180))
 	app.Advance(time.Second / 60)
-	frame := gametest.RenderOps(320, 180, app.Find("game-canvas").Ops)
+	frame := gametest.RenderOps(320, 180, ops := app.Find("game-canvas").Ops
+	_ = ops)
 	gametest.AssertGolden(t, "hud", frame)
 }
 ```
@@ -84,7 +87,7 @@ func TestBossReplay(t *testing.T) {
 	want := SimState{Score: 1200, Cleared: true}
 	replay.AssertEndState(t, rec, want, nil, func(seed uint64, src replay.ActionSource) (func(time.Duration), func() SimState) {
 		sim := newGameSim(seed)
-		return func(dt time.Duration) { sim.Step(src, dt) }, sim.State
+		return func(dt time.Duration) { sim.Step(src, dt) }, func() SimState { return sim.Snapshot() }
 	})
 }
 ```
