@@ -54,3 +54,15 @@ func TestVersionReportForMissingBuildInfo(t *testing.T) {
 		t.Fatalf("report = %+v", got)
 	}
 }
+
+func TestVersionReportForReplacedModules(t *testing.T) {
+	info := testBuildInfo()
+	info.Main.Version = ""
+	info.Main.Replace = &debug.Module{Path: "/checkout/game"}
+	info.Deps[0].Version = ""
+	info.Deps[0].Replace = &debug.Module{Path: "/checkout/nsgo"}
+	got := makeVersionReport(info)
+	if got.Modules[0].Version != "(devel)" || got.Modules[1].Version != "(devel)" {
+		t.Fatalf("report = %+v", got)
+	}
+}
