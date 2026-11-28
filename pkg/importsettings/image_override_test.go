@@ -6,7 +6,7 @@ import (
 )
 
 func TestImageTargetOverrides(t *testing.T) {
-	d := []byte("version: 1\nimage:\n  format: bc7\n  maxSize: 1024\n  targets:\n    ios: {format: astc4x4, maxSize: 512}\n")
+	d := []byte("version: 1\nimage:\n  format: rgba8\n  maxSize: 1024\n  targets:\n    ios: {format: astc4x4, maxSize: 512}\n")
 	_, err := importsettings.Parse(d)
 	if err != nil {
 		t.Fatal(err)
