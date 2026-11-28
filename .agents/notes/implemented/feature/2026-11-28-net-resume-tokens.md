@@ -8,7 +8,7 @@ Session resume state lived only inside a client transport object, so a reloaded 
 
 ## Decision
 
-`WebSocketTransport.ResumeToken` encodes the peer ID and resume secret as unpadded base64url. `DialWebSocketResume` decodes the token and presents it through the existing handshake. Invalid tokens fail closed, while an expired valid token follows the server's existing fresh-join behavior.
+`WebSocketTransport.ResumeToken` encodes the peer ID and resume secret as unpadded base64url on native and WebAssembly builds. `DialWebSocketResume` decodes the token and presents it through the existing handshake. Invalid tokens fail closed, while an expired valid token follows the server's existing fresh-join behavior.
 
 ## Alternatives considered
 

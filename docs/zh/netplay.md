@@ -419,3 +419,6 @@ go tool game net stats session.capture.jsonl
 
 `ReconnectSupervisor` 在游戏 goroutine 之外以有界指数退避重试连接，并暴露 connected、reconnecting 与 failed 状态。
 
+### 持久化 WebSocket 恢复令牌
+
+首次收到 welcome 后，`WebSocketTransport.ResumeToken` 会返回不透明的 base64url 凭据。每次 welcome 都将它保存到 `core.Storage`，浏览器刷新或应用重启后使用 `DialWebSocketResume`。服务器只会在配置的 grace period 内保留 peer；有效但已过期的令牌会安全地退回到新加入，格式错误的令牌直接拒绝。请把令牌当作凭据，在每次新 welcome 后替换，并在主动离开时清除。UDP 恢复令牌和按 peer 延长 grace period 留待后续工作。

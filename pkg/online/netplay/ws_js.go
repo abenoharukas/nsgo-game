@@ -54,6 +54,41 @@ func DialWebSocket(rawURL string, token []byte) (*WebSocketTransport, error) {
 	return wt, nil
 }
 
+// DialWebSocketResume opens a browser WebSocket with a stored opaque resume token.
+func DialWebSocketResume(rawURL string, token []byte, resume string) (*WebSocketTransport, error) {
+	if len(token) > MaxTokenSize {
+		return nil, ErrTokenTooLarge
+	}
+	if !js.Global().Get("WebSocket").Truthy() {
+		return nil, errors.New("net: browser WebSocket API unavailable")
+	}
+	r, err := decodeResumeToken(resume)
+	if err != nil {
+		return nil, err
+	}
+	wt := &WebSocketTransport{rawURL: rawURL, token: slices.Clone(token), resume: r, ws: js.Null()}
+	wt.mu.Lock()
+	err = wt.openLocked()
+	wt.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	return wt, nil
+}
+
+// ResumeToken returns the opaque credential for the current session.
+func (wt *WebSocketTransport) ResumeToken() string {
+	if wt == nil {
+		return ""
+	}
+	wt.mu.Lock()
+	defer wt.mu.Unlock()
+	if wt.resume.peer == 0 {
+		return ""
+	}
+	return encodeResumeToken(wt.resume)
+}
+
 // Reconnect closes the current browser socket, if any, and opens a new one that resumes the session: within the server's grace period the client keeps its ID, and Resumed reports true once State is ConnOpen again. Past it, the server admits the client as a new peer when its token is still valid, and LocalID changes. The old socket closes with a code that tells the server to keep the session, so Reconnect works while the connection is still open too.
 func (wt *WebSocketTransport) Reconnect() error {
 	wt.mu.Lock()

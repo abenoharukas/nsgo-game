@@ -419,3 +419,6 @@ For live in-game inspection without per-frame allocations, wrap your transport w
 
 `ReconnectSupervisor` retries connection attempts with bounded exponential backoff off the game goroutine and exposes connected, reconnecting and failed states.
 
+### Persisted WebSocket resume tokens
+
+`WebSocketTransport.ResumeToken` returns an opaque base64url credential after the first welcome. Store it in `core.Storage` on every welcome, then use `DialWebSocketResume` after a browser reload or app restart. The server keeps the peer only for its configured grace period. A valid but expired token falls back to a fresh join, while malformed tokens fail closed. Treat the token like a credential, replace it after each new welcome, and clear it on a deliberate leave. UDP resume tokens and per-peer grace extension remain follow-up work.
