@@ -213,3 +213,17 @@ func TestSceneV4ResolveInheritanceAndOverrides(t *testing.T) {
 		t.Fatalf("resolved cam = %+v", got)
 	}
 }
+
+func TestCSGSceneRecordRoundTrip(t *testing.T) {
+	data := []byte("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: room\n        csg: {op: union, collision: true}\n        children:\n          - id: shell\n            csg: {shape: box, size: [10, 4, 8]}\n")
+	doc, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Layers[0].Objects[0].CSG.Op != "union" || !doc.Layers[0].Objects[0].CSG.Collision {
+		t.Fatal("CSG not decoded")
+	}
+	if _, err := sceneformat.Encode(doc); err != nil {
+		t.Fatal(err)
+	}
+}

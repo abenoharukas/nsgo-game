@@ -438,6 +438,17 @@ func (t *TilemapDoc) TileLayer(name string) *TileLayerDoc {
 }
 
 // ObjectDoc is one entity or visual object placed on a layer.
+// CSGDoc describes one constructive-solid-geometry node or primitive.
+type CSGDoc struct {
+	Op           string     `yaml:"op,omitempty"`
+	Shape        string     `yaml:"shape,omitempty"`
+	Size         [3]float32 `yaml:"size,omitempty"`
+	Radius       float32    `yaml:"radius,omitempty"`
+	Height       float32    `yaml:"height,omitempty"`
+	Collision    bool       `yaml:"collision,omitempty"`
+	UseCollision bool       `yaml:"useCollision,omitempty"`
+}
+
 type ObjectDoc struct {
 	// ID uniquely identifies the object across the entire scene.
 	ID string `yaml:"id" schema:"required,minLength=1"`
@@ -498,6 +509,7 @@ type ObjectDoc struct {
 	ReflectionProbe *ReflectionProbeDoc `yaml:"reflectionProbe,omitempty"`
 	// LightProbeGrid optionally attaches a regular 3D lattice of diffuse L2 spherical harmonic irradiance probes to this object. Version 4.
 	LightProbeGrid *LightProbeGridDoc `yaml:"lightProbeGrid,omitempty"`
+	CSG            *CSGDoc            `yaml:"csg,omitempty"`
 	// Components holds structured component data keyed by component type name.
 	Components map[string]any `yaml:"components,omitempty"`
 	// Properties holds arbitrary custom metadata for gameplay scripts or editors. Encode writes a whole-number float with a decimal point (2.0), so that every value reads back with the kind it was written with.
@@ -576,6 +588,7 @@ type ObjectOverride struct {
 	ReflectionProbe *ReflectionProbeDoc `yaml:"reflectionProbe,omitempty"`
 	// LightProbeGrid replaces the 3D light probe grid attached to the object. Version 4.
 	LightProbeGrid *LightProbeGridDoc `yaml:"lightProbeGrid,omitempty"`
+	CSG            *CSGDoc            `yaml:"csg,omitempty"`
 	// Components replaces the object's components key by key, keeping the others.
 	Components map[string]any `yaml:"components,omitempty"`
 	// Properties replaces the object's custom properties key by key, keeping the others.

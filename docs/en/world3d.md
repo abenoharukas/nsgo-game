@@ -185,3 +185,7 @@ if rebased, shift := origin.Update(playerLocalPos); rebased {
 }
 streamer.Update(origin.LocalToWorld(playerLocalPos))
 ```
+
+## CSG blockout records
+
+Scene objects accept a typed `csg` record with union, intersection or subtraction operations, primitive shape dimensions and optional collision baking. The format is text-first and deterministic so a future `world3d/csg` baker can produce meshes and `TriMeshCollider` data without changing the scene.
