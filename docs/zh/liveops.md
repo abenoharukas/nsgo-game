@@ -32,6 +32,7 @@ import "github.com/nsgo-dev/game/pkg/online/liveops"
 - 需要上报后继续抛出 panic 时，可设置 `Rethrow: true`。
 - 将 `QueueDir` 设为私有数据目录路径，可在 `Reporter` 运行前原子地保存每份恢复的报告。`LoadQueuedReports` 按文件名字典序读取有效 JSON，损坏文件会跳过，留给下一次上传尝试。
 - `CrashReport.Fingerprint()` 会从堆栈中移除运行时地址、goroutine 编号和源代码行号，并返回稳定的 `sha256:` 分组键。
+- `CrashUploader` 只有在同意回调允许崩溃报告用途后才会发送队列。上传前会调用 `Scrub`，成功后删除文件；上传失败会保留剩余队列，供下次启动重试。
 - `CrashReport` 和 `StepRecord` 是 `pkg/online/liveops/crashreport` 中类型的别名；该包不依赖任何 NSGo 或 game 包，因此无头专用服务器也能构造同样的报告结构（`gameserver.Panic.Report`，见[服务器指南](gameserver.md#停止)）。已有代码无需改动。
 
 ```go

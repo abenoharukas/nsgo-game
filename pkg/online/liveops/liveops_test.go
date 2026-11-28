@@ -656,3 +656,26 @@ func TestCrashReportQueuePersistsBeforeReporter(t *testing.T) {
 		t.Fatalf("queued=%+v", queued)
 	}
 }
+
+func TestCrashUploaderConsentRetryAndScrub(t *testing.T) {
+	dir := t.TempDir()
+	cr := liveops.NewCrashReporter(liveops.CrashOptions{QueueDir: dir})
+	cr.RunSafe(func() { panic("queued") })
+	var got []liveops.CrashReport
+	blocked := liveops.CrashUploader{QueueDir: dir, Consent: func() bool { return false }, Upload: func(r liveops.CrashReport) error { got = append(got, r); return nil }}
+	if err := blocked.Flush(); err != nil || len(got) != 0 {
+		t.Fatalf("blocked flush=%v got=%d", err, len(got))
+	}
+	failing := liveops.CrashUploader{QueueDir: dir, Upload: func(liveops.CrashReport) error { return errors.New("offline") }}
+	if err := failing.Flush(); err == nil {
+		t.Fatal("offline upload succeeded")
+	}
+	uploader := liveops.CrashUploader{QueueDir: dir, Upload: func(r liveops.CrashReport) error { got = append(got, r); return nil }, Scrub: func(r *liveops.CrashReport) { r.Message = "scrubbed" }}
+	if err := uploader.Flush(); err != nil || len(got) != 1 || got[0].Message != "scrubbed" {
+		t.Fatalf("flush=%v got=%+v", err, got)
+	}
+	queued, err := liveops.LoadQueuedReports(dir)
+	if err != nil || len(queued) != 0 {
+		t.Fatalf("queue after upload=%v %+v", err, queued)
+	}
+}

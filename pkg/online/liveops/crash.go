@@ -56,6 +56,58 @@ type CrashReporter struct {
 	now          func() time.Time
 }
 
+// CrashUploader delivers queued reports after the game starts again. Consent
+// is checked before reading or uploading any report. A failed upload leaves the
+// queue intact for a later retry.
+type CrashUploader struct {
+	QueueDir string
+	Consent  func() bool
+	Upload   func(CrashReport) error
+	Scrub    func(*CrashReport)
+}
+
+// Flush uploads every queued report in lexical order and removes each file
+// only after Upload succeeds. It is a no-op without consent or an uploader.
+func (u CrashUploader) Flush() error {
+	if u.Consent != nil && !u.Consent() {
+		return nil
+	}
+	if u.Upload == nil || u.QueueDir == "" {
+		return nil
+	}
+	entries, err := os.ReadDir(u.QueueDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		path := filepath.Join(u.QueueDir, entry.Name())
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		var report CrashReport
+		if err := json.Unmarshal(data, &report); err != nil {
+			continue
+		}
+		if u.Scrub != nil {
+			u.Scrub(&report)
+		}
+		if err := u.Upload(report); err != nil {
+			return err
+		}
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return nil
+}
+
 // NewCrashReporter returns a CrashReporter configured by opts, pre-allocating its step ring buffer so steady-state RecordStep calls perform no heap allocations.
 func NewCrashReporter(opts CrashOptions) *CrashReporter {
 	size := opts.HistorySize

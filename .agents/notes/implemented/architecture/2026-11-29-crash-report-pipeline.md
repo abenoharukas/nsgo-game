@@ -8,6 +8,8 @@ Recovered panic reports were delivered only to an in-memory callback, so a proce
 
 ## Decision
 
+`CrashReporter` writes reports to an optional private JSON queue before invoking the in-memory reporter. `CrashUploader.Flush` gates delivery on consent, scrubs reports before upload, removes only successfully delivered files, and leaves failed files queued for retry. `CrashReport.Fingerprint` hashes normalized message and stack text after removing runtime addresses, goroutine IDs and source line numbers.
+
 `CrashOptions.QueueDir` persists each recovered report through a private temporary file and atomic rename before invoking `Reporter`. `LoadQueuedReports` reads valid JSON queue entries in deterministic order. `CrashReport.Fingerprint` hashes a normalized message and stack after removing runtime addresses, goroutine IDs and source line numbers.
 
 ## Alternatives considered
