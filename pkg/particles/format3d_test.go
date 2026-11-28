@@ -200,11 +200,11 @@ func TestEmitter3DNewAndReloadConfig(t *testing.T) {
 }
 
 func TestSimulationMode3D(t *testing.T) {
-	_, err := ParseConfig3D([]byte("version: 1\nsimulation: gpu\nfallbackMaxParticles: 100\n"))
+	_, err := LoadConfig3DFS(fstest.MapFS{"x.yaml": &fstest.MapFile{Data: []byte("version: 1\nsimulation: gpu\nfallbackMaxParticles: 100\n")}}, "x.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParseConfig3D([]byte("version: 1\nsimulation: nope\n")); err == nil {
+	if _, err := LoadConfig3DFS(fstest.MapFS{"x.yaml": &fstest.MapFile{Data: []byte("version: 1\nsimulation: nope\n")}}, "x.yaml"); err == nil {
 		t.Fatal("expected invalid simulation")
 	}
 }
