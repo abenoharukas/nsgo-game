@@ -12,6 +12,7 @@ The service is server-side code in its own packages. A game client or game serve
 | `accounts/pgstore` | A `Store` in Postgres, shared by several service processes |
 | `accounts/sqlstore` | The SQL schema and queries both stores share |
 | `accounts/storetest` | The `Store` contract tests, for a store of your own |
+| `accounts/identity` | OIDC and Sign in with Apple JWT verification, plus redacted exchange adapters for Steam and mini-program providers |
 | `cmd/accountsd` | A standalone HTTP server for guests and email accounts |
 
 ## Accounts, sessions and tokens
@@ -58,12 +59,14 @@ Errors are `ErrNotFound`, `ErrTaken` (the address or identity belongs to another
 An `IdentityVerifier` turns a credential from the device into the provider's stable subject for the player:
 
 ```go
-steam := accounts.IdentityVerifierFunc(func(ctx context.Context, ticket string) (string, error) {
+steam := identity.Steam(func(ctx context.Context, ticket string) (string, error) {
 	return steamWebAPI.AuthenticateUserTicket(ctx, ticket) // the SteamID
 })
+
+apple := identity.Apple("com.example.game")
 ```
 
-A Game Center verifier checks the signed identity against Apple's certificate, a Play Games verifier exchanges the server auth code, a Steam verifier authenticates the session ticket with the Steam Web API, and an OAuth provider's verifier checks the OpenID Connect ID token. Those need the platforms' credentials, so the game supplies its verifiers under provider names of its choosing (`a-z`, `0-9`, `.`, `_`, `-`, up to 32 characters).
+`accounts/identity` verifies OIDC ID tokens and Apple's signed identity tokens against a JWKS endpoint, checking issuer, audience, expiry, not-before and the signature. `identity.Steam` and `identity.MiniProgram` wrap a game's server-side exchange callback and redact provider errors. Game Center and Play Games credentials still need the corresponding NSGo APIs before a built-in verifier can be added. The game supplies verifiers under provider names of its choosing (`a-z`, `0-9`, `.`, `_`, `-`, up to 32 characters).
 
 Linking an identity lets a second device sign in to the same account with `SignInIdentity`. An account has at most one identity per provider, and an identity belongs to one account: linking one that another account has returns `ErrTaken`. Two devices signing in with a new identity at the same time get one account between them.
 

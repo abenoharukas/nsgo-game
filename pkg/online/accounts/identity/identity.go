@@ -1,0 +1,58 @@
+// Package identity provides provider verifiers for accounts.IdentityVerifier.
+//
+// OIDC verifies signed ID tokens against a configured JWKS endpoint. Steam and
+// mini-program verifiers wrap the provider's server-side exchange API because
+// those APIs need each game's credentials and are not part of this module.
+package identity
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+)
+
+var (
+	ErrInvalidToken   = errors.New("identity: invalid token")
+	ErrInvalidSubject = errors.New("identity: provider returned an invalid subject")
+)
+
+// ExchangeFunc exchanges a provider credential for its stable subject.
+type ExchangeFunc func(context.Context, string) (string, error)
+
+// ExchangeVerifier adapts a server-side provider exchange to an identity
+// verifier. The callback must authenticate the credential with the provider,
+// then return its stable subject. Callback errors are deliberately redacted.
+type ExchangeVerifier struct {
+	Provider string
+	Exchange ExchangeFunc
+}
+
+// VerifyIdentity authenticates credential through Exchange.
+func (v ExchangeVerifier) VerifyIdentity(ctx context.Context, credential string) (string, error) {
+	if v.Exchange == nil || strings.TrimSpace(v.Provider) == "" {
+		return "", ErrInvalidToken
+	}
+	subject, err := v.Exchange(ctx, credential)
+	if err != nil {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		return "", fmt.Errorf("identity: %s exchange failed", v.Provider)
+	}
+	if strings.TrimSpace(subject) == "" || strings.IndexAny(subject, "\r\n") >= 0 {
+		return "", ErrInvalidSubject
+	}
+	return subject, nil
+}
+
+// Steam returns a verifier for an AuthenticateUserTicket-style exchange.
+func Steam(exchange ExchangeFunc) ExchangeVerifier {
+	return ExchangeVerifier{Provider: "steam", Exchange: exchange}
+}
+
+// MiniProgram returns a verifier for a code-to-session exchange. provider is
+// the platform name, such as wechat, qq, douyin or alipay.
+func MiniProgram(provider string, exchange ExchangeFunc) ExchangeVerifier {
+	return ExchangeVerifier{Provider: provider, Exchange: exchange}
+}
