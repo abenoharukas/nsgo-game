@@ -19,7 +19,7 @@ import (
 var mcpCommand = &command{
 	name:    "mcp",
 	args:    "[install|selftest]",
-	summary: "Serve the editor's MCP tools on stdio, or run `mcp install` to configure Claude Code and Codex for this project",
+	summary: "Serve the editor's MCP tools on stdio, install project MCP configuration, or run `mcp selftest` with a YAML evidence report",
 	define:  defineMCP,
 	complete: map[string]completion{
 		"project": filePaths,
@@ -29,6 +29,7 @@ var mcpCommand = &command{
 
 func defineMCP(a *app, fs *flag.FlagSet) func() error {
 	dir := fs.String("project", ".", "the project: its directory, a directory inside it, or its game.yaml")
+	out := fs.String("output", "release-check.yaml", "selftest evidence YAML path")
 	return func() error {
 		if fs.NArg() > 0 {
 			if fs.Arg(0) == "selftest" {
@@ -38,7 +39,7 @@ func defineMCP(a *app, fs *flag.FlagSet) func() error {
 				if fs.NArg() > 0 {
 					return usagef("expected no arguments after selftest, got %d", fs.NArg())
 				}
-				return runMCPReleaseSelftest(a, *dir, "release-check.yaml")
+				return runMCPReleaseSelftest(a, *dir, *out)
 			}
 			if fs.Arg(0) == "install" {
 				if err := fs.Parse(fs.Args()[1:]); err != nil {
@@ -52,7 +53,7 @@ func defineMCP(a *app, fs *flag.FlagSet) func() error {
 				}
 				return runMCPInstall(a, *dir)
 			}
-			return usagef("unknown subcommand %q (expected none or install)", fs.Arg(0))
+			return usagef("unknown subcommand %q (expected none, install or selftest)", fs.Arg(0))
 		}
 		root, err := editormcp.ProjectRoot(*dir)
 		if err != nil {

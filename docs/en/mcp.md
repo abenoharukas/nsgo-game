@@ -525,4 +525,6 @@ The editor's server and the `go tool game mcp` proxy also serve the `nsgo-game` 
 
 ## Release MCP self-test
 
-`go tool game mcp selftest -project <dir>` writes `release-check.yaml` with the version, template/project name, operating system, and pass/fail checks for the headless editor MCP registration. Release workflows can upload this YAML as evidence alongside failure logs and screenshots.
+`go tool game mcp selftest -project <dir>` starts the scope-less editor and drives the published `game mcp` path through an in-memory MCP client. It checks the documented tools, `game_check`, `scene_read`, a `scene_edit` add/read/undo round trip, and a decodable non-empty `viewport_image` PNG. The command exits non-zero when any check fails. `-output` chooses the evidence path.
+
+The command writes deterministic `release-check.yaml` with `version: 1`, `tag`, `os`, `template`, `passed`, and ordered `checks`. Each check has `name`, `status` (`pass` or `fail`), `duration_ms`, and an optional `error`. The report decoder refuses unknown fields, and encoding a decoded report produces the same bytes. Release workflows upload this YAML and the viewport PNG for every template, including failed runs.

@@ -640,20 +640,49 @@ jobs:
           fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$title" --notes-file "$RUNNER_TEMP/github-release-notes.md" "${prerelease[@]}" "$RUNNER_TEMP"/assets/*
 
+  # Lists the template names from this repository once. Both post-publish jobs use
+  # this output, so adding a template needs no release workflow edit.
+  template-list:
+    name: List release smoke templates
+    needs: meta
+    if: needs.meta.outputs.mode == 'release' || needs.meta.outputs.mode == 'upload'
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - name: Check out template registry
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: template
+      - name: List template directories
+        id: list
+        run: |
+          set -euo pipefail
+          {
+            jq -cn '{template: "starter"}'
+            for dir in template/*/template; do
+              [ -d "$dir" ] || continue
+              name="${dir#template/}"
+              jq -cn --arg template "${name%/template}" '{$template}'
+            done
+          } | jq -cs '{include: .}' > "$RUNNER_TEMP/matrix.json"
+          cat "$RUNNER_TEMP/matrix.json"
+          echo "matrix=$(cat "$RUNNER_TEMP/matrix.json")" >> "$GITHUB_OUTPUT"
+
   # After publishing, makes a project from the tag's own game new as a newcomer does: no checkout, no workspace, and modules only from the public proxy and checksum database. The template tests in test.yml run inside the repository and cannot see a pin nobody can download, which shipped in v0.1.0 (#1665).
   smoke:
     name: Smoke-test game new (${{ matrix.template }})
     needs:
       - meta
       - release
+      - template-list
     if: needs.release.result == 'success' && needs.meta.outputs.mode == 'release'
     strategy:
       fail-fast: false
       matrix:
-        template:
-          - starter
-          - platformer2d
-          - visualnovel
+        include: ${{ fromJSON(needs.template-list.outputs.matrix).include }}
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 30
     steps:
@@ -697,3 +726,64 @@ jobs:
           fi
           go tool nsgo test ./...
           go tool game check
+
+  # Drives the published editor through the same MCP entry point an agent uses.
+  # This job intentionally has no checkout. The command and editor are fetched from
+  # the tag through the public Go proxy, and each template emits reviewable evidence.
+  release-agent-check:
+    name: Release MCP selftest (${{ matrix.template }})
+    needs:
+      - meta
+      - release
+      - template-list
+    if: needs.release.result == 'success' && (needs.meta.outputs.mode == 'release' || needs.meta.outputs.mode == 'upload')
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.template-list.outputs.matrix).include }}
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 30
+    steps:
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Create project and run the published MCP selftest
+        env:
+          TAG: ${{ needs.meta.outputs.tag }}
+          TEMPLATE: ${{ matrix.template }}
+          GOWORK: "off"
+          GOFLAGS: -mod=mod
+          GOPROXY: https://proxy.golang.org
+          GOSUMDB: sum.golang.org
+          GOTOOLCHAIN: auto
+        run: |
+          set -euo pipefail
+          unset GONOSUMDB GONOSUMCHECK GONOPROXY GOPRIVATE GOINSECURE
+          work="$RUNNER_TEMP/mcp-selftest"
+          mkdir -p "$work"
+          cd "$work"
+          for attempt in $(seq 1 12); do
+            if go mod download "github.com/nsgo-dev/game@$TAG"; then
+              break
+            fi
+            if [ "$attempt" -eq 12 ]; then
+              echo "::error::github.com/nsgo-dev/game@$TAG is still not on proxy.golang.org after 6 minutes"
+              exit 1
+            fi
+            sleep 30
+          done
+          go run "github.com/nsgo-dev/game/cmd/game@$TAG" new -template "$TEMPLATE" "${TEMPLATE}game"
+          cd "${TEMPLATE}game"
+          go run "github.com/nsgo-dev/game/cmd/game@$TAG" mcp selftest -output "$RUNNER_TEMP/release-check.yaml"
+      - name: Upload MCP evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-check-${{ matrix.template }}
+          path: |
+            ${{ runner.temp }}/release-check.yaml
+            ${{ runner.temp }}/release-check-viewport.png
+          retention-days: 30
+          if-no-files-found: warn

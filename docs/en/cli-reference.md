@@ -93,14 +93,15 @@ go tool game editor [flags] [project-dir | game.yaml | scene.yaml] [clip.animati
 
 ## game mcp
 
-Serve the editor's MCP tools on stdio, or run \`mcp install\` to configure Claude Code and Codex for this project.
+Serve the editor's MCP tools on stdio, install project MCP configuration, or run \`mcp selftest\` with a YAML evidence report.
 
 ```sh
-go tool game mcp [flags] [install]
+go tool game mcp [flags] [install|selftest]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-output string` | `release-check.yaml` | selftest evidence YAML path |
 | `-project string` | `.` | the project: its directory, a directory inside it, or its game.yaml |
 
 ## game release
@@ -449,7 +450,3 @@ go tool game help [command]
 ```
 
 No flags.
-
-## game mcp selftest
-
-Run the headless editor MCP smoke check and write `release-check.yaml` evidence.

@@ -8,7 +8,7 @@ Release smoke tests did not have a user-runnable MCP self-test or a structured Y
 
 ## Decision
 
-`game mcp selftest` performs a headless editor MCP registration check and writes deterministic `release-check.yaml` evidence with version, project/template, OS, check name, status, duration, and error. The same command is suitable for release workflows to upload without contacting a model provider.
+`game mcp selftest` starts the scope-less editor and drives the published MCP path with an in-memory client. It checks tool registration, project checking, scene read/edit/undo, and a software-rendered viewport PNG. It writes deterministic `release-check.yaml` evidence with a version, tag, project/template name, OS, check name, status, duration, and error. The same command is suitable for release workflows to upload without contacting a model provider.
 
 ## Alternatives considered
 
@@ -16,4 +16,4 @@ Parsing release logs would be fragile and would not provide a reusable local che
 
 ## Consequences
 
-The report gives release automation a stable artifact and lets users run the smoke check locally. Full per-template scene-edit and viewport round trips remain follow-up checks as the release matrix grows.
+The report gives release automation a stable artifact and lets users run the smoke check locally. The release workflow derives its matrix from template directories and uploads one YAML report and viewport PNG per template, including failed runs.

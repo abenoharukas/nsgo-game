@@ -525,4 +525,6 @@ NSGo 的 `automation` 只在 `nsgo dev -automation` 和测试构建中注册应�
 
 ## 发布 MCP 自检
 
-`go tool game mcp selftest -project <dir>` 会写出 `release-check.yaml`，记录版本、模板/项目名称、操作系统以及无头编辑器 MCP 注册情况的通过/失败检查。发布工作流可以将该 YAML 与失败日志和截图一起上传作为证据。
+`go tool game mcp selftest -project <dir>` 会启动无范围编辑器，并通过内存中的 MCP 客户端驱动已发布的 `game mcp` 路径。它检查文档中的工具、`game_check`、`scene_read`、一次 `scene_edit` 添加/读取/撤销往返，以及可解码且非空的 `viewport_image` PNG。任一检查失败时命令以非零状态退出。使用 `-output` 选择证据路径。
+
+命令写出确定性的 `release-check.yaml`，包含 `version: 1`、`tag`、`os`、`template`、`passed` 和有序的 `checks`。每项检查包含 `name`、`status`（`pass` 或 `fail`）、`duration_ms` 和可选的 `error`。报告解码器会拒绝未知字段，解码后重新编码会得到相同字节。发布工作流会为每个模板上传此 YAML 与 viewport PNG，包括失败运行。
