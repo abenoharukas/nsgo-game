@@ -217,6 +217,43 @@
       },
       "additionalProperties": false
     },
+    "CSGDoc": {
+      "description": "ObjectDoc is one entity or visual object placed on a layer. CSGDoc describes one constructive-solid-geometry node or primitive.",
+      "type": "object",
+      "properties": {
+        "op": {
+          "type": "string"
+        },
+        "shape": {
+          "type": "string"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "radius": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "height": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "collision": {
+          "type": "boolean"
+        },
+        "useCollision": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
     "Camera3DDoc": {
       "description": "Camera3DDoc configures a 3D camera attached to an object (ObjectDoc.Camera). Its world position and orientation (looking down local -Z with +Y up) come from the object's 3D transform. Version 4.",
       "type": "object",
@@ -963,7 +1000,6 @@
       "additionalProperties": false
     },
     "ObjectDoc": {
-      "description": "ObjectDoc is one entity or visual object placed on a layer.",
       "type": "object",
       "properties": {
         "id": {
@@ -1163,6 +1199,9 @@
               "$ref": "#/definitions/LightProbeGridDoc"
             }
           ]
+        },
+        "csg": {
+          "$ref": "#/definitions/CSGDoc"
         },
         "components": {
           "description": "Components holds structured component data keyed by component type name.",
@@ -1493,6 +1532,9 @@
               "$ref": "#/definitions/LightProbeGridDoc"
             }
           ]
+        },
+        "csg": {
+          "$ref": "#/definitions/CSGDoc"
         },
         "components": {
           "description": "Components replaces the object's components key by key, keeping the others.",
