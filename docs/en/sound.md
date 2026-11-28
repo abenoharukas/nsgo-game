@@ -359,3 +359,7 @@ door.SetCaption("Door creaks", func(label string, pan float32) {
 	emitter.Emit(label, a11y.CaptionSFX, pan, 0)
 })
 ```
+
+### Scene emitters and zones
+
+Scene objects can reference a `sound` resource with autoplay, looping, distance culling, far-cutoff filtering and Doppler intent. A `soundZone` record names the bus and fade/reverb-send values for listener transitions.

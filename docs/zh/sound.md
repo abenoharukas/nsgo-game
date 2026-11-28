@@ -359,3 +359,7 @@ door.SetCaption("门吱呀作响", func(label string, pan float32) {
 	emitter.Emit(label, a11y.CaptionSFX, pan, 0)
 })
 ```
+
+### 场景发声器与区域
+
+场景对象可引用带自动播放、循环、距离裁剪、远距截止滤波和多普勒意图的 `sound` 资源。`soundZone` 记录定义监听器进入区域时使用的总线及淡入/混响发送值。

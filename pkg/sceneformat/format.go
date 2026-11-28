@@ -438,6 +438,23 @@ func (t *TilemapDoc) TileLayer(name string) *TileLayerDoc {
 }
 
 // ObjectDoc is one entity or visual object placed on a layer.
+// SoundEmitterDoc places a looping or one-shot sound resource in a scene.
+type SoundEmitterDoc struct {
+	Sound       string  `yaml:"sound"`
+	Autoplay    bool    `yaml:"autoplay,omitempty"`
+	Loop        bool    `yaml:"loop,omitempty"`
+	Far         float32 `yaml:"far,omitempty"`
+	FarCutoffHz float32 `yaml:"farCutoffHz,omitempty"`
+	Doppler     bool    `yaml:"doppler,omitempty"`
+}
+
+// SoundZoneDoc changes the active bus while the listener is inside an object region.
+type SoundZoneDoc struct {
+	Bus        string  `yaml:"bus"`
+	Fade       float32 `yaml:"fade,omitempty"`
+	ReverbSend float32 `yaml:"reverbSend,omitempty"`
+}
+
 type ObjectDoc struct {
 	// ID uniquely identifies the object across the entire scene.
 	ID string `yaml:"id" schema:"required,minLength=1"`
