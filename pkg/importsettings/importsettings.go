@@ -482,7 +482,25 @@ type Model struct {
 	// LODs declares the model's levels of detail from finest (index 0) to coarsest, with screen-ratio (and optional distance) thresholds. When omitted, scenemodel.Build pairs glTF nodes following the _LOD1, _LOD2 naming convention with default screen-ratio thresholds.
 	LODs []ModelLOD `yaml:"lods,omitempty"`
 	// LODHysteresis is the optional relative deadband in [0, 0.5] used by render3d.Queue to prevent LOD popping near thresholds.
-	LODHysteresis float32 `yaml:"lodHysteresis,omitempty" schema:"minimum=0,maximum=0.5"`
+	LODHysteresis float32           `yaml:"lodHysteresis,omitempty" schema:"minimum=0,maximum=0.5"`
+	FPS           float32           `yaml:"fps,omitempty" schema:"minimum=0"`
+	Clips         []ModelClip       `yaml:"clips,omitempty"`
+	Materials     map[string]string `yaml:"materials,omitempty"`
+	SkipNodes     []string          `yaml:"skipNodes,omitempty"`
+}
+
+// ModelClip describes a named source animation and optional frame slices.
+type ModelClip struct {
+	From   string       `yaml:"from"`
+	Name   string       `yaml:"name,omitempty"`
+	Loop   *bool        `yaml:"loop,omitempty"`
+	Slices []ModelSlice `yaml:"slices,omitempty"`
+}
+type ModelSlice struct {
+	Name  string `yaml:"name"`
+	Start int    `yaml:"start"`
+	End   int    `yaml:"end"`
+	Loop  *bool  `yaml:"loop,omitempty"`
 }
 
 // Sections returns the names of the import sections f holds, of "image", "audio", "font" and "model" in that order; Validate allows at most one.
