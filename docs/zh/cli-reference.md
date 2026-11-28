@@ -310,6 +310,7 @@ go tool game index [flags] [dir]
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
+| `-check` |  | print what would change and fail when the index is out of date |
 | `-dry-run` |  | print what would change without changing anything |
 | `-in string` |  | project directory (alternative to the positional argument; defaults to the nearest directory at or above the working directory holding game.yaml, nsgo.yaml or go.mod) |
 
