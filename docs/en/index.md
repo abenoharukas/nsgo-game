@@ -127,6 +127,8 @@ For a single-page summary of the core APIs, see [Packages](packages.md). Every l
 
 Each guide maps that engine's scenes, nodes, resources, signals, input maps, physics and export to the packages above: [Godot](from-godot.md), [Ebitengine](from-ebitengine.md), [Unity](from-unity.md) and [Unreal Engine](from-unreal.md). For 2D tools, [GameMaker](from-gamemaker.md), [Construct](from-construct.md) and [RPG Maker](from-rpgmaker.md) map rooms, layouts, event sheets, behaviors and the RPG Maker database the same way.
 
+Runnable feature coverage lives in the examples and templates. The larger samples under `examples/` exercise full game flows, while the tutorial chapters build one focused project at a time. Use package docs for API contracts and these projects for visual integration patterns.
+
 ## Install
 
 The module needs Go 1.27 and NSGo `v0.3.4` or later:

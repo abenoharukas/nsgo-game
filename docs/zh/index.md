@@ -127,6 +127,8 @@ game 是用纯 Go 编写的 [NSGo](https://nsgo.dev/zh/) 应用 2D 与 3D 游戏
 
 每篇指南都把对应引擎的场景、节点、资源、信号、输入映射、物理和导出对应到上面的包：[Godot](from-godot.md)、[Ebitengine](from-ebitengine.md)、[Unity](from-unity.md) 和 [Unreal Engine](from-unreal.md)。2D 工具方面，[GameMaker](from-gamemaker.md)、[Construct](from-construct.md) 和 [RPG Maker](from-rpgmaker.md) 以同样的方式对应房间、布局、事件表、行为和 RPG Maker 的数据库。
 
+可运行的功能覆盖位于 examples 和模板中。`examples/` 下的完整示例演示游戏流程，教程章节则逐步构建一个聚焦功能的项目。API 契约请查看包文档，视觉集成模式请运行这些项目。
+
 ## 安装
 
 这个模块需要 Go 1.27 和 NSGo `v0.3.4` 或更高版本：
