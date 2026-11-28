@@ -78,7 +78,9 @@ type Image struct {
 	// Filter is the sampling filter written into the texture's KTX2 key/value data under FilterKey, which render3d.LoadKTX2 sets the sampler's filters from: "linear" or "nearest".
 	Filter string `yaml:"filter,omitempty" schema:"enum=linear|nearest"`
 	// Format is the KTX2 compression format: "rgba8", "bc1", "bc3" or "etc2".
-	Format string `yaml:"format,omitempty" schema:"enum=rgba8|bc1|bc3|etc2"`
+	Format  string                   `yaml:"format,omitempty" schema:"enum=rgba8|bc1|bc3|etc2"`
+	MaxSize int                      `yaml:"maxSize,omitempty"`
+	Targets map[string]ImageOverride `yaml:"targets,omitempty"`
 	// Mipmaps writes the whole mipmap chain down to 1x1 when true and only the full-size image when false.
 	Mipmaps *bool `yaml:"mipmaps,omitempty"`
 	// SRGB marks the texture sRGB and filters its mipmaps in linear light when true.
@@ -96,6 +98,15 @@ type Image struct {
 }
 
 // PivotPoint is a normalized [x, y] pivot coordinate as fractions of the untrimmed frame's width and height: [0, 0] is the top-left corner, [0.5, 0.5] is the center, and [0.5, 1] is bottom-center.
+// ImageOverride changes image import settings for one export target.
+type ImageOverride struct {
+	Filter  string `yaml:"filter,omitempty"`
+	Format  string `yaml:"format,omitempty"`
+	MaxSize int    `yaml:"maxSize,omitempty"`
+	Mipmaps *bool  `yaml:"mipmaps,omitempty"`
+	SRGB    *bool  `yaml:"srgb,omitempty"`
+}
+
 type PivotPoint [2]float64
 
 // UnmarshalYAML decodes a [x, y] sequence of two finite numbers into p.
