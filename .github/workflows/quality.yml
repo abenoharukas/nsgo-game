@@ -220,38 +220,54 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
       - name: Fuzz LoadAtlas
-        run: go test -run=^$ -fuzz=^FuzzLoadAtlas$ -fuzztime=10s ./pkg/sprite
+        run: go tool nsgo test ./pkg/sprite -- -run=^$ -fuzz=^FuzzLoadAtlas$ -fuzztime=10s
       - name: Fuzz LoadTiled
-        run: go test -run=^$ -fuzz=^FuzzLoadTiled$ -fuzztime=10s ./pkg/tilemap
+        run: go tool nsgo test ./pkg/tilemap -- -run=^$ -fuzz=^FuzzLoadTiled$ -fuzztime=10s
       - name: Fuzz LoadTiled TMX
-        run: go test -run=^$ -fuzz=^FuzzLoadTiledTMX$ -fuzztime=10s ./pkg/tilemap
+        run: go tool nsgo test ./pkg/tilemap -- -run=^$ -fuzz=^FuzzLoadTiledTMX$ -fuzztime=10s
       - name: Fuzz LoadTiled compressed data
-        run: go test -run=^$ -fuzz=^FuzzLoadTiledCompressed$ -fuzztime=10s ./pkg/tilemap
+        run: go tool nsgo test ./pkg/tilemap -- -run=^$ -fuzz=^FuzzLoadTiledCompressed$ -fuzztime=10s
       - name: Fuzz LoadLDtk
-        run: go test -run=^$ -fuzz=^FuzzLoadLDtk$ -fuzztime=10s ./pkg/tilemap
+        run: go tool nsgo test ./pkg/tilemap -- -run=^$ -fuzz=^FuzzLoadLDtk$ -fuzztime=10s
       - name: Fuzz replay Decode
-        run: go test -run=^$ -fuzz=^FuzzDecode$ -fuzztime=10s ./pkg/replay
+        run: go tool nsgo test ./pkg/replay -- -run=^$ -fuzz=^FuzzDecode$ -fuzztime=10s
       - name: Fuzz ParseManifest
-        run: go test -run=^$ -fuzz=^FuzzParseManifest$ -fuzztime=10s ./pkg/modding
+        run: go tool nsgo test ./pkg/modding -- -run=^$ -fuzz=^FuzzParseManifest$ -fuzztime=10s
       - name: Fuzz LoadSDFFont
-        run: go test -run=^$ -fuzz=^FuzzLoadSDFFont$ -fuzztime=10s ./pkg/text
+        run: go tool nsgo test ./pkg/text -- -run=^$ -fuzz=^FuzzLoadSDFFont$ -fuzztime=10s
+      - name: Fuzz LoadBMFont
+        run: go tool nsgo test ./pkg/text -- -run=^$ -fuzz=^FuzzLoadBMFont$ -fuzztime=10s
       - name: Fuzz fog snapshots
-        run: go test -run=^$ -fuzz=^FuzzUnmarshalJSON$ -fuzztime=10s ./pkg/fog
+        run: go tool nsgo test ./pkg/fog -- -run=^$ -fuzz=^FuzzUnmarshalJSON$ -fuzztime=10s
       - name: Fuzz framedata Parse
-        run: go test -run=^$ -fuzz=^FuzzParse$ -fuzztime=10s ./pkg/framedata
+        run: go tool nsgo test ./pkg/framedata -- -run=^$ -fuzz=^FuzzParse$ -fuzztime=10s
       - name: Fuzz bullet pattern Parse
-        run: go test -run=^$ -fuzz=^FuzzParse$ -fuzztime=10s ./pkg/bullets
+        run: go tool nsgo test ./pkg/bullets -- -run=^$ -fuzz=^FuzzParse$ -fuzztime=10s
       - name: Fuzz ParseBoardDoc
-        run: go test -run=^$ -fuzz=^FuzzParseBoardDoc$ -fuzztime=10s ./pkg/cards
+        run: go tool nsgo test ./pkg/cards -- -run=^$ -fuzz=^FuzzParseBoardDoc$ -fuzztime=10s
       - name: Fuzz ParseRules
-        run: go test -run=^$ -fuzz=^FuzzParseRules$ -fuzztime=10s ./pkg/procgen
+        run: go tool nsgo test ./pkg/procgen -- -run=^$ -fuzz=^FuzzParseRules$ -fuzztime=10s
       - name: Fuzz bench baseline Decode
-        run: go test -run=^$ -fuzz=^FuzzDecode$ -fuzztime=10s ./pkg/tooling/bench
+        run: go tool nsgo test ./pkg/tooling/bench -- -run=^$ -fuzz=^FuzzDecode$ -fuzztime=10s
       - name: Fuzz game check on scenes
-        run: go test -run=^$ -fuzz=^FuzzCheckScene$ -fuzztime=10s ./pkg/tooling/assetcheck
+        run: go tool nsgo test ./pkg/tooling/assetcheck -- -run=^$ -fuzz=^FuzzCheckScene$ -fuzztime=10s
       - name: Fuzz game check on Tiled maps
-        run: go test -run=^$ -fuzz=^FuzzCheckTiledMap$ -fuzztime=10s ./pkg/tooling/assetcheck
+        run: go tool nsgo test ./pkg/tooling/assetcheck -- -run=^$ -fuzz=^FuzzCheckTiledMap$ -fuzztime=10s
+      - name: Fuzz glTF Load
+        run: go tool nsgo test ./pkg/gltf -- -run=^$ -fuzz=^FuzzLoad$ -fuzztime=10s
+      - name: Fuzz DecodeKTX2
+        run: go tool nsgo test ./pkg/ktx2 -- -run=^$ -fuzz=^FuzzDecodeKTX2$ -fuzztime=10s
       - name: Fuzz DecodeHDR
-        run: go test -run=^$ -fuzz=^FuzzDecodeHDR$ -fuzztime=10s ./pkg/render3d
+        run: go tool nsgo test ./pkg/render3d -- -run=^$ -fuzz=^FuzzDecodeHDR$ -fuzztime=10s
       - name: Fuzz DecodeWAV
-        run: go test -run=^$ -fuzz=^FuzzDecodeWAV$ -fuzztime=10s ./pkg/tooling/audioconv
+        run: go tool nsgo test ./pkg/tooling/audioconv -- -run=^$ -fuzz=^FuzzDecodeWAV$ -fuzztime=10s
+      - name: Fuzz netplay hello decoder
+        run: go tool nsgo test ./pkg/online/netplay -- -run=^$ -fuzz=^FuzzDecodeHello$ -fuzztime=10s
+      - name: Fuzz netplay server handshake decoder
+        run: go tool nsgo test ./pkg/online/netplay -- -run=^$ -fuzz=^FuzzDecodeServerHandshake$ -fuzztime=10s
+      - name: Fuzz netplay relay transport
+        run: go tool nsgo test ./pkg/online/netplay -- -run=^$ -fuzz=^FuzzRelayTransportIngest$ -fuzztime=10s
+      - name: Fuzz account token verification
+        run: go tool nsgo test ./pkg/online/accounts/authtoken -- -run=^$ -fuzz=^FuzzVerify$ -fuzztime=10s
+      - name: Fuzz cloud save decode
+        run: go tool nsgo test ./pkg/online/liveops -- -run=^$ -fuzz=^FuzzDecodeCloudSave$ -fuzztime=10s
