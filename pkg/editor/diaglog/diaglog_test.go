@@ -22,11 +22,11 @@ func TestRedactorMasks(t *testing.T) {
 		leaked   []string
 		want     string
 	}{
-		{name: "macOS home", redactor: Redactor{Home: "/Users/ana"}, in: "open /Users/example/notes.txt", leaked: []string{"/Users/ana", "ana"}, want: "open <home>/notes.txt"},
-		{name: "Linux home", redactor: Redactor{Home: "/home/example/"}, in: "cd /home/example/games", leaked: []string{"/home/ana"}, want: "cd <home>/games"},
-		{name: "Windows home", redactor: Redactor{Home: `C:\Users\ana`}, in: `C:\Users\ana\game and C:/Users/example/game and C:\\Users\\example\\game`, leaked: []string{"Users"}, want: `<home>\game and <home>/game and <home>\\game`},
-		{name: "project inside home", redactor: Redactor{Home: "/Users/ana", Project: "/Users/example/games/secret-quest"}, in: "built /Users/example/games/secret-quest/main.go", leaked: []string{"secret-quest"}, want: "built <project>/main.go"},
-		{name: "data dir", redactor: Redactor{Home: "/Users/ana", Data: "/Users/example/Library/Caches/nsgo-game-editor"}, in: "/Users/example/Library/Caches/nsgo-game-editor/logs", want: "<data>/logs"},
+		{name: "macOS home", redactor: Redactor{Home: "/Users/example"}, in: "open /Users/example/notes.txt", leaked: []string{"/Users/example", "example"}, want: "open <home>/notes.txt"},
+		{name: "Linux home", redactor: Redactor{Home: "/home/example/"}, in: "cd /home/example/games", leaked: []string{"/home/example"}, want: "cd <home>/games"},
+		{name: "Windows home", redactor: Redactor{Home: `C:\Users\example`}, in: `C:\Users\example\game and C:/Users/example/game and C:\\Users\\example\\game`, leaked: []string{"Users"}, want: `<home>\game and <home>/game and <home>\\game`},
+		{name: "project inside home", redactor: Redactor{Home: "/Users/example", Project: "/Users/example/games/secret-quest"}, in: "built /Users/example/games/secret-quest/main.go", leaked: []string{"secret-quest"}, want: "built <project>/main.go"},
+		{name: "data dir", redactor: Redactor{Home: "/Users/example", Data: "/Users/example/Library/Caches/nsgo-game-editor"}, in: "/Users/example/Library/Caches/nsgo-game-editor/logs", want: "<data>/logs"},
 		{name: "bearer token", in: "sent Bearer eyJhbGciOi.payload.sig", leaked: []string{"eyJhbGciOi"}, want: "sent Bearer <redacted>"},
 		{name: "authorization header", in: "Authorization: Basic dXNlcjpwYXNz", leaked: []string{"dXNlcjpwYXNz"}, want: "Authorization: <redacted>"},
 		{name: "cookie header", in: "Cookie: session=abc123; theme=dark", leaked: []string{"abc123"}, want: "Cookie: <redacted>"},
@@ -34,7 +34,7 @@ func TestRedactorMasks(t *testing.T) {
 		{name: "env variable", in: "OPENAI_API_KEY=sk_live_value GITHUB_TOKEN=abc DB_PASSWORD=hunter2 PATH=/bin", leaked: []string{"sk_live_value", "abc", "hunter2"}, want: "OPENAI_API_KEY=<redacted> GITHUB_TOKEN=<redacted> DB_PASSWORD=<redacted> PATH=/bin"},
 		{name: "API key prefix", in: "using sk-ant-api03-abcdefghijklmnopqrstuvwxyz", leaked: []string{"abcdefghijklmnop"}, want: "using <redacted-key>"},
 		{name: "URL", in: "GET https://user:pw@api.example.com/v1/items?token=abc#frag done", leaked: []string{"token=abc", "/v1/items", "user:pw"}, want: "GET https://api.example.com done"},
-		{name: "email", in: "signed in as ana.lee@example.org", leaked: []string{"ana.lee"}, want: "signed in as <redacted-email>"},
+		{name: "email", in: "signed in as example.lee@example.org", leaked: []string{"example.lee"}, want: "signed in as <redacted-email>"},
 		{name: "stored agent key", redactor: r, in: "key stored-agent-key-123 rejected", leaked: []string{"stored-agent-key-123"}, want: "key <redacted> rejected"},
 		{name: "ordinary text", in: "Built 12 assets in 340ms; scene level_01 saved.", want: "Built 12 assets in 340ms; scene level_01 saved."},
 	}
@@ -246,7 +246,7 @@ func TestExportRedactsAndListsEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
-	redactor := Redactor{Home: "/Users/ana"}
+	redactor := Redactor{Home: "/Users/example"}
 	if err := Export(dir, &buf, Manifest{Version: ManifestVersion, OS: "darwin", Arch: "arm64"}, redactor); err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func TestExportRedactsAndListsEntries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, leak := range []string{"/Users/ana", "abcdefghijklmnop", "abc.def"} {
+		for _, leak := range []string{"/Users/example", "abcdefghijklmnop", "abc.def"} {
 			if strings.Contains(string(b), leak) {
 				t.Fatalf("%s leaks %q:\n%s", f.Name, leak, b)
 			}

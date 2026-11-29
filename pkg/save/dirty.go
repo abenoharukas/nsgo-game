@@ -12,6 +12,7 @@ const (
 	CloseSave
 )
 
+// Decide chooses whether closing should be allowed, prompted, or saved.
 func (s DirtyState) Decide(saveAvailable bool) CloseDecision {
 	if !s.Dirty {
 		return CloseAllow

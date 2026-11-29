@@ -89,7 +89,11 @@ func (d *Deck) EndTurn() {
 	}
 	d.hand = kept
 }
+
+// Hand returns a copy of the cards currently held.
 func (d *Deck) Hand() []Card { return append([]Card(nil), d.hand...) }
+
+// Piles returns copies of the draw, discard, and exhaust piles.
 func (d *Deck) Piles() (draw, discard, exhaust []Card) {
 	return append([]Card(nil), d.draw...), append([]Card(nil), d.discard...), append([]Card(nil), d.exhaust...)
 }

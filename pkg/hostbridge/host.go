@@ -70,16 +70,22 @@ func (b *Bridge) LoadingProgress(loaded, total int64) {
 		b.cx.PostHost(EventLoadingProgress, map[string]int64{"loaded": loaded, "total": total})
 	}
 }
+
+// Loaded reports that loading finished.
 func (b *Bridge) Loaded() {
 	if b != nil && b.cx != nil {
 		b.cx.PostHost(EventLoaded, nil)
 	}
 }
+
+// GameplayStarted reports gameplay start to the host.
 func (b *Bridge) GameplayStarted() {
 	if b != nil && b.cx != nil {
 		b.cx.PostHost(EventGameplayStart, nil)
 	}
 }
+
+// GameplayStopped reports gameplay stop to the host.
 func (b *Bridge) GameplayStopped() {
 	if b != nil && b.cx != nil {
 		b.cx.PostHost(EventGameplayStop, nil)
