@@ -128,6 +128,28 @@ type Delivery struct {
 	GoodsInfo  GoodsInfo `json:"GoodsInfo"`
 }
 
+// Validate checks the fields the server uses to grant goods. Platform-specific
+// extension fields remain accepted by the JSON decoder, but the identity and
+// quantity that reach Deliver must be usable and bounded.
+func (d Delivery) Validate() error {
+	if d.OpenID == "" {
+		return fmt.Errorf("%w: payload has no OpenId", ErrInvalid)
+	}
+	if !validOutTradeNo(d.OutTradeNo) {
+		return fmt.Errorf("%w: invalid OutTradeNo %q", ErrInvalid, d.OutTradeNo)
+	}
+	if d.GoodsInfo.ProductID == "" {
+		return fmt.Errorf("%w: payload has no GoodsInfo.ProductId", ErrInvalid)
+	}
+	if d.GoodsInfo.Quantity <= 0 {
+		return fmt.Errorf("%w: GoodsInfo.Quantity must be positive", ErrInvalid)
+	}
+	if d.GoodsInfo.OrigPrice < 0 || d.GoodsInfo.ActualPrice < 0 {
+		return fmt.Errorf("%w: GoodsInfo prices cannot be negative", ErrInvalid)
+	}
+	return nil
+}
+
 // GoodsInfo is what a Delivery grants. Prices are in fen.
 type GoodsInfo struct {
 	ProductID   string `json:"ProductId"`
@@ -216,8 +238,8 @@ func (h *Handler) Handle(ctx context.Context, event, payload, payEventSig string
 	if d.Env != h.Env {
 		return fmt.Errorf("%w: notification for environment %d, handler serves %d", ErrInvalid, d.Env, h.Env)
 	}
-	if d.OutTradeNo == "" || d.OpenID == "" {
-		return fmt.Errorf("%w: payload has no OutTradeNo or OpenId", ErrInvalid)
+	if err := d.Validate(); err != nil {
+		return err
 	}
 
 	unlock := h.lock(d.OutTradeNo)

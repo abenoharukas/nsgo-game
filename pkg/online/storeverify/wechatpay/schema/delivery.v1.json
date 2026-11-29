@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://game.nsgo.dev/schemas/wechatpay-delivery.v1.json",
+  "title": "WeChat mini game goods delivery notification",
+  "type": "object",
+  "required": ["OpenId", "Env", "OutTradeNo", "GoodsInfo"],
+  "properties": {
+    "OpenId": { "type": "string", "minLength": 1 },
+    "Env": { "type": "integer", "enum": [0, 1] },
+    "OutTradeNo": { "type": "string", "pattern": "^[A-Za-z0-9|*@-][A-Za-z0-9_|*@-]{0,31}$" },
+    "GoodsInfo": {
+      "type": "object",
+      "required": ["ProductId", "Quantity"],
+      "properties": {
+        "ProductId": { "type": "string", "minLength": 1 },
+        "Quantity": { "type": "integer", "minimum": 1 },
+        "ZoneId": { "type": "string" },
+        "OrigPrice": { "type": "integer", "minimum": 0 },
+        "ActualPrice": { "type": "integer", "minimum": 0 },
+        "Attach": { "type": "string" },
+        "OrderSource": { "type": "integer" }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

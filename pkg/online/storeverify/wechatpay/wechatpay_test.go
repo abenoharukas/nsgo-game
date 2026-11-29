@@ -169,3 +169,17 @@ func TestHandleRefusesUnverifiedNotifications(t *testing.T) {
 		}
 	}
 }
+
+func TestHandleRefusesInvalidDeliveryIdentityAndQuantity(t *testing.T) {
+	cases := []string{
+		strings.Replace(payload, `"OutTradeNo":"order-20261128-0001"`, `"OutTradeNo":"_bad"`, 1),
+		strings.Replace(payload, `"Quantity":2`, `"Quantity":0`, 1),
+		strings.Replace(payload, `"ProductId":"gem_60"`, `"ProductId":""`, 1),
+	}
+	for _, candidate := range cases {
+		h := newHandler(func(context.Context, wechatpay.Delivery) error { t.Fatal("invalid delivery was delivered"); return nil })
+		if err := h.Handle(context.Background(), wechatpay.EventGoodsDeliver, candidate, wechatpay.PayEventSig(appKey, wechatpay.EventGoodsDeliver, candidate)); !errors.Is(err, wechatpay.ErrInvalid) {
+			t.Fatalf("candidate %s: err = %v, want ErrInvalid", candidate, err)
+		}
+	}
+}
