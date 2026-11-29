@@ -220,3 +220,4 @@ Every non-internal package under `github.com/nsgo-dev` (shown relative to that p
 | `game/pkg/tooling/sizecheck` | Experimental | WebAssembly and mobile package size measurement and budget checks behind `game size` |
 | `game/pkg/tooling/spriteframes` | Experimental | Chroma key with despill, loop seam selection, shared bottom-center or center anchor and nearest-neighbor scaling for raw sprite frames, behind `game sprite frames` |
 | `game/pkg/tooling/storecapture` | Experimental | `store/capture.yaml` store screenshot plan (scenes, recordings, frames, store size presets) and the image check behind `game capture` |
+| `game/pkg/tooling/texseam` | Experimental | Seamless tile check, edge repair and center-cross merge; height, normal (`Wrap`/`Clamp`, `GreenUp`/`GreenDown`) and roughness maps |

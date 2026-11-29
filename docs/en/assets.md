@@ -232,3 +232,8 @@ An export preset in `game.yaml` can say where each asset group ships: `delivery.
 
 `Group.ByteProgress` exposes loaded and estimated total decoded bytes for byte-oriented progress displays. Loading views retry failed groups when remounted.
 
+## Seamless tiles and derived maps
+
+`github.com/nsgo-dev/game/pkg/tooling/texseam` provides deterministic image tooling for tiles and lit sprites. `texseam.Check` compares each wrap edge with interior neighbor differences and reports a pass when both ratios are at most `1.3`; `texseam.Fix` feathers opposite edges toward a matching seam. `texseam.Merge` limits an edited tile to a feathered center cross, preserving the original outside that band.
+
+Use `texseam.Height` to derive grayscale height from blurred luminance, `texseam.Normal` to make an RGBA8 tangent-space map, and `texseam.Roughness` to make an inverted contrast-stretched grayscale map. `Height` and `Normal` take `texseam.Wrap` for repeating textures, so the derived maps stay seamless, or `texseam.Clamp` for sprites. A flat area encodes as `(128, 128, 255)`; pass `texseam.GreenUp` for a `render3d` material's normal texture (glTF, +Y up) and `texseam.GreenDown` for `lights2d.ShadeNormalMap` (screen y down).

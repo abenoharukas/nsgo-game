@@ -232,3 +232,8 @@ mgr := assets.NewManager(cx, assets.WithRemote(assets.RemoteOptions{
 
 `Group.ByteProgress` 提供已加载字节数和估算的解码总字节数，用于字节进度显示。加载视图重新挂载时会重试失败的资源组。
 
+## 无缝瓦片与派生贴图
+
+`github.com/nsgo-dev/game/pkg/tooling/texseam` 为瓦片和受光精灵提供确定性的图像工具。`texseam.Check` 将各个循环边缘与内部相邻像素差异比较，两条轴的比值都不超过 `1.3` 时通过；`texseam.Fix` 将相对边缘羽化到一致的接缝。`texseam.Merge` 将编辑结果限制在中心十字的羽化带内，带外保留原图的像素值。
+
+可以用 `texseam.Height` 从模糊后的亮度生成灰度高度图，用 `texseam.Normal` 生成 RGBA8 切线空间法线图，用 `texseam.Roughness` 生成反转并拉伸对比度的灰度粗糙度图。`Height` 与 `Normal` 对循环纹理使用 `texseam.Wrap`，使派生贴图保持无缝，对精灵使用 `texseam.Clamp`。平坦区域编码为 `(128, 128, 255)`；用于 `render3d` 材质的法线纹理（glTF，+Y 向上）时传 `texseam.GreenUp`，用于 `lights2d.ShadeNormalMap`（屏幕 y 向下）时传 `texseam.GreenDown`。
