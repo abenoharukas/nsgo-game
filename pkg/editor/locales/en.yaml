@@ -3880,6 +3880,8 @@ strings:
   settings.automations.heldHelp: They came with the project or changed outside the editor. Read each instruction below before you allow them to run.
   settings.automations.heldTitle: This project's automations are off on this computer
   settings.automations.keepDraft: Keep
+  settings.automations.draftedByAgent: Drafted by agent
+  settings.automations.suggestedByRule: Suggested by rule
   settings.automations.loadErrorTitle: Couldn't load automations.yaml (using defaults)
   settings.automations.metaOn: '{count} on'
   settings.automations.metaPaused: Paused
