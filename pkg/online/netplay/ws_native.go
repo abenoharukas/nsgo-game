@@ -604,6 +604,8 @@ func (c *wsClientConn) shutdown(closePayload []byte, flushBy time.Time) {
 // Send queues each client's frames in an outbox that a goroutine of the client's own writes out, so a client that reads slowly or not at all never blocks Send or delays the other clients (see OutboxLimits).
 type WebSocketServer struct {
 	ln       stdnet.Listener
+	lnOnce   sync.Once
+	lnErr    error // the listener's close error, set once by closeListener
 	serverID PeerID
 	origins  []string
 	ka       wsKeepAlive
@@ -624,6 +626,14 @@ func ListenWebSocket(addr string, serverID PeerID, auth Auth) (*WebSocketServer,
 	return listenWebSocket(addr, serverID, auth, nil, nil, serverKeepAlive(auth))
 }
 
+// ServeWebSocket is ListenWebSocket on a listener the caller already opened, such as one inherited from a parent process or from systemd socket activation, so a replacement process can take over a port without a gap in which new players are refused. The server takes ownership of ln: StopAccepting and Close both close it. Wrap ln with tls.NewListener for wss://.
+func ServeWebSocket(ln stdnet.Listener, serverID PeerID, auth Auth) (*WebSocketServer, error) {
+	if ln == nil {
+		return nil, errors.New("net: websocket listener is nil")
+	}
+	return newWebSocketServer(ln, serverID, auth, nil, serverKeepAlive(auth)), nil
+}
+
 // ListenWebSocketTLS starts the server with TLS, so a browser on an HTTPS page can connect with wss:// without a reverse proxy. auth is as for ListenWebSocket. allowedOrigins lists the browser Origins allowed to upgrade; empty allows any, "*" allows all, and an Origin outside the list is refused before the handshake.
 func ListenWebSocketTLS(addr string, serverID PeerID, auth Auth, config *tls.Config, allowedOrigins []string) (*WebSocketServer, error) {
 	if config == nil {
@@ -642,9 +652,6 @@ func ListenWebSocketTLSFiles(addr string, serverID PeerID, auth Auth, certFile, 
 }
 
 func listenWebSocket(addr string, serverID PeerID, auth Auth, config *tls.Config, allowedOrigins []string, ka wsKeepAlive) (*WebSocketServer, error) {
-	if serverID == 0 {
-		serverID = 1
-	}
 	origins, err := normalizeOrigins(allowedOrigins)
 	if err != nil {
 		return nil, err
@@ -656,6 +663,13 @@ func listenWebSocket(addr string, serverID PeerID, auth Auth, config *tls.Config
 	if config != nil {
 		ln = tls.NewListener(ln, config)
 	}
+	return newWebSocketServer(ln, serverID, auth, origins, ka), nil
+}
+
+func newWebSocketServer(ln stdnet.Listener, serverID PeerID, auth Auth, origins []string, ka wsKeepAlive) *WebSocketServer {
+	if serverID == 0 {
+		serverID = 1
+	}
 	s := &WebSocketServer{
 		ln:           ln,
 		serverID:     serverID,
@@ -666,7 +680,7 @@ func listenWebSocket(addr string, serverID PeerID, auth Auth, config *tls.Config
 		changed:      make(chan struct{}, 1),
 	}
 	go s.acceptLoop()
-	return s, nil
+	return s
 }
 
 // normalizeOrigins checks every allowed Origin and stores it as scheme://host, so an entry that names more than an Origin is refused at start-up instead of silently denying every upgrade.
@@ -716,6 +730,17 @@ func (s *WebSocketServer) originAllowed(origin string) bool {
 // Addr returns the listener's network address.
 func (s *WebSocketServer) Addr() stdnet.Addr {
 	return s.ln.Addr()
+}
+
+// StopAccepting closes the listener so no new client connects, while connected clients keep their sessions, Send and Recv work as before, and Close later ends them. Call it in the old process once its replacement accepts on the shared socket, then drain. Calling it again, or Close after it, does not close the listener twice.
+func (s *WebSocketServer) StopAccepting() error {
+	return s.closeListener()
+}
+
+// closeListener closes the listener once and returns that close's error on every call.
+func (s *WebSocketServer) closeListener() error {
+	s.lnOnce.Do(func() { s.lnErr = s.ln.Close() })
+	return s.lnErr
 }
 
 func (s *WebSocketServer) acceptLoop() {
@@ -1223,7 +1248,7 @@ wait:
 			break wait
 		}
 	}
-	return s.ln.Close()
+	return s.closeListener()
 }
 
 // relayWake lets a Relay serving this server wait for packets and events instead of polling.

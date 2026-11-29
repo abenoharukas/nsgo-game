@@ -325,6 +325,10 @@ ENTRYPOINT ["/server"]
 
 使用 `SIGTERM` 作为停止信号（`docker stop` 默认发送 SIGTERM）。示例用 `signal.NotifyContext`；`Runner.Run` 会等当前 tick 完成、调用每场比赛的 `OnStop` 通知对端并落盘后退出，因此容器可以优雅排空而不是丢掉一个 tick。示例不打开网络监听端口，因此镜像不声明端口；若要暴露健康检查端口或配置容器健康检查，请在你自己的服务器里按上文在 `:8080` 上挂载 `gameserver.NewHealth`。
 
+### WebSocket 平滑交接
+
+要在重启服务器时不拒绝新玩家，由父进程或 systemd socket activation 打开 TCP 监听器，让服务这个端口的每个服务器进程都用 `netplay.ServeWebSocket`（而不是 `ListenWebSocket`）在同一个 socket 上服务。替换进程开始在该 socket 上接受连接后，旧进程调用 `StopAccepting`：新客户端只会连到替换进程，旧进程继续服务已有的客户端，直到它们的房间结束，再调用 `Close`。`ServeWebSocket` 接管监听器，所以 `StopAccepting` 和 `Close` 都会关闭旧进程持有的那一份；要服务 `wss://`，先用 `tls.NewListener` 包装监听器。目前把描述符传给新进程、等待它就绪，由部署方自己完成。旧进程的客户端无法在新进程中恢复会话，因为会话密钥只存在于进程内存中；它会作为新对端重新连接。UDP socket 不能这样共享，因为两个进程读取同一个数据报 socket 会随机分走其中的数据包：新进程的 UDP 服务器改用新端口，并把新房间分配到那里。
+
 ## 玩家令牌
 
 专用服务器通过玩家设备从[账号服务](accounts.md)拿到的令牌识别玩家。它只需加载一次服务的密钥集文件，再用 `accounts/authtoken` 离线校验每个令牌；该包不会链接账号服务的密码哈希或数据库驱动：

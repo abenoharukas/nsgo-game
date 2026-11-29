@@ -325,6 +325,10 @@ ENTRYPOINT ["/server"]
 
 Run it with `SIGTERM` as the stop signal (`docker stop` sends SIGTERM by default). The example uses `signal.NotifyContext`; `Runner.Run` lets the current tick finish, runs each match's `OnStop` to notify peers and flush state, then exits, so the container drains instead of losing a tick. The example opens no network listener, so the image declares no port; to expose a health port or add a container health check, mount `gameserver.NewHealth` on `:8080` in your own server (see above).
 
+### Graceful WebSocket handoff
+
+To restart a server without refusing new players, open the TCP listener in a parent process or let systemd socket activation open it, and give the same socket to every server process that serves it through `netplay.ServeWebSocket` instead of `ListenWebSocket`. Once the replacement process accepts on the socket, the old process calls `StopAccepting`: new clients reach only the replacement, while the old process keeps serving the clients it already has until their rooms end, then calls `Close`. `ServeWebSocket` takes ownership of the listener, so `StopAccepting` and `Close` both close the old process's copy; wrap the listener with `tls.NewListener` to serve `wss://`. Passing the descriptor to the new process and waiting for it to be ready is up to the deployment for now. A client of the old process cannot resume its session in the new one, because session secrets live in process memory; it reconnects as a new peer. UDP sockets are not shared this way, because two processes reading one datagram socket split its packets at random: start the new process's UDP server on a new port and send new rooms there.
+
 ## Player tokens
 
 A dedicated server learns who a player is from a token the player's device got from the [account service](accounts.md). It loads the service's key set file once and verifies each token offline with `accounts/authtoken`, which links none of the account service's password hashing or database drivers:
