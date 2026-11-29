@@ -430,13 +430,16 @@ type RestoreReport struct {
 func (c *Container) RestoreMigrated(st ContainerState, renamed map[string]string, retired map[string]struct{}) (RestoreReport, error) {
 	var report RestoreReport
 	migrated := ContainerState{Slots: make([]SlotState, 0, len(st.Slots))}
+	used := make(map[int]struct{}, len(st.Slots))
 	for _, slot := range st.Slots {
 		item := slot.Item
-		for i := 0; i < len(renamed) && renamed[item] != ""; i++ {
-			next := renamed[item]
-			if next == item {
-				break
+		seen := map[string]struct{}{}
+		for renamed[item] != "" {
+			if _, cycle := seen[item]; cycle {
+				return RestoreReport{}, fmt.Errorf("inventory: rename cycle at %q", item)
 			}
+			seen[item] = struct{}{}
+			next := renamed[item]
 			item = next
 		}
 		if _, drop := retired[item]; drop {
@@ -446,7 +449,29 @@ func (c *Container) RestoreMigrated(st ContainerState, renamed map[string]string
 		if item != slot.Item {
 			report.Changes = append(report.Changes, RestoreChange{Slot: fmt.Sprint(slot.Slot), From: slot.Item, To: item, Count: slot.Count})
 		}
-		migrated.Slots = append(migrated.Slots, SlotState{Slot: slot.Slot, Item: item, Count: slot.Count})
+		def, ok := c.catalog.def(item)
+		if !ok {
+			migrated.Slots = append(migrated.Slots, SlotState{Slot: slot.Slot, Item: item, Count: slot.Count})
+			continue
+		}
+		remaining, target := slot.Count, slot.Slot
+		for remaining > 0 {
+			count := min(remaining, def.EffectiveMaxStack())
+			migrated.Slots = append(migrated.Slots, SlotState{Slot: target, Item: item, Count: count})
+			used[target] = struct{}{}
+			remaining -= count
+			if remaining == 0 {
+				break
+			}
+			for target = 0; target < c.Len(); target++ {
+				if _, occupied := used[target]; !occupied {
+					break
+				}
+			}
+			if target >= c.Len() {
+				return RestoreReport{}, fmt.Errorf("inventory: migration needs more slots for %q", item)
+			}
+		}
 	}
 	if err := c.Restore(migrated); err != nil {
 		return RestoreReport{}, err

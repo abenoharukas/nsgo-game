@@ -396,3 +396,33 @@ func TestRestoreMigratedRenamesAndRetiresItems(t *testing.T) {
 		t.Fatalf("retired slots=%+v report=%+v", c.Slots(), report)
 	}
 }
+func TestRestoreMigratedRejectsRenameCycles(t *testing.T) {
+	cat, err := inventory.NewCatalog(inventory.ItemDef{ID: "sword"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := inventory.NewContainer(cat, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.RestoreMigrated(inventory.ContainerState{Slots: []inventory.SlotState{{Slot: 0, Item: "a", Count: 1}}}, map[string]string{"a": "b", "b": "a"}, nil); err == nil {
+		t.Fatal("RestoreMigrated accepted a rename cycle")
+	}
+}
+
+func TestRestoreMigratedSplitsRenamedStack(t *testing.T) {
+	cat, err := inventory.NewCatalog(inventory.ItemDef{ID: "new", MaxStack: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := inventory.NewContainer(cat, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.RestoreMigrated(inventory.ContainerState{Slots: []inventory.SlotState{{Slot: 0, Item: "old", Count: 5}}}, map[string]string{"old": "new"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if c.Slot(0).Count != 2 || c.Slot(1).Count != 2 || c.Slot(2).Count != 1 {
+		t.Fatalf("split slots = %+v", c.Slots())
+	}
+}
