@@ -1,6 +1,7 @@
 package editor_test
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"os/exec"
@@ -183,9 +184,12 @@ func runTestGit(t *testing.T, dir string, args ...string) string {
 		"GIT_COMMITTER_NAME=you",
 		"GIT_COMMITTER_EMAIL=you@example.com",
 	)
-	out, err := cmd.CombinedOutput()
+	// Standard output only: Git writes warnings such as Git for Windows' "LF will be replaced by CRLF" to standard error even when it succeeds.
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("git %v failed: %v\n%s", args, err, out)
+		t.Fatalf("git %v failed: %v\n%s%s", args, err, out, stderr.Bytes())
 	}
 	return strings.TrimSpace(string(out))
 }
@@ -201,9 +205,12 @@ func runTestGitAs(t *testing.T, dir, author string, args ...string) string {
 		"GIT_COMMITTER_NAME="+author,
 		"GIT_COMMITTER_EMAIL="+author+"@example.com",
 	)
-	out, err := cmd.CombinedOutput()
+	// Standard output only: Git writes warnings such as Git for Windows' "LF will be replaced by CRLF" to standard error even when it succeeds.
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("git %v failed: %v\n%s", args, err, out)
+		t.Fatalf("git %v failed: %v\n%s%s", args, err, out, stderr.Bytes())
 	}
 	return strings.TrimSpace(string(out))
 }
@@ -225,6 +232,10 @@ func setupConflictedGitProject(t *testing.T) (repoDir, mineHeadSHA, theirsHeadSH
 	runTestGit(t, dir, "config", "user.name", "you")
 	runTestGit(t, dir, "config", "user.email", "you@example.com")
 	runTestGit(t, dir, "config", "commit.gpgsign", "false")
+	// Keep YAML on LF in the working tree, as the .gitattributes every template ships does: Git for Windows defaults to core.autocrlf=true, which would otherwise check level_01 out with CRLF when the merge is aborted.
+	if err := os.WriteFile(filepath.Join(dir, ".gitattributes"), []byte("* text=auto eol=lf\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	gameYAML := "version: 1\nname: dungeon-run\nid: dev.example.dungeonrun\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\nautoload:\n  mainScene: level_01\n  scenes:\n    - name: level_01\n      path: scenes/level_01.scene.yaml\n"
 	if err := os.WriteFile(filepath.Join(dir, project.FileName), []byte(gameYAML), 0o644); err != nil {

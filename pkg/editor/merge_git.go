@@ -85,8 +85,14 @@ func runGitExecCtx(ctx context.Context, dir string, extraEnv []string, stdin []b
 	} else {
 		cmd.Stdin = nil
 	}
-	out, err := cmd.CombinedOutput()
-	return strings.TrimSpace(string(out)), err
+	// A command that succeeds returns only its standard output, which callers parse: Git also writes warnings to standard error on success, such as Git for Windows' default core.autocrlf=true printing "LF will be replaced by CRLF" for every LF file `git diff` reads, and merged into the output they read as a file name (an unmerged path, so Changes refused to open). A command that fails returns both streams, the message being on standard error.
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return strings.TrimSpace(stdout.String() + "\n" + stderr.String()), err
+	}
+	return strings.TrimSpace(stdout.String()), nil
 }
 
 func (e *Editor) runGitRaw(dir string, args ...string) ([]byte, error) {
