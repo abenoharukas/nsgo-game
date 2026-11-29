@@ -272,7 +272,7 @@ func New(ed *editor.Editor, opts Options) *Server {
 		}
 	}
 	s.addResources()
-	s.stream.reset(ed)
+	s.stream.reset(ed, s)
 	s.unsub = ed.Subscribe(s.changed)
 	if ed.AgentReconnectProbe == nil {
 		ed.AgentReconnectProbe = s.probeClient

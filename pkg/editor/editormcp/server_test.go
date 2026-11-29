@@ -569,7 +569,7 @@ func TestSelectionGet(t *testing.T) {
 	if sel.Object == nil || sel.Object.ID != "hero" || sel.Object.Layer != "actors" || sel.Object.Line != 9 || !slices.Equal(sel.Object.Components, []string{"body"}) || sel.File != "data/items.yaml" {
 		t.Fatalf("selection %+v", sel)
 	}
-	if sel.Object.Edit != (editormcp.ObjectEdit{ID: "hero", Origin: "local"}) {
+	if sel.Object.Edit.ID != "hero" || sel.Object.Edit.Origin != "local" || !sel.Object.Editable.Move.Allowed || !sel.Object.Editable.SetFields.Allowed {
 		t.Fatalf("selection edit metadata %+v", sel.Object.Edit)
 	}
 	read := mustOK(t, call(t, cs, editormcp.ToolSceneRead, map[string]any{}))
