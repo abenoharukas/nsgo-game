@@ -147,6 +147,8 @@ Controllers are polled once per step, so a press and release that both happen be
 
 `DetectGamepadKind` and `DeviceTracker.OnGamepadActivity` report a controller whose name contains `Steam Deck`, `SteamDeck` or `Valve Handheld` as `DeviceGamepadSteamDeck` (`steam_deck`), which `IsGamepad` counts as a gamepad. A `PromptTable` resolves it through `DeviceGamepadSteamDeck`, then `DeviceGamepadXbox`, `DeviceGamepadGeneric` and `DeviceKeyboard`, since the Deck's face buttons follow the Xbox layout; register Deck glyphs with `Set(action, input.DeviceGamepadSteamDeck, prompt)`. Detection uses the controller's name only: when Steam Input presents the Deck as a virtual Xbox pad, it is reported as Xbox.
 
+`GlyphSet` is a strict version 1 YAML map from device families and input tokens to prompts. Install one with `PromptTable.SetGlyphSet`, then call `PromptFor(action, actions, tracker)` to resolve explicit overrides first and the action's current binding, including active mapping contexts, through the glyph set. `ParseGlyphSet` and `EncodeGlyphSet` reject unknown fields, empty entries and trailing documents.
+
 ## Deterministic aim assist
 
 `AimAssist` applies the same target selection and correction on every fixed simulation step for mouse, stick, and touch aim. Supply an ordered snapshot of `AimTarget2D` or `AimTarget3D` values, each with a world position, radius, and priority. `Evaluate2D` and `Evaluate3D` select the highest-priority visible target inside `OuterRadius`, reduce look input inside `InnerRadius`, and pull the direction toward the target by `Magnetism`. Set `Snap` to snap inside `SnapAngle`; `Strength` in `[0, 1]` scales all effects and zero leaves the direction unchanged.
@@ -547,3 +549,6 @@ v := actions.Vector("move")
 ```
 
 A vector longer than 1, such as two digital axes held at once, is scaled back to length 1 so a diagonal is no faster than a straight line; a shorter one, such as a partly tilted stick, is returned as read. Set `Raw: true` to get the two axis values as read. `BindVector` with empty `X` and `Y` unbinds the vector, and `VectorBinding(name)` returns its binding.
+## Glyph sets and prompts
+
+`input.ParseGlyphSet` reads versioned glyph-set YAML and refuses unknown fields, trailing documents, empty devices or entries, returning `*loaderr.Error` with field and source location. `input.EncodeGlyphSet` validates and writes deterministic sorted YAML. `PromptTable` remains the runtime override and fallback layer, while binding-aware prompt resolution remains a follow-up.

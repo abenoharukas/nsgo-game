@@ -858,6 +858,28 @@ controls:
     text: JUMP
 ```
 
+<!-- format: input#glyphs -->
+### 字形集
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| 游戏加载的 YAML 文件，把设备族和输入标记映射到按键提示 | `version: 1` | `input.ParseGlyphSet`、`input.EncodeGlyphSet` | [input](input.md#字形集与提示) |
+
+```yaml
+version: 1
+devices:
+  keyboard:
+    Space:
+      label: '[Space]'
+      icon: key_space
+      glyph: Space
+  xbox:
+    A:
+      label: '[A]'
+      icon: gamepad_xbox_a
+      glyph: A
+```
+
 <!-- format: sceneformat#conflict -->
 ### 场景合并冲突报告
 

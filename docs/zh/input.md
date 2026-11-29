@@ -147,6 +147,8 @@ actions.WatchGamepads(cx)
 
 `DetectGamepadKind` 和 `DeviceTracker.OnGamepadActivity` 会把名称包含 `Steam Deck`、`SteamDeck` 或 `Valve Handheld` 的手柄报告为 `DeviceGamepadSteamDeck`（`steam_deck`），`IsGamepad` 把它算作手柄。`PromptTable` 依次按 `DeviceGamepadSteamDeck`、`DeviceGamepadXbox`、`DeviceGamepadGeneric`、`DeviceKeyboard` 查找它的提示，因为 Deck 的正面按键沿用 Xbox 布局；用 `Set(action, input.DeviceGamepadSteamDeck, prompt)` 注册 Deck 专用图标。识别只看手柄名称：Steam Input 把 Deck 呈现为虚拟 Xbox 手柄时，报告的是 Xbox。
 
+`GlyphSet` 是严格的版本 1 YAML 映射，将设备族和输入标记映射到提示。用 `PromptTable.SetGlyphSet` 安装后，调用 `PromptFor(action, actions, tracker)` 会先解析显式覆盖，再根据动作当前绑定（包括启用的映射上下文）从字形集中解析。`ParseGlyphSet` 和 `EncodeGlyphSet` 会拒绝未知字段、空条目和尾随文档。
+
 ## 确定性瞄准辅助
 
 `AimAssist` 在每个固定模拟步为鼠标、摇杆和触摸瞄准执行相同的目标选择和修正。传入按稳定顺序排列的 `AimTarget2D` 或 `AimTarget3D`，每个目标包含世界坐标、半径和优先级。`Evaluate2D` 与 `Evaluate3D` 会从 `OuterRadius` 内的可见目标选择最高优先级目标，在 `InnerRadius` 内降低瞄准输入，并按 `Magnetism` 将方向拉向目标。设置 `Snap` 后，误差小于 `SnapAngle` 会直接吸附；`Strength` 在 `[0, 1]` 范围缩放所有效果，设为 0 时方向保持不变。
@@ -547,3 +549,6 @@ v := actions.Vector("move")
 ```
 
 长度大于 1 的向量（例如同时按住两个数字轴）会缩放回长度 1，使斜向移动不会比直线更快；较短的向量（例如摇杆只推了一部分）按原值返回。设置 `Raw: true` 可得到两条轴的原始值。以空的 `X` 和 `Y` 调用 `BindVector` 会解除该向量的绑定，`VectorBinding(name)` 返回其绑定。
+## 字形集与提示
+
+`input.ParseGlyphSet` 读取版本化的字形集 YAML，拒绝未知字段、尾随文档、空设备或空条目，并返回带字段与源位置的 `*loaderr.Error`。`input.EncodeGlyphSet` 会校验并按排序键写出确定性的 YAML。`PromptTable` 仍是运行时覆盖与回退层，按绑定解析提示仍是后续工作。
