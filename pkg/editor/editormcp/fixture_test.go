@@ -140,12 +140,9 @@ func components() *sceneformat.ComponentRegistry {
 }
 
 // writeProject writes the fixture project into dir.
-//
-// The project carries an automations.yaml with no rules: without one the editor falls back to DefaultAutomations, whose enabled review_kept and file_changed starters would launch a background automation (the local claude or codex CLI, since an MCP client counts as a connected agent) every time a test keeps a review or saves, racing the test's direct editor calls and running a real agent on the developer's machine.
 func writeProject(t testing.TB, dir string) {
 	t.Helper()
 	files := map[string][]byte{
-		"automations.yaml":        []byte("version: 1\n"),
 		"game.yaml":               []byte(fixtureProject),
 		"nsgo.yaml":               []byte(fixtureNSGo),
 		"art/actors.json":         []byte(fixtureAtlas),
@@ -162,6 +159,15 @@ func writeProject(t testing.TB, dir string) {
 		if err := os.WriteFile(p, data, 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+	writeNoAutomations(t, dir)
+}
+
+// writeNoAutomations gives the project in dir an automations.yaml with no rules. Without one the editor falls back to DefaultAutomations, whose enabled review_kept and file_changed starters would launch a background automation (the local claude or codex CLI, since an MCP client counts as a connected agent) every time a test keeps a review or saves, racing the test's direct editor calls and running a real agent on the developer's machine. Every test project opens with it; a test of automations writes its own rules.
+func writeNoAutomations(t testing.TB, dir string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "automations.yaml"), []byte("version: 1\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }
 

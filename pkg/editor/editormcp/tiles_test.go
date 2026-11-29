@@ -146,6 +146,7 @@ autoload:
 
 	ed := newEditor(t)
 	ed.ProjectAssets = true
+	writeNoAutomations(t, dir)
 	if err := ed.OpenProject(dir); err != nil {
 		t.Fatalf("OpenProject: %v", err)
 	}

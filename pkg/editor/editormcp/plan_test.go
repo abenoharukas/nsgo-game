@@ -51,6 +51,7 @@ layers:
 	if err != nil {
 		t.Fatal(err)
 	}
+	writeNoAutomations(t, dir)
 	if err := ed.OpenProject(dir); err != nil {
 		t.Fatal(err)
 	}

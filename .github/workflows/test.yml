@@ -17,10 +17,33 @@ permissions:
   issues: read
 
 jobs:
+  # pkg/editor's tests run one at a time and take about 40 minutes under -race, so its test binary is split by test name across shards: each shard is one test binary that must finish inside go test's -timeout, which nsgo test forwards after --. The last shard skips what the others run, so a test whose name fits no range still runs.
   race-linux:
-    name: Race detector (Linux)
+    name: Race detector (Linux, ${{ matrix.shard.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - name: packages
+            packages: other
+            flags: ""
+          - name: editor A-C
+            packages: editor
+            flags: -run=^Test([0-9]|[A-C])
+          - name: editor D-L
+            packages: editor
+            flags: -run=^Test[D-L]
+          - name: editor M-P
+            packages: editor
+            flags: -run=^Test[M-P]
+          - name: editor Q-S
+            packages: editor
+            flags: -run=^Test[Q-S]
+          - name: editor rest
+            packages: editor
+            flags: -skip=^Test([0-9]|[A-S])
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 45
+    timeout-minutes: 35
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,7 +56,18 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
       - name: Race test the root module
-        run: go tool nsgo test ./... -- -race
+        env:
+          SHARD_PACKAGES: ${{ matrix.shard.packages }}
+          SHARD_FLAGS: ${{ matrix.shard.flags }}
+        run: |
+          if [ "$SHARD_PACKAGES" = editor ]; then
+            pkgs=./pkg/editor
+          else
+            all=$(go list ./...)
+            pkgs=$(grep -vx 'github.com/nsgo-dev/game/pkg/editor' <<<"$all")
+          fi
+          # shellcheck disable=SC2086 # one argument per package
+          go tool nsgo test $pkgs -- -race -timeout=25m ${SHARD_FLAGS:+"$SHARD_FLAGS"}
 
   test:
     name: Test (${{ matrix.os }})

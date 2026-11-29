@@ -71,6 +71,7 @@ func TestProxyFindsTheEditor(t *testing.T) {
 	}
 
 	ed := newEditor(t)
+	writeNoAutomations(t, dir)
 	if err := ed.OpenProject(dir); err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +129,7 @@ func TestProxyForwardsTheChangeStream(t *testing.T) {
 	}
 
 	ed := newEditor(t)
+	writeNoAutomations(t, dir)
 	if err := ed.OpenProject(dir); err != nil {
 		t.Fatal(err)
 	}
@@ -159,6 +161,7 @@ func TestProxyForwardsMCPApps(t *testing.T) {
 	writeProject(t, dir)
 	root := mustRoot(t, dir)
 	ed := newEditor(t)
+	writeNoAutomations(t, dir)
 	if err := ed.OpenProject(dir); err != nil {
 		t.Fatal(err)
 	}

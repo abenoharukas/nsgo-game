@@ -96,6 +96,7 @@ const slimePrefab = "prefabs/slime.prefab.yaml"
 	if err != nil {
 		t.Fatal(err)
 	}
+	writeNoAutomations(t, dir)
 	if err := ed.OpenProject(dir); err != nil {
 		t.Fatal(err)
 	}
