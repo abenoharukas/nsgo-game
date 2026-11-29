@@ -145,8 +145,8 @@ type Particle3D struct {
 
 // Emitter3DConfig is a serializable, reloadable snapshot of an [Emitter3D]'s configuration.
 type Emitter3DConfig struct {
-	// Simulation selects the intended simulator, "cpu" by default. "gpu" is
-	// metadata until a compute simulator is available.
+	// Simulation selects the intended simulator. Empty and "cpu" select the
+	// compatible CPU path. "gpu" is metadata until a compute simulator exists.
 	Simulation string
 	// FallbackMaxParticles caps a future CPU fallback when Simulation is "gpu".
 	FallbackMaxParticles int
@@ -206,7 +206,8 @@ func (c Emitter3DConfig) clone() Emitter3DConfig {
 //
 // Two emitters configured with the same fields and Seed and stepped identically produce bit-for-bit identical particles and packed GPU instance bytes.
 type Emitter3D struct {
-	// Simulation records the intended simulator metadata, "cpu" by default.
+	// Simulation records the intended simulator metadata. Empty and "cpu" select
+	// the compatible CPU path.
 	Simulation string
 	// FallbackMaxParticles caps a future CPU fallback when Simulation is "gpu".
 	FallbackMaxParticles int

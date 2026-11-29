@@ -208,6 +208,10 @@ func TestEmitter3DNewAndReloadConfig(t *testing.T) {
 }
 
 func TestSimulationMode3D(t *testing.T) {
+	defaultCfg, err := particles.UnmarshalConfig3DYAML([]byte("version: 1\n"))
+	if err != nil || defaultCfg.Simulation != "" {
+		t.Fatalf("empty simulation = (%q, %v), want empty CPU-default metadata", defaultCfg.Simulation, err)
+	}
 	cfg := sampleConfig3D()
 	cfg.Simulation = "gpu"
 	cfg.FallbackMaxParticles = 123
