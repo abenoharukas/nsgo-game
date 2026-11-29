@@ -2,11 +2,9 @@ package gameui
 
 import "testing"
 
-func TestCreditsValid(t *testing.T) {
-	if !(Credits{Title: "Game", Version: "1"}).Valid() {
-		t.Fatal()
-	}
-	if (Credits{Version: "1"}).Valid() {
+func TestCreditsSorted(t *testing.T) {
+	m := CreditsModel{Entries: []CreditEntry{{Name: "z"}, {Name: "a"}}}
+	if m.Sorted()[0].Name != "a" {
 		t.Fatal()
 	}
 }
