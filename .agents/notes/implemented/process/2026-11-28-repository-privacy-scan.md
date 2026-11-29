@@ -24,5 +24,24 @@ Most commits here are written by coding agents in local checkouts, the setting i
 
 - A leaked credential or home path in a pull request fails CI before review, with the file, line, rule and value in the message; a real credential still has to be rotated, since removing it does not remove it from history.
 - The shape-based rules miss credentials with no recognisable prefix that are not assigned to an obvious name; gitleaks would narrow that gap.
-- Release packages are not scanned yet: unpacking the editor packages in `release.yml` and running the same rules over their contents remains open on #1951.
+## Second slice: the release packages (#1951)
+
+### Problem
+
+The tree scan does not cover the second route a credential can take out of the repository: a build step that picks up a local file ships it inside an editor package to every user.
+
+### Decision
+
+- `internal/pkgscan` unpacks a package into a temporary directory and runs `repocheck.ScanPrivacy` — the same exported rule set the repository scan uses — over every file in it. The rules live in `internal/repocheck/privacy.go` next to the test that keeps them honest.
+- It unpacks what `archive/zip` and `archive/tar` can: `.zip`, `.tar` (`.tar.gz`, `.tgz`, and the `.pkg.tar.gz` the Linux packages use), and `.deb` (its ar container is parsed in Go; nsgo build always writes a gzip-compressed `data.tar.gz`, and a non-gzip data member is reported as unscannable rather than silently passed).
+- `.dmg`, `.exe` installers and `.AppImage` are reported as skipped, not failures: the standard library cannot unpack them, and pulling in a disk-image or squashfs reader for a scan is out of scale. The files beside the packages (`.sha256`, `install.sh`, `install.ps1`, the appcast `.xml`) are scanned as loose files.
+- The unpacker refuses absolute paths, `..` segments, backslashes, control characters, symbolic and hard links, special file types, entries over 256 MiB and packages unpacking to over 1 GiB, and rejects entries whose content is longer than their header declares.
+- No exemptions apply inside packages: a package is a shipped artifact, not a fixture, so any finding fails.
+- The scan runs twice: in the editor matrix after the packages are collected and before they are uploaded as artifacts, and again in the publish job after the checksums are verified and before anything is uploaded. The publish job therefore grows a checkout and a Go setup, because `go run ./internal/pkgscan` is the scanner.
+- Its tests assemble `.zip`, `.tar.gz` and `.deb` fixtures from pieces (a `..` entry, a symlink, a control-character name, an undersized entry, a fake cloud key, clean packages, and the unscannable formats), so the test file does not contain the values it looks for.
+
+### Alternatives considered
+
+- **A shell unpacker (`bsdtar`, `7z`, `dpkg-deb`)**, as the issue's first draft feared: the unpacker is the security boundary here, and a Go refusal of `..` entries is auditable in one file.
+- **Skipping the publish-job scan because the editor matrix already scanned the same bytes**: the two scans sit on either side of artifact upload and checksum verification; the second one covers an artifact that changed in between, and the issue's acceptance asks for the scan before publishing.
 - A new placeholder user name or a new synthetic fixture needs either a name that is already a placeholder or an exemption with a reason, which is the review step the list exists for.
