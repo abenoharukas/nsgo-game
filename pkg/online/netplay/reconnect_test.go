@@ -2,6 +2,7 @@ package netplay
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -16,7 +17,14 @@ func TestReconnectSupervisor(t *testing.T) {
 		}
 		return nil
 	})
-	if e != nil || s.State != StateConnected {
+	if e != nil || s.State != StateConnected || s.Attempts != 2 {
 		t.Fatal(e, s)
+	}
+}
+
+func TestReconnectSupervisorRejectsNilConnect(t *testing.T) {
+	var s ReconnectSupervisor
+	if err := s.Run(context.Background(), nil); !errors.Is(err, ErrReconnectNil) {
+		t.Fatalf("Run(nil) = %v, want ErrReconnectNil", err)
 	}
 }
