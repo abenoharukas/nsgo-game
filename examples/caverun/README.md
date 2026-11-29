@@ -140,7 +140,7 @@ The frame rate on each platform comes from NSGo's performance monitor: run the g
 | Windows | not measured on physical GPU yet | | |
 | Linux | not measured on physical display yet | | |
 | Web | Chrome for Testing, Apple M4 Pro | 125 Hz | **60 commits/s** at 60 Hz on NSGo v0.3.x (0% dropped, app 0.65 ms, core 0.35 ms); **119 fps** (0% dropped, app 0.4 ms, core 0.1 ms, 1012 sprites) on NSGo v0.4.0 |
-| iOS | iPhone 17 (`iPhone18,3`) | 120 Hz | ~12.5 fps on NSGo v0.3.0; re-test pending NSGo release with `Canvas.ResolutionScale` + [nsgo#2525](https://github.com/nsgo-dev/nsgo/pull/2525) (60 fps target) |
+| iOS | iPhone X-class device (A11, physical) | 60 Hz | ~12.5 fps on an iPhone 17 (`iPhone18,3`) simulator on NSGo v0.3.0 (120 Hz host display); **21 fps** (0% dropped, tick p95 46.9 ms, app 0.9 ms, 1012 sprites, CPU 86%) on NSGo v0.4.0 on the physical device |
 | Android | Google Pixel 3 XL (Android 12) | 60 Hz | **59–60 fps** (0% dropped, frame 0.24–0.35 ms, 60 commits/s) |
 
 These need real devices with GPU-attached displays, so the remaining cells are filled in as each target is measured ([#64](https://github.com/nsgo-dev/game/issues/64), [#8](https://github.com/nsgo-dev/game/issues/8)).
