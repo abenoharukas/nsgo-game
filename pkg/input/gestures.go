@@ -167,6 +167,7 @@ type GestureRecognizer struct {
 	pinchScale     float64
 	stepPinchScale float64
 	stepPan        core.Point
+	stepPanValid   bool
 
 	pending []GestureEvent
 	current []GestureEvent
@@ -244,7 +245,7 @@ func (g *GestureRecognizer) PinchScale() float64 {
 
 // Pan returns the two-finger midpoint delta observed on the most recent update.
 func (g *GestureRecognizer) Pan() (core.Point, bool) {
-	return g.stepPan, g.stepPan.X != 0 || g.stepPan.Y != 0
+	return g.stepPan, g.stepPanValid
 }
 
 // Reset clears active touches, pinch state, pending tap history, and the current step's events while keeping Config, MapPoint, OnGesture, and gesture bindings.
@@ -257,6 +258,7 @@ func (g *GestureRecognizer) Reset() {
 	g.pinchScale = 0
 	g.stepPinchScale = 0
 	g.stepPan = core.Point{}
+	g.stepPanValid = false
 	g.pending = g.pending[:0]
 	g.current = g.current[:0]
 }
@@ -321,6 +323,7 @@ func (g *GestureRecognizer) OnTouch(ev core.TouchEvent) {
 
 	switch ev.Phase {
 	case core.TouchStart:
+		g.stepPanValid = false
 		if g.touches == nil && len(ev.Touches) > 0 {
 			g.touches = make(map[int]*gestureTouch, len(ev.Touches))
 		}
@@ -347,6 +350,7 @@ func (g *GestureRecognizer) OnTouch(ev core.TouchEvent) {
 		g.syncPinchStart()
 
 	case core.TouchMove:
+		g.stepPanValid = false
 		for _, t := range ev.Touches {
 			existing, ok := g.touches[t.ID]
 			if !ok {
@@ -363,11 +367,13 @@ func (g *GestureRecognizer) OnTouch(ev core.TouchEvent) {
 		}
 		wokeActions = g.checkPinchMove(cfg)
 		g.stepPan = g.twoFingerPan()
+		g.stepPanValid = len(g.touches) == 2
 		for _, t := range g.touches {
 			t.prevPos = t.pos
 		}
 
 	case core.TouchEnd:
+		g.stepPanValid = false
 		hasChanged := touchesHaveChanged(ev.Touches)
 		for _, t := range ev.Touches {
 			existing, ok := g.touches[t.ID]
