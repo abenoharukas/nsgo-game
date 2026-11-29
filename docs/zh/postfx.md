@@ -242,3 +242,7 @@ got, err := chain.Reference(frame, 640, 360, []core.Uniforms{{"Amount": 0.6}, {"
 ## 画布边界
 
 `Over` 为 GPU 子节点声明后处理边界，并在当前目标上保持布局和输入路由不变。`OverScreen` 为支持屏幕效果路径的目标声明整屏边界。在 NSGo 提供 Kage 子树捕获之前（nsgo#2686），现有 `View` 仍是帧缓冲路径。
+
+## 读取屏幕的扭曲区域
+
+`postfx.NewDistortion` 保存有界的视图空间 `DistortRegion`，用于冲击波、热浪、法线贴图折射和镜像带。`Set` 会复制并确定性限制区域数量，渲染器可读取而不会改变模拟状态。

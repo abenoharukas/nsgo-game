@@ -263,6 +263,15 @@ func TestReleaseBuildIsDisabledZeroCostStub(t *testing.T) {
 	}
 	gamedebug.AssertZeroAllocs(t, 10, func() { _ = make([]byte, 64) })
 
+	// Named monitor release stubs.
+	monitors := gamedebug.NewMonitors(4)
+	monitors.Add("entities", "count", func() float64 { return 1 })
+	monitors.Sample()
+	if series := monitors.Series(); len(series) != 0 {
+		t.Fatalf("Monitors.Series in release = %+v, want empty", series)
+	}
+	monitors.Reset()
+
 	// Overlay accessors in release build.
 	if dbg.Console() == nil || dbg.Profiler() == nil || dbg.Memory() == nil || dbg.GC() == nil {
 		t.Fatal("Overlay release accessors returned nil")

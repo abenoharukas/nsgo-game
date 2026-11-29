@@ -248,6 +248,10 @@ sh.Uniforms["FlashStrength"] = flashNode // animates on the frame clock with no 
 | Mini programs | Full exact effects via offscreen 2D canvas `putImageData` | `DrawTintedImageFrom` flash fallback; full dissolve skipped | Unavailable (`nsgo_noshader`; use `Batch.Draw`) |
 | Headless (`gametest.RenderOps`) | Full exact pixel output for pixel-comparison tests | Records `DrawTintedImageFrom` / `DrawImageFrom` ops | Models lanes and uniforms in `nsgotest` |
 
+### Color matrices
+
+`sprite.ColorMatrix` is a 4x5 color matrix for reusable recoloring and status treatments, such as `Grayscale`, `Brightness`, `Invert` and `HueRotate`; `Apply` transforms one color, and matrices can be composed with frame effects.
+
 ## Batch and Z ordering
 
 A `Batch` draws sprites from a single `Atlas` into a `*core.Drawing`:

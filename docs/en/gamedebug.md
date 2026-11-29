@@ -219,4 +219,8 @@ When an overlay wraps a loop, `SetPaused`, `Step`, and `SetTimeScale` provide th
 
 `RecordMovie` advances a paused `game.Loop` by a fixed number of updates per output frame and writes `frame-000001.png` files plus a deterministic `movie.yaml` manifest. Set `MovieOptions.FPS` to a divisor of the loop rate and provide a complete PNG from `Capture`. The recorder waits for each callback and never drops a frame when rendering is slower than real time. MP4 encoding remains an external `ffmpeg` step.
 
+## Runtime profiles
+
 `ProfileCPU` and `ProfileHeap` provide bounded pprof snapshots for editor diagnostics. Callers should keep collection behind an explicit developer action.
+
+For a start and stop control, `StartCPUProfile` streams Go's sampled CPU profile into a writer until `StopCPUProfile`, and `WriteHeapProfile` writes the heap profile to a writer. Only one CPU profile runs at a time, so `StartCPUProfile` returns an error while another one, including a `ProfileCPU` snapshot, is running.

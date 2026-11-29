@@ -167,6 +167,12 @@ red.Remove(peer)                                                        // 收�
 - `except` 跳过发送者等 peer。`Group.Add` 忽略 `PeerBroadcast` 和已在组内的 peer；`Group` 可以并发使用。
 - `Group` 不会跟随传输层的成员变化：`NextEvent` 报告某个 peer 离开时，把它移除。
 
+### Match 生命周期处理器
+
+房间可以在接纳玩家前绑定 `gameserver.MatchHandler`。`JoinWithMeta` 在占用席位前调用 `JoinAttempt`，接纳后调用 `Joined`。返回 false 时房间保持不变，并返回处理器给出的原因。`LeaveWithReason` 通过 `Left` 报告主动退出、掉线、踢出或替换。`Room.Signal` 将复制后的消息交给处理器，`Room.Terminate` 在结束房间前调用 `Terminate(grace)`。`Room.SetLabel` 会替换复制到 `RoomInfo.Label` 的可搜索元数据。
+
+旧的 `Join` 和 `Leave` 方法仍然有效，分别使用空元数据和 `quit` 原因。回调应快速返回，较长工作应通过服务器的 match mailbox 协调。
+
 ## 速率限制与输入校验
 
 `Guard` 在包进入房间或模拟前执行每个 peer 的策略：

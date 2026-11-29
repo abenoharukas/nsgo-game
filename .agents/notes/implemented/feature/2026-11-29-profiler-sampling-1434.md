@@ -8,7 +8,9 @@ The profiler could show only marked zones and allocation totals, without Go runt
 
 ## Decision
 
-Expose thin debug helpers around `runtime/pprof` for CPU start/stop and heap snapshots, with a mutex guarding profile lifecycle.
+Expose thin `pkg/tooling/gamedebug` helpers around `runtime/pprof`: `StartCPUProfile` and `StopCPUProfile` for a start and stop control, and `WriteHeapProfile` for a heap snapshot written to any writer, next to the bounded `ProfileCPU` and `ProfileHeap` snapshots. `runtime/pprof` already refuses a second concurrent CPU profile with an error, so no extra lock guards the lifecycle.
+
+The branch first added these to a stray `pkg/debug` package and an untitled `docs/{en,zh}/debug.md` page, after `pkg/debug` had moved to `pkg/tooling/gamedebug`; the helpers now live in `gamedebug` and the docs in the Runtime profiles section of `gamedebug.md`.
 
 ## Alternatives considered
 
@@ -17,4 +19,4 @@ Expose thin debug helpers around `runtime/pprof` for CPU start/stop and heap sna
 
 ## Consequences
 
-Editor and MCP layers can request standard pprof artifacts. Profile summaries, path policy and release no-op stubs remain follow-up work.
+Editor and MCP layers can request standard pprof artifacts. Like `ProfileCPU`, the helpers are not stubbed under `-tags release`, since a shipped build can still be asked for a profile behind an explicit developer action. Profile summaries and path policy remain follow-up work.

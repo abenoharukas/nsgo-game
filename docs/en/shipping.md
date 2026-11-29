@@ -346,6 +346,115 @@ To also build `android_x64` (for x86_64 emulators or Chromebooks), install an An
 - **Google Play**: build with `-channel store` to produce a signed `.aab` (Android App Bundle), then upload it with `go tool nsgo publish -target android`, as [Publish to the stores](#publish-to-the-stores) describes. Increment `build_number` (`versionCode`) on every upload, set `android.target_sdk` to Google Play's current required API level (`minSdkVersion` is 28), and declare any extra permissions under `android.permissions`.
 - **Mainland China stores (no Google Play Services) & HarmonyOS**: for publishing approval (版号/ISBN), MIIT APP filing, first-launch privacy consent, signed `.apk` distribution across Huawei AppGallery, Xiaomi, OPPO, vivo, Honor and TapTap, online-package fallbacks without Google services, and HarmonyOS / mini program preview status, see [Releasing in Mainland China](shipping-china.md).
 - **Orientation**: the manifest does not fix an orientation; the game requests the one it plays in at runtime with `cx.RequestOrientation` (see [Orientation on phones](screen.md#orientation-on-phones)).
+
 ### WeChat and Douyin mini-game publishing
 
 The Build and Release screen recognizes `miniprogram_wechat` and `miniprogram_douyin` as versioned upload destinations. It shows a phone preview QR for the selected app ID and performs an app-ID, version, upload-key, and optional source-IP allowlist preflight before a person confirms the upload. Credentials stay in the system keychain and are passed to the provider tool through `NSGO_MINIPROGRAM_UPLOAD_KEY`; external developer tools remain required for the final upload.
+
+## Store listings
+
+Keep store metadata in version control as YAML and Markdown under `store/`, or change the directory with `store.dir` in `nsgo.yaml`:
+
+```text
+store/
+  listing.yaml              # version: 1, default_locale, app_store and google_play settings
+  en-US/
+    listing.yaml            # version: 1, title, subtitle, short_description, keywords and URLs
+    description.md          # full description; can instead be the YAML description field
+    release_notes.md        # what's new; can instead be the YAML release_notes field
+    promotional_text.md     # optional App Store promotional text
+    screenshots/
+  zh-Hans/
+    listing.yaml
+    description.md
+    release_notes.md
+    screenshots/
+```
+
+Both levels of `listing.yaml` require `version: 1` and refuse unknown fields. Canonical locale directories map to each store's locale automatically; `app_store.locale` and `google_play.locale` can override the mapping. `app_store.bundle_id`, `app_store.version` and `google_play.package_name` default to the identity synchronized from `game.yaml`. See [NSGo's building guide](https://nsgo.dev/docs/building/#store-listings) for every field, media type and store-specific override.
+
+Validate every locale before a release:
+
+```sh
+go tool nsgo publish -store all -dry-run
+```
+
+This checks required fields, locale codes, URL schemes, media files and counts, and each store's character limits without reading credentials or making HTTP requests. The limits include 30 characters for either store's title, 80 for a Google Play short description, 4000 for either full description, and 500 for Google Play release notes. App Store Connect also limits subtitles to 30, keywords to 100, promotional text to 170 and release notes to 4000 characters.
+
+To upload the validated metadata, run `go tool nsgo publish -store appstore,play`; add `-track production` with `-store play` to update that track's release notes. App Store Connect reads `NSGO_APP_STORE_KEY`, `NSGO_APP_STORE_KEY_ID` and `NSGO_APP_STORE_ISSUER`, falling back to the corresponding `NSGO_NOTARY_*` variables. Google Play reads `NSGO_PLAY_SERVICE_ACCOUNT`. Credentials come from the environment, never the listing files.
+
+### Store screenshot plan
+
+`store/capture.yaml` records which scene, input recording and frame make each store screenshot and cover, and the sizes each store needs, so the set can be rebuilt after an art pass and a diff shows what changed:
+
+```yaml
+version: 1
+shots:
+  - name: title
+    scene: scenes/title.scene.yaml
+    frame: 30
+    output: title
+    sizes:
+      - preset: itch_cover
+      - preset: minigame_share
+  - name: boss
+    scene: scenes/boss.scene.yaml
+    recording: recordings/boss.replay.yaml
+    time: 2.5
+    output: play/boss
+    sizes:
+      - preset: google_play
+      - width: 2796
+        height: 1290
+```
+
+Each shot names a scene and optionally a `.replay.yaml` input recording, both relative to the project, the fixed-step `frame` or `time` in seconds to capture (at most one; neither means the first frame), an `output` name, and its `sizes`, each a `preset` or an explicit `width` and `height`. A shot's image at each size is `<output>-<width>x<height>.png` under the media directory, `store/media` by default. The presets are `app_store_iphone` (1290x2796), `app_store_ipad` (2064x2752), `google_play` (1920x1080), `google_play_feature` (1024x500), `itch_cover` (630x500) and `minigame_share` (1280x720); a landscape App Store screenshot is an explicit size. The plan needs `version: 1`, refuses unknown fields, paths outside the project and two images with the same file, and encodes back to the same bytes.
+
+`go tool game capture` checks the plan: every scene and recording exists, and every image exists as a PNG of its target size, reporting each missing or wrongly sized file and exiting with 1; `-shot name` checks one shot. It does not render the images yet: that needs the fixed-step movie mode of [#1438](https://github.com/nsgo-dev/game/issues/1438), so for now capture them with the runtime MCP bridge's `game_screenshot` or by hand.
+
+## Publish to the stores
+
+Create the app records in App Store Connect and Google Play Console before uploading. NSGo uploads builds and store metadata, but you still submit the processed build for review in each store.
+
+For App Store Connect and TestFlight, sign an iOS `.ipa` with an App Store distribution profile or a macOS store `.pkg` with the team's installer identity. On a Mac with Xcode, set `NSGO_APP_STORE_KEY` to an App Store Connect `.p8` key's path or contents, and set `NSGO_APP_STORE_KEY_ID` and `NSGO_APP_STORE_ISSUER`; give the key access to the app and permission to upload builds. Then pass the signed package to the matching command:
+
+```sh
+go tool nsgo publish ios path/to/MyGame.ipa
+go tool nsgo publish macos path/to/MyGame.pkg
+```
+
+The command checks the bundle's build number, uploads the package and reports Apple's processing result. Increment `build_number` before the next upload. macOS build numbers increase across all app versions; iOS can restart the sequence for a new version.
+
+For Google Play, enable the Google Play Developer API and give a service account permission to release the app to the chosen track. Set `NSGO_PLAY_SERVICE_ACCOUNT` to the service-account JSON key's contents or file path, build a signed App Bundle, and publish it:
+
+```sh
+GOFLAGS=-tags=release go tool nsgo build -channel store -target android
+go tool nsgo publish -target android -track internal
+```
+
+`publish` finds the current project version's `.aab` in `build.output/releases`. If more than one matches, pass the desired `.aab` path after the flags. The track can be `internal`, `production` or a closed track's ID. NSGo reads the package name and version code from the bundle, requires a version code higher than every release on that track, uploads the bundle and commits the release.
+
+### Publish records
+
+Each successful upload from the editor's Build and Release screen (itch.io, Google Play internal testing or TestFlight) is recorded in `.game/publish/<destination>.yaml`, under the `.game` folder a project leaves out of version control. The record holds the last upload's version, `build_number` from `nsgo.yaml`, artifact name, SHA-256, size, upload time, result URL and outcome, plus the time of each store-console step a person confirmed. The file is versioned (`version: 1`), refuses unknown fields, is written atomically and never contains a credential. A new upload clears the confirmations for the previous version and keeps the app-level ones, such as the store account.
+
+## Store compliance
+
+Use `nsgo.yaml` to track the release questionnaires that remain outside the package:
+
+```yaml
+compliance:
+  app_store: { age_rating: false }
+  google_play: { data_safety: false }
+  steam: { content_survey: false }
+```
+
+Set an entry to `true` after completing its questionnaire. A matching `-channel store` or `-channel steam` build reminds you about entries still set to `false`; omit entries you do not want to track.
+
+- Complete the [age rating questionnaire](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating) and [App Privacy details](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy) in App Store Connect. Answer the encryption export-compliance question as [Apple privacy manifest and export compliance](#apple-privacy-manifest-and-export-compliance) describes.
+- Complete [Data safety](https://support.google.com/googleplay/android-developer/answer/10787469) in Play Console. Apps distributed exclusively on the internal testing track are exempt.
+- Complete the [Content Survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) in Steamworks before submitting the game for review.
+
+## Web host bridge
+
+`pkg/hostbridge.Attach` gives embedding pages stable `pause`, `resume`, `mute`, and `unmute` events. Games can post `loadingProgress` with `{loaded,total}`, then `loaded`, `gameplayStart`, and `gameplayStop` through the returned bridge.
