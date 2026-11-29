@@ -330,3 +330,14 @@ func BenchmarkMarkdown(b *testing.B) {
 		credits.Markdown(entries)
 	}
 }
+
+func TestMarkdownReportsEditedGeneratedAsset(t *testing.T) {
+	got := string(credits.Markdown([]credits.Entry{{
+		Asset:                 "art/hero.png",
+		EditedAfterGeneration: true,
+		Credit:                importsettings.Credit{Author: "pixel-gen", License: "CC0-1.0"},
+	}}))
+	if !strings.Contains(got, "## Generated asset integrity") || !strings.Contains(got, "`art/hero.png` — edited after generation") {
+		t.Fatalf("markdown = %q, want edited generated asset section", got)
+	}
+}
