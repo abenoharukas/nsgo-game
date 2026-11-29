@@ -307,3 +307,7 @@ Text widgets can carry the shared `text.TextEffects` style as backends add outli
 ## Grid layout
 
 `GridRects` computes fixed-column, row-major cell bounds with deterministic spacing for inventory and badge layouts.
+
+### Dropdown and popup menu model
+
+`Menu`, `MenuItem`, and `PlaceMenu` provide deterministic item navigation and safe-area-aware popup placement. Separators and disabled entries are skipped, and menus flip above an owner near the bottom edge.

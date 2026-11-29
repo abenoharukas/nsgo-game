@@ -307,3 +307,7 @@ screen, err := gameui.BuildScreen(doc, gameui.ScreenBuildOptions{
 ## 网格布局
 
 `GridRects` 按固定列数和确定性间距计算行优先的单元格边界，适用于背包和徽章布局。
+
+### 下拉与弹出菜单模型
+
+`Menu`、`MenuItem` 与 `PlaceMenu` 提供确定性的项目导航和安全区域弹出定位。分隔符与禁用项目会被跳过，靠近底边时菜单会翻转到控件上方。
