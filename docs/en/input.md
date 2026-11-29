@@ -507,6 +507,8 @@ _ = found
 Explicit unbindings made with `Unbind`, `UnbindAxis`, `UnbindMotionAxis`, `UnbindPointerAxis` or `UnbindGamepadAxis` (or `Bind` with no inputs) are written by `Save` (`[{"kind":"none"}]` for an action, `{}` for an opposite-action axis, and `{"axis":"none"}` for a motion, pointer or gamepad axis), so `Load` keeps them unbound rather than restoring the default. Call `LoadReplace` instead when you want to replace all bindings wholesale with the saved snapshot and drop any binding absent from it.
 
 When `key` is absent, both `Load` and `LoadReplace` return `(false, nil)` and leave existing default bindings intact. If the stored JSON is invalid, has a field they do not know or uses an unknown format, they leave bindings untouched and return `(false, err)`.
-# Pointer and touch snapshots
+# Steam Deck
 
-`Actions.Pointer` returns the latest pointer position through the same `MapPoint` transform used for region bindings. `Actions.Touches` returns current touch IDs in stable order, so gameplay can read them from one input owner instead of duplicating view callbacks. Wheel accumulation and replay fields remain separate extensions.
+`input.DetectGamepadKind` identifies Steam Deck and Valve handheld controllers as `DeviceGamepadSteamDeck`, allowing prompt providers to select Deck glyphs while retaining normal gamepad input.
+
+The Deck slice is provider-neutral. A game registers a Deck-specific `Prompt` in `PromptTable`, and `DeviceTracker` selects it reactively when the controller name identifies a Deck. Steam keyboard invocation, Steam Input action-set files, and the 1280×800 fullscreen default require separate Steamworks and platform integration layers.

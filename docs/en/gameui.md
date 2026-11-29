@@ -257,57 +257,6 @@ Call `screen.Draw(d, bounds)` inside `Canvas.Draw`, switch languages dynamically
 - missing `under`, `progress`, or `over` images on `image_progress` nodes.
 
 `tooling/refs` and `game mv` follow `sprite` paths, `image_progress` layer paths, and `textKey` references in `*.screen.yaml` files: `game mv art/heart.png art/ui/heart.png` rewrites `sprite:` in place, and `game mv -text-key hud.hint.lever hud.tip.lever` renames a localization key across both `*.screen.yaml` files and YAML string tables.
+# Steam Deck prompts
 
-## Text scale (`TextScale`)
-
-`Theme.TextScale` and `Root.TextScale` multiply every widget font size during layout and drawing: the theme's default `Font` and a widget's own `Font.Size`, including a screen file's `fontSize`, so labels, buttons, toggles, sliders, progress bars, lists and touch buttons grow and re-measure while explicit widget sizes and touch targets stay as they are. The scale is clamped to `MinTextScale`–`MaxTextScale` (1–2); `Root.TextScale` replaces the theme's when it is set, and `Root.SetTextScale` stores and returns the clamped value. A `BuiltScreen` takes it through `built.Root.SetTextScale`.
-
-`ScreenCheckOptions.TextScale` names the largest scale the game supports. `CheckScreen` then lays the screen out at that scale as well as the theme's own and reports a `text_overflow` that appears only at the larger one with the scale in its message (`at text scale 200%`).
-
-The settings menu's Text Scale row does not drive `Root.TextScale` yet, and nothing reads `core.Env().FontScale()` for it; wire the player's setting in yourself (#1772).
-
-`Credits` provides a reusable About/Credits model with version, build and localized asset or third-party acknowledgements.
-
-`CreditsModel` provides a deterministic render-neutral data model for Credits/About screens, including version, build and sorted attribution entries.
-
-## Custom widgets
-
-Games can implement `CustomWidget` and place it in `gameui.Custom` to participate in measurement, layout, drawing, focus order and hit testing. Optional `Focusable` and `HitTest` methods adapt interaction without forking `gameui`.
-
-`Credits` provides a reusable About/Credits model with version, build and localized asset or third-party acknowledgements.
-
-## Custom widgets
-
-Games can implement `CustomWidget` and place it in `gameui.Custom` to participate in measurement, layout, drawing, focus order and hit testing. Optional `Focusable` and `HitTest` methods adapt interaction without forking `gameui`.
-
-Custom controls can use `l10n.MirrorRect` for RTL coordinates and `l10n.ReadingOrder` for visual reading order.
-
-### Accessibility semantics
-
-`AccessibleNode` provides stable roles, names, descriptions, values, checked/selected state, and hidden markers for future canvas-to-screen-reader mappings.
-
-### Theme style boxes
-
-Theme resources can define named `styleBoxes`, per-widget `types` and reusable `variations`, preserving state-specific values in deterministic YAML.
-
-Text widgets can carry the shared `text.TextEffects` style as backends add outline and shadow rendering.
-
-### Rich labels and links
-
-`RichLabel` parses `[link=id]...[/link]` spans and exposes activation callbacks while reusing the existing rich-text markup parser.
-
-## Pointer filters
-
-`PointerFilter` distinguishes widgets that stop a pointer, report it while allowing propagation, or ignore it entirely. `ResolvePointerFilter` centralizes the hit result used by future tooltips and drag/drop controls.
-
-## Text input validation
-
-`NormalizeTextInput` applies Unicode-safe rune limits and printable filtering before text reaches a native or IME-backed field. `KeyboardKind` provides portable keyboard hints.
-
-## Grid layout
-
-`GridRects` computes fixed-column, row-major cell bounds with deterministic spacing for inventory and badge layouts.
-
-### Dropdown and popup menu model
-
-`Menu`, `MenuItem`, and `PlaceMenu` provide deterministic item navigation and safe-area-aware popup placement. Separators and disabled entries are skipped, and menus flip above an owner near the bottom edge.
+Use the input device tracker to select Steam Deck-specific glyphs when a Deck controller is active.

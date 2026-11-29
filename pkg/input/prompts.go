@@ -18,7 +18,7 @@ const (
 	DeviceGamepadPlayStation
 	DeviceGamepadNintendo
 	DeviceGamepadGeneric
-	// DeviceGamepadSteamDeck identifies Steam Deck's built-in controls. Prompts fall back to the Xbox ones when a table has no Deck entry.
+	// DeviceGamepadSteamDeck identifies Steam Deck's built-in controls.
 	DeviceGamepadSteamDeck
 )
 
@@ -429,6 +429,8 @@ func (t *PromptTable) PromptFor(action string, tracker *DeviceTracker) Prompt {
 
 func deviceFallbackChain(d DeviceKind) []DeviceKind {
 	switch d {
+	case DeviceGamepadSteamDeck:
+		return []DeviceKind{DeviceGamepadSteamDeck, DeviceGamepadGeneric, DeviceKeyboard}
 	case DeviceGamepadPlayStation:
 		return []DeviceKind{DeviceGamepadPlayStation, DeviceGamepadGeneric, DeviceKeyboard}
 	case DeviceGamepadXbox:

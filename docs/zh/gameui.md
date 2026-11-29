@@ -257,57 +257,6 @@ screen, err := gameui.BuildScreen(doc, gameui.ScreenBuildOptions{
 - `image_progress` 节点引用的 `under`、`progress` 或 `over` 图片缺失。
 
 `tooling/refs` 与 `game mv` 会追踪 `*.screen.yaml` 中的 `sprite` 路径、`image_progress` 图层路径和 `textKey` 引用：`game mv art/heart.png art/ui/heart.png` 会原地更新 `sprite:`，而 `game mv -text-key hud.hint.lever hud.tip.lever` 会同步重命名所有 `*.screen.yaml` 与 YAML 本地化字符串表中的键。
+# Steam Deck 提示
 
-## 文本缩放（`TextScale`）
-
-`Theme.TextScale` 与 `Root.TextScale` 在布局和绘制时放大所有控件的字号：主题的默认 `Font`，以及控件自己的 `Font.Size`（包括 screen 文件里的 `fontSize`）。label、button、toggle、slider、progress bar、list 和 touch button 会随之变大并重新测量，而显式设置的控件尺寸和触控区域保持不变。缩放比例限制在 `MinTextScale`–`MaxTextScale`（1–2）之间；设置了 `Root.TextScale` 时它取代主题的值，`Root.SetTextScale` 会保存并返回限制后的值。`BuiltScreen` 通过 `built.Root.SetTextScale` 设置缩放。
-
-`ScreenCheckOptions.TextScale` 表示游戏支持的最大缩放比例。`CheckScreen` 会在该比例和主题自身的比例下各布局一次，只在较大比例下出现的 `text_overflow` 会在消息里注明比例（`at text scale 200%`）。
-
-设置菜单的 Text Scale 行目前还不会驱动 `Root.TextScale`，也没有读取 `core.Env().FontScale()`；需要由游戏自己把玩家的设置接进来（#1772）。
-
-`Credits` 提供可复用的关于/鸣谢模型，包含版本、构建信息以及本地化资源和第三方致谢。
-
-`CreditsModel` 为 Credits/About 页面提供确定性的无渲染数据模型，包含版本、构建号和排序后的致谢条目。
-
-## 自定义控件
-
-游戏可以实现 `CustomWidget`，并将其放入 `gameui.Custom`，参与测量、布局、绘制、焦点顺序和命中测试。可选的 `Focusable` 与 `HitTest` 方法可以接入交互，无需复制 `gameui`。
-
-`Credits` 提供可复用的关于/鸣谢模型，包含版本、构建信息以及本地化资源和第三方致谢。
-
-## 自定义控件
-
-游戏可以实现 `CustomWidget`，并将其放入 `gameui.Custom`，参与测量、布局、绘制、焦点顺序和命中测试。可选的 `Focusable` 与 `HitTest` 方法可以接入交互，无需复制 `gameui`。
-
-自定义控件可以使用 `l10n.MirrorRect` 处理 RTL 坐标，并用 `l10n.ReadingOrder` 获取视觉阅读顺序。
-
-### 无障碍语义
-
-`AccessibleNode` 提供稳定的角色、名称、描述、值、选中/勾选状态及隐藏标记，供未来将画布映射到屏幕阅读器使用。
-
-### 主题样式框
-
-主题资源可定义命名 `styleBoxes`、按控件划分的 `types` 和可复用的 `variations`，以确定性的 YAML 保存各状态值。
-
-文本控件可以携带共享的 `text.TextEffects` 样式，供后端逐步加入描边和阴影绘制。
-
-### 富文本标签与链接
-
-`RichLabel` 解析 `[link=id]...[/link]` 区间并提供激活回调，同时复用现有富文本标记解析器。
-
-## 指针过滤器
-
-`PointerFilter` 区分停止指针事件、报告事件并继续传播、以及完全忽略事件的控件。`ResolvePointerFilter` 集中处理未来提示和拖放控件使用的命中结果。
-
-## 文本输入校验
-
-`NormalizeTextInput` 在文本交给原生或输入法字段前按 Unicode 安全地限制字符数并过滤控制字符。`KeyboardKind` 提供可移植的键盘提示。
-
-## 网格布局
-
-`GridRects` 按固定列数和确定性间距计算行优先的单元格边界，适用于背包和徽章布局。
-
-### 下拉与弹出菜单模型
-
-`Menu`、`MenuItem` 与 `PlaceMenu` 提供确定性的项目导航和安全区域弹出定位。分隔符与禁用项目会被跳过，靠近底边时菜单会翻转到控件上方。
+当 Deck 控制器处于活动状态时，使用输入设备跟踪器选择 Deck 专用图标。
