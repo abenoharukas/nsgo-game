@@ -1,5 +1,7 @@
 # input
 
+`Actions` can report controller lifecycle changes through `OnControllerLost` and `OnControllerRestored`. The callbacks receive the stable controller ID and run when the next gamepad snapshot is applied. Games can use the loss callback to pause their loop and show a reconnect prompt, then resume on restoration or an accepted alternate input.
+
 `game/input` turns touch regions, mouse buttons, relative mouse motion under a pointer lock, keyboard keys and game controllers into named actions and axes, sampled once per `game.Loop` step and persisted across launches in `core.Storage`.
 
 `GestureRecognizer.Pan` reports the midpoint delta for two active touches on the latest update, allowing camera code to combine pinch zoom with two-finger movement without tracking raw touch IDs.

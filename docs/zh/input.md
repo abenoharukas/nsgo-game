@@ -1,5 +1,7 @@
 # input
 
+`Actions` 可通过 `OnControllerLost` 与 `OnControllerRestored` 报告手柄生命周期变化。回调接收稳定的手柄 ID，并在下一次手柄快照应用时运行。游戏可以在丢失回调中暂停循环并显示重新连接提示，在手柄恢复或接受其他输入后继续。
+
 `game/input` 将触摸区域、鼠标按键、指针锁定下的鼠标相对移动、键盘按键与游戏手柄映射为命名动作（action）和轴（axis），在每个 `game.Loop` 固定步长采样一次，并支持通过 `core.Storage` 跨启动持久化。
 
 `GestureRecognizer.Pan` 会在最近一次更新中报告两根手指的中点位移，让相机代码可以把捏合缩放与双指移动结合起来，而不必自行跟踪触点 ID。

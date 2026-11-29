@@ -77,6 +77,10 @@ type Actions struct {
 	Wake func()
 	// Mixer, when set, has its Unblock called on a press, touch or key press a sees, retrying any music tracks blocked by browser autoplay policies (audio.NotAllowed) until NSGo signals audio unlock directly (nsgo-dev/nsgo#2675).
 	Mixer *sound.Mixer
+	// OnControllerLost runs when a previously connected controller disappears.
+	// OnControllerRestored runs when that controller ID appears again.
+	OnControllerLost     func(id int)
+	OnControllerRestored func(id int)
 
 	bindings          map[string][]Input
 	unboundActions    map[string]bool
@@ -105,6 +109,8 @@ type Actions struct {
 	gpWatchStop   func()
 	gpWakeCancel  func()
 	gpPads        []gamepad.Pad
+	gpSeen        map[int]bool
+	gpLost        map[int]bool
 	gpID          int
 	gpOne         bool
 	gpAxes        map[string]gamepadAxisBinding
