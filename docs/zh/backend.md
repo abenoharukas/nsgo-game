@@ -30,7 +30,7 @@ log.Fatal(http.ListenAndServe(":8080", b))
 
 ## RPC
 
-`RPC` 提供 `POST /v1/rpc/{name}`。名称由字母、数字、`-`、`_` 和 `.` 组成，每个名称只能注册一次。每次调用都会运行传给 `New` 的认证函数，它返回的 `Caller` 与原始 JSON 请求体一起传给处理函数；没有认证函数时，所有 RPC 都返回 401。
+`RPC` 提供 `POST /v1/rpc/{name}`。名称由字母、数字、`-`、`_` 和 `.` 组成，每个名称只能注册一次。每次调用都会运行传给 `New` 的认证函数，它返回的 `Caller` 与原始 JSON 请求体一起传给处理函数；没有认证函数时，所有 RPC 都返回 401。`AddBeforeHook` 按注册顺序在认证后运行，可以改写 JSON 请求体或返回对客户端可见的 `StatusError`。`AddAfterHook` 按注册顺序在 RPC 成功后运行，可以看到经过认证的调用者、最终请求体和结果，但不能改写响应。
 
 | 情况 | 状态码 |
 | --- | --- |
@@ -44,4 +44,4 @@ log.Fatal(http.ListenAndServe(":8080", b))
 
 ## 限制
 
-在开始提供服务前注册挂载和 RPC：注册不能与 `ServeHTTP` 并发进行。该 mux 本身不创建协程，也不持有服务存储。令牌校验、限流、服务的 before/after hook 和组合 YAML 配置，在各服务暴露类型化 hook 点之前仍由应用负责。
+在开始提供服务前注册挂载、hook 和 RPC：注册不能与 `ServeHTTP` 并发进行。Hook 只作用于游戏 RPC，挂载的服务仍保留自己的请求生命周期。该 mux 本身不创建协程，也不持有服务存储。

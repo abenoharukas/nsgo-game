@@ -81,6 +81,65 @@ func TestRPCWithoutAuthIsUnauthorized(t *testing.T) {
 	}
 }
 
+func TestRPCHooksRewriteRejectAndObserveResult(t *testing.T) {
+	b := New(func(*http.Request) (Caller, error) { return Caller{AccountID: "a"}, nil })
+	var beforeName, afterName, afterBody string
+	var afterResult map[string]any
+	if err := b.AddBeforeHook(func(_ context.Context, c Caller, name string, raw json.RawMessage) (json.RawMessage, error) {
+		beforeName = c.AccountID + ":" + name
+		return json.RawMessage(`{"value":2}`), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.AddAfterHook(func(_ context.Context, c Caller, name string, raw json.RawMessage, result any) {
+		afterName, afterBody = c.AccountID+":"+name, string(raw)
+		afterResult = result.(map[string]any)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.RPC("double", func(_ context.Context, _ Caller, raw json.RawMessage) (any, error) {
+		var v struct {
+			Value int `json:"value"`
+		}
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return nil, err
+		}
+		return map[string]any{"value": v.Value * 2}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	rec := serve(b, "POST", "/v1/rpc/double", `{"value":1}`, "")
+	if rec.Code != http.StatusOK || beforeName != "a:double" || afterName != "a:double" || afterBody != `{"value":2}` || afterResult["value"] != 4 {
+		t.Fatalf("status=%d before=%q after=%q body=%q result=%v", rec.Code, beforeName, afterName, afterBody, afterResult)
+	}
+
+	rejected := New(func(*http.Request) (Caller, error) { return Caller{AccountID: "a"}, nil })
+	called := false
+	afterCalled := false
+	if err := rejected.AddBeforeHook(func(context.Context, Caller, string, json.RawMessage) (json.RawMessage, error) {
+		return nil, StatusError{Code: http.StatusForbidden, Err: errors.New("blocked")}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := rejected.AddAfterHook(func(context.Context, Caller, string, json.RawMessage, any) { afterCalled = true }); err != nil {
+		t.Fatal(err)
+	}
+	if err := rejected.RPC("x", func(context.Context, Caller, json.RawMessage) (any, error) { called = true; return nil, nil }); err != nil {
+		t.Fatal(err)
+	}
+	rec = serve(rejected, "POST", "/v1/rpc/x", `{}`, "")
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "blocked") || called || afterCalled {
+		t.Fatalf("rejected status=%d body=%q called=%v after=%v", rec.Code, rec.Body.String(), called, afterCalled)
+	}
+}
+
+func TestRPCHooksRejectNil(t *testing.T) {
+	b := New(nil)
+	if b.AddBeforeHook(nil) == nil || b.AddAfterHook(nil) == nil {
+		t.Fatal("nil hook accepted")
+	}
+}
+
 func TestRPCErrors(t *testing.T) {
 	b := New(func(*http.Request) (Caller, error) { return Caller{AccountID: "a"}, nil })
 	if err := b.RPC("reward", func(context.Context, Caller, json.RawMessage) (any, error) {
