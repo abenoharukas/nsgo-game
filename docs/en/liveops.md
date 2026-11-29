@@ -405,6 +405,6 @@ ads.ShowRewarded("revive", func(r liveops.AdResult) {
 
 Not yet available: an `ads.yaml` declaring unit IDs and placements, banner ads, and the mini-game `AdHost`, which waits on NSGo's mini-game ad API ([nsgo#2672](https://github.com/nsgo-dev/nsgo/issues/2672)). Grant currency rewards on the server, keyed by your own show ID, so a reward is not granted twice.
 
-### Age gate and child mode
+### Crash fingerprints
 
-`liveops.NewAgeGate` stores only an age band and the time the question was answered through a caller-supplied text storage adapter. An unanswered or corrupt record fails closed as child mode. Games can use `AgeGate.ChildMode()` to disable analytics, personalized offers and links until a parental gate succeeds.
+`liveops.CrashReport.Fingerprint()` returns a stable SHA-256 grouping key derived from the top application stack frames. It omits file paths, line numbers, goroutine IDs and runtime frames, so moving a line or recovering the same panic on another goroutine keeps the same grouping key. Include the fingerprint with an uploaded report, while retaining the full stack for diagnosis.

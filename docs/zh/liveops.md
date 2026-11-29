@@ -405,6 +405,6 @@ ads.ShowRewarded("revive", func(r liveops.AdResult) {
 
 尚未提供：声明广告单元 ID 与广告位的 `ads.yaml`、横幅广告，以及小游戏 `AdHost`（等待 NSGo 的小游戏广告 API，[nsgo#2672](https://github.com/nsgo-dev/nsgo/issues/2672)）。发放货币类奖励请在服务端进行，并以你自己的展示 ID 作为幂等键，避免重复发放。
 
-### 年龄门与儿童模式
+### 崩溃指纹
 
-`liveops.NewAgeGate` 通过调用者提供的文本存储适配器，只保存年龄段和回答时间。未回答或损坏的记录按儿童模式安全关闭。游戏可以使用 `AgeGate.ChildMode()`，在家长门通过前禁用分析、个性化优惠和外链。
+`liveops.CrashReport.Fingerprint()` 返回稳定的 SHA-256 分组键，来自堆栈顶部的应用帧。它忽略文件路径、行号、goroutine ID 和 runtime 帧，因此移动代码行或在另一个 goroutine 中恢复同一个 panic 时仍使用相同的分组键。上传报告时应一并发送指纹，同时保留完整堆栈用于诊断。
