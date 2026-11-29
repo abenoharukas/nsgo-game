@@ -268,6 +268,14 @@ The settings menu's Text Scale row does not drive `Root.TextScale` yet, and noth
 
 `Credits` provides a reusable About/Credits model with version, build and localized asset or third-party acknowledgements.
 
+`CreditsModel` provides a deterministic render-neutral data model for Credits/About screens, including version, build and sorted attribution entries.
+
+## Custom widgets
+
+Games can implement `CustomWidget` and place it in `gameui.Custom` to participate in measurement, layout, drawing, focus order and hit testing. Optional `Focusable` and `HitTest` methods adapt interaction without forking `gameui`.
+
+`Credits` provides a reusable About/Credits model with version, build and localized asset or third-party acknowledgements.
+
 ## Custom widgets
 
 Games can implement `CustomWidget` and place it in `gameui.Custom` to participate in measurement, layout, drawing, focus order and hit testing. Optional `Focusable` and `HitTest` methods adapt interaction without forking `gameui`.

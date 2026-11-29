@@ -268,6 +268,14 @@ screen, err := gameui.BuildScreen(doc, gameui.ScreenBuildOptions{
 
 `Credits` 提供可复用的关于/鸣谢模型，包含版本、构建信息以及本地化资源和第三方致谢。
 
+`CreditsModel` 为 Credits/About 页面提供确定性的无渲染数据模型，包含版本、构建号和排序后的致谢条目。
+
+## 自定义控件
+
+游戏可以实现 `CustomWidget`，并将其放入 `gameui.Custom`，参与测量、布局、绘制、焦点顺序和命中测试。可选的 `Focusable` 与 `HitTest` 方法可以接入交互，无需复制 `gameui`。
+
+`Credits` 提供可复用的关于/鸣谢模型，包含版本、构建信息以及本地化资源和第三方致谢。
+
 ## 自定义控件
 
 游戏可以实现 `CustomWidget`，并将其放入 `gameui.Custom`，参与测量、布局、绘制、焦点顺序和命中测试。可选的 `Focusable` 与 `HitTest` 方法可以接入交互，无需复制 `gameui`。
