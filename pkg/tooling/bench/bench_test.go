@@ -58,6 +58,19 @@ func TestEncodeRoundTripsByteForByte(t *testing.T) {
 	}
 }
 
+func TestEvaluateStrictFailsUnbaselinedBenchmark(t *testing.T) {
+	b := bench.NewBaseline()
+	b.Update(map[string]bench.Metrics{"BenchmarkKnown": {NsPerOp: 10}})
+	measured := map[string]bench.Metrics{"BenchmarkKnown": {NsPerOp: 10}, "BenchmarkNew": {NsPerOp: 10}}
+	if report := bench.Evaluate(b, measured); !report.Passed() {
+		t.Fatal("non-strict report unexpectedly failed")
+	}
+	report := bench.EvaluateStrict(b, measured)
+	if report.Passed() || report.Failed() != 1 || !strings.Contains(report.String(), "[FAIL] BenchmarkNew") {
+		t.Fatalf("strict report=%+v\n%s", report, report.String())
+	}
+}
+
 func TestEncodeSortsBenchmarksAndWritesPlainNumbers(t *testing.T) {
 	b := bench.NewBaseline()
 	b.Update(map[string]bench.Metrics{
