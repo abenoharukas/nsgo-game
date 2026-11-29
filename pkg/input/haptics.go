@@ -93,6 +93,9 @@ func (h *Haptics) Paused() bool {
 // ignored. The engine pattern is a short loop segment and can be started again
 // from each game update while an engine remains active.
 func (h *Haptics) PlayPreset(preset RumblePreset) {
+	if h == nil {
+		return
+	}
 	switch preset {
 	case PresetHit:
 		h.PlayPattern(RumbleStep{LowFreq: 0.45, HighFreq: 0.3, Duration: 45 * time.Millisecond})
