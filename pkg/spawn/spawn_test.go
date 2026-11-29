@@ -35,3 +35,11 @@ func TestRoundTrip(t *testing.T) {
 		t.Fatalf("not canonical\n%s\n%s", raw, again)
 	}
 }
+
+func TestDirectorSortsWavesByTime(t *testing.T) {
+	d := &Document{Version: 1, MaxLive: 2, Waves: []Wave{{At: 2, Groups: []Group{{Enemy: "late", Count: 1}}}, {At: 0, Groups: []Group{{Enemy: "early", Count: 1}}}}}
+	got := NewDirector(d, random.New(1)).Step(0.1, Rect{}, Vec2{})
+	if len(got) != 1 || got[0].Enemy != "early" {
+		t.Fatalf("events = %#v", got)
+	}
+}

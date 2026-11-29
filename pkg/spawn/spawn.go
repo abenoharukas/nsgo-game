@@ -103,11 +103,14 @@ func NewDirector(doc *Document, stream *random.Stream) *Director {
 	if doc == nil || stream == nil {
 		panic("spawn: nil document or stream")
 	}
+	copyDoc := *doc
+	copyDoc.Waves = append([]Wave(nil), doc.Waves...)
+	sortWaves(&copyDoc)
 	n := 0
-	for _, w := range doc.Waves {
+	for _, w := range copyDoc.Waves {
 		n += len(w.Groups)
 	}
-	return &Director{doc: doc, stream: stream, next: make([]int, n)}
+	return &Director{doc: &copyDoc, stream: stream, next: make([]int, n)}
 }
 func (d *Director) Live() int { return d.live }
 func (d *Director) SetLive(n int) {
@@ -168,7 +171,8 @@ type State struct {
 
 func (d *Director) SetState(s State) {
 	d.elapsed = s.Elapsed
-	d.next = append(d.next[:0], s.Next...)
+	d.next = make([]int, len(d.next))
+	copy(d.next, s.Next)
 	d.live = s.Live
 	d.stream.SetState(s.Random)
 }
