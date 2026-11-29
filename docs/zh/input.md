@@ -151,6 +151,8 @@ actions.WatchGamepads(cx)
 
 如果项目应在启动时请求全屏，请在 `game.yaml` 中设置 `window.fullscreen: true`，并在配置平台窗口时使用 `File.Fullscreen()`。如果应由平台或玩家选择窗口模式，请省略该字段。
 
+`GlyphSet` 是严格的版本 1 YAML 映射，将设备族和输入标记映射到提示。用 `PromptTable.SetGlyphSet` 安装后，调用 `PromptFor(action, actions, tracker)` 会先解析显式覆盖，再根据动作当前绑定（包括启用的映射上下文）从字形集中解析。`ParseGlyphSet` 和 `EncodeGlyphSet` 会拒绝未知字段、空条目和尾随文档。
+
 ## 确定性瞄准辅助
 
 `AimAssist` 在每个固定模拟步为鼠标、摇杆和触摸瞄准执行相同的目标选择和修正。传入按稳定顺序排列的 `AimTarget2D` 或 `AimTarget3D`，每个目标包含世界坐标、半径和优先级。`Evaluate2D` 与 `Evaluate3D` 会从 `OuterRadius` 内的可见目标选择最高优先级目标，在 `InnerRadius` 内降低瞄准输入，并按 `Magnetism` 将方向拉向目标。设置 `Snap` 后，误差小于 `SnapAngle` 会直接吸附；`Strength` 在 `[0, 1]` 范围缩放所有效果，设为 0 时方向保持不变。
@@ -559,3 +561,6 @@ v := actions.Vector("move")
 ## 上下文、向量与触发器描述
 
 `Actions.PushContext` 安装带优先级的绑定层，并消费已被高层绑定的物理输入；`Vector` 默认规范化成对轴。`TriggerSpec` 提供 hold、tap、double-tap、chord 和 repeat 适配器的严格可序列化词汇，在安装固定步长触发器实现前先验证它。
+## 字形集与提示
+
+`input.ParseGlyphSet` 读取版本化的字形集 YAML，拒绝未知字段、尾随文档、空设备或空条目，并返回带字段与源位置的 `*loaderr.Error`。`input.EncodeGlyphSet` 会校验并按排序键写出确定性的 YAML。`PromptTable` 仍是运行时覆盖与回退层，按绑定解析提示仍是后续工作。

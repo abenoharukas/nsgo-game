@@ -151,6 +151,8 @@ Controllers are polled once per step, so a press and release that both happen be
 
 For a project that should request fullscreen at startup, set `window.fullscreen: true` in `game.yaml` and use `File.Fullscreen()` when configuring the platform window. Leave it unset when the platform or player should choose the window mode.
 
+`GlyphSet` is a strict version 1 YAML map from device families and input tokens to prompts. Install one with `PromptTable.SetGlyphSet`, then call `PromptFor(action, actions, tracker)` to resolve explicit overrides first and the action's current binding, including active mapping contexts, through the glyph set. `ParseGlyphSet` and `EncodeGlyphSet` reject unknown fields, empty entries and trailing documents.
+
 ## Deterministic aim assist
 
 `AimAssist` applies the same target selection and correction on every fixed simulation step for mouse, stick, and touch aim. Supply an ordered snapshot of `AimTarget2D` or `AimTarget3D` values, each with a world position, radius, and priority. `Evaluate2D` and `Evaluate3D` select the highest-priority visible target inside `OuterRadius`, reduce look input inside `InnerRadius`, and pull the direction toward the target by `Magnetism`. Set `Snap` to snap inside `SnapAngle`; `Strength` in `[0, 1]` scales all effects and zero leaves the direction unchanged.
@@ -559,3 +561,6 @@ A vector longer than 1, such as two digital axes held at once, is scaled back to
 ## Contexts, vectors and trigger descriptors
 
 `Actions.PushContext` installs prioritized binding layers with physical-input consumption, and `Vector` normalizes paired axes by default. `TriggerSpec` provides a strict, serializable vocabulary for hold, tap, double-tap, chord and repeat adapters; validate it before installing a fixed-step trigger implementation.
+## Glyph sets and prompts
+
+`input.ParseGlyphSet` reads versioned glyph-set YAML and refuses unknown fields, trailing documents, empty devices or entries, returning `*loaderr.Error` with field and source location. `input.EncodeGlyphSet` validates and writes deterministic sorted YAML. `PromptTable` remains the runtime override and fallback layer, while binding-aware prompt resolution remains a follow-up.

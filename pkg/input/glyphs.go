@@ -95,6 +95,19 @@ func ValidateGlyphSet(g *GlyphSet) error {
 	return nil
 }
 
+// Lookup returns a prompt for a device family and input token without applying a fallback chain.
+func (g *GlyphSet) Lookup(device DeviceKind, token string) (Prompt, bool) {
+	if g == nil || token == "" {
+		return Prompt{}, false
+	}
+	prompts := g.Devices[device.String()]
+	if prompts == nil {
+		return Prompt{}, false
+	}
+	p, ok := prompts[token]
+	return p, ok
+}
+
 // EncodeGlyphSet writes deterministic two-space YAML with map keys sorted.
 func EncodeGlyphSet(g *GlyphSet) ([]byte, error) {
 	if err := ValidateGlyphSet(g); err != nil {

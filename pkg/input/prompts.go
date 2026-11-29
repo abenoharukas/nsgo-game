@@ -288,6 +288,7 @@ type Prompt struct {
 // The zero value is ready to use.
 type PromptTable struct {
 	entries map[string]map[DeviceKind]Prompt
+	glyphs  *GlyphSet
 }
 
 // NewPromptTable returns an empty PromptTable.
@@ -387,6 +388,73 @@ func (t *PromptTable) SetMany(action string, prompts map[DeviceKind]Prompt) {
 	}
 }
 
+// SetGlyphSet installs the glyph set used for binding-derived prompts. A nil set disables binding-derived lookup.
+func (t *PromptTable) SetGlyphSet(g *GlyphSet) {
+	if t != nil {
+		t.glyphs = g
+	}
+}
+
+// PromptForBindings resolves an action from an explicit table override, its current binding and glyph set, then the existing table fallback. Active mapping contexts are included when actions is non-nil.
+func (t *PromptTable) PromptForBindings(action string, actions *Actions, tracker *DeviceTracker) Prompt {
+	if t == nil {
+		return Prompt{Label: action}
+	}
+	device := DeviceUnknown
+	if tracker != nil {
+		device = tracker.LastDevice()
+	}
+	for _, candidate := range deviceFallbackChain(device) {
+		if p, ok := t.Lookup(action, candidate); ok {
+			return p
+		}
+	}
+	if t.glyphs != nil && actions != nil {
+		for _, in := range actions.liveBindings()[action] {
+			if matchesPromptDevice(in, device) {
+				for _, candidate := range deviceFallbackChain(device) {
+					if p, ok := t.glyphs.Lookup(candidate, promptToken(in)); ok {
+						return p
+					}
+				}
+			}
+		}
+	}
+	return t.Prompt(action, device)
+}
+
+func matchesPromptDevice(in Input, device DeviceKind) bool {
+	switch {
+	case device == DeviceTouch:
+		return in.Kind == InputTouchRegion
+	case device == DeviceMouse:
+		return in.Kind == InputMouseButton || in.Kind == InputMouseRegion
+	case device == DeviceKeyboard:
+		return in.Kind == InputKey || in.Kind == InputKeyCode
+	case device.IsGamepad():
+		return in.Kind == InputGamepadButton
+	default:
+		return false
+	}
+}
+
+func promptToken(in Input) string {
+	switch in.Kind {
+	case InputKey:
+		return in.Key
+	case InputKeyCode:
+		return in.Code
+	case InputMouseButton, InputMouseRegion:
+		name, _ := encodeMouseButton(in.Button)
+		return name
+	case InputGamepadButton:
+		name, _ := encodeGamepadButton(in.PadButton)
+		return name
+	default:
+		return ""
+	}
+}
+
 // Delete removes the prompt registered for (action, device).
 func (t *PromptTable) Delete(action string, device DeviceKind) {
 	if byDevice := t.entries[action]; byDevice != nil {
@@ -418,13 +486,19 @@ func (t *PromptTable) Prompt(action string, device DeviceKind) Prompt {
 	return Prompt{Label: action}
 }
 
-// PromptFor resolves the prompt for action using tracker.LastDevice(), subscribing any active reactive computation to device changes.
-func (t *PromptTable) PromptFor(action string, tracker *DeviceTracker) Prompt {
-	dev := DeviceUnknown
-	if tracker != nil {
-		dev = tracker.LastDevice()
+// PromptFor resolves an action's prompt. Pass a *DeviceTracker to use its active device and optionally an *Actions to resolve the current binding through the installed glyph set. The two-argument form remains the table-only lookup.
+func (t *PromptTable) PromptFor(action string, args ...any) Prompt {
+	var actions *Actions
+	var tracker *DeviceTracker
+	for _, arg := range args {
+		switch v := arg.(type) {
+		case *Actions:
+			actions = v
+		case *DeviceTracker:
+			tracker = v
+		}
 	}
-	return t.Prompt(action, dev)
+	return t.PromptForBindings(action, actions, tracker)
 }
 
 func deviceFallbackChain(d DeviceKind) []DeviceKind {
