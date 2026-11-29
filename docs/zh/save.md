@@ -132,6 +132,8 @@ err := store.LoadChecked("slot1", &snap, func() error {
 })
 ```
 
+`save.DiagnosticError` 将加载结果转换为模板 UI 可用的稳定代码，包括不可恢复的未来版本存档和可恢复的损坏诊断。
+
 ## 玩家设置（`SettingsStore` 与 `AccessibilitySettings`）
 
 `NewDefaultSettingsStore`（`NewFileSettingsStore` / `NewStorageSettingsStore`）在存档槽之外独立保存 `Settings`（包含 `Audio`、`Bindings`、`Display`、`Controls`、`Camera`、`Locale`、`Accessibility`、`Custom`），同样具备版本信封与备份恢复。调用 `store.Subscribe(fn)` 可在每次 `Save`、`Reset` 或 `Delete` 成功时收到通知（`a11y.NewAssistFromSettings` 借此与 `gameui.SettingsMenu` 实时同步字幕、菜单与特效）。

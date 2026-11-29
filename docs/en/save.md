@@ -132,6 +132,8 @@ err := store.LoadChecked("slot1", &snap, func() error {
 })
 ```
 
+`save.DiagnosticError` converts load outcomes into stable codes for template UI, including non-recoverable future-version saves and recoverable corruption diagnostics.
+
 ## Player settings (`SettingsStore` & `AccessibilitySettings`)
 
 `NewDefaultSettingsStore` (`NewFileSettingsStore` / `NewStorageSettingsStore`) persists `Settings` (`Audio`, `Bindings`, `Display`, `Controls`, `Camera`, `Locale`, `Accessibility`, `Custom`) outside save slots with the same versioned envelope and backup recovery. Call `store.Subscribe(fn)` to react whenever `Save`, `Reset`, or `Delete` succeeds (used by `a11y.NewAssistFromSettings` to keep captions, menus, and effects synchronized with `gameui.SettingsMenu`).
