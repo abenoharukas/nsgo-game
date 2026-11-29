@@ -22,7 +22,7 @@ const (
 	Crash
 )
 
-// Panic describes a panic recovered from a match's Update or OnStop.
+// Panic describes a panic recovered from a match's Update, a callback queued with Post or Call, or OnStop.
 type Panic struct {
 	// Match is the match whose goroutine panicked.
 	Match *Match
@@ -30,8 +30,8 @@ type Panic struct {
 	Value any
 	// Stack is the goroutine stack trace captured at recovery.
 	Stack []byte
-	// Tick is the match's 1-based tick in which Update panicked, or 0 when
-	// OnStop panicked.
+	// Tick is the match's 1-based tick in which Update or a queued callback
+	// panicked, or 0 when OnStop panicked.
 	Tick uint64
 	// Time is when the panic was recovered.
 	Time time.Time

@@ -25,16 +25,142 @@ type Match struct {
 	// OnStop runs once after the match's final tick when the context ends,
 	// for notifying peers or flushing state. Optional.
 	OnStop func()
-	// PendingTimeout bounds how long Runner.Run waits for asynchronous jobs
-	// submitted through Go or Serial after the context ends. Five seconds when
-	// zero. Jobs that remain at the deadline receive context.DeadlineExceeded.
-	PendingTimeout time.Duration
-	// MaxPending caps asynchronous jobs submitted through Go or Serial. The
-	// default is DefaultMaxPending.
-	MaxPending int
+	// Mailbox bounds the callbacks queued by Post and Call that have not run
+	// yet, 1024 when 0 or negative.
+	Mailbox int
 
-	jobsMu sync.Mutex
-	jobs   *jobManager
+	mailboxMu sync.Mutex
+	mailbox   []func()
+	stopped   bool
+	stopc     chan struct{}
+}
+
+var (
+	// ErrMailboxFull is returned by Post and Call when the match's mailbox
+	// already holds Mailbox callbacks.
+	ErrMailboxFull = errors.New("gameserver: match mailbox full")
+	// ErrMatchStopped is returned by Post and Call once the match has stopped,
+	// and by a pending Call whose callback was dropped or panicked.
+	ErrMatchStopped = errors.New("gameserver: match stopped")
+)
+
+const (
+	defaultMatchMailbox = 1024
+	// mailboxBudget is how many queued callbacks a match runs before each
+	// Update, so a burst spreads over ticks instead of overrunning one.
+	mailboxBudget = 64
+)
+
+func (m *Match) mailboxCapacity() int {
+	if m.Mailbox > 0 {
+		return m.Mailbox
+	}
+	return defaultMatchMailbox
+}
+
+// stopChan returns the channel closed when the match stops. The caller holds
+// mailboxMu.
+func (m *Match) stopChan() chan struct{} {
+	if m.stopc == nil {
+		m.stopc = make(chan struct{})
+	}
+	return m.stopc
+}
+
+// Post queues fn to run on the match goroutine before a future Update, in
+// FIFO order with other posted work. It never blocks: a full mailbox returns
+// ErrMailboxFull and a stopped match ErrMatchStopped. A panic in fn follows
+// the runner's OnPanic policy, like a panic in Update.
+func (m *Match) Post(fn func()) error {
+	if m == nil || fn == nil {
+		return ErrMatchStopped
+	}
+	m.mailboxMu.Lock()
+	defer m.mailboxMu.Unlock()
+	if m.stopped {
+		return ErrMatchStopped
+	}
+	if len(m.mailbox) >= m.mailboxCapacity() {
+		return ErrMailboxFull
+	}
+	m.mailbox = append(m.mailbox, fn)
+	return nil
+}
+
+// Call runs fn on the match goroutine and waits for its result or for ctx to
+// end. It returns ErrMailboxFull or ErrMatchStopped as Post does, and
+// ErrMatchStopped when the match stops before fn runs or fn panics. Calling it
+// from the match's own goroutine blocks until ctx ends, since fn can only run
+// after the current callback returns.
+func (m *Match) Call(ctx context.Context, fn func() error) error {
+	if m == nil || fn == nil {
+		return ErrMatchStopped
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	m.mailboxMu.Lock()
+	stopc := m.stopChan()
+	m.mailboxMu.Unlock()
+	done := make(chan error, 1)
+	err := m.Post(func() {
+		res := ErrMatchStopped
+		defer func() { done <- res }()
+		res = fn()
+	})
+	if err != nil {
+		return err
+	}
+	select {
+	case err := <-done:
+		return err
+	case <-stopc:
+		select {
+		case err := <-done:
+			return err
+		default:
+			return ErrMatchStopped
+		}
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// MailboxLen reports how many queued callbacks have not run yet.
+func (m *Match) MailboxLen() int {
+	if m == nil {
+		return 0
+	}
+	m.mailboxMu.Lock()
+	defer m.mailboxMu.Unlock()
+	return len(m.mailbox)
+}
+
+// nextPosted pops the oldest queued callback, or returns nil when the mailbox
+// is empty.
+func (m *Match) nextPosted() func() {
+	m.mailboxMu.Lock()
+	defer m.mailboxMu.Unlock()
+	if len(m.mailbox) == 0 {
+		return nil
+	}
+	fn := m.mailbox[0]
+	m.mailbox[0] = nil
+	m.mailbox = m.mailbox[1:]
+	return fn
+}
+
+// stopMailbox rejects further posts, drops queued work and releases pending
+// Calls.
+func (m *Match) stopMailbox() {
+	m.mailboxMu.Lock()
+	defer m.mailboxMu.Unlock()
+	if m.stopped {
+		return
+	}
+	m.stopped = true
+	m.mailbox = nil
+	close(m.stopChan())
 }
 
 // Runner steps the matches in Matches concurrently, each at its own rate,
@@ -53,8 +179,8 @@ type Runner struct {
 	// update returns, so a slow update slows the match instead of running a
 	// burst.
 	OnOverrun func(m *Match, lag time.Duration, missed int)
-	// OnPanic, when set, reports a panic recovered from a match's Update or
-	// OnStop and chooses the outcome. With StopMatch (the zero value, also
+	// OnPanic, when set, reports a panic recovered from a match's Update, a
+	// callback queued with Post or Call, or OnStop and chooses the outcome. With StopMatch (the zero value, also
 	// the default when OnPanic is nil) only the panicking match ends: it
 	// never ticks again, its OnStop runs once, and the runner keeps going.
 	// With Crash every match stops, every OnStop runs, and Run re-panics
@@ -125,11 +251,7 @@ func (r *Runner) Run(ctx context.Context) error {
 }
 
 func (r *Runner) runMatch(ctx context.Context, m *Match, cancel context.CancelFunc, ps *panicState) {
-	jobs := m.ensureJobs()
-	defer jobs.wait(m.PendingTimeout, func(fn func()) {
-		defer func() { _ = recover() }()
-		fn()
-	})
+	defer m.stopMailbox()
 	step := m.interval()
 	next := time.Now().Add(step)
 	timer := time.NewTimer(step)
@@ -153,6 +275,9 @@ func (r *Runner) runMatch(ctx context.Context, m *Match, cancel context.CancelFu
 			return
 		}
 		start := time.Now()
+		if !r.guardMailbox(m, tick, cancel, ps) {
+			return
+		}
 		if !r.guardUpdate(m, step, tick, cancel, ps) {
 			return
 		}
@@ -195,6 +320,26 @@ func (r *Runner) guardUpdate(m *Match, dt time.Duration, tick uint64, cancel con
 		}
 	}()
 	m.Update(dt)
+	return true
+}
+
+// guardMailbox runs up to mailboxBudget posted callbacks before a tick's
+// Update, recovering a panic into handlePanic like guardUpdate. It reports
+// whether the match may keep ticking.
+func (r *Runner) guardMailbox(m *Match, tick uint64, cancel context.CancelFunc, ps *panicState) (ok bool) {
+	defer func() {
+		if v := recover(); v != nil {
+			r.handlePanic(m, v, tick, cancel, ps)
+			ok = false
+		}
+	}()
+	for range mailboxBudget {
+		fn := m.nextPosted()
+		if fn == nil {
+			break
+		}
+		fn()
+	}
 	return true
 }
 
