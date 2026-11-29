@@ -23,6 +23,7 @@ type Bridge struct {
 	loop       *game.Loop
 	mixer      *sound.Mixer
 	wasPaused  bool
+	hostPaused bool
 	resumeMute func()
 }
 
@@ -34,13 +35,19 @@ func Attach(cx *core.Scope, loop *game.Loop, mixer *sound.Mixer) *Bridge {
 	}
 	cx.OnHostEvent(EventPause, func(any) {
 		if loop != nil {
-			b.wasPaused = loop.Paused
+			if !b.hostPaused {
+				b.wasPaused = loop.Paused
+				b.hostPaused = true
+			}
 			loop.SetPaused(true)
 		}
 	})
 	cx.OnHostEvent(EventResume, func(any) {
-		if loop != nil && !b.wasPaused {
-			loop.SetPaused(false)
+		if loop != nil && b.hostPaused {
+			if !b.wasPaused {
+				loop.SetPaused(false)
+			}
+			b.hostPaused = false
 		}
 	})
 	cx.OnHostEvent(EventMute, func(any) {
