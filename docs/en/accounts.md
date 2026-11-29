@@ -221,6 +221,26 @@ ACCOUNTS_POSTGRES_DSN=postgres://... accountsd serve -config accounts.yaml -key 
 
 `accounts.SessionDirectory` keeps device sessions in memory under a `SessionPolicy`: idle (`IdleTTL`) and absolute (`AbsoluteTTL`) expiry, and, with `Rotate`, a new secret on every `Refresh`. The previous secret stays valid for `Overlap`, so a client that retries a refresh whose reply it lost still gets in; any other secret revokes the session and returns `ErrSessionReuse`. `List` returns an account's sessions, most recently used first, `RevokeAll` signs out every session but one, and `Sweep` removes the expired ones. The service's `Store`, configuration and HTTP routes do not use the directory yet: their sessions still never expire.
 
+## Game-side session client
+
+A game signs in through `liveops.Account`, which keeps the long-lived session in the platform keychain (`cx.Secrets()`, the Keychain or Android Keystore) and never in `core.Storage`. `NewAccountForScope(cx, opts)` restores a session saved by an earlier launch; `SignInEmail` and `Register` replace it, and `SignOut` deletes it and revokes it on the service. `Token(ctx)` returns a bearer token for `AccountOptions.Audience` (the game servers' audience when empty), refreshing it `RefreshMargin` (30 seconds by default) before it expires; concurrent callers share one refresh. Without a session, or once the service refuses it, `Token` returns `liveops.ErrSignedOut` and the saved session is deleted.
+
+```go
+account := liveops.NewAccountForScope(cx, liveops.AccountOptions{
+	URL:      "https://accounts.example.com",
+	Audience: "cloudsave",
+})
+if _, err := account.Token(ctx); errors.Is(err, liveops.ErrSignedOut) {
+	err = account.SignInEmail(ctx, email, password)
+}
+cloud, err := liveops.NewCloudClient(liveops.CloudClientOptions{
+	URL:   "https://saves.example.com",
+	Token: account.Token,
+})
+```
+
+Use one `Account` per audience: a token for `cloudsave` is refused by the game servers, and the other way round (see [Token audiences](#token-audiences)).
+
 ## Public profiles
 
 `accounts.PublicDirectory` stores the public fields shown beside an account ID. `Set` normalizes usernames with NFKC and case folding, enforces the 3–20 character username policy and atomically claims names. `Users` batches lookups by IDs or usernames, returns each profile once in account ID order, and returns no email or linked identities. Set `UsernameCooldown` and `NameFilter` for game policy, and use `Now` for deterministic tests. The directory is provider-agnostic and can be backed by the account service or a database adapter.
