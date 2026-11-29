@@ -646,11 +646,11 @@ func isAllowedChineseScreenText(s string, fixtureWords map[string]bool) bool {
 	if trimmed == "" || isAllowedUILiteral(trimmed) {
 		return true
 	}
-	// Strip file paths/globs (e.g. /var/folders/..., ~/games/my-game, scenes/**, export/),
+	// Strip file paths/globs (e.g. /var/folders/..., ~/games/my-game, C:\Users\me\games, scenes/**, export/),
 	// email/domain-like identifiers (e.g. dev.nsgo.demo, example.com/my-game),
 	// snake_case MCP tool identifiers (e.g. viewport_image, game_delete_file),
 	// and CLI invocations (e.g. "go tool nsgo mcp", "nsgo check", "game check", "game release -release-notes").
-	nonProseRe := regexp.MustCompile(`(~?/[A-Za-z0-9_.*-]+|[A-Za-z0-9_-]+/(?:[A-Za-z0-9_.*-]+)?|[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+(?:/[A-Za-z0-9_./-]+)?|\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b|\b(?:go tool nsgo mcp|nsgo check|nsgo dev|game check|game release(?:\s+-[a-z-]+)*)\b)`)
+	nonProseRe := regexp.MustCompile(`([A-Za-z]:\\[A-Za-z0-9_.*~\\-]*|~?/[A-Za-z0-9_.*-]+|[A-Za-z0-9_-]+/(?:[A-Za-z0-9_.*-]+)?|[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+(?:/[A-Za-z0-9_./-]+)?|\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b|\b(?:go tool nsgo mcp|nsgo check|nsgo dev|game check|game release(?:\s+-[a-z-]+)*)\b)`)
 	cleaned := nonProseRe.ReplaceAllString(trimmed, " ")
 	words := englishWordRe.FindAllString(cleaned, -1)
 	if len(words) == 0 {
