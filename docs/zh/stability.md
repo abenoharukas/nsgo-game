@@ -226,3 +226,7 @@
 | `game/pkg/world3d` | 实验性 | [world3d](world3d.md) |
 | `game/pkg/worldmap` | 实验性 | [worldmap](worldmap.md) |
 | `game/skills` | 实验性 | [智能体技能](agent-skill.md) |
+
+## 包移动与 NSGo 类型
+
+稳定包移动时会保留旧导入路径一个次版本，并使用弃用别名或包装器。实验性包可在次版本中移动，但必须在变更日志中注明新路径。稳定签名中的 NSGo 类型变化遵循相同兼容策略，无法使用别名时列出受影响的标识符。
