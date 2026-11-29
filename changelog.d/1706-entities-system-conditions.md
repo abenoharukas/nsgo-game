@@ -1,3 +1,3 @@
-### Added
+# Entity system conditions
 
-- `pkg/entities`: add `RunIf` conditions and allocation-free `Not`, `And` and `Or` combinators while preserving deterministic scheduler order (#1706).
+Schedulers can gate systems with deterministic `RunIf` conditions while preserving their resolved order.

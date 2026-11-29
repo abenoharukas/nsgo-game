@@ -41,43 +41,14 @@ func After(other string) SystemOption {
 }
 
 // RunIf runs the system only when cond is true for the current world.
-func RunIf(cond WorldCondition) SystemOption { return func(s *systemEntry) { s.cond = cond } }
-
-// Not negates a world condition.
-func Not(cond WorldCondition) WorldCondition {
-	return func(w *World) bool { return cond == nil || !cond(w) }
-}
-
-// And returns a condition that requires every non-nil condition to pass.
-func And(conds ...WorldCondition) WorldCondition {
-	return func(w *World) bool {
-		for _, cond := range conds {
-			if cond != nil && !cond(w) {
-				return false
-			}
-		}
-		return true
-	}
-}
-
-// Or returns a condition that passes when any non-nil condition passes.
-func Or(conds ...WorldCondition) WorldCondition {
-	return func(w *World) bool {
-		for _, cond := range conds {
-			if cond != nil && cond(w) {
-				return true
-			}
-		}
-		return false
-	}
-}
+func RunIf(cond func(*World) bool) SystemOption { return func(s *systemEntry) { s.cond = cond } }
 
 type systemEntry struct {
 	name   string
 	fn     func(w *World, dt time.Duration)
 	before []string
 	after  []string
-	cond   WorldCondition
+	cond   func(*World) bool
 }
 
 // Scheduler runs named systems over a World in a deterministic topological order derived from Before and After constraints.

@@ -17,19 +17,3 @@ func TestSchedulerRunIfSkipsWithoutChangingOrder(t *testing.T) {
 		t.Fatalf("n=%d order=%s", n, s)
 	}
 }
-
-func TestSchedulerConditionCombinators(t *testing.T) {
-	w := NewWorld()
-	if !Not(func(*World) bool { return false })(w) {
-		t.Fatal("Not did not invert condition")
-	}
-	if !And(func(*World) bool { return true }, func(*World) bool { return true })(w) {
-		t.Fatal("And rejected passing conditions")
-	}
-	if And(func(*World) bool { return true }, func(*World) bool { return false })(w) {
-		t.Fatal("And accepted a failing condition")
-	}
-	if !Or(func(*World) bool { return false }, func(*World) bool { return true })(w) {
-		t.Fatal("Or rejected a passing condition")
-	}
-}

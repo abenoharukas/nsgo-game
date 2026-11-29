@@ -186,5 +186,3 @@ if err := entities.LoadWorld(store, "slot1", fresh); err != nil {
 # Conditional systems
 
 Pass `RunIf(func(*World) bool)` to `Scheduler.AddSystem` to gate a system without changing its deterministic resolved order.
-
-Compose predicates with `Not`, `And` and `Or`. Each condition runs immediately before its system, so a skipped system does not disturb later systems. System sets, state enter/exit schedules, state-scoped cleanup and profiler adapters remain follow-up work.
