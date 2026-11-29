@@ -13,4 +13,7 @@ func TestTerrainObjectReferenceValidates(t *testing.T) {
 	if _, err := sceneformat.Parse([]byte("version: 4\nlayers:\n- name: world\n  objects:\n  - id: ground\n    mesh: box\n    terrain: worlds/island.terrain.yaml\n")); err == nil {
 		t.Fatal("terrain and mesh were accepted together")
 	}
+	if _, err := sceneformat.Parse([]byte("version: 3\nlayers:\n- name: world\n  objects:\n  - id: ground\n    terrain: worlds/island.terrain.yaml\n")); err == nil {
+		t.Fatal("terrain was accepted before scene format version 4")
+	}
 }

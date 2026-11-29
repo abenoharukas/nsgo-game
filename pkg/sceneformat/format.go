@@ -1164,6 +1164,9 @@ func validateObjects(version int, path []string, layer, parent string, parentWor
 				return fieldErr(at(op, "occluder"), "sceneformat: %s: occluder needs version 2, not %d", where, version)
 			}
 		}
+		if version < 4 && o.Terrain != "" {
+			return fieldErr(at(op, "terrain"), "sceneformat: %s: terrain needs version 4, not %d", where, version)
+		}
 		if err := validateObject(version, op, where, o); err != nil {
 			return err
 		}
