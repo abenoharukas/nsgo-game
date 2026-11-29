@@ -11,24 +11,34 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// CurrentVersion is the YAML spawn document version.
 const CurrentVersion = 1
 
+// Vec2 is a 2D position.
 type Vec2 struct{ X, Y float64 }
+
+// Rect is an axis-aligned view rectangle.
 type Rect struct{ Min, Max Vec2 }
 
+// Contains reports whether p lies inside r.
 func (r Rect) Contains(p Vec2) bool {
 	return p.X >= r.Min.X && p.X <= r.Max.X && p.Y >= r.Min.Y && p.Y <= r.Max.Y
 }
 
+// Document defines waves and the live-spawn cap.
 type Document struct {
 	Version int    `yaml:"version"`
 	MaxLive int    `yaml:"maxLive"`
 	Waves   []Wave `yaml:"waves"`
 }
+
+// Wave schedules groups at elapsed time At.
 type Wave struct {
 	At     float64 `yaml:"at"`
 	Groups []Group `yaml:"groups"`
 }
+
+// Group describes repeated enemy spawns.
 type Group struct {
 	Enemy      string  `yaml:"enemy"`
 	Count      int     `yaml:"count"`
@@ -36,12 +46,14 @@ type Group struct {
 	RingRadius float64 `yaml:"ringRadius,omitempty"`
 }
 
+// Spawn is one emitted enemy event.
 type Spawn struct {
 	Enemy    string
 	Position Vec2
 	Wave     int
 }
 
+// Parse decodes and validates a versioned spawn document.
 func Parse(data []byte) (*Document, error) {
 	var d Document
 	dec := yaml.NewDecoder(bytes.NewReader(data))
@@ -57,6 +69,8 @@ func Parse(data []byte) (*Document, error) {
 	}
 	return &d, nil
 }
+
+// Encode validates and writes a deterministic spawn document.
 func (d *Document) Encode() ([]byte, error) {
 	if err := Validate(d); err != nil {
 		return nil, err
@@ -70,6 +84,8 @@ func (d *Document) Encode() ([]byte, error) {
 	e.Close()
 	return b.Bytes(), nil
 }
+
+// Validate reports malformed wave and group values.
 func Validate(d *Document) error {
 	if d == nil || d.Version != CurrentVersion {
 		return fmt.Errorf("spawn: version must be %d", CurrentVersion)
@@ -99,6 +115,7 @@ type Director struct {
 	live    int
 }
 
+// NewDirector returns a deterministic director for doc and stream.
 func NewDirector(doc *Document, stream *random.Stream) *Director {
 	if doc == nil || stream == nil {
 		panic("spawn: nil document or stream")
@@ -112,13 +129,19 @@ func NewDirector(doc *Document, stream *random.Stream) *Director {
 	}
 	return &Director{doc: &copyDoc, stream: stream, next: make([]int, n)}
 }
+
+// Live returns the number of currently live entities.
 func (d *Director) Live() int { return d.live }
+
+// SetLive updates the live-entity count used by the cap.
 func (d *Director) SetLive(n int) {
 	if n < 0 {
 		n = 0
 	}
 	d.live = n
 }
+
+// Step advances elapsed time and emits due spawn events outside view.
 func (d *Director) Step(dt float64, view Rect, target Vec2) []Spawn {
 	if dt <= 0 {
 		return nil
@@ -158,10 +181,12 @@ func RingPosition(s *random.Stream, target Vec2, view Rect, margin float64) Vec2
 	return Vec2{target.X + math.Cos(a)*r, target.Y + math.Sin(a)*r}
 }
 
+// State returns replay-safe director state.
 func (d *Director) State() State {
 	return State{Elapsed: d.elapsed, Next: append([]int(nil), d.next...), Live: d.live, Random: d.stream.State()}
 }
 
+// State is a serializable director snapshot.
 type State struct {
 	Elapsed float64      `yaml:"elapsed"`
 	Next    []int        `yaml:"next"`
@@ -169,6 +194,7 @@ type State struct {
 	Random  random.State `yaml:"random"`
 }
 
+// SetState restores a director snapshot.
 func (d *Director) SetState(s State) {
 	d.elapsed = s.Elapsed
 	d.next = make([]int, len(d.next))
