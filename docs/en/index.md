@@ -147,6 +147,7 @@ For a single-page summary of the core APIs, see [Packages](packages.md). [Workin
 
 | `spawn` | `github.com/nsgo-dev/game/pkg/spawn` | [loot](loot.md) | Deterministic spawn director schedules |
 
+For a single-page summary of the core APIs, see [Core packages](packages.md). The [API Stability](stability.md) table links the rest of the package catalog to its guide. Every loader reports a file it cannot use with the file, line, field and a fix; see [Errors](errors.md). [File Formats](formats.md) lists every file a game reads or writes, with its version and an example.
 ## Coming from another engine
 
 Each guide maps that engine's scenes, nodes, resources, signals, input maps, physics and export to the packages above: [Godot](from-godot.md), [Ebitengine](from-ebitengine.md), [Unity](from-unity.md) and [Unreal Engine](from-unreal.md). For 2D tools, [GameMaker](from-gamemaker.md), [Construct](from-construct.md) and [RPG Maker](from-rpgmaker.md) map rooms, layouts, event sheets, behaviors and the RPG Maker database the same way.

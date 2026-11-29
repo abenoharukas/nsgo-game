@@ -88,7 +88,9 @@
 | `game/pkg/cutscene` | 实验性 | [cutscene](cutscene.md) |
 | `game/pkg/datatable` | 实验性 |  |
 | `game/pkg/datatable/datatablewatch` | 实验性 |  |
-| `game/pkg/dialogue` | 稳定 | [dialogue](dialogue.md) |
+
+| `game/pkg/datatable` | 实验性 | [datatable](datatable.md) |
+| `game/pkg/datatable/datatablewatch` | 实验性 | [datatable](datatable.md) || `game/pkg/dialogue` | 稳定 | [dialogue](dialogue.md) |
 | `game/pkg/editor` | 实验性 | [editor](editor.md) |
 | `game/pkg/editor/diaglog` | 实验性 | [editor](editor.md) |
 | `game/pkg/editor/editorcmd` | 实验性 | [editor](editor.md) |
@@ -115,7 +117,9 @@
 | `game/pkg/inventory` | 实验性 | [inventory](inventory.md) |
 | `game/pkg/jsonschema` | 实验性 | [Schemas for YAML files](schemas.md) |
 | `game/pkg/ktx2` | 实验性 |  |
-| `game/pkg/l10n` | 实验性 | [l10n](l10n.md) |
+
+| `game/pkg/jsonschema` | 实验性 | [YAML 文件的 Schema](schemas.md) |
+| `game/pkg/ktx2` | 实验性 | [render3d](render3d.md) || `game/pkg/l10n` | 实验性 | [l10n](l10n.md) |
 | `game/pkg/lights2d` | 实验性 | [lights2d](lights2d.md) |
 | `game/pkg/loaderr` | 稳定 | [Errors](errors.md) |
 | `game/pkg/loot` | 实验性 | [loot](loot.md) |
@@ -227,16 +231,29 @@
 | `game/pkg/tooling/bench` | 实验性 | [Command Line](cli.md) |
 | `game/pkg/tooling/credits` | 实验性 | [Command Line](cli.md) |
 | `game/pkg/tooling/devstate` | 实验性 |  |
-| `game/pkg/tooling/gamedebug` | 实验性 | [gamedebug](gamedebug.md) |
+
+| `game/pkg/tooling/assetbuild` | 实验性 | [命令行](cli.md) |
+| `game/pkg/tooling/assetcheck` | 实验性 | [命令行](cli.md) |
+| `game/pkg/tooling/atlaspack` | 实验性 | [命令行](cli.md) |
+| `game/pkg/tooling/audioconv` | 实验性 | [命令行](cli.md) |
+| `game/pkg/tooling/bench` | 实验性 | [命令行](cli.md) |
+| `game/pkg/tooling/credits` | 实验性 | [命令行](cli.md) |
+| `game/pkg/tooling/devstate` | 实验性 | [文件格式](formats.md) || `game/pkg/tooling/gamedebug` | 实验性 | [gamedebug](gamedebug.md) |
 | `game/pkg/tooling/hotreload` | 实验性 |  |
 | `game/pkg/tooling/library` | 实验性 | [Asset and Plugin Library](library.md) |
 | `game/pkg/tooling/manifest` | 实验性 |  |
-| `game/pkg/tooling/playtest` | 实验性 | [playtest](playtest.md) |
+
+| `game/pkg/tooling/hotreload` | 实验性 | [资源](resources.md) |
+| `game/pkg/tooling/library` | 实验性 | [资源与插件库](library.md) |
+| `game/pkg/tooling/manifest` | 实验性 | [命令行](cli.md) || `game/pkg/tooling/playtest` | 实验性 | [playtest](playtest.md) |
 | `game/pkg/tooling/refs` | 实验性 | [Project File](project.md) |
 | `game/pkg/tooling/sizecheck` | 实验性 | [Package Size Budgets](package-size-budgets.md) |
 | `game/pkg/tooling/spriteframes` | 实验性 | [assets](assets.md) |
 | `game/pkg/tooling/storecapture` | 实验性 | [Building and Shipping](shipping.md) |
-| `game/pkg/tween` | 稳定 | [tween](tween.md) |
+
+| `game/pkg/tooling/refs` | 实验性 | [包](packages.md) |
+| `game/pkg/tooling/sizecheck` | 实验性 | [包体积预算](package-size-budgets.md) |
+| `game/pkg/tooling/storecapture` | 实验性 | [构建与发布](shipping.md) || `game/pkg/tween` | 稳定 | [tween](tween.md) |
 | `game/pkg/undo` | 实验性 | [undo](undo.md) |
 | `game/pkg/vehicle3d` | 实验性 | [vehicle3d](vehicle3d.md) |
 | `game/pkg/vn` | 实验性 | [vn](vn.md) |

@@ -1,6 +1,6 @@
-# Packages
+# Core packages
 
-What each package holds and how its parts behave, from the packages' doc comments. The full API of every package is in the [API reference](https://game.nsgo.dev/docs/api/), and every file format the packages read and write is in [File Formats](formats.md).
+This page summarizes the core packages and how their parts behave, from package doc comments. The [API reference](https://game.nsgo.dev/docs/api/) covers every package, and [API Stability](stability.md) maps every package to its guide. Every file format the packages read and write is in [File Formats](formats.md).
 
 ## API reference
 
