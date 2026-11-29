@@ -41,6 +41,8 @@ go tool nsgo build               # build every target in nsgo.yaml
 
 Keys count wherever the keyboard focus is, and every connected controller plays.
 
+On phones the system bars hide while a run is active and come back for the pause, settings and end screens.
+
 ## Start a game with the package
 
 A game is an NSGo component. It binds its actions once, runs a `game.Loop` on its scope, steps the actions at the start of each fixed update, and redraws a `Canvas` from the loop's `Draw`. This is Cave Run's skeleton, cut down to one sprite:
