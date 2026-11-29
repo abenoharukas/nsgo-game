@@ -1334,6 +1334,9 @@ func TestAssetGeneratorComposesPromptOncePerCall(t *testing.T) {
 		if c.Prompt != wantSent[i] {
 			t.Errorf("call %d prompt = %q, want %q", i, c.Prompt, wantSent[i])
 		}
+		if id, ok := c.args["request_id"].(string); !ok || !strings.HasPrefix(id, "gen-") {
+			t.Errorf("call %d request_id = %#v, want stable gen-* id", i, c.args["request_id"])
+		}
 	}
 
 	if err := ed.PickGeneratedCandidate(req.ID, "A"); err != nil {
