@@ -361,3 +361,7 @@ door.SetCaption("Door creaks", func(label string, pan float32) {
 ```
 
 Animation resources can now carry timed `sounds` and nested `clips` keys, while events may include scalar `args` for gameplay callbacks.
+
+### Scene emitters and zones
+
+Scene objects can reference a `sound` resource with autoplay, looping, distance culling, far-cutoff filtering and Doppler intent. A `soundZone` record names the bus and fade/reverb-send values for listener transitions.

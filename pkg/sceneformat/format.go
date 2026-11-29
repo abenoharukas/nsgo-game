@@ -449,6 +449,23 @@ type CSGDoc struct {
 	UseCollision bool       `yaml:"useCollision,omitempty"`
 }
 
+// SoundEmitterDoc places a looping or one-shot sound resource in a scene.
+type SoundEmitterDoc struct {
+	Sound       string  `yaml:"sound"`
+	Autoplay    bool    `yaml:"autoplay,omitempty"`
+	Loop        bool    `yaml:"loop,omitempty"`
+	Far         float32 `yaml:"far,omitempty"`
+	FarCutoffHz float32 `yaml:"farCutoffHz,omitempty"`
+	Doppler     bool    `yaml:"doppler,omitempty"`
+}
+
+// SoundZoneDoc changes the active bus while the listener is inside an object region.
+type SoundZoneDoc struct {
+	Bus        string  `yaml:"bus"`
+	Fade       float32 `yaml:"fade,omitempty"`
+	ReverbSend float32 `yaml:"reverbSend,omitempty"`
+}
+
 type ObjectDoc struct {
 	// ID uniquely identifies the object across the entire scene.
 	ID string `yaml:"id" schema:"required,minLength=1"`
@@ -512,6 +529,8 @@ type ObjectDoc struct {
 	// LightProbeGrid optionally attaches a regular 3D lattice of diffuse L2 spherical harmonic irradiance probes to this object. Version 4.
 	LightProbeGrid *LightProbeGridDoc `yaml:"lightProbeGrid,omitempty"`
 	CSG            *CSGDoc            `yaml:"csg,omitempty"`
+	Sound          *SoundEmitterDoc   `yaml:"sound,omitempty"`
+	SoundZone      *SoundZoneDoc      `yaml:"soundZone,omitempty"`
 	// Components holds structured component data keyed by component type name.
 	Components map[string]any `yaml:"components,omitempty"`
 	// Properties holds arbitrary custom metadata for gameplay scripts or editors. Encode writes a whole-number float with a decimal point (2.0), so that every value reads back with the kind it was written with.
@@ -593,6 +612,8 @@ type ObjectOverride struct {
 	// LightProbeGrid replaces the 3D light probe grid attached to the object. Version 4.
 	LightProbeGrid *LightProbeGridDoc `yaml:"lightProbeGrid,omitempty"`
 	CSG            *CSGDoc            `yaml:"csg,omitempty"`
+	Sound          *SoundEmitterDoc   `yaml:"sound,omitempty"`
+	SoundZone      *SoundZoneDoc      `yaml:"soundZone,omitempty"`
 	// Components replaces the object's components key by key, keeping the others.
 	Components map[string]any `yaml:"components,omitempty"`
 	// Properties replaces the object's custom properties key by key, keeping the others.

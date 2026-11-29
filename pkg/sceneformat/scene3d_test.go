@@ -213,6 +213,7 @@ func TestSceneV4ResolveInheritanceAndOverrides(t *testing.T) {
 		t.Fatalf("resolved cam = %+v", got)
 	}
 }
+<<<<<<< ours
 
 func TestCSGSceneRecordRoundTrip(t *testing.T) {
 	data := []byte("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: room\n        csg: {op: union, collision: true}\n        children:\n          - id: shell\n            csg: {shape: box, size: [10, 4, 8]}\n")
@@ -246,3 +247,17 @@ func TestCSGValidationRejectsInvalidMetadata(t *testing.T) {
 		})
 	}
 }
+||||||| base
+=======
+
+func TestSoundEmitterAndZoneRecords(t *testing.T) {
+	data := []byte("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: waterfall\n        sound: {sound: sounds/water.sound.yaml, autoplay: true, loop: true, far: 300, doppler: true}\n      - id: cave\n        soundZone: {bus: cave, fade: 0.5, reverbSend: 0.8}\n")
+	doc, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Layers[0].Objects[0].Sound.Sound == "" || doc.Layers[0].Objects[1].SoundZone.Bus != "cave" {
+		t.Fatal("sound records not decoded")
+	}
+}
+>>>>>>> theirs
