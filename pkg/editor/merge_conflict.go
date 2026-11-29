@@ -64,8 +64,10 @@ type MergeSideMeta struct {
 
 // MergeOption describes one selectable resolution card (Agent's suggestion, Mine, or Theirs).
 type MergeOption struct {
-	Choice  MergeChoice            `json:"choice"`
-	Title   string                 `json:"title"`
+	Choice MergeChoice `json:"choice"`
+	Title  string      `json:"title"`
+	// Source identifies whether the text came from a connected agent or the deterministic fallback rule.
+	Source  string                 `json:"source,omitempty"`
 	Meta    string                 `json:"meta"`
 	YAML    string                 `json:"yaml"`
 	Reason  string                 `json:"reason,omitempty"`
@@ -328,18 +330,22 @@ func (e *Editor) OpenMergeConflictSession(cfg MergeConflictSessionConfig) error 
 			AutoMerged: autoMerged,
 		}
 		var sug MergeSuggestion
+		source := "rule"
 		if e.MergeSuggester != nil {
 			var serr error
 			sug, serr = e.MergeSuggester(ctx, req)
 			if serr != nil {
 				sug = DefaultMergeSuggestion(req)
+			} else {
+				source = "agent"
 			}
 		} else {
 			sug = DefaultMergeSuggestion(req)
 		}
 		items[i].Agent = MergeOption{
 			Choice:    MergeChoiceAgent,
-			Title:     "Agent's suggestion",
+			Title:     mergeSuggestionTitle(source),
+			Source:    source,
 			Meta:      sug.Meta,
 			YAML:      sug.YAML,
 			Reason:    sug.Reason,
@@ -380,6 +386,13 @@ func (e *Editor) OpenMergeConflictSession(cfg MergeConflictSessionConfig) error 
 	e.Status = fmt.Sprintf("Merge conflicts in %s: %d of %d objects need you", nonEmpty(cfg.ScenePath, sceneName), len(items), len(items))
 	e.notify()
 	return nil
+}
+
+func mergeSuggestionTitle(source string) string {
+	if source == "agent" {
+		return "Agent's suggestion"
+	}
+	return "Suggested by rule"
 }
 
 // ResolvedCount returns how many conflict items in s currently have a valid resolution chosen.
@@ -519,6 +532,7 @@ func (e *Editor) SetMergeAgentSuggestion(id string, sug MergeSuggestion) error {
 			item.Agent = MergeOption{
 				Choice:    MergeChoiceAgent,
 				Title:     "Agent's suggestion",
+				Source:    "agent",
 				Meta:      nonEmpty(sug.Meta, item.Agent.Meta),
 				YAML:      nonEmpty(sug.YAML, item.Agent.YAML),
 				Reason:    nonEmpty(sug.Reason, item.Agent.Reason),

@@ -3885,6 +3885,8 @@ strings:
   settings.automations.heldHelp: 它们随项目而来，或在编辑器之外被修改过。请先阅读下方每条指令，再允许它们运行。
   settings.automations.heldTitle: 此项目的自动化在这台电脑上处于关闭状态
   settings.automations.keepDraft: 保留
+  settings.automations.draftedByAgent: 由代理生成
+  settings.automations.suggestedByRule: 规则建议
   settings.automations.loadErrorTitle: 无法加载 automations.yaml（已使用默认配置）
   settings.automations.metaOn: '{count} 项开启'
   settings.automations.metaPaused: 已暂停

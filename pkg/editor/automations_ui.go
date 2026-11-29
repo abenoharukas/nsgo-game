@@ -474,6 +474,15 @@ func automationsSettingsPageView(cx *core.Scope, ed *Editor, rev *core.Signal[ui
 								},
 								Children: []core.Node{
 									core.Text{
+										ContentFunc: func() string {
+											if draft.Source == "agent" {
+												return ed.T("settings.automations.draftedByAgent")
+											}
+											return ed.T("settings.automations.suggestedByRule")
+										},
+										Style: core.Style{FontSize: 11.5, Color: p.TextFaint},
+									},
+									core.Text{
 										Content: fmt.Sprintf("%s → %s", draft.Rule.DisplayName(), draft.Rule.Instruction),
 										Style:   core.Style{FontSize: 12.5, FontWeight: 500, Color: p.TextPrimary},
 									},

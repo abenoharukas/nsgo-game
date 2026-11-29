@@ -80,6 +80,8 @@ type AutomationDraft struct {
 	Words string
 	Rule  AutomationRule
 	YAML  string
+	// Source is "agent" for a connected drafter and "rule" for the deterministic fallback.
+	Source string
 }
 
 type automationLocalStateDoc struct {
@@ -940,10 +942,12 @@ func (e *Editor) DraftAutomationFromWords(words string) (*AutomationDraft, error
 	e.automations.mu.Unlock()
 
 	var (
-		rule AutomationRule
-		err  error
+		rule   AutomationRule
+		err    error
+		source = "rule"
 	)
 	if e.AutomationDrafter != nil {
+		source = "agent"
 		ctx, cancel := context.WithTimeout(context.Background(), automationDraftTimeout)
 		rule, err = e.AutomationDrafter(ctx, trimmed)
 		cancel()
@@ -981,9 +985,10 @@ func (e *Editor) DraftAutomationFromWords(words string) (*AutomationDraft, error
 		return nil, err
 	}
 	draft := &AutomationDraft{
-		Words: trimmed,
-		Rule:  rule,
-		YAML:  string(enc),
+		Words:  trimmed,
+		Rule:   rule,
+		YAML:   string(enc),
+		Source: source,
 	}
 	e.automations.mu.Lock()
 	e.automations.draft = draft
