@@ -1,12 +1,29 @@
 package gameserver_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/online/gameserver"
 )
+
+func BenchmarkMatchmakerProperties10K(b *testing.B) {
+	for b.Loop() {
+		mm := gameserver.NewMatchmaker(10)
+		for i := 0; i < 10000; i++ {
+			_ = mm.Enqueue(gameserver.Ticket{
+				ID: uint64(i), Mode: "ranked", Region: "eu", Rating: float64(i % 100),
+				Party:   []string{fmt.Sprintf("p%d", i)},
+				Strings: map[string]string{"version": "1", "platform": "pc"},
+				Numbers: map[string]float64{"ping.eu": float64(i % 60)},
+				Query:   gameserver.Query{{Kind: gameserver.Must, Field: "version", In: []string{"1"}}, {Kind: gameserver.MustNot, Field: "platform", In: []string{"mobile"}}},
+			})
+		}
+		mm.Match()
+	}
+}
 
 func TestMatchmakerFillsRoomsByModeAndRegion(t *testing.T) {
 	mm := gameserver.NewMatchmaker(4)
@@ -385,5 +402,29 @@ func TestMatchmakerUnfilledAnchorPreservesCandidates(t *testing.T) {
 				t.Fatalf("waiting count after second Match() = %d, want %d", mm.Len(), len(tc.wantWaiting))
 			}
 		})
+	}
+}
+
+func TestMatchmakerPropertiesAreSymmetricAndScoreShould(t *testing.T) {
+	mm := gameserver.NewMatchmaker(2)
+	mm.Enqueue(gameserver.Ticket{ID: 1, Mode: "q", Region: "eu", Party: []string{"a"}, Strings: map[string]string{"platform": "pc"}, Query: gameserver.Query{{Kind: gameserver.Must, Field: "platform", In: []string{"pc"}}}})
+	mm.Enqueue(gameserver.Ticket{ID: 2, Mode: "q", Region: "eu", Party: []string{"b"}, Strings: map[string]string{"platform": "pc"}})
+	mm.Enqueue(gameserver.Ticket{ID: 3, Mode: "q", Region: "eu", Party: []string{"c"}, Strings: map[string]string{"platform": "mobile"}})
+	got := mm.Match()
+	if len(got) != 1 || !slices.Equal(got[0].TicketIDs, []uint64{1, 2}) {
+		t.Fatalf("matches = %+v", got)
+	}
+}
+
+func TestMatchmakerCountBoundsAndMultiple(t *testing.T) {
+	mm := gameserver.NewMatchmaker(4)
+	for i := uint64(1); i <= 3; i++ {
+		if err := mm.Enqueue(gameserver.Ticket{ID: i, Mode: "q", Region: "eu", Party: []string{string(rune('a' + i - 1))}, MinCount: 2, MaxCount: 3, CountMultiple: 2}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := mm.Match()
+	if len(got) != 1 || len(got[0].Players) != 2 {
+		t.Fatalf("matches = %+v", got)
 	}
 }
