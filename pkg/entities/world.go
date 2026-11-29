@@ -72,7 +72,121 @@ type World struct {
 
 	hierarchy *Hierarchy2D
 
-	disposed bool
+	disposed       bool
+	changeTick     uint64
+	changes        []changeRecord
+	changeTracking bool
+}
+
+// ChangeKind identifies a component-store change.
+type ChangeKind uint8
+
+const (
+	ChangeAdded ChangeKind = iota + 1
+	ChangeChanged
+	ChangeRemoved
+)
+
+type changeRecord struct {
+	typeKey typeKey
+	entity  Entity
+	kind    ChangeKind
+	tick    uint64
+}
+
+// ChangeTick returns the world's current change clock. Pass a previously saved
+// value to EachChange to observe changes since that point.
+func (w *World) ChangeTick() uint64 {
+	if w == nil {
+		return 0
+	}
+	w.changeTracking = true
+	return w.changeTick
+}
+
+func (w *World) recordChange(k typeKey, e Entity, kind ChangeKind) {
+	if w == nil {
+		return
+	}
+	if !w.changeTracking {
+		return
+	}
+	if w.changeTick == 0 {
+		w.changeTick = 1
+	}
+	w.changes = append(w.changes, changeRecord{typeKey: k, entity: e, kind: kind, tick: w.changeTick})
+}
+
+// EachChange visits component changes after since in deterministic journal order.
+// The pointer is nil for removed components.
+func EachChange[T any](w *World, since uint64, fn func(Entity, ChangeKind, *T) bool) {
+	if w == nil || fn == nil {
+		return
+	}
+	w.changeTracking = true
+	s := existingStore[T](w)
+	for _, change := range w.changes {
+		if change.typeKey != typeKeyOf[T]() || change.tick <= since {
+			continue
+		}
+		var value *T
+		if change.kind != ChangeRemoved && s != nil {
+			value, _ = s.Get(change.entity)
+		}
+		if !fn(change.entity, change.kind, value) {
+			return
+		}
+	}
+}
+
+// MarkChanged records a write through a component pointer returned by Get.
+func MarkChanged[T any](w *World, e Entity) {
+	if s := existingStore[T](w); s != nil && s.Has(e) {
+		w.recordChange(typeKeyOf[T](), e, ChangeChanged)
+	}
+}
+
+// Mut returns a component pointer and records a changed event for it.
+func Mut[T any](w *World, e Entity) (*T, bool) {
+	s := existingStore[T](w)
+	if s == nil {
+		return nil, false
+	}
+	v, ok := s.Get(e)
+	if ok {
+		w.recordChange(typeKeyOf[T](), e, ChangeChanged)
+	}
+	return v, ok
+}
+
+// AddedSince visits components added after since.
+func AddedSince[T any](w *World, since uint64, fn func(Entity, *T) bool) {
+	EachChange(w, since, func(e Entity, k ChangeKind, v *T) bool {
+		if k == ChangeAdded {
+			return fn(e, v)
+		}
+		return true
+	})
+}
+
+// ChangedSince visits components changed after since.
+func ChangedSince[T any](w *World, since uint64, fn func(Entity, *T) bool) {
+	EachChange(w, since, func(e Entity, k ChangeKind, v *T) bool {
+		if k == ChangeChanged {
+			return fn(e, v)
+		}
+		return true
+	})
+}
+
+// RemovedSince visits entities whose component was removed after since.
+func RemovedSince[T any](w *World, since uint64, fn func(Entity) bool) {
+	EachChange(w, since, func(e Entity, k ChangeKind, _ *T) bool {
+		if k == ChangeRemoved {
+			return fn(e)
+		}
+		return true
+	})
 }
 
 // NewWorld returns an empty World ready for spawning entities and attaching components.
@@ -260,6 +374,7 @@ func (w *World) Clear() {
 	}
 	w.floorGens = nil
 	w.count = 0
+	w.changes = w.changes[:0]
 }
 
 // Reset removes all entities and releases component and active entity backing storage while keeping bumped slot generations (so stale handles never alias newly spawned entities) and registered codecs intact.
@@ -289,4 +404,6 @@ func (w *World) Reset() {
 	w.free = nil
 	w.floorGens = nil
 	w.count = 0
+	w.changeTick = 0
+	w.changes = w.changes[:0]
 }

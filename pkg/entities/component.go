@@ -101,12 +101,14 @@ func (s *Store[T]) Set(e Entity, v T) {
 		d := int(entry - 1)
 		s.dense[d] = e
 		s.values[d] = v
+		s.world.recordChange(s.key(), e, ChangeChanged)
 		return
 	}
 	d := len(s.dense)
 	s.dense = append(s.dense, e)
 	s.values = append(s.values, v)
 	s.sparse[idx] = int32(d + 1)
+	s.world.recordChange(s.key(), e, ChangeAdded)
 }
 
 // Get returns a pointer to e's component value and true, or (nil, false) if e is not alive or lacks T.
@@ -180,6 +182,8 @@ func (s *Store[T]) removeIndex(idx uint32) {
 		return
 	}
 	d := int(entry - 1)
+	e := s.dense[d]
+	s.world.recordChange(s.key(), e, ChangeRemoved)
 	last := len(s.dense) - 1
 	if d != last {
 		moved := s.dense[last]

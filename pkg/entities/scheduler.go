@@ -217,6 +217,7 @@ func (s *Scheduler) Step(w *World, dt time.Duration) error {
 		}
 	}
 	for _, idx := range s.order {
+		w.changeTick++
 		s.systems[idx].fn(w, dt)
 	}
 	return nil
