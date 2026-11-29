@@ -21,6 +21,22 @@ if err := r.Run(ctx); err != nil { ... }
 
 `Runner.Run` 会阻塞到 context 取消，然后等待每场比赛当前 tick 完成并调用其 `OnStop` 后返回。每场比赛在自己的 goroutine 上按各自速率运行。
 
+## 异步任务
+
+对于需要回报比赛状态的阻塞工作，请使用 `gameserver.Go`。函数在 worker goroutine 上运行，回调在比赛 goroutine 上、下一次 `Update` 之前运行，因此回调可以安全地修改比赛状态。worker 的 panic 会恢复为 `*gameserver.PanicError`。
+
+```go
+gameserver.Go(match,
+	func(ctx context.Context) (PlayerRecord, error) {
+		return loadRecord(ctx, playerID)
+	},
+	func(record PlayerRecord, err error) {
+		if err == nil { match.Apply(record) }
+	})
+```
+
+`match.Serial(key)` 返回按提交顺序运行的队列，适合同一玩家的写入。每场比赛的 `MaxPending` 限制接收中的任务数，默认值为 256；被拒绝的任务会立即以 `gameserver.ErrBusy` 调用回调。停止时，`Runner` 停止接收新任务，最多等待 `PendingTimeout`（为零时五秒），然后在 `OnStop` 前以 `context.DeadlineExceeded` 调用仍未完成任务的回调。
+
 ## Tick 与超时
 
 每步为 `1/Rate` 秒（`Rate` 为 0 或负数时按 60 Hz）。`Runner` 按固定截止时间调度每次 tick（`next += step`），因此 `Update` 自身的耗时和轻微的定时器抖动会从当步余量中扣除，而不会拖慢 tick 速率。当更新结束时已超过下一次 tick 的截止时间，`Runner` 调用 `OnOverrun` 报告延迟时间与错过的整步数（至少为 1）。错过的 tick **不会**补跑：截止时间会重置为慢更新返回时刻之后的一步，所以更新变慢会拖慢比赛，而不是爆发式补帧。
