@@ -7,6 +7,10 @@ environment:
     zenith: '#3d6194'
     horizon: '#a8b8c7'
     ground: '#2b2b2e'
+    rotation:
+      - 0
+      - 0
+      - 0
   ambientColor: '#667799'
   ambientIntensity: 0.3
   iblIntensity: 0.25
