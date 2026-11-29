@@ -32,7 +32,7 @@ export function Tutorial() {
   const textLang = own === 'en' && lang !== 'en' ? 'en' : undefined
   const first = tutorial.chapters[0]
   return (
-    <div className="container">
+    <div className="container" data-pagefind-body>
       <section className="tutorial-hero rise" aria-labelledby="tutorial-title">
         <div className="tutorial-hero__copy">
           <span className="eyebrow">{copy.tutorial.eyebrow}</span>

@@ -64,7 +64,7 @@ export function Packages() {
     ...CATEGORY_ORDER.map((key, i) => ({ key, name: copy.categories[i] ?? key, n: matching.filter((p) => p.category === key).length })),
   ]
   return (
-    <div className="container">
+    <div className="container" data-pagefind-body>
       <header className="page-hero rise">
         <span className="px sprite-gem" aria-hidden="true" />
         <h1 className="display-1">{count(words.title, site.packages.length)}</h1>
