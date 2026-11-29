@@ -155,18 +155,21 @@ func TestTemplateListReportsABrokenManifest(t *testing.T) {
 	broken := loadProjectTemplate("broken", templateModuleRoot+"/broken", fstest.MapFS{
 		templatemeta.File: {Data: []byte("version: 1\nid: broken\ntitle: {en: Broken}\nsummary: {en: A broken template}\ngenre: sandbox\ndimension: 2d\norientation: any\nplayers: {min: 1, max: 1}\n")},
 	})
+	mismatchedID := loadProjectTemplate("mismatched", templateModuleRoot+"/mismatched", fstest.MapFS{
+		templatemeta.File: {Data: []byte("version: 1\nid: another\ntitle: {en: Mismatched}\nsummary: {en: A mismatched template}\ngenre: puzzle\ndimension: 2d\norientation: any\nplayers: {min: 1, max: 1}\n")},
+	})
 	missing := loadProjectTemplate("missing", templateModuleRoot+"/missing", fstest.MapFS{})
 	for _, asJSON := range []bool{false, true} {
 		var stdout, stderr bytes.Buffer
-		if err := writeTemplateList(&stdout, &stderr, []projectTemplate{good, broken, missing}, asJSON); err != nil {
+		if err := writeTemplateList(&stdout, &stderr, []projectTemplate{good, broken, mismatchedID, missing}, asJSON); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(stdout.String(), good.name) || strings.Contains(stdout.String(), "broken") || strings.Contains(stdout.String(), "missing") {
+		if !strings.Contains(stdout.String(), good.name) || strings.Contains(stdout.String(), "broken") || strings.Contains(stdout.String(), "mismatched") || strings.Contains(stdout.String(), "missing") {
 			t.Errorf("json=%v: stdout %q, want only %s", asJSON, stdout.String(), good.name)
 		}
 		errs := stderr.String()
-		if !strings.Contains(errs, "template broken: template.yaml:5:") || !strings.Contains(errs, "genre") || !strings.Contains(errs, "template missing:") {
-			t.Errorf("json=%v: stderr %q, want the broken genre at template.yaml:5 and the missing manifest", asJSON, errs)
+		if !strings.Contains(errs, "template broken: template.yaml:5:") || !strings.Contains(errs, "genre") || !strings.Contains(errs, `template mismatched: template.yaml: id is "another", want the template's name "mismatched"`) || !strings.Contains(errs, "template missing:") {
+			t.Errorf("json=%v: stderr %q, want the broken genre, mismatched id and missing manifest", asJSON, errs)
 		}
 	}
 }

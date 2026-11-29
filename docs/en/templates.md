@@ -173,7 +173,7 @@ Every template ships a `template.yaml` beside `game.yaml`, which describes it to
 | `controls` | a description of the controls, keyed by locale code |
 | `cover`, `playtest` | optional: the gallery cover image and the playtest bot profile |
 
-A manifest is refused, with the field and its line, when it has a field the format does not define, a value outside these vocabularies, or no `en` title or summary. `Encode` writes the fields in the order above with map keys sorted, and the tests of `internal/gamecli` fail when a template's `template.yaml` is not what `Encode` writes for it or its `id` is not the template's name. A template whose manifest does not load is left out of `game new -list` and the Start Screen and reported, rather than hiding the other templates.
+A manifest is refused, with the field and its line, when it has a field the format does not define, a value outside these vocabularies, or no `en` title or summary. `Encode` writes the fields in the order above with map keys sorted, and the tests of `internal/gamecli` fail when a template's `template.yaml` is not what `Encode` writes for it or its `id` is not the template's name. A template whose manifest does not load or whose `id` mismatches its registry name is left out of `game new -list` and the Start Screen and reported, rather than hiding the other templates.
 
 ## Template gallery media
 
