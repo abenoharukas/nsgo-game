@@ -187,7 +187,7 @@ func TestDismissingSeveralReadyToReviewTasksRevertsNothingKept(t *testing.T) {
 	if err != nil {
 		t.Fatalf("editor.New: %v", err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 	ed.AgentTaskRunner = holdTaskUntilCanceled
 	beforeYAML, _ := ed.SaveYAML()
 
@@ -356,7 +356,7 @@ func TestTaskSummaryDockBadgeAndStatusBarParts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("editor.New: %v", err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 	ed.Now = func() time.Time { return now }
 	ed.AgentTaskRunner = holdTaskUntilCanceled
 
@@ -425,7 +425,7 @@ func TestTasksPanelUIAndCompactToolbar(t *testing.T) {
 	if err != nil {
 		t.Fatalf("editor.New: %v", err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 	ed.AgentTaskRunner = holdTaskUntilCanceled
 	_, _ = ed.SubmitTask(editor.TaskRequest{
 		ID:             "t1",
@@ -519,7 +519,7 @@ func TestTaskConcurrencyCapsAndPerThreadLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("editor.New: %v", err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 	ed.AgentTaskRunner = holdTaskUntilCanceled
 	for i := 1; i <= 4; i++ {
 		if _, err := ed.SubmitTask(editor.TaskRequest{
@@ -714,7 +714,7 @@ func TestRevertTaskPreservesParallelKeptEditsAndHumanEdits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 	ed.AgentTaskRunner = holdTaskUntilCanceled
 	s0, _ := ed.SaveYAML()
 
@@ -787,7 +787,7 @@ func TestTasksComposerPreservesFocusAcrossBackgroundProgressAndUTF8Title(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 	ed.AgentTaskRunner = holdTaskUntilCanceled
 	_, _ = ed.SubmitTask(editor.TaskRequest{
 		ID:           "bg-1",
@@ -849,7 +849,7 @@ func TestTasksOpenReviewBlocksAutoSave(t *testing.T) {
 	if err != nil {
 		t.Fatalf("editor.New: %v", err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 	ed.AgentTaskRunner = holdTaskUntilCanceled
 	if ed.HasOpenReview() {
 		t.Fatal("expected HasOpenReview == false before any task review")
@@ -950,7 +950,7 @@ printf '{"type":"result","subtype":"success","session_id":"cli-sess-%s","result"
 	if err != nil {
 		t.Fatalf("editor.New: %v", err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 	// Deliberately leave BOTH ed.AgentTaskRunner == nil AND ed.AgentRunner == nil!
 	if ed.AgentTaskRunner != nil || ed.AgentRunner != nil {
 		t.Fatal("expected nil AgentTaskRunner and AgentRunner")
@@ -1051,7 +1051,7 @@ func TestTaskSubmitWithoutConnectedAgentOpensConnectAndCreatesNoTask(t *testing.
 	if err != nil {
 		t.Fatalf("editor.New: %v", err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 
 	// 1. Direct SubmitTask in parallel mode without a connected agent.
 	if _, err := ed.SubmitTask(editor.TaskRequest{
@@ -1148,7 +1148,7 @@ func TestDefaultTaskRunnerStepsNeedsYouFailureRetryAndStop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("editor.New: %v", err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 
 	permResolved := make(chan struct{})
 	ed.OnTaskPermissionDecision = func(taskID string, allow bool) {

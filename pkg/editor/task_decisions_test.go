@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/editor"
 )
 
-// A running automation holds WithAgentActor for its whole run on a background goroutine. The person's own task decisions must still go through meanwhile: answering the automation's Ask step, keeping a separate parallel task, and dismissing a Ready to review task.
+// A running automation's runner works on a background goroutine and reaches the editor only through tool calls, so while it runs the editor treats the person's calls as the person's. The person's own task decisions go through meanwhile: answering the automation's Ask step, keeping a separate parallel task, dismissing a Ready to review task, and changing a You-only automation setting.
 func TestTaskDecisionsStayThePersonsWhileAutomationRuns(t *testing.T) {
 	dir := writeAutomationsProjectFixture(t)
 	ed, err := editor.New(nil, testResolver())
@@ -21,7 +21,7 @@ func TestTaskDecisionsStayThePersonsWhileAutomationRuns(t *testing.T) {
 	if err := ed.OpenProject(dir); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 
 	// Two parallel tasks whose runner holds until canceled, finished by hand so they wait in Ready to review.
 	ed.AgentTaskRunner = holdTaskUntilCanceled
@@ -83,17 +83,21 @@ func TestTaskDecisionsStayThePersonsWhileAutomationRuns(t *testing.T) {
 			time.Sleep(5 * time.Millisecond)
 		}
 	}
-	if !ed.AgentActorActive() {
-		t.Fatal("precondition: the automation's runner should hold WithAgentActor while it waits")
+	if ed.AgentActorActive() {
+		t.Fatal("a running automation marks the person's calls as the agent's")
 	}
 
-	var resolveErr, keepErr error
+	var resolveErr, keepErr, toggleErr error
 	var dismissed int
 	ed.RunHeadless(func() {
+		toggleErr = ed.SetAutomationEnabled("level-check", false)
 		resolveErr = ed.ResolveTaskPermission(autoID, true)
 		keepErr = ed.KeepTask("p1")
 		dismissed = ed.DismissTasks([]string{"p2"})
 	})
+	if toggleErr != nil {
+		t.Fatalf("person SetAutomationEnabled while an automation runs = %v, want nil", toggleErr)
+	}
 	if resolveErr != nil {
 		t.Fatalf("person ResolveTaskPermission while an automation runs = %v, want nil", resolveErr)
 	}
@@ -146,7 +150,7 @@ func TestStopTaskRefusesReadyToReview(t *testing.T) {
 	if err := ed.OpenProject(dir); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 	ed.AgentTaskRunner = holdTaskUntilCanceled
 
 	ed.RunHeadless(func() {

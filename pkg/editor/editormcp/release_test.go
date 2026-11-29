@@ -69,6 +69,7 @@ export:
 		return editor.ReleaseUploadResult{}, nil
 	})
 
+	writeNoAutomations(t, dir)
 	if err := ed.OpenProject(dir); err != nil {
 		t.Fatal(err)
 	}

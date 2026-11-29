@@ -315,6 +315,7 @@ func TestSavingInstancedSceneRebuildsOtherOpenTabs(t *testing.T) {
 // TestSceneTabsUIAndOpenInstancedBaseButtons exercises the tab bar UI above the viewport, Open Instanced Scene and Open Base Scene buttons, tab switching, dirty markers, and closing dirty tabs.
 func TestSceneTabsUIAndOpenInstancedBaseButtons(t *testing.T) {
 	ed, dir := writeTabbedInstanceProject(t)
+	_ = ed.SetAutoSave(false)
 	app := startEditorApp(t, ed)
 
 	if !app.Exists("id:scene-tabs") || !app.Exists("id:scene-tab-0") {
