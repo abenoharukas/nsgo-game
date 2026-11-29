@@ -30,6 +30,8 @@ git diff --no-index examples/tutorial/ch04-sprites examples/tutorial/ch05-rules
 
 如果想在自己的模块里跟着做，从第 1 章开始，它会创建一个模块。如果想直接运行本仓库里的各章，进入 `examples/tutorial`，这个 Go 模块包含全部九章：
 
+章节页面会给出第 1 章的完整文件。后续章节在片段省略时会注明修改的文件，并链接到对应章节的完整目录。
+
 ```sh
 cd examples/tutorial
 go tool nsgo dev ./ch05-rules
