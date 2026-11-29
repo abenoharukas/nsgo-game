@@ -533,3 +533,4 @@ NSGo 的 `automation` 只在 `nsgo dev -automation` 和测试构建中注册应�
 
 报告是 YAML，包含 `version: 1`、`tag`（运行的 `game` 的模块版本，或 `devel`）、`os`、`template`（项目目录名）、`passed` 和有序的 `checks`。每项检查包含 `name`、`status`（`pass`、`fail`，或项目没有场景时场景类检查的 `skip`）、`duration_ms`，失败时还有 `error`。失败时同样写出报告；读回时拒绝未知字段，解码后重新编码得到相同字节。发布完成后，发布工作流会用已发布的 `game new` 从每个模板创建项目，在其中运行已发布的 `game mcp selftest`，并把报告和 PNG 作为工作流产物上传。
 `scene_read` 的结构化结果会包含当前打开可复用场景声明的类型化参数。编辑实例前可以先检查参数绑定和默认值。
+`release_publish_status` 读取指定目标的无凭据发布记录和有序上线步骤。它不会上传，也不会确认步骤。
