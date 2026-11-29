@@ -177,6 +177,8 @@ internal/gamecli/
 
 ## 模板图库媒体
 
+当 `game.yaml` 记录 `origin.kind: template` 时，`game check` 会对字节相同的规则和数据文件、项目名称与窗口标题，以及字节相同的 `README.md` 和 `CREDITS.md` 给出建议性的残留警告。`origin.keep` 可以有意关闭 `rules`、`data`、`name`、`readme` 或 `credits`。来源优先按 `path` 解析，省略 `path` 时按模块 `source` 解析。其他来源类型和未知模板不会产生残留警告。
+
 模板卡片可以显示封面图。编辑器开始界面通过 `editor.ProjectTemplate.Cover` 为每个已注册模板指定确定性的 `gallery/templates/cover.svg` 封面；在接受捕获片段前，`Preview` 保持为空。网站作品展示页的 `website/src/content/showcase.ts` 中，`ShowcaseEntry` 可以带可选的 `cover` 图片和 `preview` 片段，没有封面时回退到 `/gallery/templates/cover.svg`；封面延迟加载，片段静音并声明为 `preload="none"`，只有在指针停在卡片上或焦点位于卡片内时才会下载和播放，离开后暂停。模板专属媒体的捕获仍由 #1962 跟踪。
 
 ## 模板简报
