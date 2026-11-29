@@ -8,7 +8,7 @@ Asset generation needs a durable request record before the editor can recover pa
 
 ## Decision
 
-`pkg/tooling/genjob` defines version 1 job and candidate records. `Parse` uses strict YAML decoding, duplicate-key and trailing-document checks, and validates lifecycle fields, request IDs, fingerprints, hashes, and candidate file names. `Encode` sorts parameter keys and candidates before emitting two-space YAML. The package is independent of the editor runtime so job loading can be reused by recovery and checks.
+`pkg/tooling/genjob` defines version 1 job and candidate records. `Parse` uses strict YAML decoding, duplicate-key and trailing-document checks, and validates lifecycle fields, request IDs, fingerprints, hashes, and candidate file names. `Validate` requires the input fingerprint and every candidate hash to be 64 lowercase hexadecimal characters, rejects duplicate candidate file names case-insensitively, and refuses unsafe names. `Encode` sorts parameter keys and candidates before emitting two-space YAML. The package is independent of the editor runtime so job loading can be reused by recovery and checks.
 
 ## Alternatives considered
 

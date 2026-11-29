@@ -147,6 +147,9 @@ func Validate(job *Job) error {
 			return loaderr.Errorf(f.name, "set "+f.name, "genjob: %s is required", f.name)
 		}
 	}
+	if !isSHA256(job.Fingerprint) {
+		return loaderr.Errorf("fingerprint", "set fingerprint to 64 lowercase hexadecimal characters", "genjob: fingerprint must be 64 lowercase hexadecimal characters")
+	}
 	switch job.State {
 	case StateQueued, StateRunning, StateCompleted, StateCancelled, StateFailed:
 	default:
@@ -157,11 +160,17 @@ func Validate(job *Job) error {
 			return loaderr.Errorf("parameters", "give every parameter a name", "genjob: parameter keys must not be empty")
 		}
 	}
+	seenFiles := make(map[string]struct{}, len(job.Candidates))
 	for i, c := range job.Candidates {
 		at := loaderr.Path("candidates", i)
 		if strings.TrimSpace(c.FileName) == "" || strings.Contains(c.FileName, "/") || strings.Contains(c.FileName, "\\") || c.FileName == "." || c.FileName == ".." {
 			return loaderr.Errorf(loaderr.Join(at, "file"), "name a file beside job.yaml, without a directory", "genjob: candidates[%d].file must be a file name", i)
 		}
+		key := strings.ToLower(c.FileName)
+		if _, exists := seenFiles[key]; exists {
+			return loaderr.Errorf(loaderr.Join(at, "file"), "give each candidate file a unique case-insensitive name", "genjob: duplicate candidate file %q", c.FileName)
+		}
+		seenFiles[key] = struct{}{}
 		if strings.TrimSpace(c.MediaType) == "" {
 			return loaderr.Errorf(loaderr.Join(at, "mediaType"), "set the candidate's media type, such as image/png", "genjob: candidates[%d].mediaType is required", i)
 		}
