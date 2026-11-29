@@ -14,7 +14,7 @@ The job is a matrix of shards. `pkg/editor`'s tests do not use `t.Parallel` and 
 
 ## Alternatives considered
 
-Raising `-timeout` to about an hour on the single job is the one-line fix, but every pull request would wait 45 minutes or more for the race result, and the job limit would sit just above a duration that grows with each editor test. Making `pkg/editor`'s tests parallel would cut the time without shards, but many of them set process-wide state (`t.Setenv`, the editor's settings directories), which `t.Parallel` refuses. Replacing the normal tests with race tests would make every platform job slower and would not cover the existing macOS matrix. A GitHub-hosted runner would violate the repository's Depot runner policy.
+Raising `-timeout` to about an hour on the single job is the one-line fix, but every pull request would wait 45 minutes or more for the race result, and the job limit would sit just above a duration that grows with each editor test. Making `pkg/editor`'s 1,176 tests parallel would cut the time without shards, but none use `t.Parallel` today and each would need auditing for process-wide state first (`t.Setenv`, which `t.Parallel` refuses, appears in some), which is a test-suite change rather than a CI fix. Replacing the normal tests with race tests would make every platform job slower and would not cover the existing macOS matrix. A GitHub-hosted runner would violate the repository's Depot runner policy.
 
 ## Consequences
 
