@@ -73,6 +73,14 @@ go tool game size -kind ipa -json path/to/app.ipa
 go tool game size -kind wasm -budget benchmarks/web-budget.json -markdown
 ```
 
+Run the command from a game's module as well as from this repository. The direct form uses the game-layer command package:
+
+```sh
+go run github.com/nsgo-dev/game/cmd/game size -kind aab release/MyGame.aab
+```
+
+`-budget` is resolved relative to the current working directory. In wasm mode, `-budget-mb` replaces only the budget's raw-byte limit. For AAB, APK and IPA, it replaces only the total archive limit; `-abi-budget-mb` replaces Android's per-ABI native-library limit.
+
 ### Flags
 
 | Flag | Description |
