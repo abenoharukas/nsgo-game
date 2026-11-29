@@ -423,3 +423,5 @@ Netplay exposes capped deflate payload helpers for opt-in transport compression.
 `ReplicatorConfig` provides a validated prefab-kind table and spawn limit for world replication bridges, allowing server and client mappings to be checked before entity traffic begins.
 
 `EntitySpawn` is a transport-neutral contract for spawning a registered prefab kind with initial component payloads on replicated clients.
+
+LAN discovery integrations can use `lan.Game` advertisements with deterministic TXT metadata for name, version, player count and password presence.
