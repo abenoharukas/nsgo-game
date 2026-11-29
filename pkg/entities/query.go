@@ -79,6 +79,50 @@ func Each2[A, B any](w *World, fn func(Entity, *A, *B) bool) {
 	}
 }
 
+// Each2Opt visits entities carrying A and B, passing an optional C pointer
+// which is nil when that component is absent.
+func Each2Opt[A, B, C any](w *World, fn func(Entity, *A, *B, *C) bool) {
+	sa, sb := existingStore[A](w), existingStore[B](w)
+	if sa == nil || sb == nil {
+		return
+	}
+	sc := existingStore[C](w)
+	driverA := len(sa.dense) <= len(sb.dense)
+	for i := 0; ; {
+		denseLen := len(sb.dense)
+		if driverA {
+			denseLen = len(sa.dense)
+		}
+		if i >= denseLen {
+			return
+		}
+		e := sa.dense[i]
+		if !driverA {
+			e = sb.dense[i]
+		}
+		ja, oka := sa.denseIndex(e)
+		jb, okb := sb.denseIndex(e)
+		if oka && okb {
+			var pc *C
+			if sc != nil {
+				if jc, ok := sc.denseIndex(e); ok {
+					pc = &sc.values[jc]
+				}
+			}
+			if !fn(e, &sa.values[ja], &sb.values[jb], pc) {
+				return
+			}
+		}
+		denseNow := sa.dense
+		if !driverA {
+			denseNow = sb.dense
+		}
+		if i < len(denseNow) && denseNow[i] == e {
+			i++
+		}
+	}
+}
+
 // Each3 visits every live entity in w carrying A, B and C until fn returns false.
 // It drives iteration from the smallest of the three sparse sets and checks membership in the other two in O(1) time, with deterministic order, no reflection and zero heap allocations.
 //

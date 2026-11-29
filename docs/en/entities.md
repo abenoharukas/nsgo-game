@@ -190,3 +190,7 @@ Pass `RunIf(func(*World) bool)` to `Scheduler.AddSystem` to gate a system withou
 ## Exclusion filters
 
 `Each1Without[A, X]` visits entities carrying `A` while skipping entities carrying exclusion component `X`, preserving deterministic dense iteration without allocations. This is useful for systems that omit dead or sleeping entities without adding a branch to every caller's query loop.
+
+## Optional query components
+
+`Each2Opt[A, B, C]` iterates required `A`/`B` stores while passing a nil `C` pointer when the optional component is absent, preserving smallest-store deterministic traversal without per-entity `Get` lookups.
