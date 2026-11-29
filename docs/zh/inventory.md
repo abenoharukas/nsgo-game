@@ -136,3 +136,5 @@ if err := gear.Restore(p.Gear); err != nil {
 | `ErrNotEquippable` | 道具类别与装备格不符。 |
 
 容器与装备是确定性的，不持有全局状态，同样的代码可以在无头[服务器](gameserver.md)上运行。它们不支持并发使用。
+
+`inventory.Schema` 返回 `items.yaml` 的 draft-07 JSON Schema，包含版本常量和严格的物品字段，可用于编辑器补全与 CI 校验。
