@@ -130,3 +130,7 @@ slots:
 ```
 
 Each slot names exactly one of `fan`, `stack` or `grid`; `grab` is `top` or `none`, and is left out for the default, any card; `grab: any` is refused so the default has one form. The encoder quotes the `y` key, which YAML 1.1 reads as a boolean, so other tools read the file the same way.
+
+## Deck piles
+
+`pkg/cards/deck` provides deterministic draw, hand, discard, and exhaust piles. Draw refills from a shuffled discard pile, while end-turn handling retains cards with `retain` and exhausts cards with `ethereal`.
