@@ -136,3 +136,5 @@ The saved JSON is deterministic:
 | `ErrNotEquippable` | The item's kind does not match the equipment slot. |
 
 Containers and equipment are deterministic and hold no global state, so the same code runs on a headless [server](gameserver.md). They are not safe for concurrent use.
+
+`inventory.Schema` returns a draft-07 JSON Schema for `items.yaml`, including the version constant and strict item fields, for editor completion and CI validation.
