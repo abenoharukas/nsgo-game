@@ -264,6 +264,7 @@ func New(ed *editor.Editor, opts Options) *Server {
 			return next(ctx, method, req)
 		}
 	})
+	s.sdk.AddReceivingMiddleware(gateMCPApps)
 	for _, t := range builtinTools() {
 		if err := s.registerTool(t); err != nil {
 			panic(err)
@@ -936,7 +937,7 @@ func (s *Server) handler(t Tool) mcp.ToolHandler {
 				})
 			})
 		}
-		return sdkResult(res, err), nil
+		return withMCPAppsWidget(t.Name, sdkResult(res, err), sess), nil
 	}
 }
 

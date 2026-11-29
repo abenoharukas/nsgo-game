@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -79,6 +80,24 @@ func (c *changeStream) reset(ed *editor.Editor) {
 
 // addResources adds the resources and their read handlers to the SDK server.
 func (s *Server) addResources() {
+	s.sdk.AddResourceTemplate(&mcp.ResourceTemplate{
+		Name:        "mcp-app-widget-result",
+		Title:       "MCP Apps widget result",
+		Description: "Per-result MCP Apps widget resources for playtest and viewport results.",
+		URITemplate: widgetURIPrefix + "{+widget}",
+		MIMEType:    mcpAppsMIME,
+	}, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+		if req == nil || req.Params == nil || !strings.HasPrefix(req.Params.URI, widgetURIPrefix) {
+			return nil, mcp.ResourceNotFoundError(req.Params.URI)
+		}
+		html := viewportWidgetHTML
+		if strings.HasPrefix(req.Params.URI, PlaytestWidgetURI) {
+			html = playtestWidgetHTML
+		} else if !strings.HasPrefix(req.Params.URI, ViewportWidgetURI) {
+			return nil, mcp.ResourceNotFoundError(req.Params.URI)
+		}
+		return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: req.Params.URI, MIMEType: mcpAppsMIME, Text: html}}}, nil
+	})
 	s.sdk.AddResource(resources[6], func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
 		return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: req.Params.URI, MIMEType: mcpAppsMIME, Text: playtestWidgetHTML}}}, nil
 	})
