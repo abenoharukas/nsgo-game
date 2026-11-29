@@ -1,3 +1,3 @@
-# Social parties
+# Realtime notifications
 
-The current gameserver matchmaking ticket can carry a party member list, but party lifecycle, leader transfer, invites and queue continuity remain game-owned. A future `online/social` service can add those ephemeral semantics over the realtime socket without changing match tickets.
+`online/realtime.Store` models persistent and online-only notifications. Persistent notifications remain in history while offline, and online subscribers receive live events.
