@@ -19,6 +19,7 @@ go get -tool github.com/nsgo-dev/game/cmd/game@latest
 | `game editor` | `game editor [-library] [project-dir \| game.yaml \| scene.yaml] [clip.animation.yaml [object-id]]` | Open the scene and animation clip editor |
 | `game mcp` | `game mcp [-project dir] [install \| prompt [-host claude\|codex\|other]]` | Serve all of the open editor's MCP tools and resources on stdio, forwarding to the editor that has the project open; `install` writes the project-level `.mcp.json` and `.codex/config.toml` for Claude Code and Codex; `prompt` prints a setup prompt that proves the connection with a read-only `selection_get` call |
 | `game check` | `game check [-in] [dir]` | Validate scenes, Tiled/LDtk maps, sprite atlases and every referenced file |
+| `game doctor` | `game doctor [-json] [dir]` | Check the module's pinned `game` and `nsgo` tools, `game.yaml` and its agreement with `nsgo.yaml`, the application ID and the release targets before building or releasing; `-json` writes finding objects for agents and editors, and errors exit 1 |
 | `game index` | `game index [-dry-run -in] [dir]` | Assign stable UIDs to scene/resource files and update the project index |
 | `game mv` | `game mv [-dry-run -in -text-key] <from> <to>` | Move/rename a file, folder or localization text key and rewrite every reference in the project |
 | `game library` | `game library [-dir -index -kind -project] list\|install\|remove\|digest ...` | Browse and install digest-checked asset, plugin or template packs into `game.yaml` |
@@ -51,7 +52,9 @@ go get -tool github.com/nsgo-dev/game/cmd/game@latest
 | `game wire` | `game wire [-in dir\|file -out dir\|file -pkg -lang go\|ts -self -check] [schema.wire.yaml ...]` | Generate deterministic Go or TypeScript codecs from `*.wire.yaml` schemas, or with `-check` fail when the committed ones are stale |
 | `game size` | `game size [-kind aab\|apk\|ipa\|wasm -budget -budget-mb -abi-budget-mb -wasm -file -json -markdown] [package]` | Check a WebAssembly, AAB, APK or IPA package against its size budget, with a category and largest-file breakdown |
 | `game release` | `game release [-target -channel -output -jobs -release-notes -dry-run] [dir]` | Build release packages for `game.yaml` export presets via `nsgo build` with credits |
+| `game dlc` | `game dlc build\|verify [-root -out -url -key] <definition.yaml \| manifest.json>` | Build a deterministic downloadable-content ZIP and update `manifest.json` (signed with `GAME_PACK_KEY`), or verify every local archive of a manifest against an Ed25519 public key |
 | `game completion` | `game completion zsh\|bash\|fish` | Output shell completion scripts |
+| `game version` | `game version [-json]` / `game -version` | Print the game and NSGo module versions, Go toolchain, operating system and architecture; `-json` writes machine-readable JSON |
 | `game help` | `game help [command]` | Show commands or a subcommand's flags |
 
 ## Text file formats contract

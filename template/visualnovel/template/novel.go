@@ -220,12 +220,12 @@ func newNovel(cx *core.Scope) *novel {
 	n.actions.WatchLifecycle(cx)
 
 	loop := &game.Loop{
-		Rate:         60,
-		OnDemand:     true,
-		PauseOnLeave: game.LeaveInactive,
-		OnLeave:      func(bool) { n.saveSettings() },
-		Update:       n.update,
-		Draw:         func(float64) { n.frame.Update(func(f uint64) uint64 { return f + 1 }) },
+		Rate:     60,
+		OnDemand: true,
+		// The lines read since the last choice reach the settings only when they are saved: save them when the app leaves the front, where a phone may stop it without warning, and when it quits.
+		OnLeave: func(bool) { n.saveSettings() },
+		Update:  n.update,
+		Draw:    func(float64) { n.frame.Update(func(f uint64) uint64 { return f + 1 }) },
 	}
 	loop.Run(cx)
 
