@@ -145,3 +145,5 @@ Export presets become `nsgo.yaml` at the project root: the app's name, identifie
 | Export for a store | `go tool nsgo build -channel store` |
 
 `go tool nsgo check -target all` vets the game for every target before a release. See [Building and Shipping](shipping.md), and [Getting Started](getting-started.md) for a first project.
+
+Godot-style 2D particle damping and radial or tangential forces map to the optional fields on `particles.Emitter`.

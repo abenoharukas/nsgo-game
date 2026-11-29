@@ -85,41 +85,71 @@ func (r SubEmitterRule) clone() SubEmitterRule {
 
 // Config is a serializable, reloadable snapshot of an Emitter's configuration.
 type Config struct {
-	X, Y               float32
-	Rotation           float32
-	Space              SimulationSpace
-	Shape              Shape
-	Rate               float32
-	Bursts             []Burst
-	MaxParticles       int
-	LifetimeMin        time.Duration
-	LifetimeMax        time.Duration
-	SpeedMin           float32
-	SpeedMax           float32
-	AngleMin           float32
-	AngleMax           float32
-	GravityX           float32
-	GravityY           float32
-	DampingMin         float32
-	DampingMax         float32
-	RadialAccelMin     float32
-	RadialAccelMax     float32
-	TangentialAccelMin float32
-	TangentialAccelMax float32
-	InitialRotationMin float32
-	InitialRotationMax float32
-	RotationSpeedMin   float32
-	RotationSpeedMax   float32
-	SizeCurve          FloatCurve
-	AlphaCurve         FloatCurve
-	RotationCurve      FloatCurve
-	ColorCurve         ColorCurve
-	Seed               uint64
-	Z                  int
-	FrameNames         []string
-	Collision          CollisionConfig
-	Trail              *TrailConfig
-	SubEmitters        []SubEmitterRule
+	X, Y                                  float32
+	Rotation                              float32
+	Space                                 SimulationSpace
+	Shape                                 Shape
+	Rate                                  float32
+	Bursts                                []Burst
+	MaxParticles                          int
+	LifetimeMin                           time.Duration
+	LifetimeMax                           time.Duration
+	SpeedMin                              float32
+	SpeedMax                              float32
+	AngleMin                              float32
+	AngleMax                              float32
+	GravityX                              float32
+	GravityY                              float32
+	DampingMin                            float32
+	DampingMax                            float32
+	RadialAccelMin                        float32
+	RadialAccelMax                        float32
+	TangentialAccelMin                    float32
+	TangentialAccelMax                    float32
+	InitialRotationMin                    float32
+	InitialRotationMax                    float32
+	RotationSpeedMin                      float32
+	RotationSpeedMax                      float32
+	SizeCurve                             FloatCurve
+	AlphaCurve                            FloatCurve
+	RotationCurve                         FloatCurve
+	ColorCurve                            ColorCurve
+	Seed                                  uint64
+	Z                                     int
+	FrameNames                            []string
+	Collision                             CollisionConfig
+	Trail                                 *TrailConfig
+	SubEmitters                           []SubEmitterRule
+	X, Y                                  float32
+	Rotation                              float32
+	Space                                 SimulationSpace
+	Shape                                 Shape
+	Rate                                  float32
+	Bursts                                []Burst
+	MaxParticles                          int
+	LifetimeMin                           time.Duration
+	LifetimeMax                           time.Duration
+	SpeedMin                              float32
+	SpeedMax                              float32
+	AngleMin                              float32
+	AngleMax                              float32
+	GravityX                              float32
+	GravityY                              float32
+	Damping, RadialAccel, TangentialAccel float32
+	InitialRotationMin                    float32
+	InitialRotationMax                    float32
+	RotationSpeedMin                      float32
+	RotationSpeedMax                      float32
+	SizeCurve                             FloatCurve
+	AlphaCurve                            FloatCurve
+	RotationCurve                         FloatCurve
+	ColorCurve                            ColorCurve
+	Seed                                  uint64
+	Z                                     int
+	FrameNames                            []string
+	Collision                             CollisionConfig
+	Trail                                 *TrailConfig
+	SubEmitters                           []SubEmitterRule
 }
 
 func (c Config) clone() Config {
@@ -187,7 +217,23 @@ func (e *Emitter) Config() Config {
 		RadialAccelMax:     e.RadialAccelMax,
 		TangentialAccelMin: e.TangentialAccelMin,
 		TangentialAccelMax: e.TangentialAccelMax,
-		InitialRotationMin: e.InitialRotationMin,
+		X:                  e.X,
+		Y:                  e.Y,
+		Rotation:           e.Rotation,
+		Space:              e.Space,
+		Shape:              e.Shape,
+		Rate:               e.Rate,
+		Bursts:             e.Bursts,
+		MaxParticles:       e.MaxParticles,
+		LifetimeMin:        e.LifetimeMin,
+		LifetimeMax:        e.LifetimeMax,
+		SpeedMin:           e.SpeedMin,
+		SpeedMax:           e.SpeedMax,
+		AngleMin:           e.AngleMin,
+		AngleMax:           e.AngleMax,
+		GravityX:           e.GravityX,
+		GravityY:           e.GravityY,
+		Damping:            e.Damping, RadialAccel: e.RadialAccel, TangentialAccel: e.TangentialAccel, InitialRotationMin: e.InitialRotationMin,
 		InitialRotationMax: e.InitialRotationMax,
 		RotationSpeedMin:   e.RotationSpeedMin,
 		RotationSpeedMax:   e.RotationSpeedMax,

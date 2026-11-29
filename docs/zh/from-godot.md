@@ -145,3 +145,5 @@ Godot 内置的脚本调试器在这里对应 Go 工具链的调试器 [Delve](h
 | 为应用商店导出 | `go tool nsgo build -channel store` |
 
 发布前用 `go tool nsgo check -target all` 针对每个目标平台检查游戏。见[构建与发布](shipping.md)；第一个项目从[快速开始](getting-started.md)入手。
+
+Godot 风格的 2D 粒子阻尼、径向与切向力对应 `particles.Emitter` 的可选字段。

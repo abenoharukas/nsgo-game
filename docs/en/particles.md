@@ -353,3 +353,4 @@ Both leave over 97% of a 16.6 ms (60 fps) desktop frame budget available, and al
 ## Forces over life
 
 2D emitters expose optional damping, radial acceleration and tangential acceleration ranges. Zero values preserve the existing behavior, while radial and tangential forces are deterministic from emitter position and fixed-step time.
+2D emitters support optional deterministic damping, radial acceleration and tangential acceleration forces. They default to zero and are serialized in the versioned emitter YAML.
