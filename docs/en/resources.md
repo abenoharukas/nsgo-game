@@ -229,3 +229,7 @@ In release builds (`-tags release`) `WatchResources` does nothing.
 ### Shader materials
 
 Set `shader` to a project-relative `.wgsl` or `.kage` file and use `params.float`, `params.vec2`, `params.vec3`, `params.vec4`, `params.color` and `params.texture` for typed uniform values. A shader material cannot mix the built-in PBR fields. The zero-value parameter maps are valid and encode deterministically.
+
+### 3D material maps and modes
+
+Material resources accept optional `normalMap`, `ormMap` (or separate `metallicMap` and `roughnessMap`), `emissiveMap`, `alpha`, `cull`, `depth`, `uv`, `filter`, `repeat`, `vertexColors`, `shading` and `toon` fields. Texture paths are project-relative and validated during `resource.Parse`. `alpha.mode` accepts `opaque`, `cutout`, `hash` or `blend`, while `shading` accepts `pbr`, `unlit` or `toon`.
