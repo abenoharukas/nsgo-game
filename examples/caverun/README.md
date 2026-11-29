@@ -136,10 +136,10 @@ The frame rate on each platform comes from NSGo's performance monitor: run the g
 
 | Target | Device | Display rate | With 1000 sprites |
 | --- | --- | --- | --- |
-| macOS | MacBook Pro, Apple M4 Pro | 120 Hz | 29–30 fps on NSGo v0.3.4; **119–120 fps** (0% dropped) with NSGo `Canvas.ResolutionScale` + batched Apple `DrawAtlas` ([nsgo#2525](https://github.com/nsgo-dev/nsgo/pull/2525)) |
+| macOS | MacBook Pro, Apple M4 Pro | 120 Hz | 29–30 fps on NSGo v0.3.4, where the 119–120 fps readings needed `Canvas.ResolutionScale` + batched Apple `DrawAtlas` ([nsgo#2525](https://github.com/nsgo-dev/nsgo/pull/2525)); **119–120 fps** (0% dropped, app 4.2 ms, core 0.2 ms, 1012 sprites) on stock NSGo v0.4.0 |
 | Windows | not measured on physical GPU yet | | |
 | Linux | not measured on physical display yet | | |
-| Web | Google Chrome, Apple M4 Pro | 60 Hz | **60 commits/s** (0% dropped, app 0.65 ms, core 0.35 ms) |
+| Web | Chrome for Testing, Apple M4 Pro | 125 Hz | **60 commits/s** at 60 Hz on NSGo v0.3.x (0% dropped, app 0.65 ms, core 0.35 ms); **119 fps** (0% dropped, app 0.4 ms, core 0.1 ms, 1012 sprites) on NSGo v0.4.0 |
 | iOS | iPhone 17 (`iPhone18,3`) | 120 Hz | ~12.5 fps on NSGo v0.3.0; re-test pending NSGo release with `Canvas.ResolutionScale` + [nsgo#2525](https://github.com/nsgo-dev/nsgo/pull/2525) (60 fps target) |
 | Android | Google Pixel 3 XL (Android 12) | 60 Hz | **59–60 fps** (0% dropped, frame 0.24–0.35 ms, 60 commits/s) |
 
