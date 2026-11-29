@@ -140,3 +140,28 @@ func TestTexErrorCases(t *testing.T) {
 		t.Fatalf("missing file exit=%d, want 1", code)
 	}
 }
+
+func TestTexSeamlessCheckAndDerivedMaps(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "tile.png")
+	f, err := os.Create(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := image.NewNRGBA(image.Rect(0, 0, 16, 16))
+	for y := 0; y < 16; y++ {
+		for x := 0; x < 16; x++ {
+			flat.SetNRGBA(x, y, color.NRGBA{R: 80, G: 100, B: 120, A: 255})
+		}
+	}
+	if err := png.Encode(f, flat); err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	for _, args := range [][]string{{"tex", "-seamless-check", in}, {"tex", "-normal", "-out", filepath.Join(dir, "normal.png"), in}, {"tex", "-roughness", "-out", filepath.Join(dir, "rough.png"), in}} {
+		a, _, _ := newTestApp(t)
+		if code := run(args, a); code != 0 {
+			t.Fatalf("run %v = %d", args, code)
+		}
+	}
+}
