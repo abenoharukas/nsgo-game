@@ -8,6 +8,12 @@
 import "github.com/nsgo-dev/game/pkg/tooling/gamedebug"
 ```
 
+## 日志与崩溃
+
+`go tool nsgo dev` 会把游戏的标准输出和错误输出写入终端。桌面构建使用启动游戏的终端。网页构建中的 `log.Print` 与 JavaScript 错误会显示在浏览器的 DevTools Console 中。打包后的 Apple 应用会把默认 Go 日志器和 NSGo 诊断写入 Apple 统一日志，并以应用的包标识符作为 subsystem。在 macOS 上可在 Console 中按该标识符筛选，或用 `log show --predicate 'subsystem == "<bundle-id>"'` 查询。应用运行时可用 `adb logcat` 查看 Android 输出。
+
+对于游戏内恢复的 panic，请使用 [`gamedebug.Recover`](https://pkg.go.dev/github.com/nsgo-dev/game/pkg/tooling/gamedebug) 或 `RecordPanic`，这样调试浮层和 `game_log_read` 才能保留 panic 报告。传播到进程的 panic 仍会把堆栈写入目标平台的常规输出。[NSGo 运行与调试指南](https://nsgo.dev/zh/docs/debugging/) 介绍 `-target` Go 调试器支持、运行时 profile 以及更多平台细节。
+
 ## 接入调试浮层与帧耗时图
 
 通过 `gamedebug.New` 创建 `*Overlay`，用 `WrapLoop` 包装 `game.Loop`，并把 `overlay.View(cx)` 叠放在游戏画布上方：
