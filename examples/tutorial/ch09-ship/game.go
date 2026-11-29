@@ -134,7 +134,13 @@ func newStarCatcher(cx *core.Scope, seed uint64) *starCatcher {
 	}
 
 	s.loop = &game.Loop{
-		Rate:   60,
+		Rate:         60,
+		PauseOnLeave: game.LeaveInactive,
+		OnLeave: func(bool) {
+			if s.phase.GetUntracked() == phasePlaying {
+				s.setPhase(phasePaused)
+			}
+		},
 		Update: s.update,
 		Draw: func(alpha float64) {
 			s.alpha = alpha
@@ -143,12 +149,6 @@ func newStarCatcher(cx *core.Scope, seed uint64) *starCatcher {
 	}
 	s.loop.Run(cx)
 
-	// Losing the focus pauses a game in play, so the player comes back to the pause menu rather than straight into falling stars. That covers an incoming call, the app switcher and another window on a desktop, which leave the app inactive while the loop keeps stepping, as well as the background, where the loop runs no updates.
-	cx.Effect(func() {
-		if cx.Env().Lifecycle() != core.LifecycleActive && s.phase.GetUntracked() == phasePlaying {
-			s.setPhase(phasePaused)
-		}
-	})
 	return s
 }
 

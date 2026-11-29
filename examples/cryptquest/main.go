@@ -72,12 +72,7 @@ func RenderGame(cx *core.Scope, g *Game) core.Node {
 	}
 	loop.Run(cx)
 
-	// Reset held touch/mouse actions when the app moves to the background.
-	cx.Effect(func() {
-		if cx.Env().Lifecycle() == core.LifecycleBackground {
-			g.Actions.Reset()
-		}
-	})
+	g.Actions.WatchLifecycle(cx)
 
 	// Fallback keymap bindings so WASD/Arrows/E/F/N/Escape work even after clicking a HUD button.
 	for _, key := range []string{"w", "a", "s", "d", "up", "down", "left", "right", "e", "f", "n", "escape"} {

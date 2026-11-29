@@ -207,17 +207,11 @@ func newRhythmGame(cx *core.Scope) *rhythmGame {
 	}
 	g.actions.WatchKeys(cx)
 	g.actions.WatchGamepads(cx)
+	g.actions.WatchLifecycle(cx)
 	cx.Effect(func() {
 		keys, codes := core.KeysDown(cx), core.KeyCodesDown(cx)
 		cx.Untrack(func() { g.keysChanged(keys, codes) })
 	})
-	// A chart pauses as the window loses the focus or goes to the background, so no note falls while the player is away.
-	cx.Effect(func() {
-		if cx.Env().Lifecycle() != core.LifecycleActive {
-			cx.Untrack(g.pause)
-		}
-	})
-
 	if src, err := placeholder.Sound("click"); err == nil {
 		audio.LoadSound(cx, src, func(s *audio.Sound, err error) {
 			if err != nil {
@@ -230,9 +224,10 @@ func newRhythmGame(cx *core.Scope) *rhythmGame {
 	}
 
 	loop := &game.Loop{
-		Rate:   stepRate,
-		Update: g.update,
-		Draw:   func(float64) { g.frame.Update(func(n uint64) uint64 { return n + 1 }) },
+		Rate:         stepRate,
+		PauseOnLeave: game.LeaveInactive,
+		Update:       g.update,
+		Draw:         func(float64) { g.frame.Update(func(n uint64) uint64 { return n + 1 }) },
 	}
 	loop.Run(cx)
 	return g

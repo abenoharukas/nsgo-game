@@ -100,12 +100,7 @@ func NewGameView(cx *core.Scope, seed uint64) (*GameController, core.Node) {
 		return arena.Viewport.ViewToGame(gc.currentViewSize(cx), pt)
 	}
 
-	// Reset held input when the window moves to the background so nothing stays stuck.
-	cx.Effect(func() {
-		if cx.Env().Lifecycle() == core.LifecycleBackground {
-			actions.Reset()
-		}
-	})
+	actions.WatchLifecycle(cx)
 
 	gc.bindKeys(cx)
 

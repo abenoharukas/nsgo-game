@@ -118,12 +118,7 @@ func NewGameView(cx *core.Scope) (*Game, core.Node) {
 
 	g.Actions.WatchKeys(cx)
 	g.Actions.WatchGamepads(cx)
-	// Let go of every held input when the app goes to the background, so nothing stays pressed.
-	cx.Effect(func() {
-		if cx.Env().Lifecycle() == core.LifecycleBackground {
-			g.Actions.Reset()
-		}
-	})
+	g.Actions.WatchLifecycle(cx)
 
 	g.Loop = &game.Loop{
 		Rate:   StepRate,
