@@ -22,11 +22,11 @@ func TestRedactorMasks(t *testing.T) {
 		leaked   []string
 		want     string
 	}{
-		{name: "macOS home", redactor: Redactor{Home: "/Users/ana"}, in: "open /Users/ana/notes.txt", leaked: []string{"/Users/ana", "ana"}, want: "open <home>/notes.txt"},
-		{name: "Linux home", redactor: Redactor{Home: "/home/ana/"}, in: "cd /home/ana/games", leaked: []string{"/home/ana"}, want: "cd <home>/games"},
-		{name: "Windows home", redactor: Redactor{Home: `C:\Users\ana`}, in: `C:\Users\ana\game and C:/Users/ana/game and C:\\Users\\ana\\game`, leaked: []string{"Users"}, want: `<home>\game and <home>/game and <home>\\game`},
-		{name: "project inside home", redactor: Redactor{Home: "/Users/ana", Project: "/Users/ana/games/secret-quest"}, in: "built /Users/ana/games/secret-quest/main.go", leaked: []string{"secret-quest"}, want: "built <project>/main.go"},
-		{name: "data dir", redactor: Redactor{Home: "/Users/ana", Data: "/Users/ana/Library/Caches/nsgo-game-editor"}, in: "/Users/ana/Library/Caches/nsgo-game-editor/logs", want: "<data>/logs"},
+		{name: "macOS home", redactor: Redactor{Home: "/Users/ana"}, in: "open /Users/example/notes.txt", leaked: []string{"/Users/ana", "ana"}, want: "open <home>/notes.txt"},
+		{name: "Linux home", redactor: Redactor{Home: "/home/example/"}, in: "cd /home/example/games", leaked: []string{"/home/ana"}, want: "cd <home>/games"},
+		{name: "Windows home", redactor: Redactor{Home: `C:\Users\ana`}, in: `C:\Users\ana\game and C:/Users/example/game and C:\\Users\\example\\game`, leaked: []string{"Users"}, want: `<home>\game and <home>/game and <home>\\game`},
+		{name: "project inside home", redactor: Redactor{Home: "/Users/ana", Project: "/Users/example/games/secret-quest"}, in: "built /Users/example/games/secret-quest/main.go", leaked: []string{"secret-quest"}, want: "built <project>/main.go"},
+		{name: "data dir", redactor: Redactor{Home: "/Users/ana", Data: "/Users/example/Library/Caches/nsgo-game-editor"}, in: "/Users/example/Library/Caches/nsgo-game-editor/logs", want: "<data>/logs"},
 		{name: "bearer token", in: "sent Bearer eyJhbGciOi.payload.sig", leaked: []string{"eyJhbGciOi"}, want: "sent Bearer <redacted>"},
 		{name: "authorization header", in: "Authorization: Basic dXNlcjpwYXNz", leaked: []string{"dXNlcjpwYXNz"}, want: "Authorization: <redacted>"},
 		{name: "cookie header", in: "Cookie: session=abc123; theme=dark", leaked: []string{"abc123"}, want: "Cookie: <redacted>"},
@@ -229,7 +229,7 @@ func TestWriterConcurrentWholeLines(t *testing.T) {
 func TestExportRedactsAndListsEntries(t *testing.T) {
 	dir := t.TempDir()
 	// A file an older writer left unredacted must still come out redacted.
-	if err := os.WriteFile(filepath.Join(dir, "agent.log.1"), []byte(`{"msg":"token sk-ant-api03-abcdefghijklmnopqrstuvwxyz at /Users/ana/game"}`+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "agent.log.1"), []byte(`{"msg":"token sk-ant-api03-abcdefghijklmnopqrstuvwxyz at /Users/example/game"}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("not a log"), 0o600); err != nil {
@@ -239,7 +239,7 @@ func TestExportRedactsAndListsEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.WriteLine("Bearer abc.def at /Users/ana/game"); err != nil {
+	if err := w.WriteLine("Bearer abc.def at /Users/example/game"); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.Close(); err != nil {

@@ -79,10 +79,9 @@
 | `game/pkg/battle` | 实验性 | [battle](battle.md) |
 | `game/pkg/bullets` | 实验性 | [bullets](bullets.md) |
 | `game/pkg/cards` | 实验性 | [cards](cards.md) |
+| `game/pkg/cards/deck` | 实验性 | [cards](cards.md) |
 | `game/pkg/cues` | 实验性 | [cues](cues.md) |
 | `game/pkg/cutscene` | 实验性 | [cutscene](cutscene.md) |
-| `game/pkg/datatable` | 实验性 | |
-| `game/pkg/datatable/datatablewatch` | 实验性 | |
 | `game/pkg/dialogue` | 稳定 | [dialogue](dialogue.md) |
 | `game/pkg/editor` | 实验性 | [editor](editor.md) |
 | `game/pkg/editor/diaglog` | 实验性 | [editor](editor.md) |
@@ -91,6 +90,7 @@
 | `game/pkg/editor/keychain` | 实验性 | [editor](editor.md) |
 | `game/pkg/editor/theme` | 实验性 | [editor](editor.md) |
 | `game/pkg/entities` | 实验性 | [entities](entities.md) |
+| `game/pkg/farming` | 实验性 | [farming](farming.md) |
 | `game/pkg/fighting` | 实验性 | [fighting](fighting.md) |
 | `game/pkg/flow` | 稳定 | [flow](flow.md) |
 | `game/pkg/fog` | 实验性 | [fog](fog.md) |
@@ -99,24 +99,27 @@
 | `game/pkg/gameplugin/devplugin` | 实验性 | [插件](plugins.md) |
 | `game/pkg/gameplugin/manifest` | 实验性 | [插件](plugins.md) |
 | `game/pkg/gametest` | 实验性 | [gametest](gametest.md) |
+| `game/pkg/gametime` | 实验性 | [gametime](gametime.md) |
 | `game/pkg/gameui` | 实验性 | [gameui](gameui.md) |
 | `game/pkg/gltf` | 实验性 | [从 Blender 导入 3D 模型](3d-models-blender.md) |
+| `game/pkg/hostbridge` | 实验性 | [shipping](shipping.md) |
 | `game/pkg/idle` | 实验性 | [idle](idle.md) |
 | `game/pkg/importsettings` | 实验性 | [命令行](cli.md) |
 | `game/pkg/input` | 稳定 | [input](input.md) |
 | `game/pkg/inventory` | 实验性 | [inventory](inventory.md) |
 | `game/pkg/jsonschema` | 实验性 | [YAML 文件的 Schema](schemas.md) |
-| `game/pkg/ktx2` | 实验性 | |
 | `game/pkg/l10n` | 实验性 | [l10n](l10n.md) |
 | `game/pkg/lights2d` | 实验性 | [lights2d](lights2d.md) |
 | `game/pkg/loaderr` | 稳定 | [可据以行动的错误](errors.md) |
 | `game/pkg/loot` | 实验性 | [loot](loot.md) |
+| `game/pkg/match3` | 实验性 | [match3](match3.md) |
 | `game/pkg/math2d` | 稳定 | [math2d](math2d.md) |
 | `game/pkg/math3d` | 实验性 | [math3d](math3d.md) |
 | `game/pkg/mcp` | 实验性 | [mcp](mcp.md) |
 | `game/pkg/mcp/mcp3d` | 实验性 | [mcp](mcp.md) |
 | `game/pkg/mcp/mcpui` | 实验性 | [mcp](mcp.md) |
 | `game/pkg/mempool` | 实验性 | [mempool](mempool.md) |
+| `game/pkg/mergegame` | 实验性 | [formats](formats.md) |
 | `game/pkg/modding` | 实验性 | [modding](modding.md) |
 | `game/pkg/motion` | 实验性 | [scene](scene.md) |
 | `game/pkg/online/accounts` | 实验性 | [accounts](accounts.md) |
@@ -177,9 +180,11 @@
 | `game/pkg/pixelfx/water` | 实验性 | [pixelfx](pixelfx.md) |
 | `game/pkg/pixelfx/weather` | 实验性 | [pixelfx](pixelfx.md) |
 | `game/pkg/placeholder` | 实验性 | [占位素材](placeholder.md) |
+| `game/pkg/placement` | 实验性 | [placement](placement.md) |
 | `game/pkg/platformer` | 实验性 | [platformer](platformer.md) |
 | `game/pkg/postfx` | 实验性 | [postfx](postfx.md) |
 | `game/pkg/procgen` | 实验性 | [procgen](procgen.md) |
+| `game/pkg/progression` | 实验性 | [progression](progression.md) |
 | `game/pkg/project` | 实验性 | [项目文件](project.md) |
 | `game/pkg/quality` | 实验性 | [quality](quality.md) |
 | `game/pkg/quest` | 实验性 | [quest](quest.md) |
@@ -209,15 +214,10 @@
 | `game/pkg/tilemap/tileshape` | 实验性 | [tileshape](tileshape.md) |
 | `game/pkg/tooling/assetbuild` | 实验性 | [命令行](cli.md) |
 | `game/pkg/tooling/assetcheck` | 实验性 | [命令行](cli.md) |
-| `game/pkg/tooling/atlaspack` | 实验性 | |
-| `game/pkg/tooling/audioconv` | 实验性 | |
 | `game/pkg/tooling/bench` | 实验性 | [命令行](cli.md) |
 | `game/pkg/tooling/credits` | 实验性 | [命令行](cli.md) |
-| `game/pkg/tooling/devstate` | 实验性 | |
 | `game/pkg/tooling/gamedebug` | 实验性 | [gamedebug](gamedebug.md) |
-| `game/pkg/tooling/hotreload` | 实验性 | |
 | `game/pkg/tooling/library` | 实验性 | [资源与插件库](library.md) |
-| `game/pkg/tooling/manifest` | 实验性 | |
 | `game/pkg/tooling/playtest` | 实验性 | [playtest](playtest.md) |
 | `game/pkg/tooling/refs` | 实验性 | [项目文件](project.md) |
 | `game/pkg/tooling/sizecheck` | 实验性 | [包体积预算](package-size-budgets.md) |

@@ -2,6 +2,8 @@ package save
 
 // DirtyState tracks unsaved progress and provides a close decision contract.
 type DirtyState struct{ Dirty bool }
+
+// CloseDecision describes the action for a dirty save state.
 type CloseDecision uint8
 
 const (

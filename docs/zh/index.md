@@ -127,6 +127,22 @@ game 是用纯 Go 编写的 [NSGo](https://nsgo.dev/zh/) 应用 2D 与 3D 游戏
 
 核心包 API 的单页速查见[包](packages.md)。每个加载器在文件无法使用时都会给出文件、行号、字段和修复方法，见[错误](errors.md)。游戏读写的每种文件及其版本和示例见[文件格式](formats.md)。
 
+| `deck` | `github.com/nsgo-dev/game/pkg/cards/deck` | [cards](cards.md) | Cards deck and pile helpers |
+
+| `farming` | `github.com/nsgo-dev/game/pkg/farming` | [farming](farming.md) | Deterministic farming calendar and crop rules |
+
+| `gametime` | `github.com/nsgo-dev/game/pkg/gametime` | [gametime](gametime.md) | Deterministic game-time calendar clock |
+
+| `hostbridge` | `github.com/nsgo-dev/game/pkg/hostbridge` | [shipping](shipping.md) | Web host embedding bridge |
+
+| `match3` | `github.com/nsgo-dev/game/pkg/match3` | [match3](match3.md) | Deterministic match-3 board and level rules |
+
+| `mergegame` | `github.com/nsgo-dev/game/pkg/mergegame` | [formats](formats.md) | Versioned merge-game chain format |
+
+| `placement` | `github.com/nsgo-dev/game/pkg/placement` | [placement](placement.md) | Rotated footprint placement grid |
+
+| `progression` | `github.com/nsgo-dev/game/pkg/progression` | [progression](progression.md) | Deterministic progression packs and unlocks |
+
 ## 从其他引擎迁移
 
 每篇指南都把对应引擎的场景、节点、资源、信号、输入映射、物理和导出对应到上面的包：[Godot](from-godot.md)、[Ebitengine](from-ebitengine.md)、[Unity](from-unity.md) 和 [Unreal Engine](from-unreal.md)。2D 工具方面，[GameMaker](from-gamemaker.md)、[Construct](from-construct.md) 和 [RPG Maker](from-rpgmaker.md) 以同样的方式对应房间、布局、事件表、行为和 RPG Maker 的数据库。

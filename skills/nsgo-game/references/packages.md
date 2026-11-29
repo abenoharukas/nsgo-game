@@ -102,6 +102,14 @@ Every non-internal package under `github.com/nsgo-dev` (shown relative to that p
 | `game/pkg/platformer` | Experimental | Platformer `Controller` (coyote time, jump buffer, variable jump, wall slide/jump) from YAML |
 | `game/pkg/battle` | Experimental | Deterministic turn-based party-versus-troop battles with scoped actions, seeded rolls, events and snapshots |
 | `game/pkg/bullets` | Experimental | Pooled shooter bullet patterns (rings, spirals, aimed bursts) from YAML |
+| `game/pkg/cards/deck` | Experimental | Cards deck and pile helpers |
+| `game/pkg/farming` | Experimental | Deterministic farming calendar and crop rules |
+| `game/pkg/gametime` | Experimental | Deterministic game-time calendar clock |
+| `game/pkg/hostbridge` | Experimental | Web host embedding bridge |
+| `game/pkg/match3` | Experimental | Deterministic match-3 board and level rules |
+| `game/pkg/mergegame` | Experimental | Versioned merge-game chain format |
+| `game/pkg/placement` | Experimental | Rotated footprint placement grid |
+| `game/pkg/progression` | Experimental | Deterministic progression packs and unlocks |
 | `game/pkg/cards` | Experimental | Board slot drag-and-drop, fanned hands, decks, piles, grids and YAML boards |
 | `game/pkg/rooms` | Experimental | Room maps with per-room camera bounds and cut/slide/fade transitions |
 | `game/pkg/worldmap` | Experimental | YAML room maps, saved discovery/markers, minimap and world map |

@@ -27,6 +27,7 @@ type Device struct {
 
 // DeviceFromEnv returns the Device env describes, with CPUs from runtime.NumCPU.
 
+// DeviceFromEnv classifies a device from environment capabilities.
 func DeviceFromEnv(env *core.Env) Device {
 	if env == nil {
 		return Device{CPUs: runtime.NumCPU()}

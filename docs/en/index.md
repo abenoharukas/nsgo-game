@@ -127,6 +127,22 @@ The loop, input actions, sound, assets and scene switching are shared by both 2D
 
 For a single-page summary of the core APIs, see [Packages](packages.md). Every loader reports a file it cannot use with the file, line, field and a fix; see [Errors](errors.md). [File Formats](formats.md) lists every file a game reads or writes, with its version and an example.
 
+| `deck` | `github.com/nsgo-dev/game/pkg/cards/deck` | [cards](cards.md) | Cards deck and pile helpers |
+
+| `farming` | `github.com/nsgo-dev/game/pkg/farming` | [farming](farming.md) | Deterministic farming calendar and crop rules |
+
+| `gametime` | `github.com/nsgo-dev/game/pkg/gametime` | [gametime](gametime.md) | Deterministic game-time calendar clock |
+
+| `hostbridge` | `github.com/nsgo-dev/game/pkg/hostbridge` | [shipping](shipping.md) | Web host embedding bridge |
+
+| `match3` | `github.com/nsgo-dev/game/pkg/match3` | [match3](match3.md) | Deterministic match-3 board and level rules |
+
+| `mergegame` | `github.com/nsgo-dev/game/pkg/mergegame` | [formats](formats.md) | Versioned merge-game chain format |
+
+| `placement` | `github.com/nsgo-dev/game/pkg/placement` | [placement](placement.md) | Rotated footprint placement grid |
+
+| `progression` | `github.com/nsgo-dev/game/pkg/progression` | [progression](progression.md) | Deterministic progression packs and unlocks |
+
 ## Coming from another engine
 
 Each guide maps that engine's scenes, nodes, resources, signals, input maps, physics and export to the packages above: [Godot](from-godot.md), [Ebitengine](from-ebitengine.md), [Unity](from-unity.md) and [Unreal Engine](from-unreal.md). For 2D tools, [GameMaker](from-gamemaker.md), [Construct](from-construct.md) and [RPG Maker](from-rpgmaker.md) map rooms, layouts, event sheets, behaviors and the RPG Maker database the same way.

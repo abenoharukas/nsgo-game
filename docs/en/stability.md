@@ -79,10 +79,9 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/battle` | Experimental | [battle](battle.md) |
 | `game/pkg/bullets` | Experimental | [bullets](bullets.md) |
 | `game/pkg/cards` | Experimental | [cards](cards.md) |
+| `game/pkg/cards/deck` | Experimental | [cards](cards.md) |
 | `game/pkg/cues` | Experimental | [cues](cues.md) |
 | `game/pkg/cutscene` | Experimental | [cutscene](cutscene.md) |
-| `game/pkg/datatable` | Experimental | |
-| `game/pkg/datatable/datatablewatch` | Experimental | |
 | `game/pkg/dialogue` | Stable | [dialogue](dialogue.md) |
 | `game/pkg/editor` | Experimental | [editor](editor.md) |
 | `game/pkg/editor/diaglog` | Experimental | [editor](editor.md) |
@@ -91,6 +90,7 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/editor/keychain` | Experimental | [editor](editor.md) |
 | `game/pkg/editor/theme` | Experimental | [editor](editor.md) |
 | `game/pkg/entities` | Experimental | [entities](entities.md) |
+| `game/pkg/farming` | Experimental | [farming](farming.md) |
 | `game/pkg/fighting` | Experimental | [fighting](fighting.md) |
 | `game/pkg/flow` | Stable | [flow](flow.md) |
 | `game/pkg/fog` | Experimental | [fog](fog.md) |
@@ -99,24 +99,27 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/gameplugin/devplugin` | Experimental | [Plugins](plugins.md) |
 | `game/pkg/gameplugin/manifest` | Experimental | [Plugins](plugins.md) |
 | `game/pkg/gametest` | Experimental | [gametest](gametest.md) |
+| `game/pkg/gametime` | Experimental | [gametime](gametime.md) |
 | `game/pkg/gameui` | Experimental | [gameui](gameui.md) |
 | `game/pkg/gltf` | Experimental | [3D Models from Blender](3d-models-blender.md) |
+| `game/pkg/hostbridge` | Experimental | [shipping](shipping.md) |
 | `game/pkg/idle` | Experimental | [idle](idle.md) |
 | `game/pkg/importsettings` | Experimental | [Command Line](cli.md) |
 | `game/pkg/input` | Stable | [input](input.md) |
 | `game/pkg/inventory` | Experimental | [inventory](inventory.md) |
 | `game/pkg/jsonschema` | Experimental | [Schemas for YAML files](schemas.md) |
-| `game/pkg/ktx2` | Experimental | |
 | `game/pkg/l10n` | Experimental | [l10n](l10n.md) |
 | `game/pkg/lights2d` | Experimental | [lights2d](lights2d.md) |
 | `game/pkg/loaderr` | Stable | [Errors](errors.md) |
 | `game/pkg/loot` | Experimental | [loot](loot.md) |
+| `game/pkg/match3` | Experimental | [match3](match3.md) |
 | `game/pkg/math2d` | Stable | [math2d](math2d.md) |
 | `game/pkg/math3d` | Experimental | [math3d](math3d.md) |
 | `game/pkg/mcp` | Experimental | [mcp](mcp.md) |
 | `game/pkg/mcp/mcp3d` | Experimental | [mcp](mcp.md) |
 | `game/pkg/mcp/mcpui` | Experimental | [mcp](mcp.md) |
 | `game/pkg/mempool` | Experimental | [mempool](mempool.md) |
+| `game/pkg/mergegame` | Experimental | [formats](formats.md) |
 | `game/pkg/modding` | Experimental | [modding](modding.md) |
 | `game/pkg/motion` | Experimental | [scene](scene.md) |
 | `game/pkg/online/accounts` | Experimental | [accounts](accounts.md) |
@@ -177,9 +180,11 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/pixelfx/water` | Experimental | [pixelfx](pixelfx.md) |
 | `game/pkg/pixelfx/weather` | Experimental | [pixelfx](pixelfx.md) |
 | `game/pkg/placeholder` | Experimental | [Placeholder Assets](placeholder.md) |
+| `game/pkg/placement` | Experimental | [placement](placement.md) |
 | `game/pkg/platformer` | Experimental | [platformer](platformer.md) |
 | `game/pkg/postfx` | Experimental | [postfx](postfx.md) |
 | `game/pkg/procgen` | Experimental | [procgen](procgen.md) |
+| `game/pkg/progression` | Experimental | [progression](progression.md) |
 | `game/pkg/project` | Experimental | [Project File](project.md) |
 | `game/pkg/quality` | Experimental | [quality](quality.md) |
 | `game/pkg/quest` | Experimental | [quest](quest.md) |
@@ -209,15 +214,10 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/tilemap/tileshape` | Experimental | [tileshape](tileshape.md) |
 | `game/pkg/tooling/assetbuild` | Experimental | [Command Line](cli.md) |
 | `game/pkg/tooling/assetcheck` | Experimental | [Command Line](cli.md) |
-| `game/pkg/tooling/atlaspack` | Experimental | |
-| `game/pkg/tooling/audioconv` | Experimental | |
 | `game/pkg/tooling/bench` | Experimental | [Command Line](cli.md) |
 | `game/pkg/tooling/credits` | Experimental | [Command Line](cli.md) |
-| `game/pkg/tooling/devstate` | Experimental | |
 | `game/pkg/tooling/gamedebug` | Experimental | [gamedebug](gamedebug.md) |
-| `game/pkg/tooling/hotreload` | Experimental | |
 | `game/pkg/tooling/library` | Experimental | [Asset and Plugin Library](library.md) |
-| `game/pkg/tooling/manifest` | Experimental | |
 | `game/pkg/tooling/playtest` | Experimental | [playtest](playtest.md) |
 | `game/pkg/tooling/refs` | Experimental | [Project File](project.md) |
 | `game/pkg/tooling/sizecheck` | Experimental | [Package Size Budgets](package-size-budgets.md) |

@@ -18,6 +18,7 @@ const (
 	EventGameplayStop    = "gameplayStop"
 )
 
+// Bridge exposes the host embedding contract.
 type Bridge struct {
 	cx         *core.Scope
 	loop       *game.Loop

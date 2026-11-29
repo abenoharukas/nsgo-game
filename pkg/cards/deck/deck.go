@@ -7,17 +7,21 @@ import (
 	"github.com/nsgo-dev/game/pkg/random"
 )
 
+// Card identifies a card in a deck.
 type Card struct {
 	ID       string
 	Cost     int
 	Keywords map[string]bool
 }
+
+// Deck manages deterministic draw and discard piles.
 type Deck struct {
 	draw, hand, discard, exhaust []Card
 	limit                        int
 	rng                          *random.Stream
 }
 
+// New creates a deck from cards.
 func New(cards []Card, seed uint64, handLimit int) *Deck {
 	d := &Deck{draw: append([]Card(nil), cards...), limit: handLimit, rng: random.New(seed)}
 	d.shuffle()
@@ -29,6 +33,8 @@ func (d *Deck) shuffle() {
 		d.draw[i], d.draw[j] = d.draw[j], d.draw[i]
 	}
 }
+
+// Draw draws cards from the deck.
 func (d *Deck) Draw(n int) []Card {
 	if n < 0 {
 		return nil
@@ -50,7 +56,11 @@ func (d *Deck) Draw(n int) []Card {
 	}
 	return out
 }
+
+// Discard moves a card to the discard pile.
 func (d *Deck) Discard(id string) error { return d.move(id, &d.discard, false) }
+
+// Exhaust removes a card from future draws.
 func (d *Deck) Exhaust(id string) error { return d.move(id, &d.exhaust, true) }
 func (d *Deck) move(id string, dst *[]Card, ethereal bool) error {
 	for i, c := range d.hand {
@@ -64,6 +74,8 @@ func (d *Deck) move(id string, dst *[]Card, ethereal bool) error {
 	}
 	return fmt.Errorf("deck: card %q is not in hand", id)
 }
+
+// EndTurn applies end-of-turn pile transitions.
 func (d *Deck) EndTurn() {
 	kept := d.hand[:0]
 	for _, c := range d.hand {

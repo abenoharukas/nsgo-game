@@ -492,3 +492,38 @@ dependencies:
           - go.work.sum
           - '**/package.json'
           - bun.lock
+
+pkg/farming:
+  - changed-files:
+      - any-glob-to-any-file:
+          - pkg/farming/**
+
+pkg/gametime:
+  - changed-files:
+      - any-glob-to-any-file:
+          - pkg/gametime/**
+
+pkg/hostbridge:
+  - changed-files:
+      - any-glob-to-any-file:
+          - pkg/hostbridge/**
+
+pkg/match3:
+  - changed-files:
+      - any-glob-to-any-file:
+          - pkg/match3/**
+
+pkg/mergegame:
+  - changed-files:
+      - any-glob-to-any-file:
+          - pkg/mergegame/**
+
+pkg/placement:
+  - changed-files:
+      - any-glob-to-any-file:
+          - pkg/placement/**
+
+pkg/progression:
+  - changed-files:
+      - any-glob-to-any-file:
+          - pkg/progression/**

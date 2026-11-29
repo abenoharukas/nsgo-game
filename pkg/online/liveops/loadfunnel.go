@@ -12,6 +12,7 @@ type LoadFunnel struct {
 	now       func() time.Time
 }
 
+// NewLoadFunnel creates a load-funnel recorder.
 func NewLoadFunnel(a *Analytics) *LoadFunnel {
 	return &LoadFunnel{analytics: a, marks: make(map[string]time.Time), now: time.Now}
 }
