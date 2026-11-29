@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -490,7 +491,12 @@ func TestStagingDirectory(t *testing.T) {
 		t.Fatalf("clean staging directory: %v", err)
 	}
 	writeFile(t, filepath.Join(app, "MacOS"), "helper", []byte(editorBinary("secret = \""+strings.Repeat("Zq9", 11)+"\"")))
-	if err := os.Symlink(personalHome()+"Frameworks", filepath.Join(app, "Frameworks")); err != nil {
+	// A link in a staging directory has the target form of the system that built it: Windows reads a POSIX target back with backslashes, which is not a Windows home directory, so the Windows run uses a Windows home.
+	home := personalHome()
+	if runtime.GOOS == "windows" {
+		home = `C:\` + `Users\alice\`
+	}
+	if err := os.Symlink(home+"Frameworks", filepath.Join(app, "Frameworks")); err != nil {
 		t.Fatal(err)
 	}
 	findings, _, err := scanDir(staging)
