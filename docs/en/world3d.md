@@ -197,3 +197,6 @@ Scene objects accept a typed `csg` record with union, intersection or subtractio
 ### Hand-placed foliage instances
 
 A foliage layer may include `instances`, each with `position: [x, z]`, optional `yaw` and `scale`. `FoliageLayer.ExplicitInstances` resolves those landmarks against the terrain height independently of the procedural seed, so changing density or seed does not move a placed tree.
+## Crowd velocity handoff
+
+`NavAgent.DesiredVelocity` and `NavAgent.StepWithVelocity` provide the deterministic handoff needed by ORCA or another crowd solver. `NavAgentGroup.StepWithVelocities` applies externally selected velocities in stable group order while preserving each agent's corridor and surface movement.

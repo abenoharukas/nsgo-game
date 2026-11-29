@@ -1212,6 +1212,26 @@ func (g *NavAgentGroup) Remove(a *NavAgent) bool {
 // Agents returns the group's agents in deterministic registration order.
 func (g *NavAgentGroup) Agents() []*NavAgent { return g.agents }
 
+// StepWithVelocities advances every agent with an externally selected velocity
+// in stable group order. A crowd solver can compute avoidance velocities from
+// DesiredVelocity before this call while retaining the group's replan budget.
+// Missing entries use each agent's DesiredVelocity.
+func (g *NavAgentGroup) StepWithVelocities(velocities []math3d.Vec3, dt time.Duration) {
+	if g == nil || dt <= 0 {
+		return
+	}
+	for i, a := range g.agents {
+		if a == nil {
+			continue
+		}
+		v := a.DesiredVelocity()
+		if i < len(velocities) {
+			v = velocities[i]
+		}
+		a.StepWithVelocity(v, dt)
+	}
+}
+
 // Len returns the number of agents in the group.
 func (g *NavAgentGroup) Len() int { return len(g.agents) }
 

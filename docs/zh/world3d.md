@@ -197,3 +197,6 @@ streamer.Update(origin.LocalToWorld(playerLocalPos))
 ### 手工放置的植被实例
 
 植被层可以包含 `instances`，每项写入 `position: [x, z]`，以及可选的 `yaw` 和 `scale`。`FoliageLayer.ExplicitInstances` 根据地形高度解析这些标志性实例，与程序化种子的散布相互独立，因此调整密度或种子不会移动手工放置的树。
+## 人群速度交接
+
+`NavAgent.DesiredVelocity` 与 `NavAgent.StepWithVelocity` 提供 ORCA 或其他人群求解器所需的确定性交接。`NavAgentGroup.StepWithVelocities` 按稳定的组顺序应用外部选择的速度，同时保留每个智能体的走廊和表面移动逻辑。
