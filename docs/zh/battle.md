@@ -44,3 +44,7 @@ events := r.Resolve([]battle.Command{
 ## 尚未覆盖
 
 这个运行器是 #1757 的第一部分。它还没有时间进度（gauge）模式、状态、属性倍率或自定义伤害公式、道具、逃跑、敌人 AI、敌群事件和奖励，rpg2d 模板也还没有使用它。
+
+## 伤害公式
+
+`battle.EvaluateFormula` 求值 `Action.Formula` 使用的确定性公式语法。它支持数字字面量、`a.attack`、`a.defense`、`b.attack`、`b.defense`、算术运算符和括号。设置公式时，公式结果是应用至少为 1 的规则前的基础伤害。独立求值器会对非法公式返回错误，未设置公式的行动仍使用普通 `Power` 逻辑。

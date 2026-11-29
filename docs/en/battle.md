@@ -44,3 +44,7 @@ Damage is `Power + Attack - Defense`, at least 1. Each target of a hostile actio
 ## Not covered yet
 
 The runner is the first part of #1757. It has no time-progress (gauge) mode, states, element rates or custom damage formulas, items, escape, enemy AI, troop events or rewards, and the rpg2d template does not use it yet.
+
+## Damage formulas
+
+`battle.EvaluateFormula` evaluates the deterministic formula vocabulary used by `Action.Formula`. It accepts numeric literals, `a.attack`, `a.defense`, `b.attack`, `b.defense`, arithmetic operators and parentheses. When a formula is set, its result is the base damage before the minimum-one rule. Invalid formulas return an error from the standalone evaluator and leave an action's ordinary `Power` behavior available.

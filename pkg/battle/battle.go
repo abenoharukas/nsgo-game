@@ -19,7 +19,10 @@ package battle
 
 import (
 	"errors"
+	"fmt"
 	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/random"
 )
@@ -95,6 +98,8 @@ type Action struct {
 	Cost int
 	// Accuracy is the chance in (0, 1] that a hostile action hits each target; 0 means it always hits.
 	Accuracy float64
+	// Formula optionally replaces Power for hostile damage. It accepts numeric literals, a.attack, a.defense, b.attack, b.defense, +, -, *, / and parentheses.
+	Formula string
 }
 
 // Ref names one fighter by side and index.
@@ -267,7 +272,18 @@ func (r *Runner) strike(events []Event, c Command, actor Fighter, target Ref) []
 		return append(events, Event{Kind: Missed, Actor: c.Actor, Target: target})
 	}
 	f := r.fighter(target)
-	d := max(c.Action.Power+actor.Attack-f.Defense, 1)
+	power := c.Action.Power
+	formulaDamage := false
+	if c.Action.Formula != "" {
+		if value, err := EvaluateFormula(c.Action.Formula, actor, *f); err == nil {
+			power = value
+			formulaDamage = true
+		}
+	}
+	d := max(power, 1)
+	if !formulaDamage {
+		d = max(power+actor.Attack-f.Defense, 1)
+	}
 	crit := r.Rules.CriticalChance > 0 && r.RNG.Chance(r.Rules.CriticalChance)
 	if crit {
 		d *= 2
@@ -289,6 +305,106 @@ func (r *Runner) strike(events []Event, c Command, actor Fighter, target Ref) []
 		events = append(events, Event{Kind: Lost})
 	}
 	return events
+}
+
+// EvaluateFormula evaluates the small deterministic battle damage vocabulary against attacker a and defender b.
+func EvaluateFormula(formula string, a, b Fighter) (int, error) {
+	p := formulaParser{tokens: strings.Fields(strings.NewReplacer("(", " ( ", ")", " ) ", "+", " + ", "-", " - ", "*", " * ", "/", " / ").Replace(formula))}
+	value, err := p.expression(a, b)
+	if err != nil {
+		return 0, fmt.Errorf("battle: formula %q: %w", formula, err)
+	}
+	if p.index != len(p.tokens) {
+		return 0, fmt.Errorf("battle: formula %q: unexpected token %q", formula, p.tokens[p.index])
+	}
+	return int(value), nil
+}
+
+type formulaParser struct {
+	tokens []string
+	index  int
+}
+
+func (p *formulaParser) expression(a, b Fighter) (float64, error) {
+	left, err := p.term(a, b)
+	if err != nil {
+		return 0, err
+	}
+	for p.index < len(p.tokens) && (p.tokens[p.index] == "+" || p.tokens[p.index] == "-") {
+		op := p.tokens[p.index]
+		p.index++
+		right, err := p.term(a, b)
+		if err != nil {
+			return 0, err
+		}
+		if op == "+" {
+			left += right
+		} else {
+			left -= right
+		}
+	}
+	return left, nil
+}
+
+func (p *formulaParser) term(a, b Fighter) (float64, error) {
+	left, err := p.factor(a, b)
+	if err != nil {
+		return 0, err
+	}
+	for p.index < len(p.tokens) && (p.tokens[p.index] == "*" || p.tokens[p.index] == "/") {
+		op := p.tokens[p.index]
+		p.index++
+		right, err := p.factor(a, b)
+		if err != nil {
+			return 0, err
+		}
+		if op == "*" {
+			left *= right
+		} else if right == 0 {
+			return 0, errors.New("division by zero")
+		} else {
+			left /= right
+		}
+	}
+	return left, nil
+}
+
+func (p *formulaParser) factor(a, b Fighter) (float64, error) {
+	if p.index >= len(p.tokens) {
+		return 0, errors.New("expected value")
+	}
+	token := p.tokens[p.index]
+	p.index++
+	if token == "(" {
+		value, err := p.expression(a, b)
+		if err != nil {
+			return 0, err
+		}
+		if p.index >= len(p.tokens) || p.tokens[p.index] != ")" {
+			return 0, errors.New("missing closing parenthesis")
+		}
+		p.index++
+		return value, nil
+	}
+	if token == "-" {
+		value, err := p.factor(a, b)
+		return -value, err
+	}
+	switch token {
+	case "a.attack":
+		return float64(a.Attack), nil
+	case "a.defense":
+		return float64(a.Defense), nil
+	case "b.attack":
+		return float64(b.Attack), nil
+	case "b.defense":
+		return float64(b.Defense), nil
+	}
+	value, err := strconv.ParseFloat(token, 64)
+	if err != nil {
+		return 0, fmt.Errorf("unknown value %q", token)
+	}
+	return value, nil
 }
 
 // heal resolves a friendly action on target.
