@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 const modulePath = "github.com/nsgo-dev/game"
@@ -19,6 +21,15 @@ const modulePath = "github.com/nsgo-dev/game"
 type packageStatus struct {
 	path   string
 	status string
+}
+
+type apiMove struct {
+	From string `yaml:"from"`
+	To   string `yaml:"to"`
+}
+
+type apiMoveManifest struct {
+	Moves []apiMove `yaml:"moves"`
 }
 
 func main() {
@@ -41,11 +52,19 @@ func main() {
 	if err := validateDirs(baseAbs, headAbs); err != nil {
 		fatal(err)
 	}
-	packages, err := readStability(filepath.Join(headAbs, "docs", "en", "stability.md"))
+	basePackages, err := readStability(filepath.Join(baseAbs, "docs", "en", "stability.md"))
 	if err != nil {
 		fatal(err)
 	}
-	report, breaking, err := compare(packages, baseAbs, headAbs, *tool)
+	headPackages, err := readStability(filepath.Join(headAbs, "docs", "en", "stability.md"))
+	if err != nil {
+		fatal(err)
+	}
+	moves, err := readMoves(filepath.Join(headAbs, "internal", "repocheck", "api-moves.yaml"))
+	if err != nil {
+		fatal(err)
+	}
+	report, breaking, err := compare(basePackages, headPackages, moves, baseAbs, headAbs, *tool)
 	if err != nil {
 		fatal(err)
 	}
@@ -91,7 +110,26 @@ func readStability(file string) ([]packageStatus, error) {
 	return out, nil
 }
 
-func compare(packages []packageStatus, base, head, tool string) (string, bool, error) {
+func readMoves(file string) (map[string]string, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, fmt.Errorf("read API moves: %w", err)
+	}
+	var manifest apiMoveManifest
+	if err := yaml.Unmarshal(data, &manifest); err != nil {
+		return nil, fmt.Errorf("parse API moves: %w", err)
+	}
+	moves := make(map[string]string, len(manifest.Moves))
+	for _, move := range manifest.Moves {
+		if move.From == "" || move.To == "" {
+			return nil, errors.New("API moves require non-empty from and to paths")
+		}
+		moves[move.From] = move.To
+	}
+	return moves, nil
+}
+
+func compare(basePackages, headPackages []packageStatus, moves map[string]string, base, head, tool string) (string, bool, error) {
 	tmp, err := os.MkdirTemp("", "game-apidiff-")
 	if err != nil {
 		return "", false, err
@@ -100,24 +138,55 @@ func compare(packages []packageStatus, base, head, tool string) (string, bool, e
 	var b strings.Builder
 	b.WriteString("# Exported API comparison\n\n")
 	var incompatible bool
-	for _, p := range packages {
-		importPath := modulePath
-		if p.path != "game" {
-			importPath += strings.TrimPrefix(p.path, "game")
+	statuses := make(map[string]string, len(basePackages)+len(headPackages))
+	paths := make(map[string]bool, len(basePackages)+len(headPackages))
+	for _, p := range basePackages {
+		statuses[p.path] = p.status
+		paths[p.path] = true
+	}
+	for _, p := range headPackages {
+		if _, ok := statuses[p.path]; !ok {
+			statuses[p.path] = p.status
 		}
-		baseFile := filepath.Join(tmp, "base-"+safeName(p.path)+".api")
-		headFile := filepath.Join(tmp, "head-"+safeName(p.path)+".api")
-		if err := writeExport(tool, base, importPath, baseFile); err != nil {
-			if _, statErr := os.Stat(filepath.Join(head, filepath.FromSlash(strings.TrimPrefix(p.path, "game/")))); statErr != nil {
-				b.WriteString(fmt.Sprintf("## %s (%s)\n\nPackage removed.\n\n", p.path, p.status))
-				if p.status == "stable" || !hasChangelog(head, p.path) {
+		paths[p.path] = true
+	}
+	ordered := make([]string, 0, len(paths))
+	for p := range paths {
+		ordered = append(ordered, p)
+	}
+	sort.Strings(ordered)
+	for _, packagePath := range ordered {
+		status := statuses[packagePath]
+		if !packagePresent(base, packagePath) {
+			continue
+		}
+		headPath := packagePath
+		if !packagePresent(head, headPath) {
+			if moved, ok := moves[packagePath]; ok && packagePresent(head, moved) {
+				headPath = moved
+			} else {
+				b.WriteString(fmt.Sprintf("## %s (%s)\n\nPackage removed.\n\n", packagePath, status))
+				if status == "stable" || !hasChangelog(head, packagePath) {
 					incompatible = true
 				}
 				continue
 			}
+		}
+		p := packageStatus{path: packagePath, status: status}
+		importPath := modulePath
+		if packagePath != "game" {
+			importPath += strings.TrimPrefix(packagePath, "game")
+		}
+		headImportPath := modulePath
+		if headPath != "game" {
+			headImportPath += strings.TrimPrefix(headPath, "game")
+		}
+		baseFile := filepath.Join(tmp, "base-"+safeName(packagePath)+".api")
+		headFile := filepath.Join(tmp, "head-"+safeName(headPath)+".api")
+		if err := writeExport(tool, base, importPath, baseFile); err != nil {
 			return "", false, err
 		}
-		if err := writeExport(tool, head, importPath, headFile); err != nil {
+		if err := writeExport(tool, head, headImportPath, headFile); err != nil {
 			return "", false, err
 		}
 		changes, err := incompatibleChanges(tool, baseFile, headFile)
@@ -141,6 +210,15 @@ func compare(packages []packageStatus, base, head, tool string) (string, bool, e
 		b.WriteString("No incompatible exported API changes.\n")
 	}
 	return b.String(), incompatible, nil
+}
+
+func packagePresent(root, packagePath string) bool {
+	if packagePath == "game" {
+		_, err := os.Stat(filepath.Join(root, "go.mod"))
+		return err == nil
+	}
+	_, err := os.Stat(filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(packagePath, "game/"))))
+	return err == nil
 }
 
 func hasChangelog(root, pkg string) bool {
