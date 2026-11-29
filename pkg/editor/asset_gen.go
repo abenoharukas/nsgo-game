@@ -53,6 +53,8 @@ const (
 	maxGeneratedSourceBytes       = 1 << 20  // 1 MiB
 	defaultAssetGenConnectTimeout = 30 * time.Second
 	defaultAssetGenCallTimeout    = 60 * time.Second
+	defaultAssetGenRemoteTimeout  = 15 * time.Minute
+	maxAssetGenRemotePolls        = 3600
 	maxGeneratedElapsed           = 24 * time.Hour
 )
 
@@ -1451,9 +1453,7 @@ func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAsset
 	referenceHashes := hashRequestReferences(projectDir, kind, params.References)
 	fingerprint := assetGenFingerprint(args, referenceHashes)
 	requestID := assetGenRequestID(fingerprint)
-	if conn.params == nil || conn.params.Declares("request_id") {
-		args["request_id"] = requestID
-	}
+	args["request_id"] = requestID
 
 	return &preparedAssetGenCall{
 		params:      params,
@@ -1550,7 +1550,7 @@ func executeAssetGenCall(ctx context.Context, prep *preparedAssetGenCall) (*Asse
 			}
 			return nil, &assetGenRemotePendingError{task: payload.RemoteTask}
 		}
-		for polls := 0; polls < 240 && !payload.Done; polls++ {
+		for polls := 0; polls < maxAssetGenRemotePolls && !payload.Done; polls++ {
 			select {
 			case <-ctx.Done():
 				return nil, ctx.Err()
@@ -1764,7 +1764,11 @@ func (e *Editor) startAsyncAssetGen(label string, params GenerateAssetParams, no
 		return err
 	}
 	scope := e.scope
-	ctx, cancel := context.WithTimeout(context.Background(), defaultAssetGenCallTimeout)
+	callTimeout := defaultAssetGenCallTimeout
+	if prep.statusTool != "" {
+		callTimeout = defaultAssetGenRemoteTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
 
 	e.assetGen.mu.Lock()
 	prevCancel := e.assetGen.inFlightCancel
