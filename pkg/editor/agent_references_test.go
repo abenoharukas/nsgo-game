@@ -8,7 +8,6 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -93,7 +92,7 @@ func makeSampleGIF(t *testing.T) []byte {
 }
 
 func refFileURL(p string) string {
-	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(p)}).String()
+	return fileURL(p)
 }
 
 func newRefProjectEditor(t *testing.T, withGit bool, initialBrief string) (*editor.Editor, string) {
