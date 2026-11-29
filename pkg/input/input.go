@@ -112,8 +112,12 @@ type Actions struct {
 	gpSnap        map[string]float64
 	// gpMuted holds, per controller ID, a bit mask of the buttons held across Reset, which stay inactive until released.
 	gpMuted map[int]uint32
-	contexts map[string]InputContext
-	vectors map[string]VectorBinding
+
+	// Mapping contexts pushed with PushContext, highest precedence first, the bindings evaluated while any is pushed (see liveBindings), and the vectors bound with BindVector.
+	contexts []pushedContext
+	ctxSeq   uint64
+	live     map[string][]Input
+	vectors  map[string]VectorBinding
 
 	// look is the player's look preferences set with ApplyControlSettings, applied to stick, pointer and motion axes as they are read.
 	look lookPrefs
@@ -175,6 +179,7 @@ func (a *Actions) Bind(name string, inputs ...Input) {
 	}
 	a.bindings[name] = list
 	delete(a.unboundActions, name)
+	a.rebuildLive()
 	if a.rawActive == nil {
 		a.rawActive = make(map[string]bool)
 	}
@@ -185,8 +190,13 @@ func (a *Actions) Bind(name string, inputs ...Input) {
 // Unbind removes all inputs bound to name. Save records the unbinding so a later Load keeps name unbound rather than restoring a default.
 func (a *Actions) Unbind(name string) {
 	delete(a.bindings, name)
-	delete(a.rawActive, name)
-	delete(a.latched, name)
+	a.rebuildLive()
+	if _, live := a.liveBindings()[name]; live {
+		a.rawActive[name] = a.activeNow(name)
+	} else {
+		delete(a.rawActive, name)
+		delete(a.latched, name)
+	}
 	if name != "" {
 		if a.unboundActions == nil {
 			a.unboundActions = make(map[string]bool)
@@ -195,7 +205,7 @@ func (a *Actions) Unbind(name string) {
 	}
 }
 
-// Bindings returns a copy of the inputs currently bound to name, or nil if name is unbound.
+// Bindings returns a copy of the inputs bound to name with Bind, or nil if name is unbound; the bindings of pushed contexts (PushContext) are not included.
 func (a *Actions) Bindings(name string) []Input {
 	in := a.bindings[name]
 	if len(in) == 0 {
@@ -320,6 +330,11 @@ func (a *Actions) ActionNames() []string {
 	for name := range a.bindings {
 		add(name)
 	}
+	for _, c := range a.contexts {
+		for name := range c.bindings {
+			add(name)
+		}
+	}
 	for _, ax := range a.axes {
 		add(ax.negative)
 		add(ax.positive)
@@ -434,10 +449,11 @@ func (a *Actions) Step() {
 	if a.hasAssists() || len(a.assistState) > 0 {
 		a.stepWithAssists()
 	} else {
-		if (len(a.bindings) > 0 || len(a.latched) > 0 || len(a.pads) > 0 || len(a.injectedHeld) > 0) && a.curr == nil {
-			a.curr = make(map[string]bool, len(a.bindings)+len(a.latched)+len(a.injectedHeld))
+		bindings := a.liveBindings()
+		if (len(bindings) > 0 || len(a.latched) > 0 || len(a.pads) > 0 || len(a.injectedHeld) > 0) && a.curr == nil {
+			a.curr = make(map[string]bool, len(bindings)+len(a.latched)+len(a.injectedHeld))
 		}
-		for name := range a.bindings {
+		for name := range bindings {
 			now := a.activeNow(name)
 			if a.rawActive != nil {
 				a.rawActive[name] = now
@@ -451,7 +467,7 @@ func (a *Actions) Step() {
 				if name == "" {
 					return
 				}
-				if _, bound := a.bindings[name]; bound {
+				if _, bound := bindings[name]; bound {
 					return
 				}
 				now := a.padPressed(name)
@@ -506,8 +522,9 @@ func (a *Actions) stepWithAssists() {
 
 	// Collect every action that has a binding, virtual pad button, injected hold,
 	// pending latch, or live assist state.
-	rawHeld := make(map[string]bool, len(a.bindings)+len(a.injectedHeld)+len(a.latched)+len(a.assistState))
-	for name := range a.bindings {
+	bindings := a.liveBindings()
+	rawHeld := make(map[string]bool, len(bindings)+len(a.injectedHeld)+len(a.latched)+len(a.assistState))
+	for name := range bindings {
 		now := a.activeNow(name)
 		if a.rawActive != nil {
 			a.rawActive[name] = now
@@ -519,7 +536,7 @@ func (a *Actions) stepWithAssists() {
 			if name == "" {
 				return
 			}
-			if _, bound := a.bindings[name]; !bound {
+			if _, bound := bindings[name]; !bound {
 				now := a.padPressed(name)
 				if a.rawActive != nil {
 					a.rawActive[name] = now
@@ -861,14 +878,15 @@ func (a *Actions) wake() {
 
 // syncRaw updates rawActive for every bound action, latches any rising edge so a tap between two Step calls is not lost, and reports whether any action state changed.
 func (a *Actions) syncRaw() bool {
-	if len(a.bindings) == 0 && len(a.pads) == 0 {
+	bindings := a.liveBindings()
+	if len(bindings) == 0 && len(a.pads) == 0 {
 		return false
 	}
 	if a.rawActive == nil {
-		a.rawActive = make(map[string]bool, len(a.bindings))
+		a.rawActive = make(map[string]bool, len(bindings))
 	}
 	changed := false
-	for name := range a.bindings {
+	for name := range bindings {
 		now := a.activeNow(name)
 		was := a.rawActive[name]
 		if now != was {
@@ -887,7 +905,7 @@ func (a *Actions) syncRaw() bool {
 			if name == "" {
 				return
 			}
-			if _, bound := a.bindings[name]; bound {
+			if _, bound := bindings[name]; bound {
 				return
 			}
 			now := a.padPressed(name)
@@ -911,7 +929,7 @@ func (a *Actions) activeNow(name string) bool {
 	if a.injectedHeld[name] {
 		return true
 	}
-	for _, in := range a.bindings[name] {
+	for _, in := range a.liveBindings()[name] {
 		if a.inputActive(in) {
 			return true
 		}

@@ -507,6 +507,39 @@ _ = found
 
 `Haptics.SetPaused(true)` 会停止正在进行的震动，并在暂停菜单打开时抑制新的触觉输出。请在循环的暂停回调中调用，恢复时取消暂停。
 
-# 输入上下文与向量
+## 映射上下文
 
-使用 `Actions.PushContext` 和 `SetContextEnabled` 管理模式元数据，使用 `BindVector`/`Vector` 获取归一化的二维移动向量。
+映射上下文是一种玩法模式（如步行、驾驶或菜单）下的一组具名绑定。模式开始时用 `PushContext` 推入，结束时用 `PopContext` 移除，而不必在每次切换时对每个动作调用 `Bind` 与 `Unbind`：
+
+```go
+actions.Bind("interact", input.Key("enter"))
+
+actions.PushContext(input.InputContext{
+	Name:     "menu",
+	Priority: 10,
+	Bindings: map[string][]input.Input{
+		"confirm": {input.Key("enter"), input.GamepadButton(gamepad.ButtonSouth)},
+		"back":    {input.Key("escape")},
+	},
+})
+// 菜单推入期间，Enter 触发 "confirm"，不再触发 "interact"。
+actions.PopContext("menu")
+```
+
+已启用上下文的绑定与 `Bind` 建立的绑定一起参与求值。上下文中绑定的物理输入会被消费：优先级更低的上下文以及 `Bind` 建立的绑定都看不到它，因此绑定同一按键的两种模式不会同时触发。`Priority` 越高越优先，优先级相同时后推入的上下文优先。以已推入的名称再次推入会替换原上下文。`SetContextEnabled(name, false)` 关闭某个上下文但保留其位置，`Contexts()` 按优先顺序（最高在前）列出已启用的上下文。输入按整体比较，因此两个触摸区域只有在边界完全相同时才会互相消费。
+
+`ActionNames` 包含上下文中绑定的动作，而 `Bindings`、`Save` 和 `Load` 只涉及 `Bind` 建立的绑定。`Reset` 会保留已推入的上下文。每个 `Player` 都有自己的 `Actions`，因此每位玩家各自推入自己的上下文。
+
+## 向量动作
+
+`BindVector` 从两条轴读取一个二维动作，例如基于四个移动动作的轴，或用 `BindGamepadAxis` 绑定的摇杆；`Vector` 以 `math2d.Vec2` 返回当前步的值：
+
+```go
+actions.BindAxis("move_x", "left", "right")
+actions.BindAxis("move_y", "up", "down")
+actions.BindVector("move", input.VectorBinding{X: "move_x", Y: "move_y"})
+
+v := actions.Vector("move")
+```
+
+长度大于 1 的向量（例如同时按住两个数字轴）会缩放回长度 1，使斜向移动不会比直线更快；较短的向量（例如摇杆只推了一部分）按原值返回。设置 `Raw: true` 可得到两条轴的原始值。以空的 `X` 和 `Y` 调用 `BindVector` 会解除该向量的绑定，`VectorBinding(name)` 返回其绑定。

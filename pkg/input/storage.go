@@ -433,11 +433,12 @@ func (a *Actions) load(raw string, replace bool) (bool, error) {
 	clear(a.motionInit)
 	clear(a.latched)
 	clear(a.rawActive)
-	if len(a.bindings) > 0 {
+	a.rebuildLive()
+	if bindings := a.liveBindings(); len(bindings) > 0 {
 		if a.rawActive == nil {
-			a.rawActive = make(map[string]bool, len(a.bindings))
+			a.rawActive = make(map[string]bool, len(bindings))
 		}
-		for name := range a.bindings {
+		for name := range bindings {
 			a.rawActive[name] = a.activeNow(name)
 		}
 	}
