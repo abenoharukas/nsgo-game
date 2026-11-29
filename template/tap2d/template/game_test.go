@@ -51,6 +51,14 @@ func TestRunAdvancesObstacles(t *testing.T) {
 	}
 }
 
+func TestRunEndsWhenObstacleReachesPlayer(t *testing.T) {
+	r := newRun(defaultDifficulty())
+	r.Step(3 * time.Second)
+	if !r.GameOver {
+		t.Fatalf("run remained active after obstacle reached player: %+v", r)
+	}
+}
+
 func TestCanvasDrawsArena(t *testing.T) {
 	app := nsgotest.Start(t, Root)
 	ops := app.Find("game-canvas").Ops

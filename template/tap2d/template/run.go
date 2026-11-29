@@ -46,6 +46,12 @@ func (r *run) Step(dt time.Duration) {
 	for i := range r.Obstacles {
 		r.Obstacles[i].X -= r.speed() * dt.Seconds()
 	}
+	for _, o := range r.Obstacles {
+		if o.X < r.PlayerX+0.05 && o.X+o.Width > r.PlayerX {
+			r.GameOver = true
+			return
+		}
+	}
 	if len(r.Obstacles) == 0 || r.Obstacles[len(r.Obstacles)-1].X < r.Difficulty.Gap {
 		r.Obstacles = append(r.Obstacles, obstacle{X: 1, Width: r.Difficulty.ObstacleWidth})
 	}
