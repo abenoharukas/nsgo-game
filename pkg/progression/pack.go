@@ -1,4 +1,5 @@
-// Package progression provides deterministic level-pack unlock rules.
+// Package progression is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// provides deterministic level-pack unlock rules.
 package progression
 
 import (

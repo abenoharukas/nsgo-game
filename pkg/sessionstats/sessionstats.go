@@ -1,4 +1,5 @@
-// Package sessionstats records release-safe frame pacing and runtime memory metrics.
+// Package sessionstats is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// records release-safe frame pacing and runtime memory metrics.
 package sessionstats
 
 import (

@@ -1,4 +1,5 @@
-// Package battle resolves deterministic, presentation-independent turn-based battles between a party and a troop.
+// Package battle is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// resolves deterministic, presentation-independent turn-based battles between a party and a troop.
 //
 // # Turns
 //

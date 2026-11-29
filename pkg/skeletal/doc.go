@@ -1,4 +1,5 @@
-// Package skeletal loads, saves and animates 2D skeletal rigs drawn through sprite.Batch.
+// Package skeletal is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// loads, saves and animates 2D skeletal rigs drawn through sprite.Batch.
 //
 // # Format decision
 //

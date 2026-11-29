@@ -1,4 +1,5 @@
-// Package loot rolls nested weighted drop tables with guaranteed drops and pity counters on the deterministic streams of package random.
+// Package loot is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// rolls nested weighted drop tables with guaranteed drops and pity counters on the deterministic streams of package random.
 //
 // # Tables
 //

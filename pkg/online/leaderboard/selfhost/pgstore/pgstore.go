@@ -1,6 +1,7 @@
 //go:build !js && !wasip1
 
-// Package pgstore keeps the self-hosted leaderboard's records in Postgres through the pgx driver, so several service processes can share them.
+// Package pgstore is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// keeps the self-hosted leaderboard's records in Postgres through the pgx driver, so several service processes can share them.
 package pgstore
 
 import (

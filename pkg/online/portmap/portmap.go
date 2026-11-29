@@ -1,4 +1,5 @@
-// Package portmap defines the gateway port-mapping contract used by
+// Package portmap is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// defines the gateway port-mapping contract used by
 // player-hosted servers. Native protocol providers can implement OpenProvider
 // without coupling games to UPnP, NAT-PMP, or PCP wire details.
 package portmap

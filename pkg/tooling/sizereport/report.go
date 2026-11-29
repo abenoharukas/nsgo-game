@@ -1,4 +1,5 @@
-// Package sizereport provides release package budget checks shared by release tooling and CI.
+// Package sizereport is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// provides release package budget checks shared by release tooling and CI.
 package sizereport
 
 import "fmt"

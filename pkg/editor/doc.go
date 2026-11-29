@@ -1,4 +1,5 @@
-// Package editor implements the NSGo Scene Editor over pkg/sceneformat.
+// Package editor is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// implements the NSGo Scene Editor over pkg/sceneformat.
 //
 // It provides:
 //   - Command-pattern undo/redo history (History, Command) covering every scene edit.

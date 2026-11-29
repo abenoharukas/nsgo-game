@@ -30,6 +30,14 @@ It does not cover:
 - Performance, allocation counts and binary size, which are tracked by [budgets](package-size-budgets.md) rather than promised.
 - The minimum Go and NSGo versions, which a minor release may raise; the README's compatibility table lists them for each release.
 
+## Package moves and NSGo types
+
+Moving an experimental package to a new import path is allowed in a minor release. The release changelog names the old and new paths and the package's guide links to the migration. A stable package keeps its old import path for at least one minor release as a forwarding package of aliases and wrappers, with a `Deprecated:` package comment that names the replacement. Removing that forwarding path follows the same deprecation period as any other stable API removal.
+
+NSGo types in a stable signature are part of that package's compatibility contract. If an NSGo change makes a stable signature incompatible, the game release raises its minimum NSGo version and lists every affected package and identifier under `### Changed`. Where Go permits aliases or wrappers, the old signature remains available for the deprecation period. Experimental packages may follow a newer NSGo signature in a minor release when the change is listed in the changelog.
+
+Every experimental package starts its package documentation with a sentence that says it is experimental and links this policy. `TestStabilityTable` checks that sentence alongside the status table, so `go doc` and pkg.go.dev show the same status as the website.
+
 ## Deprecation
 
 The `check` workflow compares deterministic `apidiff` export artifacts from the pull request base and head. Stable incompatible changes fail CI. Experimental incompatible changes require a `### Changed` or `### Removed` changelog bullet naming the package. Release checks use the same explicit baseline command against the previous tag. Package moves are recorded in `internal/repocheck/api-moves.yaml`.

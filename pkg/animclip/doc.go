@@ -1,4 +1,5 @@
-// Package animclip plays animation clips, the resource files of type animation that key any registered property of scene objects on a timeline.
+// Package animclip is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// plays animation clips, the resource files of type animation that key any registered property of scene objects on a timeline.
 //
 // # Properties
 //

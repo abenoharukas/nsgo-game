@@ -1,4 +1,5 @@
-// Package cues maps named gameplay cue events to presentation handlers.
+// Package cues is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// maps named gameplay cue events to presentation handlers.
 //
 // The package contains only the deterministic data and event boundary. A game supplies Hooks to connect handlers to particles, sound, camera and sprites. This keeps cue data usable by headless simulations and dedicated servers.
 package cues

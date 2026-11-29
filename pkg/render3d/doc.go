@@ -1,4 +1,5 @@
-// Package render3d provides the GPU-agnostic pure-Go 3D render-queue pipeline
+// Package render3d is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// provides the GPU-agnostic pure-Go 3D render-queue pipeline
 // and developer tools for NSGo 3D games.
 //
 // # Render Pipeline (#244–#248)

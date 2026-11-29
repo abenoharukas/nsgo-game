@@ -1,4 +1,5 @@
-// Package entities provides a small, zero-reflection entity-component-system (ECS) for NSGo games: generational entities, typed sparse-set components, allocation-free queries, topologically ordered systems, prefabs and JSON world snapshots integrated with game/save.
+// Package entities is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// provides a small, zero-reflection entity-component-system (ECS) for NSGo games: generational entities, typed sparse-set components, allocation-free queries, topologically ordered systems, prefabs and JSON world snapshots integrated with game/save.
 //
 // # Architectural Decision (#136)
 //

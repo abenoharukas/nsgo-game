@@ -1,4 +1,5 @@
-// Package ability runs gameplay abilities with costs, cooldowns, charges, cast and channel times and conditions, activated by input actions and advanced one fixed game.Loop step at a time.
+// Package ability is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// runs gameplay abilities with costs, cooldowns, charges, cast and channel times and conditions, activated by input actions and advanced one fixed game.Loop step at a time.
 //
 // # Ability Sets
 //

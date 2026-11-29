@@ -1,4 +1,5 @@
-// Package gametime provides deterministic in-game calendar clocks.
+// Package gametime is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// provides deterministic in-game calendar clocks.
 package gametime
 
 import "time"

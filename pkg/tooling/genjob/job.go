@@ -1,4 +1,5 @@
-// Package genjob defines the durable, versioned record for an asset generation request.
+// Package genjob is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// defines the durable, versioned record for an asset generation request.
 package genjob
 
 import (

@@ -1,4 +1,5 @@
-// Package lan describes multiplayer games advertised on the local network, with the validation and deterministic TXT metadata a discovery protocol such as mDNS carries.
+// Package lan is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// describes multiplayer games advertised on the local network, with the validation and deterministic TXT metadata a discovery protocol such as mDNS carries.
 package lan
 
 import "fmt"
