@@ -111,7 +111,15 @@ jobs:
           go tool nsgo test ./internal/repocheck -- -run TestOpenAPI
       - name: Build and vet every target but iOS
         if: needs.scope.outputs.full == 'true'
-        run: go tool nsgo check -target macos,windows,linux,android,web
+        # Vetting all five targets in one go failed on the web target with "no space left on device" while the disk still had 80 GB free: the build cache's many small files use up the filesystem's inodes. Packages built for one GOOS are not reused for another, so the cache is dropped after each target, which costs almost no rebuilding; df prints blocks and inodes after each target.
+        run: |
+          # Build the nsgo tool once, so clearing the cache does not rebuild it for every target.
+          go build -o "$RUNNER_TEMP/nsgo" github.com/nsgo-dev/nsgo/cmd/nsgo
+          for target in macos windows linux android web; do
+            "$RUNNER_TEMP/nsgo" check -target "$target"
+            df -h / && df -i /
+            go clean -cache
+          done
 
   apple:
     name: Build and vet (iOS)
