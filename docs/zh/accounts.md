@@ -221,6 +221,26 @@ ACCOUNTS_POSTGRES_DSN=postgres://... accountsd serve -config accounts.yaml -key 
 
 `accounts.SessionDirectory` 在内存中按 `SessionPolicy` 管理设备会话：空闲过期（`IdleTTL`）与绝对过期（`AbsoluteTTL`），设置 `Rotate` 时每次 `Refresh` 都换发新密钥。旧密钥在 `Overlap` 内仍然有效，丢失刷新响应后重试的客户端仍能进入；其他任何密钥都会撤销会话并返回 `ErrSessionReuse`。`List` 按最近使用时间倒序返回账号的会话，`RevokeAll` 注销除一个之外的全部会话，`Sweep` 清除已过期的会话。服务的 `Store`、配置与 HTTP 路由尚未使用该目录：它们的会话仍然永不过期。
 
+## 游戏端会话客户端
+
+游戏通过 `liveops.Account` 登录，它把长期会话保存在平台钥匙串中（`cx.Secrets()`，即 Keychain 或 Android Keystore），从不写入 `core.Storage`。`NewAccountForScope(cx, opts)` 恢复上次启动保存的会话；`SignInEmail` 与 `Register` 会替换它，`SignOut` 会删除它并在服务端撤销。`Token(ctx)` 返回 `AccountOptions.Audience` 的 bearer token（为空时为游戏服务器的受众），在过期前 `RefreshMargin`（默认 30 秒）刷新；并发调用方共享同一次刷新。没有会话或服务端不再接受会话时，`Token` 返回 `liveops.ErrSignedOut`，并删除保存的会话。
+
+```go
+account := liveops.NewAccountForScope(cx, liveops.AccountOptions{
+	URL:      "https://accounts.example.com",
+	Audience: "cloudsave",
+})
+if _, err := account.Token(ctx); errors.Is(err, liveops.ErrSignedOut) {
+	err = account.SignInEmail(ctx, email, password)
+}
+cloud, err := liveops.NewCloudClient(liveops.CloudClientOptions{
+	URL:   "https://saves.example.com",
+	Token: account.Token,
+})
+```
+
+每个受众使用一个 `Account`：`cloudsave` 的令牌会被游戏服务器拒绝，反之亦然（见[令牌受众](#令牌受众)）。
+
 ## 公开资料
 
 `accounts.PublicDirectory` 保存显示在账号 ID 旁的公开字段。`Set` 使用 NFKC 与大小写折叠规范化用户名，执行 3–20 个字符的规则并原子占用名称。`Users` 可按账号 ID 或用户名批量查询，每个资料只返回一次并按账号 ID 排序，不返回邮箱或已绑定身份。可设置 `UsernameCooldown` 与 `NameFilter` 实现游戏策略，并用 `Now` 驱动确定性测试。该目录不依赖具体服务，可接入账号服务或数据库适配器。
