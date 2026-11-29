@@ -199,3 +199,5 @@ When an overlay wraps a loop, `SetPaused`, `Step`, and `SetTimeScale` provide th
 ## Deterministic movie frames
 
 `RecordMovie` advances a paused `game.Loop` by a fixed number of updates per output frame and writes `frame-000001.png` files plus a deterministic `movie.yaml` manifest. Set `MovieOptions.FPS` to a divisor of the loop rate and provide a complete PNG from `Capture`. The recorder waits for each callback and never drops a frame when rendering is slower than real time. MP4 encoding remains an external `ffmpeg` step.
+
+`ProfileCPU` and `ProfileHeap` provide bounded pprof snapshots for editor diagnostics. Callers should keep collection behind an explicit developer action.

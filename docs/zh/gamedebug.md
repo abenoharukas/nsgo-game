@@ -199,3 +199,5 @@ overlay := gamedebug.New(gamedebug.Options{
 ## 确定性影片帧
 
 `RecordMovie` 以固定数量的更新步进暂停的 `game.Loop`，为每个输出帧写入 `frame-000001.png` 以及确定性的 `movie.yaml` 清单。`MovieOptions.FPS` 必须是循环速率的因数，并通过 `Capture` 提供完整 PNG。录制器会等待每次回调，即使渲染比实时慢也不会丢帧。MP4 编码仍由外部 `ffmpeg` 完成。
+
+`ProfileCPU` 与 `ProfileHeap` 为编辑器诊断提供受控的 pprof 快照。调用方应将采集放在明确的开发者操作之后。
