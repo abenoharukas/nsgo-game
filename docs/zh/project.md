@@ -182,6 +182,37 @@ export:
 
 `main` 列出主包中的资源组，`subpackages` 把每个分包名（不含空白或控制字符）映射到它的资源组，`remote` 列出从远程源获取的资源组。`caps` 以字节为单位设置主包和全部包合计的大小上限；为 0 或省略表示不设上限。`Parse` 会拒绝空的资源组名、出现在多个位置的资源组和负数上限。没有 `delivery` 的预设仍像以前一样构建单个包。目前只记录并校验这份布局：`game release` 尚不会按包摆放文件，也不会在超出上限时失败。
 
+### 运行时内存
+
+`runtime.memory.limitMB` 把平台名（`macos`、`ios`、`android`、`web` 以及其他导出平台）映射到以 MB 为单位的 Go 软内存限制，`runtime.memory.gcPercent` 设置 Go GC 目标百分比，取值 0 到 1000：
+
+```yaml
+runtime:
+  memory:
+    limitMB:
+      ios: 512
+      android: 768
+    gcPercent: 80
+```
+
+在启动时、加载大型资源之前调用 `File.ApplyRuntime()` 应用这些设置：它设置游戏所运行平台的限制（`darwin` 上为 `macos`，`js` 上为 `web`，其余为 `GOOS` 名称），该平台没有条目时不改变限制。`Parse` 会拒绝未知平台、小于等于 0 的限制以及超出范围的 `gcPercent`。
+
+### 导出预设特性
+
+预设还可以有在所有预设中唯一的 `name`、自定义 `features`、Go 构建 `tags`，以及相对项目根目录、以斜杠分隔的 `path.Match` 模式列表 `include` 和 `exclude`：
+
+```yaml
+export:
+  presets:
+    - name: steam-demo
+      platform: macos
+      features: [demo, desktop]
+      tags: [demo]
+      exclude: [levels/act2/*]
+```
+
+`Parse` 会拒绝含空白的名称、两个预设共用的名称、重复或为空的特性与标签、含字母、数字、下划线和点以外字符的标签，以及格式错误或指向项目之外的模式。这些字段目前只做记录和校验：`game release` 会拒绝设置了它们的预设，尚无任何流程把标签传给构建或按模式过滤资源，每个平台也仍只能有一个预设。
+
 ## 在游戏中读取
 
 游戏把 `game.yaml` 嵌入程序，并在启动时解析一次：
