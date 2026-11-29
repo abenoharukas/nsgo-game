@@ -4,12 +4,17 @@ import "github.com/nsgo-dev/nsgo/core"
 
 // CustomWidget is the drawing and measurement contract implemented by a game-owned widget.
 type CustomWidget interface {
+	// Measure returns the preferred size using the current theme.
 	Measure(MeasureContext) core.Size
+	// Draw renders the widget inside bounds with its current interaction state.
 	Draw(*core.Drawing, core.Bounds, WidgetState, *Theme)
 }
 
 // MeasureContext describes theme information available while measuring a custom widget.
-type MeasureContext struct{ Theme *Theme }
+type MeasureContext struct {
+	// Theme is the active game UI theme.
+	Theme *Theme
+}
 
 type customPointer interface{ OnPointer(core.Point, string) bool }
 type customFocusable interface{ Focusable() bool }
@@ -17,16 +22,24 @@ type customHitTester interface{ HitTest(core.Point) bool }
 
 // Custom adapts a game-owned CustomWidget into the gameui layout and focus tree.
 type Custom struct {
-	Impl                CustomWidget
-	Width, Height       float32
+	// Impl supplies measurement and drawing for the widget.
+	Impl CustomWidget
+	// Width and Height override the measured size when positive.
+	Width, Height float32
+	// MinWidth and MinHeight constrain the measured size.
 	MinWidth, MinHeight float32
-	Flex                float32
-	Align               Align
-	Hidden              bool
-	FocusOrder          int
-	bounds              core.Bounds
+	// Flex receives extra space in its parent box layout.
+	Flex float32
+	// Align controls cross-axis placement in its parent box layout.
+	Align Align
+	// Hidden excludes the widget from layout, drawing, focus, and hit testing.
+	Hidden bool
+	// FocusOrder controls explicit keyboard/gamepad focus ordering.
+	FocusOrder int
+	bounds     core.Bounds
 }
 
+// Bounds returns the rectangle assigned by the last layout pass.
 func (c *Custom) Bounds() core.Bounds { return c.bounds }
 func (c *Custom) spec() layoutSpec {
 	return layoutSpec{Width: c.Width, Height: c.Height, MinWidth: c.MinWidth, MinHeight: c.MinHeight, Flex: c.Flex, Align: c.Align, Hidden: c.Hidden}
