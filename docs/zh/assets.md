@@ -190,3 +190,5 @@ mgr := assets.NewManager(cx, assets.WithRemote(assets.RemoteOptions{
 
 如果使用统一的 `Group.ByteProgress()` API，`Group.BytesLoaded()` 与 `BytesTotal()` 可作为字节进度调用方的兼容别名。
 
+`Group.ByteProgress` 提供已加载字节数和估算的解码总字节数，用于字节进度显示。加载视图重新挂载时会重试失败的资源组。
+

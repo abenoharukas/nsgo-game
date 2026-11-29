@@ -264,3 +264,19 @@ func estimateImageBytes(img core.ImageSource) int64 {
 	}
 	return 0
 }
+
+// ByteProgress returns the currently loaded bytes and registered bytes for a group.
+// The total is an estimate from loaded assets and is zero until at least one asset is loaded.
+func (g *Group) ByteProgress() (loaded, total int64) {
+	if g == nil {
+		return 0, 0
+	}
+	st := g.Stats()
+	for _, a := range st.Assets {
+		total += a.Bytes
+		if a.Loaded {
+			loaded += a.Bytes
+		}
+	}
+	return loaded, total
+}

@@ -190,3 +190,5 @@ An export preset in `game.yaml` can say where each asset group ships: `delivery.
 
 `Group.BytesLoaded()` and `BytesTotal()` are compatibility aliases for byte-progress callers when the canonical `Group.ByteProgress()` API is available.
 
+`Group.ByteProgress` exposes loaded and estimated total decoded bytes for byte-oriented progress displays. Loading views retry failed groups when remounted.
+

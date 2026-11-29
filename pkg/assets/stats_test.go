@@ -75,8 +75,7 @@ func TestGroupStatsAndReloadAsset(t *testing.T) {
 	}
 	var loadedBytes, totalBytes int64
 	app.Post(func() {
-		loadedBytes = mgr.Group("level1").BytesLoaded()
-		totalBytes = mgr.Group("level1").BytesTotal()
+		loadedBytes, totalBytes = mgr.Group("level1").ByteProgress()
 	})
 	app.Settle()
 	if loadedBytes <= 0 || totalBytes < loadedBytes {
