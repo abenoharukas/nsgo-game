@@ -139,6 +139,23 @@ func TestTemplateResidueKeepAndOtherOrigins(t *testing.T) {
 		t.Fatalf("with origin.keep and the template named by its module: warnings = %q, want none", got)
 	}
 
+	// Keeping only name suppresses both the project's name and its window-title residue while leaving file and README checks active.
+	files[project.FileName] = &fstest.MapFile{Data: gameYAML("{kind: template, source: " + tmpl.module + ", path: shmup2d, keep: [name]}")}
+	got = messages(files)
+	if len(got) != 3 || !strings.Contains(got[0], "1 rule and data file still equal") || !strings.HasPrefix(got[1], "README.md: ") || !strings.HasPrefix(got[2], "CREDITS.md: ") {
+		t.Fatalf("with origin.keep name: warnings = %q, want file, README and credits warnings without a name warning", got)
+	}
+
+	// A source-only origin resolves the embedded template, while a mismatched path does not accidentally fall back to that source.
+	files[project.FileName] = &fstest.MapFile{Data: gameYAML("{kind: template, source: " + tmpl.module + ", keep: [rules, data, name, readme, credits]}")}
+	if got := messages(files); len(got) != 0 {
+		t.Fatalf("source-only template origin: warnings = %q, want none", got)
+	}
+	files[project.FileName] = &fstest.MapFile{Data: gameYAML("{kind: template, source: " + tmpl.module + ", path: unknown}")}
+	if got := messages(files); len(got) != 0 {
+		t.Fatalf("template origin with mismatched path: warnings = %q, want none", got)
+	}
+
 	for _, origin := range []string{"{kind: directory, source: ../other}", "{kind: template, source: example.com/elsewhere, path: unknown}"} {
 		files[project.FileName] = &fstest.MapFile{Data: gameYAML(origin)}
 		if got := messages(files); len(got) != 0 {
