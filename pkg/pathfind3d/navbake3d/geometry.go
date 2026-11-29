@@ -166,6 +166,13 @@ func (g *Geometry) trianglesInBounds(b math3d.AABB) []int {
 	return out
 }
 
+// TriangleIndicesInBounds returns the sorted triangle indices whose XZ and Y
+// bounds intersect b. The returned slice is independent and can be used by a
+// caller to inspect or queue only tiles affected by nearby geometry.
+func (g *Geometry) TriangleIndicesInBounds(b math3d.AABB) []int {
+	return g.trianglesInBounds(b)
+}
+
 func finiteVec(v math3d.Vec3) bool {
 	return !math.IsNaN(float64(v.X)) && !math.IsNaN(float64(v.Y)) && !math.IsNaN(float64(v.Z)) &&
 		!math.IsInf(float64(v.X), 0) && !math.IsInf(float64(v.Y), 0) && !math.IsInf(float64(v.Z), 0)

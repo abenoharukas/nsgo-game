@@ -152,3 +152,7 @@ go tool game navmesh scenes/level1.scene.yaml
 ## In the editor
 
 In 3D view mode, the [scene editor](editor.md#3d-navigation-mesh-baking-901) opens the **NavMesh** bake panel (`NavMeshPanelView`) to edit agent radius, height, step height, max slope, voxel cell size/height, and output path, bake the open scene into a deterministic `.navmesh.yaml` file (undoably updating `SceneDoc.NavMesh`), and toggle a live translucent polygon-and-edge overlay over the 3D viewport.
+
+## Tile query for rebakes
+
+`Geometry.TriangleIndicesInBounds` exposes the deterministic sorted candidate query used by `BakeTile`. A rebake scheduler can inspect only geometry intersecting a tile's padded bounds, queue affected tiles, and keep the returned indices isolated from later queries.
