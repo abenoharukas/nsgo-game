@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"sync"
 
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo/core"
@@ -114,8 +115,98 @@ type Store struct {
 	// Migrations maps a version v to the Migration that upgrades a save's JSON data from v to v+1.
 	Migrations map[int]Migration
 
-	backend Backend
-	seal    SealOptions
+	backend    Backend
+	seal       SealOptions
+	asyncMu    sync.Mutex
+	asyncSlots map[string]*asyncQueue
+	asyncWG    sync.WaitGroup
+}
+
+type asyncJob struct {
+	work func() error
+	done func(error)
+}
+type asyncQueue struct {
+	mu      sync.Mutex
+	jobs    []asyncJob
+	running bool
+}
+
+// SaveAsync marshals value on the caller's goroutine, then writes it on a
+// worker. Writes to one slot are serialized. done is called once after the
+// write completes.
+func (s *Store) SaveAsync(slot string, value any, done func(error)) error {
+	if err := validateSlot(slot); err != nil {
+		return err
+	}
+	if s.backend == nil {
+		return errors.New("save: store has no backend")
+	}
+	raw, err := s.encodePayload(slot, nil, value)
+	if err != nil {
+		return err
+	}
+	s.enqueueAsync(slot, func() error { return s.backend.Write(slot, raw) }, done)
+	return nil
+}
+
+// LoadAsync decodes a slot on a worker and calls done when complete. The
+// destination is written by that worker, so callers should only read it from
+// done or after Flush returns.
+func (s *Store) LoadAsync(slot string, dst any, done func(error)) error {
+	if err := validateSlot(slot); err != nil {
+		return err
+	}
+	if s.backend == nil {
+		return errors.New("save: store has no backend")
+	}
+	s.enqueueAsync(slot, func() error { return s.Load(slot, dst) }, done)
+	return nil
+}
+
+// Flush waits for all queued asynchronous save and load operations.
+func (s *Store) Flush() { s.asyncWG.Wait() }
+
+func (s *Store) enqueueAsync(slot string, work func() error, done func(error)) {
+	s.asyncMu.Lock()
+	if s.asyncSlots == nil {
+		s.asyncSlots = make(map[string]*asyncQueue)
+	}
+	queue := s.asyncSlots[slot]
+	if queue == nil {
+		queue = &asyncQueue{}
+		s.asyncSlots[slot] = queue
+	}
+	s.asyncWG.Add(1)
+	s.asyncMu.Unlock()
+	queue.mu.Lock()
+	queue.jobs = append(queue.jobs, asyncJob{work: work, done: done})
+	if queue.running {
+		queue.mu.Unlock()
+		return
+	}
+	queue.running = true
+	queue.mu.Unlock()
+	go s.runAsyncQueue(queue)
+}
+
+func (s *Store) runAsyncQueue(queue *asyncQueue) {
+	for {
+		queue.mu.Lock()
+		if len(queue.jobs) == 0 {
+			queue.running = false
+			queue.mu.Unlock()
+			return
+		}
+		job := queue.jobs[0]
+		queue.jobs = queue.jobs[1:]
+		queue.mu.Unlock()
+		err := job.work()
+		if job.done != nil {
+			job.done(err)
+		}
+		s.asyncWG.Done()
+	}
 }
 
 // NewStore returns a Store backed by backend, defaulting to Version 1 before applying opts.
@@ -179,9 +270,20 @@ func (s *Store) write(slot string, header json.RawMessage, value any) error {
 	if s.backend == nil {
 		return errors.New("save: store has no backend")
 	}
+	payload, err := s.encodePayload(slot, header, value)
+	if err != nil {
+		return err
+	}
+	if err := s.backend.Write(slot, payload); err != nil {
+		return normalizeStorageFull(err)
+	}
+	return nil
+}
+
+func (s *Store) encodePayload(slot string, header json.RawMessage, value any) ([]byte, error) {
 	raw, err := json.Marshal(value)
 	if err != nil {
-		return fmt.Errorf("save: marshal %q: %w", slot, err)
+		return nil, fmt.Errorf("save: marshal %q: %w", slot, err)
 	}
 	env := envelope{
 		Version: s.version(),
@@ -190,17 +292,14 @@ func (s *Store) write(slot string, header json.RawMessage, value any) error {
 	}
 	if s.seal.Key != nil {
 		if err := s.applySeal(&env); err != nil {
-			return fmt.Errorf("save: seal %q: %w", slot, err)
+			return nil, fmt.Errorf("save: seal %q: %w", slot, err)
 		}
 	}
 	payload, err := json.Marshal(env)
 	if err != nil {
-		return fmt.Errorf("save: encode %q: %w", slot, err)
+		return nil, fmt.Errorf("save: encode %q: %w", slot, err)
 	}
-	if err := s.backend.Write(slot, payload); err != nil {
-		return normalizeStorageFull(err)
-	}
-	return nil
+	return payload, nil
 }
 
 // Headers returns the header of every slot saved with SaveWithHeader, keyed by slot name, without unmarshaling any slot's data into a Go value. A slot saved with Save, or by a build that predates headers, has no header and is left out; Slots still lists it.

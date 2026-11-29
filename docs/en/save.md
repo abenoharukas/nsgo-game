@@ -234,3 +234,7 @@ Use `errors.Is(err, save.ErrStorageFull)` to show one “free space and try agai
 ## Migration registries
 
 `MigrationRegistry` validates adjacent schema steps, plans a complete version range, and applies migrations in order while checking each result as valid JSON. Register content or save-shape migrations explicitly and keep the strict missing-step refusal.
+
+## Asynchronous saves and slot headers
+
+`SaveWithHeader` stores a small JSON object beside the data and `Headers` reads those envelopes without decoding the game value, so a load screen can list metadata before loading a slot. `SaveAsync` marshals the value on the caller's goroutine and writes on a worker, serializing writes to each slot. `LoadAsync` decodes on a worker and invokes its callback after completion. Call `Flush` while backgrounding or shutting down to wait for queued operations.
