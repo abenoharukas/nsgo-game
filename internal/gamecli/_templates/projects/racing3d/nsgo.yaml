@@ -3,6 +3,12 @@ id: dev.nsgo.racinggame
 version: 0.1.0
 game: true
 
+# Match the first frame so iOS and Android 12+ do not flash a platform default splash.
+launch_screen:
+  background: "#9cc7e6"
+  dark:
+    background: "#9cc7e6"
+
 # macOS and iOS use assets/AppIcon.icon, or assets/AppIcon.icns on macOS; the
 # other targets, and Apple ones without those, use assets/Icon.png.
 # icon:
