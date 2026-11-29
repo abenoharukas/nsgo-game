@@ -348,8 +348,8 @@ func TestNewFromDirectoryRenamesModuleRecordsOriginAndSkipsMachineFiles(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (project.Origin{Kind: "directory", Source: "example.com/oldgame"}); f.Origin == nil || !reflect.DeepEqual(*f.Origin, want) {
-		t.Errorf("origin = %+v, want %+v", f.Origin, want)
+	if f.Origin == nil || f.Origin.Kind != "directory" || f.Origin.Source != "example.com/oldgame" || len(f.Origin.Digest) != 64 {
+		t.Errorf("origin = %+v, want directory origin with digest", f.Origin)
 	}
 	if want := [][]string{{dst, "get", "-tool", gameTool + "@v1.2.3"}, {dst, "mod", "tidy"}}; !reflect.DeepEqual(*calls, want) {
 		t.Errorf("ran go %q, want %q", *calls, want)
@@ -376,7 +376,7 @@ func TestNewFromOriginKind(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if f.Origin == nil || !reflect.DeepEqual(*f.Origin, tc.want) {
+		if f.Origin == nil || f.Origin.Kind != tc.want.Kind || f.Origin.Source != tc.want.Source || len(f.Origin.Digest) != 64 {
 			t.Errorf("%s: origin = %+v, want %+v", tc.module, f.Origin, tc.want)
 		}
 	}
