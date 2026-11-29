@@ -106,3 +106,7 @@ if err := roller.SetState(save.Pity); err != nil { ... }
 ```
 
 `State` 只列出非零计数，按表名和规则名分组，序列化时键有序。`SetState` 忽略文档中已不存在的表或规则的计数，所以修改掉落文件不会让旧存档失效；负数计数会被拒绝。
+
+## 生成导演
+
+`spawn.Document` 与 `spawn.Director` 为射击和幸存者类游戏提供确定性的带版本波次计划。`Director.Step` 只输出 `Spawn` 而不创建实体，强制执行 `maxLive`，并用 `RingPosition` 把事件放在摄像机矩形外。把 `Director.State` 与游戏存档或回放一起保存。
