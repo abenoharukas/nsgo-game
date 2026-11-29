@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,12 +15,12 @@ import (
 	"github.com/nsgo-dev/game/internal/repocheck"
 )
 
-// looseExtensions are the files shipped beside the packages that are plain text, not archives: the install scripts and the checksums.
+// looseExtensions are the files shipped beside the packages that are plain text, not archives: the install scripts, the checksums and the appcasts.
 var looseExtensions = []string{".sha256", ".sh", ".ps1", ".md", ".xml"}
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: go run ./internal/pkgscan <package or file>...")
+		fmt.Fprintln(os.Stderr, "usage: go run ./internal/pkgscan <package, loose file or staging directory>...")
 		os.Exit(2)
 	}
 	failed := false
@@ -32,29 +35,64 @@ func main() {
 	}
 }
 
-// scanPath scans one package or one loose file. A format the standard library cannot unpack is reported on stdout and skipped, because the point is to scan what can be unpacked, not to fail the run over a disk image; every other error fails the run.
+// scanPath scans one argument: a staging directory, a loose text file, an AppImage's zsync control file, or a package. A package the standard library cannot unpack (a disk image, an installer, an AppImage) has the secret rules run over its bytes, and its contents are covered by scanning the staging directory it was built from; an unknown format and every other error fail the run.
 func scanPath(path string) error {
-	if slices.Contains(looseExtensions, strings.ToLower(filepath.Ext(path))) {
-		return report(path, mustScanLoose(path))
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
 	}
-	dir, err := Unpack(path)
+	if info.IsDir() {
+		findings, c, err := scanDir(path)
+		if err != nil {
+			return err
+		}
+		return report(path, findings, "staging directory, "+coverage(c))
+	}
+	base := filepath.Base(path)
+	switch {
+	case slices.Contains(looseExtensions, strings.ToLower(filepath.Ext(base))):
+		findings, err := scanLoose(path)
+		if err != nil {
+			return err
+		}
+		return report(path, findings, "")
+	case strings.HasSuffix(base, ".zsync"):
+		findings, err := scanZsync(path)
+		if err != nil {
+			return err
+		}
+		return report(path, findings, "zsync header")
+	}
+	pkg, err := Unpack(path)
 	if errors.Is(err, ErrUnscannable) {
-		fmt.Printf("%s: skipped: %v\n", filepath.Base(path), err)
-		return nil
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		return report(path, repocheck.ScanBinary(base, data), "bytes only, not unpacked; scan the staging directory for its contents")
 	}
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(dir)
-	findings, err := scanDir(dir)
+	defer os.RemoveAll(pkg.Dir)
+	findings, c, err := scanDir(pkg.Dir)
 	if err != nil {
 		return err
 	}
-	return report(path, findings)
+	for _, l := range pkg.Links {
+		findings = append(findings, repocheck.ScanLinkTarget(l.Name, l.Target)...)
+	}
+	c.Links += len(pkg.Links)
+	return report(path, findings, coverage(c))
 }
 
-// scanDir walks a directory and applies the repository's privacy rules to every file in it.
-func scanDir(dir string) ([]repocheck.Finding, error) {
+// coverage says how the files of a package or staging directory were scanned, so the log shows that binaries got only the secret rules and links only the personal path rule over their targets.
+func coverage(c repocheck.Coverage) string {
+	return fmt.Sprintf("%d text files with every rule, %d binary files with the secret rules only, %d links by target only", c.Text, c.Binary, c.Links)
+}
+
+// scanDir walks a directory, without following symbolic links, and applies the shipped-file rules to every file and link in it: text rules to text, secret rules to the printable bytes of binaries, the personal path rule to link targets.
+func scanDir(dir string) ([]repocheck.Finding, repocheck.Coverage, error) {
 	var names []string
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -71,32 +109,66 @@ func scanDir(dir string) ([]repocheck.Finding, error) {
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, repocheck.Coverage{}, err
 	}
 	slices.Sort(names)
-	return repocheck.ScanPrivacy(os.DirFS(dir), names)
+	return repocheck.ScanShippedFiles(os.DirFS(dir), names)
 }
 
-// mustScanLoose applies the same rules to one loose file, such as an install script shipped beside the packages.
-func mustScanLoose(path string) []repocheck.Finding {
+// scanLoose applies the same rules to one loose file, such as an install script shipped beside the packages.
+func scanLoose(path string) ([]repocheck.Finding, error) {
 	dir, base := filepath.Split(path)
-	findings, err := repocheck.ScanPrivacy(os.DirFS(dir), []string{base})
-	if err != nil {
-		err = fmt.Errorf("%s: %w", base, err)
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	if dir == "" {
+		dir = "."
 	}
-	return findings
+	findings, _, err := repocheck.ScanShippedFiles(os.DirFS(dir), []string{base})
+	return findings, err
 }
 
-// report prints the findings for one package and returns an error when there are any.
-func report(path string, findings []repocheck.Finding) error {
+// maxZsyncHeader caps the text header of a zsync control file, which is a handful of short lines.
+const maxZsyncHeader = 64 << 10
+
+// scanZsync applies the text rules to the header of an AppImage's zsync control file, the lines up to the first blank line; the block checksums after it are binary and cannot carry text a person wrote. A file with no blank line within the cap is refused rather than passed, since then it is not the format nsgo build writes.
+func scanZsync(path string) ([]repocheck.Finding, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	r := bufio.NewReader(io.LimitReader(f, maxZsyncHeader))
+	var header bytes.Buffer
+	for {
+		line, err := r.ReadBytes('\n')
+		if bytes.Equal(line, []byte("\n")) {
+			break
+		}
+		if err != nil {
+			return nil, errors.New("no blank line ending a zsync header")
+		}
+		if bytes.IndexByte(line, 0) >= 0 {
+			return nil, errors.New("zsync header holds a NUL byte")
+		}
+		header.Write(line)
+	}
+	if !bytes.HasPrefix(header.Bytes(), []byte("zsync: ")) {
+		return nil, errors.New("not a zsync control file")
+	}
+	return repocheck.ScanText(filepath.Base(path), header.Bytes()), nil
+}
+
+// report prints the findings for one argument and returns an error when there are any; how, when set, says what of it was scanned.
+func report(path string, findings []repocheck.Finding, how string) error {
+	name := filepath.Base(path)
 	if len(findings) == 0 {
-		fmt.Printf("%s: clean\n", filepath.Base(path))
+		if how != "" {
+			fmt.Printf("%s: clean (%s)\n", name, how)
+		} else {
+			fmt.Printf("%s: clean\n", name)
+		}
 		return nil
 	}
 	for _, f := range findings {
-		fmt.Fprintf(os.Stderr, "%s: %s\n", filepath.Base(path), f)
+		fmt.Fprintf(os.Stderr, "%s: %s\n", name, f)
 	}
 	return fmt.Errorf("%d private finding(s); rotate real credentials first, then fix the package", len(findings))
 }

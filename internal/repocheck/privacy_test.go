@@ -2,6 +2,7 @@ package repocheck_test
 
 import (
 	"bytes"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -146,5 +147,41 @@ func TestPrivacyExemptionsArePinned(t *testing.T) {
 	}
 	if len(unused) != 1 || unused[0].Path != "docs/c.md" {
 		t.Errorf("unused %v, want the docs/c.md entry", unused)
+	}
+}
+
+func TestShippedFileRules(t *testing.T) {
+	home := "/" + "home/"
+	fakeAWS := "AKIA" + "ABCDEFGHIJKLMNOP"
+	fsys := fstest.MapFS{
+		"bin/editor":  {Data: []byte("\x7fELF\x00" + fakeAWS + "\x00" + home + "alice/src/main.go\x00")},
+		"bin/link":    {Data: []byte(home + "bob"), Mode: fs.ModeSymlink},
+		"bin/sibling": {Data: []byte("../lib/editor"), Mode: fs.ModeSymlink},
+		"share/a.txt": {Data: []byte("x\n" + home + "carol/x\n")},
+	}
+	names := slices.Sorted(maps.Keys(fsys))
+	got, coverage, err := repocheck.ScanShippedFiles(fsys, names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (repocheck.Coverage{Text: 1, Binary: 1, Links: 2}); coverage != want {
+		t.Errorf("coverage %+v, want %+v", coverage, want)
+	}
+	// The binary's AWS key is found by its byte offset; its home path is not, since only the secret rules run over binaries.
+	want := []repocheck.Finding{
+		{Path: "bin/editor", Rule: "AWS access key", Match: fakeAWS, Binary: true, Offset: 5},
+		{Path: "bin/link", Rule: "personal path in link target", Match: home + "bob"},
+		{Path: "share/a.txt", Line: 2, Rule: "personal path", Match: home + "carol/"},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("findings:\n%v\nwant:\n%v", got, want)
+	}
+	// The repository scan keeps skipping binaries and links.
+	repo, err := repocheck.ScanPrivacy(fsys, names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(repo, want[2:]) {
+		t.Fatalf("repository findings:\n%v\nwant:\n%v", repo, want[2:])
 	}
 }

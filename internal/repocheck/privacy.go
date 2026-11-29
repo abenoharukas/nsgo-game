@@ -31,15 +31,20 @@ type Exemptions struct {
 	Entries []Exemption `yaml:"entries"`
 }
 
-// Finding is one rule hit in one tracked file.
+// Finding is one rule hit in one tracked file. A hit in a binary file has no line: Binary is set and Offset is the byte offset of the match.
 type Finding struct {
-	Path  string
-	Line  int
-	Rule  string
-	Match string
+	Path   string
+	Line   int
+	Rule   string
+	Match  string
+	Binary bool
+	Offset int
 }
 
 func (f Finding) String() string {
+	if f.Binary {
+		return fmt.Sprintf("%s: byte %d: %s %q", f.Path, f.Offset, f.Rule, f.Match)
+	}
 	return fmt.Sprintf("%s:%d: %s %q", f.Path, f.Line, f.Rule, f.Match)
 }
 
@@ -122,8 +127,25 @@ func EncodePrivacyExemptions(x Exemptions) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// ScanPrivacy applies the file name, personal path and secret rules to the named files of fsys. Symbolic links, directories (such as submodules), missing files and binary files (any NUL byte) are skipped.
+// ScanPrivacy applies the file name, personal path and secret rules to the named files of fsys, as the repository scan does. Symbolic links, directories (such as submodules), missing files and binary files (any NUL byte) are skipped.
 func ScanPrivacy(fsys fs.FS, names []string) ([]Finding, error) {
+	return scanPrivacy(fsys, names, nil)
+}
+
+// Coverage counts how ScanShippedFiles scanned a package's files, so its caller can say what each rule saw: Text files got every rule, Binary files only the secret rules (ScanBinary), and Links only the personal path rule over their targets (ScanLinkTarget).
+type Coverage struct {
+	Text, Binary, Links int
+}
+
+// ScanShippedFiles applies the rules to the named files of a package's contents, which, unlike the repository, are mostly binary. It does what ScanPrivacy does and also runs the secret rules over the printable bytes of binary files (ScanBinary) and the personal path rule over the targets of symbolic links (ScanLinkTarget), and it counts how each file was scanned.
+func ScanShippedFiles(fsys fs.FS, names []string) ([]Finding, Coverage, error) {
+	var c Coverage
+	findings, err := scanPrivacy(fsys, names, &c)
+	return findings, c, err
+}
+
+// scanPrivacy is ScanPrivacy when shipped is nil and ScanShippedFiles, counting into shipped, otherwise.
+func scanPrivacy(fsys fs.FS, names []string, shipped *Coverage) ([]Finding, error) {
 	var out []Finding
 	for _, name := range names {
 		if base := path.Base(name); privateFileName.MatchString(base) {
@@ -137,6 +159,15 @@ func ScanPrivacy(fsys fs.FS, names []string) ([]Finding, error) {
 		if err != nil {
 			return nil, err
 		}
+		if shipped != nil && info.Mode()&fs.ModeSymlink != 0 {
+			target, err := fs.ReadLink(fsys, name)
+			if err != nil {
+				return nil, err
+			}
+			shipped.Links++
+			out = append(out, ScanLinkTarget(name, target)...)
+			continue
+		}
 		if !info.Mode().IsRegular() {
 			continue
 		}
@@ -144,24 +175,69 @@ func ScanPrivacy(fsys fs.FS, names []string) ([]Finding, error) {
 		if err != nil {
 			return nil, err
 		}
-		if bytes.IndexByte(data, 0) >= 0 {
-			continue
-		}
-		text := string(data)
-		lineAt := func(i int) int { return strings.Count(text[:i], "\n") + 1 }
-		for _, m := range personalPath.FindAllStringSubmatchIndex(text, -1) {
-			if placeholderUsers[text[m[4]:m[5]]] {
-				continue
+		switch {
+		case bytes.IndexByte(data, 0) < 0:
+			if shipped != nil {
+				shipped.Text++
 			}
-			out = append(out, Finding{Path: name, Line: lineAt(m[2]), Rule: "personal path", Match: text[m[2]:m[3]]})
-		}
-		for _, r := range secretRules {
-			for _, m := range r.pattern.FindAllStringIndex(text, -1) {
-				out = append(out, Finding{Path: name, Line: lineAt(m[0]), Rule: r.name, Match: text[m[0]:m[1]]})
-			}
+			out = append(out, ScanText(name, data)...)
+		case shipped != nil:
+			shipped.Binary++
+			out = append(out, ScanBinary(name, data)...)
 		}
 	}
 	return out, nil
+}
+
+// ScanText applies the personal path and secret rules to the text of the file name.
+func ScanText(name string, text []byte) []Finding {
+	var out []Finding
+	lineAt := func(i int) int { return bytes.Count(text[:i], []byte("\n")) + 1 }
+	for _, m := range personalPath.FindAllSubmatchIndex(text, -1) {
+		if placeholderUsers[string(text[m[4]:m[5]])] {
+			continue
+		}
+		out = append(out, Finding{Path: name, Line: lineAt(m[2]), Rule: "personal path", Match: string(text[m[2]:m[3]])})
+	}
+	for _, r := range secretRules {
+		for _, m := range r.pattern.FindAllIndex(text, -1) {
+			out = append(out, Finding{Path: name, Line: lineAt(m[0]), Rule: r.name, Match: string(text[m[0]:m[1]])})
+		}
+	}
+	return out
+}
+
+// ScanBinary applies the secret rules to the printable runs of a binary file, as strings(1) would list them: every byte outside printable ASCII, tab, line feed and carriage return separates runs. The personal path rule is not applied, because a compiled binary can carry build paths that are not private data, and the release builds use -trimpath so their own paths do not appear.
+func ScanBinary(name string, data []byte) []Finding {
+	printable := make([]byte, len(data))
+	for i, c := range data {
+		if (c >= 0x20 && c < 0x7f) || c == '\t' || c == '\n' || c == '\r' {
+			printable[i] = c
+		} else {
+			printable[i] = '\n'
+		}
+	}
+	var out []Finding
+	for _, r := range secretRules {
+		for _, m := range r.pattern.FindAllIndex(printable, -1) {
+			out = append(out, Finding{Path: name, Rule: r.name, Match: string(printable[m[0]:m[1]]), Binary: true, Offset: m[0]})
+		}
+	}
+	return out
+}
+
+// ScanLinkTarget applies the personal path rule to the target of the symbolic or hard link name, so a link into a build machine's home directory is reported even though the link itself is never followed.
+func ScanLinkTarget(name, target string) []Finding {
+	// The trailing separator lets a link to the home directory itself, such as /home/alice, match.
+	padded := target + "/"
+	var out []Finding
+	for _, m := range personalPath.FindAllStringSubmatchIndex(padded, -1) {
+		if placeholderUsers[padded[m[4]:m[5]]] {
+			continue
+		}
+		out = append(out, Finding{Path: name, Rule: "personal path in link target", Match: target})
+	}
+	return out
 }
 
 // ApplyPrivacyExemptions drops the exempted findings and returns the rest, with the entries that exempted nothing.
