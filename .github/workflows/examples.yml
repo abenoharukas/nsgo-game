@@ -56,7 +56,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: examples
       - name: List the example modules
-        if: needs.scope.outputs.full == 'true'
         id: list
         run: |
           for mod in examples/*/go.mod; do
@@ -97,7 +96,7 @@ jobs:
         working-directory: examples/${{ matrix.example }}
         run: go tool nsgo check -target macos,windows,linux,android,web
       - name: Validate tutorial store listings
-        if: matrix.example == 'tutorial'
+        if: matrix.example == 'tutorial' && needs.scope.outputs.full == 'true'
         working-directory: examples/tutorial/ch09-ship
         run: go tool nsgo publish -store all -dry-run
 

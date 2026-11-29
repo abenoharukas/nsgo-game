@@ -243,7 +243,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: template
       - name: List the template directories
-        if: needs.scope.outputs.full == 'true'
         id: list
         run: |
           {
