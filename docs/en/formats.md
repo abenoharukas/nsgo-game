@@ -305,6 +305,8 @@ approvedBy: kim
 <!-- format: tooling/refs -->
 ### Project index
 
+Merge-game chain data can use `pkg/mergegame`'s versioned YAML document. It keeps each chain's ordered tiers and values canonical and rejects unknown fields, so a template can share the format across tools and runtime.
+
 | Files | Version | Read and written by | Fields |
 | --- | --- | --- | --- |
 | `game.index.yaml` beside `game.yaml`, kept by `game index`, `game mv` and the editor | `version: 1` | `refs.ParseIndex`, `refs.EncodeIndex` | [Stable references](project.md#stable-references) |
