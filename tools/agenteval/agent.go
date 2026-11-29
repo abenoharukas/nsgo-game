@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const (
@@ -189,6 +191,32 @@ type agentToolSpec struct {
 
 var builtinAgentTools = []agentToolSpec{
 	{
+		Name:        "mcp_list_tools",
+		Description: "List tools exposed by the staged MCP servers. Use this before mcp_call when you need to inspect available editor or runtime tools.",
+		Schema: map[string]any{
+			"type":       "object",
+			"properties": map[string]any{},
+		},
+	},
+	{
+		Name:        "mcp_call",
+		Description: "Call a tool on the staged MCP server. Arguments must be a JSON object matching the tool schema returned by mcp_list_tools.",
+		Schema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"name": map[string]any{
+					"type":        "string",
+					"description": "MCP tool name, such as game_scenes_list or scene_edit.",
+				},
+				"arguments": map[string]any{
+					"type":        "object",
+					"description": "JSON object passed to the MCP tool.",
+				},
+			},
+			"required": []string{"name"},
+		},
+	},
+	{
 		Name:        "list_files",
 		Description: "List relative file paths in the game workspace or staged documentation/skill context.",
 		Schema: map[string]any{
@@ -317,6 +345,65 @@ type agentEnv struct {
 	promptPath    string
 	task          *Task
 	cmdTimeout    time.Duration
+	mcpState      *agentMCPState
+}
+
+type agentMCPClient interface {
+	ListTools(context.Context, *sdkmcp.ListToolsParams) (*sdkmcp.ListToolsResult, error)
+	CallTool(context.Context, *sdkmcp.CallToolParams) (*sdkmcp.CallToolResult, error)
+	Close() error
+}
+
+type agentMCPConnector func(context.Context, agentEnv) (agentMCPClient, error)
+
+type agentMCPState struct {
+	mu         sync.Mutex
+	client     agentMCPClient
+	connect    agentMCPConnector
+	connectErr error
+}
+
+func (s *agentMCPState) get(ctx context.Context, env agentEnv) (agentMCPClient, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.client != nil || s.connectErr != nil {
+		return s.client, s.connectErr
+	}
+	connector := s.connect
+	if connector == nil {
+		connector = connectAgentMCP
+	}
+	client, err := connector(ctx, env)
+	if err != nil {
+		s.connectErr = err
+		return nil, err
+	}
+	s.client = client
+	return client, nil
+}
+
+func (s *agentMCPState) close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.client == nil {
+		return nil
+	}
+	err := s.client.Close()
+	s.client = nil
+	return err
+}
+
+func connectAgentMCP(ctx context.Context, env agentEnv) (agentMCPClient, error) {
+	cmd := exec.CommandContext(ctx, "go", "tool", "nsgo", "mcp")
+	cmd.Dir = env.workspaceDir
+	cmd.Env = cleanAgentToolEnv(env)
+	transport := &sdkmcp.CommandTransport{Command: cmd}
+	client := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "nsgo-agenteval", Version: "1"}, nil)
+	session, err := client.Connect(ctx, transport, nil)
+	if err != nil {
+		return nil, fmt.Errorf("connect MCP server: %w", err)
+	}
+	return session, nil
 }
 
 const agentSystemPrompt = `You are a coding agent solving a Go game-development task on NSGo (` + "`github.com/nsgo-dev/game`" + `) inside an isolated workspace.
@@ -325,7 +412,7 @@ Workflow:
 1. Read the staged Agent Skill (` + "`skills/nsgo-game/SKILL.md`" + ` and relevant files in ` + "`skills/nsgo-game/references/`" + `) and the required docs in scope="context".
 2. Inspect the starter files in scope="workspace" using list_files and read_file.
 3. Implement all requirements cleanly in Go and plain-text versioned YAML (version: 1, no unknown fields, deterministic formatting).
-4. Verify your solution with run_command using ` + "`go tool nsgo check`" + ` and ` + "`go tool nsgo test ./...`" + ` (write or run headless nsgotest + game/mcp checks where helpful).
+4. When the task lists MCP tools, call mcp_list_tools and then mcp_call against the staged server to inspect or edit the project. Verify your solution with run_command using ` + "`go tool nsgo check`" + ` and ` + "`go tool nsgo test ./...`" + ` (write or run headless nsgotest + game/mcp checks where helpful).
 5. When everything passes, stop calling tools and give a brief summary of your changes and verification results.`
 
 // runBuiltinAgent drives a multi-turn tool-use loop against the configured LLM provider to solve task in workspaceDir.
@@ -334,6 +421,10 @@ func runBuiltinAgent(ctx context.Context, cfg AgentConfig, env agentEnv, prompt 
 		Provider: cfg.Provider,
 		Model:    cfg.Model,
 	}
+	if env.mcpState == nil {
+		env.mcpState = &agentMCPState{}
+	}
+	defer env.mcpState.close()
 
 	var transcript bytes.Buffer
 	appendTranscript := func(s string) {
@@ -729,6 +820,45 @@ func doJSONPostWithRetry(ctx context.Context, cfg AgentConfig, endpoint string, 
 
 func executeAgentTool(ctx context.Context, env agentEnv, tc agentToolCall) (string, bool) {
 	switch tc.Name {
+	case "mcp_list_tools":
+		if env.mcpState == nil {
+			return "error: MCP client is unavailable", true
+		}
+		client, err := env.mcpState.get(ctx, env)
+		if err != nil {
+			return "error: " + err.Error(), true
+		}
+		result, err := client.ListTools(ctx, nil)
+		if err != nil {
+			return "error: list MCP tools: " + err.Error(), true
+		}
+		return formatMCPTools(result), false
+
+	case "mcp_call":
+		var args struct {
+			Name      string         `json:"name"`
+			Arguments map[string]any `json:"arguments"`
+		}
+		if err := json.Unmarshal(tc.Arguments, &args); err != nil {
+			return fmt.Sprintf("error: invalid arguments for mcp_call: %v", err), true
+		}
+		args.Name = strings.TrimSpace(args.Name)
+		if args.Name == "" {
+			return "error: mcp_call name is required", true
+		}
+		if env.mcpState == nil {
+			return "error: MCP client is unavailable", true
+		}
+		client, err := env.mcpState.get(ctx, env)
+		if err != nil {
+			return "error: " + err.Error(), true
+		}
+		result, err := client.CallTool(ctx, &sdkmcp.CallToolParams{Name: args.Name, Arguments: args.Arguments})
+		if err != nil {
+			return "error: MCP tool call: " + err.Error(), true
+		}
+		return formatMCPResult(result), result.IsError
+
 	case "list_files":
 		var args struct {
 			Scope string `json:"scope"`
@@ -821,6 +951,61 @@ func executeAgentTool(ctx context.Context, env agentEnv, tc agentToolCall) (stri
 	default:
 		return fmt.Sprintf("error: unknown tool %q", tc.Name), true
 	}
+}
+
+func formatMCPTools(result *sdkmcp.ListToolsResult) string {
+	if result == nil || len(result.Tools) == 0 {
+		return "(no MCP tools)"
+	}
+	var b strings.Builder
+	for _, tool := range result.Tools {
+		fmt.Fprintf(&b, "%s", tool.Name)
+		if strings.TrimSpace(tool.Description) != "" {
+			fmt.Fprintf(&b, ": %s", strings.TrimSpace(tool.Description))
+		}
+		if tool.InputSchema != nil {
+			if schema, err := json.Marshal(tool.InputSchema); err == nil {
+				fmt.Fprintf(&b, "\n  input_schema: %s", schema)
+			}
+		}
+		b.WriteByte('\n')
+	}
+	return truncateMCPOutput(strings.TrimSpace(b.String()))
+}
+
+func formatMCPResult(result *sdkmcp.CallToolResult) string {
+	if result == nil {
+		return "(empty MCP result)"
+	}
+	var b strings.Builder
+	for _, content := range result.Content {
+		if text, ok := content.(*sdkmcp.TextContent); ok {
+			b.WriteString(text.Text)
+			b.WriteByte('\n')
+			continue
+		}
+		if raw, err := json.Marshal(content); err == nil {
+			b.Write(raw)
+			b.WriteByte('\n')
+		}
+	}
+	if result.StructuredContent != nil {
+		if raw, err := json.Marshal(result.StructuredContent); err == nil {
+			b.Write(raw)
+			b.WriteByte('\n')
+		}
+	}
+	if b.Len() == 0 {
+		return "(empty MCP result)"
+	}
+	return truncateMCPOutput(strings.TrimSpace(b.String()))
+}
+
+func truncateMCPOutput(s string) string {
+	if len(s) <= agentMaxCmdOutputBytes {
+		return s
+	}
+	return s[:agentMaxCmdOutputBytes] + "\n... (MCP output truncated)"
 }
 
 func resolveScopeBase(env agentEnv, scope string) (string, error) {
