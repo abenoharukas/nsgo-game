@@ -176,3 +176,7 @@ Rich text layout and typewriter reveal treat Unicode extended grapheme clusters 
 Set `RichOptions.Direction` to `DirectionLTR`, `DirectionRTL`, or `DirectionAuto` (the default). Each wrapped rich-text line is reordered with the Unicode bidirectional rules after wrapping, while cluster indices remain stable for typewriter limits and per-cluster effects. Platform text still reaches `FillText` in whole runs so the platform shaper can select contextual Arabic and other complex-script forms.
 
 `GenerateSDF` converts a deterministic alpha mask into a single-channel signed-distance field for generated font atlases. The range is explicit and output bytes are stable across runs.
+
+## Text effects
+
+`TextEffects` is the shared style contract for outline, shadow, underline and strike-through settings across text backends. Backends may support a subset while preserving the same style value.

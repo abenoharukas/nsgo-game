@@ -25,6 +25,7 @@ const (
 //
 // Its zero value draws left-aligned at scale 1 and full opacity with no wrapping.
 type Options struct {
+	Effects TextEffects
 	// MaxWidth wraps lines to fit within MaxWidth points when > 0, and defines
 	// the alignment box [x, x+MaxWidth] for AlignCenter and AlignRight.
 	// When MaxWidth <= 0, lines do not wrap and AlignCenter/AlignRight align

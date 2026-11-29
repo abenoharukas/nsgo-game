@@ -289,3 +289,5 @@ Custom controls can use `l10n.MirrorRect` for RTL coordinates and `l10n.ReadingO
 ### Theme style boxes
 
 Theme resources can define named `styleBoxes`, per-widget `types` and reusable `variations`, preserving state-specific values in deterministic YAML.
+
+Text widgets can carry the shared `text.TextEffects` style as backends add outline and shadow rendering.

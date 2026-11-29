@@ -11,6 +11,7 @@ import (
 //
 // Its zero value draws opaque white, left-aligned, at the font's own size, with no outline or wrapping.
 type SDFOptions struct {
+	Effects TextEffects
 	// Size is the em size the text is drawn at, in points; 0 means the font's Size. DrawWorld ignores it and takes the size from WorldText.
 	Size float32
 	// MaxWidth wraps lines to fit within MaxWidth when > 0 and defines the alignment box [x, x+MaxWidth] for AlignCenter and AlignRight, as Options.MaxWidth does. It is in points for Draw and in world units for DrawWorld.

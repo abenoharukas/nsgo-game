@@ -289,3 +289,5 @@ screen, err := gameui.BuildScreen(doc, gameui.ScreenBuildOptions{
 ### 主题样式框
 
 主题资源可定义命名 `styleBoxes`、按控件划分的 `types` 和可复用的 `variations`，以确定性的 YAML 保存各状态值。
+
+文本控件可以携带共享的 `text.TextEffects` 样式，供后端逐步加入描边和阴影绘制。

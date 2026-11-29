@@ -176,3 +176,7 @@ _ = boxSize
 `RichOptions.Direction` 可设为 `DirectionLTR`、`DirectionRTL` 或默认的 `DirectionAuto`。每个富文本换行会在换行后按照 Unicode 双向规则重排，同时保留稳定的字素簇索引，供打字机显示限制和逐簇效果使用。平台文本仍会以完整文本运行交给 `FillText`，让平台 shaping 处理阿拉伯语连接和其他复杂脚本字形。
 
 `GenerateSDF` 将确定性的 alpha 掩码转换为单通道有符号距离场，可用于生成字体图集。距离范围显式指定，输出字节在多次运行间保持稳定。
+
+## 文本效果
+
+`TextEffects` 是各文本后端共享的描边、阴影、下划线和删除线样式契约。后端可以只支持其中一部分，同时保留相同的样式值。
