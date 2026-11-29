@@ -1155,7 +1155,7 @@ func main() {
   - **瓦片**：`b`（工具：绘制瓦片）、`e`（工具：擦除瓦片）、`g`（工具：填充瓦片）、`t`（工具：地形）、`u`（工具：矩形瓦片）、`l`（工具：直线瓦片）、`c`（工具：图章瓦片）、`n`（工具：随机瓦片）。
   - **草图**：`p`（草图工具：画笔）、`a`（草图工具：箭头）、`b`（草图工具：方框）、`t`（草图工具：文本）、`i`（草图：在光标处添加标记）、`mod+z`（草图：撤销上一个标记）、`h`（草图：隐藏 / 显示标记）、`mod+shift+backspace`（草图：清空标记）、`shift+d`（草图：完成草图模式）、`mod+enter`（草图：发送给智能体）。
   - **审核**：`j`（审核：下一项更改）、`k`（审核：上一项更改）、`c`（审核：给智能体留言）、`x`（审核：撤回或恢复）、`b`（审核：预览请求前状态）、`mod+enter`（审核：保留更改）、`mod+backspace` / `mod+delete`（审核：全部撤回）。
-  - **运行**：`mod+p` / `f5`（播放 / 停止）、`alt+f`（标记运行瞬间）、`mod+l`（画面看起来不对）、`mod+r`（运行游戏）。
+  - **运行**：`mod+p` / `f5`（播放 / 停止）、`alt+f`（标记运行瞬间）、`mod+l`（画面看起来不对）、`mod+r`（运行游戏）、`mod+shift+d`（调试游戏）。
   - **智能体**：`mod+n`（新建智能体线程）。
   <!-- END GENERATED EDITOR SHORTCUTS -->
 - **桌面菜单栏**：`EditorView` 通过 `desktop.SetApplicationMenu`（`Editor.ApplicationMenu`）注册原生应用菜单栏（`File`、`Edit`、`View`、`Project`、`Help`），以实时可用/勾选状态和对应平台的快捷键提示暴露同一套命令；已启用插件的工具列在 `View > Tools` 下，已启用插件的命令列在 `Project > Plugins` 下，`Help` 菜单包含重播提示（`Replay tips`）、键盘快捷键（`Keyboard Shortcuts`）与检查更新（`Check for Updates...`）。**检查更新…**（`CmdCheckForUpdates`，命令面板里也有）调用 `updater.Check`：发布版编辑器读取其 GitHub Release 的 appcast，发现新版本时在 macOS 上用 Sparkle 的窗口、在 Windows 上用 WinSparkle 的窗口、在 Linux 上用一个确认后安装已签名安装包的提示框提供更新；发布版每天也会自行检查一次。用 `go tool nsgo dev` 从源码运行的编辑器会提示它不会更新。
