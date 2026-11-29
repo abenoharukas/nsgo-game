@@ -766,10 +766,6 @@
           "description": "GridMap optionally names a 3D grid map file (*.gridmap.yaml or *.gridmap.yml) by its slash-separated path from the project root, such as \"levels/dungeon.gridmap.yaml\". Package scenemodel loads it and instances its tiles with world3d.GridMap.BuildInstances. It cannot be combined with Mesh or Model. Version 2.",
           "type": "string"
         },
-        "terrain": {
-          "description": "Terrain optionally names a terrain height and material file (*.terrain.yaml or *.terrain.yml). It cannot be combined with Mesh, Model or GridMap. Version 4.",
-          "type": "string"
-        },
         "occluder": {
           "description": "Occluder optionally marks this 3D object as an occluder for render3d.OcclusionBuffer, using either its own 3D geometry (mode \"model\") or an explicit local-space box (mode \"box\"). Version 2.",
           "allOf": [
@@ -1066,10 +1062,6 @@
         },
         "gridMap": {
           "description": "GridMap replaces the 3D grid map file the object draws, a slash-separated path from the project root; \"\" removes it.",
-          "type": "string"
-        },
-        "terrain": {
-          "description": "Terrain replaces the terrain file the object draws.",
           "type": "string"
         },
         "occluder": {
