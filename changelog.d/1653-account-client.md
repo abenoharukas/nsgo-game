@@ -1,3 +1,1 @@
-### Added
-
-- Add a secure game-side account client with concurrent token refresh and sign-out.
+- Add a secure-session accounts client with concurrent token refresh and cloud-save integration.
