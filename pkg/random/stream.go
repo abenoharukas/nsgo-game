@@ -350,6 +350,29 @@ func (s *Stream) WeightedIndex(weights []float64) int {
 	return lastPositive
 }
 
+// SampleWeighted returns up to k distinct indexes sampled without replacement
+// with probability proportional to each remaining weight. Invalid weights are
+// rejected like WeightedIndex. The returned order is draw order.
+func (s *Stream) SampleWeighted(weights []float64, k int) []int {
+	if k <= 0 || len(weights) == 0 {
+		return nil
+	}
+	if k > len(weights) {
+		k = len(weights)
+	}
+	remaining := append([]float64(nil), weights...)
+	out := make([]int, 0, k)
+	for len(out) < k {
+		idx := s.WeightedIndex(remaining)
+		if idx < 0 {
+			break
+		}
+		out = append(out, idx)
+		remaining[idx] = 0
+	}
+	return out
+}
+
 // Pick returns a uniformly chosen element of items.
 // It panics if items is empty.
 func Pick[T any](s *Stream, items []T) T {
