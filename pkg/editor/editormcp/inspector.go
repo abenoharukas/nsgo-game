@@ -43,6 +43,8 @@ type ObjectFieldResult struct {
 	Field     string `json:"field"`
 	Undo      string `json:"undo,omitempty"`
 	Revision  uint64 `json:"revision"`
+	// Changed reports whether the resolved field value changed.
+	Changed bool `json:"changed"`
 	// Change is the field's value before and after the edit, read back from the resolved scene.
 	Change FieldChange `json:"change"`
 	// Version is the open scene's version after the edit, which a following write passes as baseVersion.
@@ -260,6 +262,7 @@ func objectSetField(ctx context.Context, c *Call) (*Result, error) {
 		}
 
 		before := editorFieldValue(ed, spec.id, spec.component, spec.property, spec.field)
+		historyBefore := ed.History.Len()
 		err := ed.History.Group(label, func() error {
 			return applyFn(ed)
 		})
@@ -270,10 +273,17 @@ func objectSetField(ctx context.Context, c *Call) (*Result, error) {
 			ed.RecordSketchReviewEdits(label, nil, []string{targetID}, nil)
 		}
 		res.Change = makeFieldChange(ed, spec, before)
+		res.Changed = res.Change.Changed
+		if !res.Changed && ed.History.Len() > historyBefore {
+			ed.History.Undo()
+		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	if !res.Changed {
+		res.Changed = res.Change.Changed
 	}
 	committed = true
 	if c.taskID != "" {

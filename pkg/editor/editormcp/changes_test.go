@@ -32,6 +32,39 @@ func TestSceneEditReportsFieldChanges(t *testing.T) {
 	if !reflect.DeepEqual(out.Changes, want) {
 		t.Fatalf("scene_edit changes =\n%#v\nwant\n%#v", out.Changes, want)
 	}
+	if !out.Changed {
+		t.Fatal("scene_edit changed=false after changing fields")
+	}
+}
+
+func TestSceneEditReportsStructuralChangesAndNoOp(t *testing.T) {
+	f := openFixture(t)
+	s := editormcp.New(f.ed, editormcp.Options{})
+	t.Cleanup(func() { _ = s.Close() })
+	cs := connect(t, s, nil)
+
+	res := call(t, cs, editormcp.ToolSceneEdit, map[string]any{"edits": []any{
+		map[string]any{"op": "add", "object": map[string]any{"id": "child", "x": 1, "y": 2}},
+	}})
+	mustOK(t, res)
+	var added editormcp.EditResult
+	structured(t, res, &added)
+	if !added.Changed || len(added.Changes) != 1 || added.Changes[0].Field != "object" || !added.Changes[0].Changed {
+		t.Fatalf("add receipt = %+v", added)
+	}
+
+	res = call(t, cs, editormcp.ToolSceneEdit, map[string]any{"edits": []any{
+		map[string]any{"op": "set", "id": "hero", "fields": map[string]any{"x": 64}},
+	}})
+	mustOK(t, res)
+	var noop editormcp.EditResult
+	structured(t, res, &noop)
+	if noop.Changed || len(noop.Changes) != 1 || noop.Changes[0].Changed {
+		t.Fatalf("no-op receipt = %+v", noop)
+	}
+	if f.ed.History.CanUndo() && f.ed.History.UndoLabel() == "Agent: set hero" {
+		t.Fatal("no-op scene_edit recorded an undo step")
+	}
 }
 
 // #1934: renaming an object reads the value after the edit from the renamed object.
@@ -71,5 +104,23 @@ func TestObjectSetFieldReportsChangeInTurn(t *testing.T) {
 	want := editormcp.FieldChange{Object: "hero", Field: "y", Before: float64(40), After: float64(90), Changed: true}
 	if !reflect.DeepEqual(out.Change, want) {
 		t.Fatalf("object_set_field change = %+v, want %+v", out.Change, want)
+	}
+}
+
+func TestObjectSetFieldNoOpDoesNotRecordUndo(t *testing.T) {
+	f := openFixture(t)
+	s := editormcp.New(f.ed, editormcp.Options{})
+	t.Cleanup(func() { _ = s.Close() })
+	cs := connect(t, s, nil)
+
+	res := call(t, cs, editormcp.ToolObjectSetField, map[string]any{"id": "hero", "field": "x", "value": 64})
+	mustOK(t, res)
+	var out editormcp.ObjectFieldResult
+	structured(t, res, &out)
+	if out.Changed || out.Change.Changed {
+		t.Fatalf("no-op object receipt = %+v", out)
+	}
+	if out.Undo != "" {
+		t.Fatalf("no-op object receipt has undo %q", out.Undo)
 	}
 }
