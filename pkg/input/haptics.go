@@ -50,6 +50,7 @@ type Haptics struct {
 
 	cx         *core.Scope
 	background bool
+	paused     bool
 	// attenuation is 1 minus the player's vibration strength, so the zero value plays at full strength.
 	attenuation float32
 
@@ -103,6 +104,17 @@ func (h *Haptics) VibrationScale() float32 {
 func (h *Haptics) SetEnabled(enabled bool) {
 	h.Enabled = enabled
 	if !enabled {
+		h.StopRumble()
+	}
+}
+
+// SetPaused suppresses feedback while paused and stops any active rumble.
+func (h *Haptics) SetPaused(paused bool) {
+	if h == nil {
+		return
+	}
+	h.paused = paused
+	if paused {
 		h.StopRumble()
 	}
 }
@@ -288,7 +300,7 @@ func (h *Haptics) beginStep(idx int) {
 }
 
 func (h *Haptics) canEmit() bool {
-	if !h.Enabled || h.background || h.attenuation >= 1 {
+	if !h.Enabled || h.paused || h.background || h.attenuation >= 1 {
 		return false
 	}
 	if h.cx != nil && h.cx.Disposed() {
