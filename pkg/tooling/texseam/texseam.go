@@ -8,6 +8,7 @@ import (
 	"math"
 )
 
+// DefaultThreshold is the wrap-edge to interior difference ratio at or below which Check reports a seamless tile.
 const DefaultThreshold = 1.3
 
 // SeamReport contains the wrap-edge and interior differences for both axes.
@@ -176,9 +177,8 @@ func Merge(original, edited image.Image, band int) *image.RGBA {
 	return out
 }
 
-// Height converts an image to luminance height, applying a deterministic box
-// blur with the requested radius before returning an 8-bit grayscale image.
-func Height(img image.Image, blur int) *image.Gray {
+// Height converts an image to luminance height, applying a deterministic box blur with the requested radius before returning an 8-bit grayscale image. The blur samples past the edges with mode: Wrap keeps a seamless tile seamless, Clamp suits sprites.
+func Height(img image.Image, blur int, mode SampleMode) *image.Gray {
 	b := bounds(img)
 	out := image.NewGray(b)
 	if img == nil || b.Empty() {
@@ -194,20 +194,31 @@ func Height(img image.Image, blur int) *image.Gray {
 	if blur <= 0 {
 		return out
 	}
-	return boxBlur(out, blur)
+	return boxBlur(out, blur, mode)
 }
 
-// SampleMode selects edge behavior for Normal sampling.
+// SampleMode selects how Height and Normal sample pixels past the image edges.
 type SampleMode uint8
 
 const (
+	// Wrap samples the opposite edge, for textures that repeat.
 	Wrap SampleMode = iota
+	// Clamp repeats the nearest edge pixel, for sprites and other images that do not repeat.
 	Clamp
 )
 
-// Normal derives an RGBA8 tangent-space normal map from a height image. The
-// channels use the renderer convention (128,128,255) for a flat normal.
-func Normal(height image.Image, strength float64, mode SampleMode) *image.NRGBA {
+// GreenAxis selects which image direction a positive green channel points to in a normal map.
+type GreenAxis uint8
+
+const (
+	// GreenDown points +G toward increasing image y (screen down), the convention lights2d.ShadeNormalMap decodes.
+	GreenDown GreenAxis = iota
+	// GreenUp points +G toward decreasing image y (up, -V), the glTF convention render3d's NormalTexture uses.
+	GreenUp
+)
+
+// Normal derives an RGBA8 tangent-space normal map from a height image using central differences. A flat area encodes as (128, 128, 255); green selects the sign of the green channel so the map matches lights2d (GreenDown) or render3d (GreenUp).
+func Normal(height image.Image, strength float64, mode SampleMode, green GreenAxis) *image.NRGBA {
 	b := bounds(height)
 	out := image.NewNRGBA(b)
 	if height == nil || b.Empty() {
@@ -221,6 +232,9 @@ func Normal(height image.Image, strength float64, mode SampleMode) *image.NRGBA 
 			down := heightSample(height, x, y+1, mode)
 			nx := -(right - left) * strength
 			ny := -(down - up) * strength
+			if green == GreenUp {
+				ny = -ny
+			}
 			nz := 1.0
 			length := math.Sqrt(nx*nx + ny*ny + nz*nz)
 			nx, ny, nz = nx/length, ny/length, nz/length
@@ -309,12 +323,6 @@ func abs(v int) int {
 	}
 	return v
 }
-func max(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
 func clamp(v float64) float64 {
 	if v < 0 {
 		return 0
@@ -330,48 +338,26 @@ func grayValue(c color.Color) float64 {
 }
 func toByte(v float64) uint8 { return uint8(math.Round(clamp(v*0.5+0.5) * 255)) }
 func heightSample(img image.Image, x, y int, mode SampleMode) float64 {
-	b := img.Bounds()
+	x, y = samplePoint(img.Bounds(), x, y, mode)
+	return grayValue(img.At(x, y))
+}
+func samplePoint(b image.Rectangle, x, y int, mode SampleMode) (int, int) {
 	if mode == Wrap {
 		x = b.Min.X + ((x-b.Min.X)%b.Dx()+b.Dx())%b.Dx()
 		y = b.Min.Y + ((y-b.Min.Y)%b.Dy()+b.Dy())%b.Dy()
-	} else {
-		if x < b.Min.X {
-			x = b.Min.X
-		}
-		if x >= b.Max.X {
-			x = b.Max.X - 1
-		}
-		if y < b.Min.Y {
-			y = b.Min.Y
-		}
-		if y >= b.Max.Y {
-			y = b.Max.Y - 1
-		}
+		return x, y
 	}
-	return grayValue(img.At(x, y))
+	return min(max(x, b.Min.X), b.Max.X-1), min(max(y, b.Min.Y), b.Max.Y-1)
 }
-func boxBlur(src *image.Gray, radius int) *image.Gray {
+func boxBlur(src *image.Gray, radius int, mode SampleMode) *image.Gray {
 	b := src.Bounds()
 	out := image.NewGray(b)
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
 			var sum, n int
 			for yy := y - radius; yy <= y+radius; yy++ {
-				cy := yy
-				if cy < b.Min.Y {
-					cy = b.Min.Y
-				}
-				if cy >= b.Max.Y {
-					cy = b.Max.Y - 1
-				}
 				for xx := x - radius; xx <= x+radius; xx++ {
-					cx := xx
-					if cx < b.Min.X {
-						cx = b.Min.X
-					}
-					if cx >= b.Max.X {
-						cx = b.Max.X - 1
-					}
+					cx, cy := samplePoint(b, xx, yy, mode)
 					sum += int(src.GrayAt(cx, cy).Y)
 					n++
 				}
