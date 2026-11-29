@@ -1076,6 +1076,8 @@ sword.Draw(d, basis, cam.ViewProj(), viewportBounds)
 | `MobileBudget()` | 150 | 150,000 | 300,000 | 60 | 32 | 128 MiB | 64 MiB |
 | `DesktopBudget()` | 2,000 | 2,000,000 | 4,000,000 | 500 | 200 | 1 GiB | 512 MiB |
 
+These budgets are estimates rather than measurements from one fixed device. Validate a target phone with `RenderStats` and `FrameProfiler` using the scene and workload you ship.
+
 ```go
 if violations := render3d.CheckBudget(plan.Stats, render3d.MobileBudget()); len(violations) > 0 {
 	for _, v := range violations {
