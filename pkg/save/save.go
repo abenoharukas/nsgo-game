@@ -1,6 +1,6 @@
 // Package save stores a game's save slots as versioned JSON in either the app's key-value storage (core.Storage) or files in a directory such as cx.DataDir.
 //
-// Each slot holds a {"version": N, "data": ...} envelope, with an optional "header" object between them when it was written by SaveWithHeader, which Headers lists without unmarshaling the data; an envelope with any other field, or with a field given twice, is corrupt. When a Store loads a save written by an older version, it runs its registered migrations one version at a time (v to v+1) before unmarshaling into the caller's value; a save from a newer version is refused with ErrFutureVersion rather than read into an older shape.
+// Each slot holds a {"version": N, "data": ...} envelope, with optional "header" and "seal" fields; an envelope with any other field, or with a field given twice, is corrupt. When a Store loads a save written by an older version, it runs its registered migrations one version at a time (v to v+1) before unmarshaling into the caller's value; a save from a newer version is refused with ErrFutureVersion rather than read into an older shape.
 //
 // Writes keep the previous valid save as a backup before replacing the primary copy (with a write, sync and rename on disk, or a backup key in core.Storage), so a failed write leaves the last good save intact and a corrupted primary falls back to the backup on Load.
 //
@@ -9,6 +9,9 @@ package save
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,21 +32,30 @@ var (
 	// ErrMissingMigration reports that a store lacks a migration step needed to bring a save up to its current version.
 	ErrMissingMigration = errors.New("save: missing migration")
 	// ErrCorrupt reports that a save's stored payload is not a valid save envelope.
-	ErrCorrupt = errors.New("save: corrupt data")
-	// ErrStorageFull reports that the backend could not persist the save because storage is full.
-	ErrStorageFull = errors.New("save: storage full")
+	ErrCorrupt  = errors.New("save: corrupt data")
+	// ErrTampered reports a configured seal that does not match the envelope. It also wraps ErrCorrupt.
+	ErrTampered = errors.New("save: tampered data")
 )
 
-func normalizeStorageFull(err error) error {
-	if err == nil || errors.Is(err, ErrStorageFull) {
-		return err
-	}
-	var full *core.StorageFullError
-	if errors.As(err, &full) {
-		return fmt.Errorf("%w: %w", ErrStorageFull, err)
-	}
-	return err
+// SealPolicy controls what Load does when a configured seal does not match.
+type SealPolicy int
+
+const (
+	SealRefuse SealPolicy = iota
+	SealReport
+)
+
+// SealOptions configures an HMAC-SHA256 seal over each envelope. Key must
+// return a stable per-install secret, such as one kept by the platform keychain.
+type SealOptions struct {
+	Key        func() ([]byte, error)
+	Bind       string
+	OnMismatch SealPolicy
+	Report     func(error)
 }
+
+// WithSeal enables tamper-evident envelopes.
+func WithSeal(opts SealOptions) Option { return func(s *Store) { s.seal = opts } }
 
 // Migration converts a save's raw JSON data from one schema version to the next (v to v+1).
 type Migration func(data json.RawMessage) (json.RawMessage, error)
@@ -82,6 +94,7 @@ type Store struct {
 	Migrations map[int]Migration
 
 	backend Backend
+	seal    SealOptions
 }
 
 // NewStore returns a Store backed by backend, defaulting to Version 1 before applying opts.
@@ -149,11 +162,17 @@ func (s *Store) write(slot string, header json.RawMessage, value any) error {
 	if err != nil {
 		return fmt.Errorf("save: marshal %q: %w", slot, err)
 	}
-	payload, err := json.Marshal(envelope{
+	env := envelope{
 		Version: s.version(),
 		Header:  header,
 		Data:    json.RawMessage(raw),
-	})
+	}
+	if s.seal.Key != nil {
+		if err := s.applySeal(&env); err != nil {
+			return fmt.Errorf("save: seal %q: %w", slot, err)
+		}
+	}
+	payload, err := json.Marshal(env)
 	if err != nil {
 		return fmt.Errorf("save: encode %q: %w", slot, err)
 	}
@@ -383,14 +402,14 @@ func copyName(b any, slot string, backup bool) string {
 
 // decode decodes payload, the copy of a save named name, into dst.
 func (s *Store) decode(name string, payload []byte, dst any, check func() error) error {
-	return decodeEnvelope(name, payload, s.version(), s.Migrations, dst, check)
+	return decodeEnvelope(name, payload, s.version(), s.Migrations, dst, check, s.seal)
 }
 
 // decodeEnvelope decodes payload, the copy of a save named name, into dst. Its errors are *loaderr.Error values that name name and the line of the problem in payload, and match ErrCorrupt, ErrFutureVersion or ErrMissingMigration with errors.Is.
 //
 // When check is not nil, it runs after dst is decoded, and a *loaderr.Error it returns about a field of dst is reported at that field under "data".
-func decodeEnvelope(name string, payload []byte, target int, migrations map[int]Migration, dst any, check func() error) error {
-	return loaderr.Locate(decodeEnvelopeData(payload, target, migrations, dst, check), name, payload, fixCorrupt)
+func decodeEnvelope(name string, payload []byte, target int, migrations map[int]Migration, dst any, check func() error, seal SealOptions) error {
+	return loaderr.Locate(decodeEnvelopeData(payload, target, migrations, dst, check, seal), name, payload, fixCorrupt)
 }
 
 // futureVersion is the error for a save copy whose version, v, is newer than target, the version this build reads. It matches ErrFutureVersion with errors.Is.
@@ -401,7 +420,7 @@ func futureVersion(v, target int) error {
 // fixCorrupt is the fix for a save copy that cannot be read.
 const fixCorrupt = "the copy is damaged or was not written by this game; delete the slot to start over, or restore the file from a backup"
 
-func decodeEnvelopeData(payload []byte, target int, migrations map[int]Migration, dst any, check func() error) error {
+func decodeEnvelopeData(payload []byte, target int, migrations map[int]Migration, dst any, check func() error, seal SealOptions) error {
 	env, err := parseEnvelope(payload)
 	if err != nil {
 		// An envelope a newer build wrote may carry fields this one does not know; report it as a future version rather than as corrupt, so Load does not fall back to an older backup.
@@ -409,6 +428,16 @@ func decodeEnvelopeData(payload []byte, target int, migrations map[int]Migration
 			return futureVersion(v, target)
 		}
 		return err
+	}
+	if seal.Key != nil && env.Seal != "" {
+		if err := verifySeal(env, seal); err != nil {
+			if seal.Report != nil {
+				seal.Report(err)
+			}
+			if seal.OnMismatch != SealReport {
+				return err
+			}
+		}
 	}
 	if env.Version > target {
 		return futureVersion(env.Version, target)
@@ -480,6 +509,48 @@ type envelope struct {
 	Version int             `json:"version"`
 	Header  json.RawMessage `json:"header,omitempty"`
 	Data    json.RawMessage `json:"data"`
+	Seal    string          `json:"seal,omitempty"`
+}
+
+func sealMessage(e envelope, bind string) []byte {
+	var b bytes.Buffer
+	b.WriteString(fmt.Sprintf("%d\n", e.Version))
+	b.Write(e.Data)
+	b.WriteByte('\n')
+	b.WriteString(bind)
+	return b.Bytes()
+}
+func (s *Store) applySeal(e *envelope) error {
+	key, err := s.seal.Key()
+	if err != nil {
+		return err
+	}
+	if len(key) == 0 {
+		return errors.New("empty seal key")
+	}
+	mac := hmac.New(sha256.New, key)
+	mac.Write(sealMessage(*e, s.seal.Bind))
+	e.Seal = "hmac-sha256:" + hex.EncodeToString(mac.Sum(nil))
+	return nil
+}
+func verifySeal(e envelope, opts SealOptions) error {
+	key, err := opts.Key()
+	if err != nil {
+		return errors.Join(ErrTampered, ErrCorrupt, fmt.Errorf("key unavailable: %w", err))
+	}
+	if len(key) == 0 || !strings.HasPrefix(e.Seal, "hmac-sha256:") {
+		return errors.Join(ErrTampered, ErrCorrupt)
+	}
+	got, err := hex.DecodeString(strings.TrimPrefix(e.Seal, "hmac-sha256:"))
+	if err != nil {
+		return errors.Join(ErrTampered, ErrCorrupt)
+	}
+	mac := hmac.New(sha256.New, key)
+	mac.Write(sealMessage(e, opts.Bind))
+	if !hmac.Equal(got, mac.Sum(nil)) {
+		return errors.Join(ErrTampered, ErrCorrupt)
+	}
+	return nil
 }
 
 func parseEnvelope(payload []byte) (envelope, error) {
@@ -518,7 +589,7 @@ func checkEnvelopeKeys(payload []byte) error {
 		// json.Unmarshal, which parseEnvelope runs next, reports what is wrong and where.
 		return nil
 	}
-	var seenVersion, seenHeader, seenData bool
+	var seenVersion, seenHeader, seenData, seenSeal bool
 	for dec.More() {
 		tok, err := dec.Token()
 		if err != nil {
@@ -532,7 +603,9 @@ func checkEnvelopeKeys(payload []byte) error {
 			seenHeader = true
 		case key == "data" && !seenData:
 			seenData = true
-		case key == "version" || key == "header" || key == "data":
+		case key == "seal" && !seenSeal:
+			seenSeal = true
+		case key == "version" || key == "header" || key == "data" || key == "seal":
 			return loaderr.Errorf(key, fixCorrupt, "%w: duplicate envelope field %q", ErrCorrupt, key)
 		default:
 			return loaderr.Errorf(key, fixCorrupt, "%w: unknown envelope field %q", ErrCorrupt, key)

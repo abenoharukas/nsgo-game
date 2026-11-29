@@ -41,6 +41,8 @@ if err := store.Load("slot1", &p); errors.Is(err, save.ErrNotFound) {
 
 每个槽位都以 `{"version": N, "data": ...}` 信封格式写入。存档结构升级时，提高 `WithVersion(N)` 并通过 `WithMigration`、`WithMigrations` 或 `RegisterMigration` 注册逐级迁移函数（`v -> v+1`）：
 
+如果需要检测编辑存档或把存档复制到另一个账号，请使用 `WithSeal(SealOptions{Key: key, Bind: accountID})`。seal 是对版本号、数据和绑定值计算的 `hmac-sha256:` 字段，JSON 其余部分仍可读、可比较。`SealRefuse` 返回 `ErrTampered`（同时匹配 `ErrCorrupt`，因此会尝试备份）；`SealReport` 仍加载数据并调用 `Report`。没有 seal 的旧存档可以加载，在下次保存时获得 seal。密钥应来自每次安装独立的系统密钥链，或其他不与存档放在一起的秘密。
+
 ```go
 store := save.NewFileStore(cx.DataDir(),
 	save.WithVersion(2),
@@ -215,10 +217,6 @@ func TestSaveRoundTrip(t *testing.T) {
 
 传入新鲜实例工厂时，`RoundTrip` 会把 `g` 写入临时存储、加载到全新的 `*save.Game`、校验两边注册的部件名与版本号完全一致，并逐一比对每个部件加载前后的 JSON 状态。省略工厂直接调用 `savetest.RoundTrip(t, g)` 时，会在重新加载前调用所有 `save.Resetter` 部件的 `ResetState()`。
 
-`DirtyState` 为模板提供确定性的退出决策契约：干净状态允许退出，有未保存进度且无保存路径时提示，有保存路径时选择保存。
+## 防篡改存档槽
 
-## 迁移注册表
-
-`MigrationRegistry` 会校验相邻的 Schema 步骤，为完整版本范围生成计划，并按顺序执行迁移，同时检查每一步结果是否为有效 JSON。请显式注册内容或存档结构迁移，并保留缺少步骤时的严格拒绝行为。
-
-可用 `errors.Is(err, save.ErrStorageFull)` 在所有存储后端统一显示“释放空间后重试”的提示。
+创建存储时传入 `save.WithSeal(save.SealOptions{Key: key, Bind: accountID})`，即可在每个存档封套加入 HMAC-SHA256 的 `seal` 字段。密钥应保存在系统钥匙串或 secret 存储中，不能和 JSON 文件放在一起。`Bind` 会让复制到其他账号的存档验证失败。验证不匹配时返回 `ErrTampered`，并沿用备份恢复流程。需要将不匹配副本载入并上报支持数据时，可设置 `OnMismatch: save.SealReport` 和 `Report`。

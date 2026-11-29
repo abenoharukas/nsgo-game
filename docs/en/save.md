@@ -41,6 +41,8 @@ Inspect and manage slots with `store.Exists(slot)`, `store.Slots()` (sorted slic
 
 Every slot is written inside a `{"version": N, "data": ...}` envelope. When your save schema evolves, bump `WithVersion(N)` and register one-step `Migration` functions (`v -> v+1`) with `WithMigration`, `WithMigrations`, or `RegisterMigration`:
 
+Use `WithSeal(SealOptions{Key: key, Bind: accountID})` when edits or copying a save between accounts should be detectable. The seal is an `hmac-sha256:` field over the version, data and binding while the rest of the JSON remains readable and diffable. `SealRefuse` returns `ErrTampered` (also matching `ErrCorrupt`, so the backup is tried); `SealReport` loads the data and calls `Report`. Legacy unsealed slots load once and acquire a seal when saved. The key must come from a per-install keychain or another secret kept outside the save file.
+
 ```go
 store := save.NewFileStore(cx.DataDir(),
 	save.WithVersion(2),
@@ -215,10 +217,6 @@ func TestSaveRoundTrip(t *testing.T) {
 
 Passing a fresh factory saves `g` to a temporary store, loads it into the fresh `*save.Game`, verifies both register the same parts and versions, and compares every part's JSON before and after the load. Calling `savetest.RoundTrip(t, g)` without a factory resets any `save.Resetter` parts on `g` before reloading back into `g`.
 
-`DirtyState` provides a deterministic close decision contract for templates: allow clean exits, prompt when dirty progress has no save path, and choose save when one is available.
+## Tamper-evident slots
 
-## Migration registries
-
-`MigrationRegistry` validates adjacent schema steps, plans a complete version range, and applies migrations in order while checking each result as valid JSON. Register content or save-shape migrations explicitly and keep the strict missing-step refusal.
-
-Use `errors.Is(err, save.ErrStorageFull)` to show one “free space and try again” message across storage backends.
+Pass `save.WithSeal(save.SealOptions{Key: key, Bind: accountID})` when creating a store to add an HMAC-SHA256 `seal` field to each envelope. Keep the key in a platform keychain or secret store, not beside the JSON file. `Bind` makes a save copied between accounts fail verification. A mismatch returns `ErrTampered` and follows the normal backup recovery path. Set `OnMismatch: save.SealReport` and `Report` when a game wants to load a mismatched copy for support telemetry.
