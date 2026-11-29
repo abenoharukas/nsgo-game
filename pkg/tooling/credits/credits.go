@@ -28,6 +28,8 @@ type Entry struct {
 	Asset string
 	// Credit is the credit section of the asset's import settings sidecar.
 	Credit importsettings.Credit
+	// EditedAfterGeneration reports a generated asset whose bytes differ from its sidecar hash.
+	EditedAfterGeneration bool
 }
 
 // MissingError is returned by Collect when some assets have no credit: no import settings sidecar, or one without a credit section.
@@ -158,7 +160,8 @@ func Collect(root string, a *project.Assets) ([]Entry, error) {
 			srcDesc += " (" + g.Model + ")"
 		}
 		return Entry{
-			Asset: asset,
+			Asset:                 asset,
+			EditedAfterGeneration: g.EditedAfterGeneration,
 			Credit: importsettings.Credit{
 				Author:  g.Generator,
 				License: g.License,
@@ -211,7 +214,11 @@ func Collect(root string, a *project.Assets) ([]Entry, error) {
 			missing = append(missing, asset)
 			continue
 		}
-		entries = append(entries, Entry{Asset: asset, Credit: *f.Credit})
+		entry := Entry{Asset: asset, Credit: *f.Credit}
+		if g, ok := genByAsset[asset]; ok {
+			entry.EditedAfterGeneration = g.EditedAfterGeneration
+		}
+		entries = append(entries, entry)
 	}
 	if missing != nil {
 		return entries, &MissingError{Assets: missing}
@@ -243,6 +250,20 @@ func Markdown(entries []Entry) []byte {
 	b.WriteString("\n## Licenses\n\n| License | Assets |\n| --- | --- |\n")
 	for _, l := range licenses {
 		fmt.Fprintf(&b, "| %s | %d |\n", licenseLink(l), counts[l])
+	}
+	var edited []string
+	for _, e := range entries {
+		if e.EditedAfterGeneration {
+			edited = append(edited, e.Asset)
+		}
+	}
+	if len(edited) > 0 {
+		slices.Sort(edited)
+		b.WriteString("\n## Generated asset integrity\n\n")
+		b.WriteString("The following generated assets differ from the SHA-256 recorded when they were picked:\n\n")
+		for _, asset := range edited {
+			fmt.Fprintf(&b, "- %s — edited after generation\n", codeSpan(asset, false))
+		}
 	}
 	first := true
 	for _, e := range entries {

@@ -24,4 +24,6 @@ Strongest argument: a small, stable set. Rejected: `seed`, `vary_seed`, `refine`
 
 ## Consequences
 
-New picks carry enough to detect edits after generation and to follow lineage one step back; sidecars written before this change have no hash until picked again. Still open in #1946: the version 2 bump, `requestId` (#1939), and `game check` / `game credits` reporting assets whose bytes no longer match `sha256`.
+New picks carry enough to detect edits after generation and to follow lineage one step back; sidecars written before this change have no hash until picked again. Still open in #1946: the version 2 bump, `requestId` (#1939), and `credits.ScanGeneratedLicenses` computes the current asset hash when a sidecar has `sha256`; `credits.Collect` carries `EditedAfterGeneration` into credits entries and `credits.Markdown` writes a deterministic integrity section, so `game credits` exposes assets edited after generation. A missing asset is treated as edited. `game check` and release gates still do not fail on this advisory state.
+
+Verification covers matching and edited bytes in `pkg/tooling/credits/source_licenses_test.go` and deterministic reporting in `pkg/tooling/credits/credits_test.go`.

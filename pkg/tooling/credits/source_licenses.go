@@ -1,6 +1,8 @@
 package credits
 
 import (
+	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -33,6 +35,8 @@ type GeneratedAssetLicense struct {
 	ApprovedBy string
 	// UnknownLicense reports whether License is empty or unknown and therefore blocks release builds.
 	UnknownLicense bool
+	// EditedAfterGeneration reports that the asset bytes no longer match the sidecar SHA-256.
+	EditedAfterGeneration bool
 }
 
 // UnknownLicenseError is returned by CheckGeneratedLicenses and Collect when one or more generated assets (*.source.yaml) have an empty or unknown license.
@@ -127,15 +131,20 @@ func ScanGeneratedLicenses(root string) ([]GeneratedAssetLicense, error) {
 			return fmt.Errorf("credits: %w", loaderr.WithFile(err, relSlash))
 		}
 		assetPath := strings.TrimSuffix(relSlash, importsettings.AssetSourceSuffix)
+		edited, err := assetHashMismatch(root, assetPath, src.SHA256)
+		if err != nil {
+			return fmt.Errorf("credits: %s: %w", assetPath, err)
+		}
 		out = append(out, GeneratedAssetLicense{
-			Asset:          assetPath,
-			SourcePath:     relSlash,
-			Generator:      src.Generator,
-			Model:          src.Model,
-			License:        src.License,
-			CommercialUse:  src.CommercialUse,
-			ApprovedBy:     src.ApprovedBy,
-			UnknownLicense: importsettings.IsUnknownLicense(src.License),
+			Asset:                 assetPath,
+			SourcePath:            relSlash,
+			Generator:             src.Generator,
+			Model:                 src.Model,
+			License:               src.License,
+			CommercialUse:         src.CommercialUse,
+			ApprovedBy:            src.ApprovedBy,
+			UnknownLicense:        importsettings.IsUnknownLicense(src.License),
+			EditedAfterGeneration: edited,
 		})
 		return nil
 	})
@@ -180,4 +189,19 @@ func readBoundedFile(path string, maxBytes int64) ([]byte, error) {
 		return nil, fmt.Errorf("file exceeds maximum size of %d bytes", maxBytes)
 	}
 	return data, nil
+}
+
+func assetHashMismatch(root, asset, want string) (bool, error) {
+	if want == "" {
+		return false, nil
+	}
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(asset)))
+	if errors.Is(err, fs.ErrNotExist) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	got := fmt.Sprintf("%x", sha256.Sum256(data))
+	return got != want, nil
 }

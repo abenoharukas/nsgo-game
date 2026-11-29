@@ -2,7 +2,9 @@ package credits_test
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -98,5 +100,28 @@ func TestScanGeneratedLicensesRejectsSymlinkAndOversizedFile(t *testing.T) {
 	}
 	if _, err := credits.ScanGeneratedLicenses(root); err == nil || !strings.Contains(err.Error(), "exceeds maximum size") {
 		t.Fatalf("ScanGeneratedLicenses on >1MiB file = %v, want size limit error", err)
+	}
+}
+
+func TestScanGeneratedLicensesDetectsEditedAsset(t *testing.T) {
+	root := t.TempDir()
+	asset := []byte("picked bytes")
+	digest := fmt.Sprintf("%x", sha256.Sum256(asset))
+	writeFile(t, root, "art/hero.png", asset)
+	writeFile(t, root, "art/hero.png.source.yaml", []byte("version: 1\ngenerator: pixel-gen\nprompt: hero\nlicense: CC0-1.0\nsha256: "+digest+"\n"))
+	items, err := credits.ScanGeneratedLicenses(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].EditedAfterGeneration {
+		t.Fatalf("matching asset scan = %+v, want one unedited asset", items)
+	}
+	writeFile(t, root, "art/hero.png", []byte("edited bytes"))
+	items, err = credits.ScanGeneratedLicenses(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || !items[0].EditedAfterGeneration {
+		t.Fatalf("edited asset scan = %+v, want EditedAfterGeneration", items)
 	}
 }
