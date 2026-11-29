@@ -411,6 +411,16 @@ func TestTemplatesShipBriefsAndResolveBriefPlaytestGoals(t *testing.T) {
 			t.Errorf("%s brief.yaml: %v", tmpl.name, err)
 			continue
 		}
+		if brief.Basis != "assumption" {
+			t.Errorf("%s brief.yaml basis = %q, want assumption", tmpl.name, brief.Basis)
+		}
+		if brief.Feel != nil {
+			for _, target := range brief.Feel.Targets {
+				if target.Basis != "target" {
+					t.Errorf("%s brief target %s/%s basis = %q, want target", tmpl.name, target.Scene, target.Metric, target.Basis)
+				}
+			}
+		}
 		if encoded, err := project.EncodeBrief(brief); err != nil {
 			t.Errorf("%s brief.yaml: %v", tmpl.name, err)
 		} else if !bytes.Equal(raw, encoded) {
@@ -438,6 +448,9 @@ func TestTemplatesShipBriefsAndResolveBriefPlaytestGoals(t *testing.T) {
 			if i < 0 {
 				t.Errorf("%s playtest.yaml metric %q takes its goal from brief.yaml, which has no %q target for scene %q", tmpl.name, metric.Name, metric.Name, cfg.Scope.Scene)
 				continue
+			}
+			if targets[i].Basis != "target" {
+				t.Errorf("%s playtest.yaml metric %q resolves to brief basis %q, want target", tmpl.name, metric.Name, targets[i].Basis)
 			}
 			if want := playtest.GoalFromBriefTarget(targets[i]); !sameBound(metric.Goal.Min, want.Min) || !sameBound(metric.Goal.Max, want.Max) || !sameBound(metric.Goal.Equal, want.Equal) {
 				t.Errorf("%s playtest.yaml metric %q goal %s differs from its brief.yaml target %s", tmpl.name, metric.Name, metric.Goal.Describe(""), want.Describe(""))
