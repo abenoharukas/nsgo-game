@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/game"
 	"github.com/nsgo-dev/game/pkg/input"
 	"github.com/nsgo-dev/game/pkg/online/leaderboard"
+	"github.com/nsgo-dev/game/pkg/perf/session"
 	"github.com/nsgo-dev/game/pkg/quality"
 	"github.com/nsgo-dev/game/pkg/save"
 	"github.com/nsgo-dev/nsgo/core"
@@ -26,6 +27,8 @@ type GameController struct {
 	Boards *leaderboard.Service
 	// Quality picks the arena's preset from the device and the loop's frame times, or holds the player's choice.
 	Quality *quality.Selector
+	// Session records release-safe frame and runtime metrics for this play session.
+	Session *session.Recorder
 
 	settings     *save.DefaultSettingsStore
 	frameSig     *core.Signal[uint64]
@@ -81,6 +84,7 @@ func NewGameView(cx *core.Scope, seed uint64) (*GameController, core.Node) {
 		Actions:      actions,
 		Touch:        touch,
 		Quality:      sel,
+		Session:      session.New(time.Second / StepRate),
 		settings:     settings,
 		frameSig:     core.NewSignal(cx, uint64(0)),
 		hudSig:       core.NewSignal(cx, initialHUD),
@@ -107,6 +111,9 @@ func NewGameView(cx *core.Scope, seed uint64) (*GameController, core.Node) {
 	gc.Loop = &game.Loop{
 		Rate: StepRate,
 		FrameTime: func(dt time.Duration) {
+			if !gc.Arena.Paused && !gc.Arena.GameOver {
+				gc.Session.Observe(dt)
+			}
 			// Paused and game-over frames simulate nothing, so they are cheap and would step the level up toward one gameplay cannot hold.
 			if !gc.Arena.Paused && !gc.Arena.GameOver {
 				gc.Quality.Observe(dt)
