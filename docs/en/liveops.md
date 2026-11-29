@@ -405,6 +405,6 @@ ads.ShowRewarded("revive", func(r liveops.AdResult) {
 
 Not yet available: an `ads.yaml` declaring unit IDs and placements, banner ads, and the mini-game `AdHost`, which waits on NSGo's mini-game ad API ([nsgo#2672](https://github.com/nsgo-dev/nsgo/issues/2672)). Grant currency rewards on the server, keyed by your own show ID, so a reward is not granted twice.
 
-### Purpose-based consent
+### Age gate and child mode
 
-`liveops.Consent` stores a versioned record independently for analytics, crash diagnostics, personalization and marketing. Each record has a choice, policy version, timestamp and source. `OptIn` fails closed until an explicit grant. `OptOut` allows a purpose until the player denies it. A policy-version change makes `RequiresPrompt` true.
+`liveops.NewAgeGate` stores only an age band and the time the question was answered through a caller-supplied text storage adapter. An unanswered or corrupt record fails closed as child mode. Games can use `AgeGate.ChildMode()` to disable analytics, personalized offers and links until a parental gate succeeds.
