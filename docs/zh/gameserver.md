@@ -307,7 +307,7 @@ claims, err := v.Verify(tok) // claims.Subject 是账号 ID
 
 ## 对局邮箱与单写入者状态
 
-`Match` 在 runner goroutine 上独占对局状态。外部 goroutine 应使用 `Post` 将有界 FIFO 工作排到下一次 `Update` 之前；需要结果时使用 `Call`。`Post` 不会阻塞，邮箱达到容量（默认 `1024`）时返回 `ErrMailboxFull`，停止后返回 `ErrMatchStopped`。runner 每个 tick 最多处理 64 个回调，因此突发会分散到多个 tick。回调应保持简短，房间级处理器通过邮箱访问状态，不要直接触碰对局状态。邮箱不会让 UDP 或 HTTP 处理器可以安全地同步读取游戏状态。
+`Match` 在 runner goroutine 上独占对局状态。外部 goroutine 应使用 `Post` 将有界 FIFO 工作排到下一次 `Update` 之前；需要结果时使用 `Call`。`Post` 不会阻塞，邮箱达到容量（默认 `1024`）时返回 `ErrMailboxFull`，停止后返回 `ErrMatchStopped`。runner 每个 tick 最多处理 64 个回调，因此突发会分散到多个 tick。对局停止时，已排队的工作被丢弃，等待中的 `Call` 返回 `ErrMatchStopped`。排队回调里的 panic 与 `Update` 里的 panic 处理方式相同：由 `Runner.OnPanic` 决定只停止该对局还是让进程崩溃，排入它的 `Call` 返回 `ErrMatchStopped`。回调应保持简短，不要在对局自己的 goroutine 上对它调用 `Call`（会阻塞到上下文结束），房间级处理器通过邮箱访问状态，不要直接触碰对局状态。邮箱不会让 UDP 或 HTTP 处理器可以安全地同步读取游戏状态。
 
 ## 实时检查与 pprof
 

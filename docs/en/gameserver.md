@@ -307,7 +307,7 @@ The token a player sends is for the game's servers, the key set's audience, and 
 
 ## Match mailbox and one-writer state
 
-A `Match` owns its game state on its runner goroutine. Use `Post` for bounded FIFO work that should run before a future `Update`, and `Call` when an outside goroutine needs a result. `Post` never blocks. It returns `ErrMailboxFull` when the configured capacity is reached (`1024` by default), and `ErrMatchStopped` after shutdown. The runner drains at most 64 callbacks per tick, so a burst spreads across ticks. Keep callbacks short and route room-scoped handlers through this mailbox instead of touching match state directly. The mailbox does not make UDP or HTTP handlers safe to read game state synchronously.
+A `Match` owns its game state on its runner goroutine. Use `Post` for bounded FIFO work that should run before a future `Update`, and `Call` when an outside goroutine needs a result. `Post` never blocks. It returns `ErrMailboxFull` when the configured capacity is reached (`1024` by default), and `ErrMatchStopped` after shutdown. The runner drains at most 64 callbacks per tick, so a burst spreads across ticks. When the match stops, queued work is dropped and a pending `Call` returns `ErrMatchStopped`. A panic in a queued callback is handled like a panic in `Update`: `Runner.OnPanic` chooses between stopping the match and crashing, and the `Call` that queued it returns `ErrMatchStopped`. Keep callbacks short, never `Call` a match from its own goroutine (it blocks until the context ends), and route room-scoped handlers through this mailbox instead of touching match state directly. The mailbox does not make UDP or HTTP handlers safe to read game state synchronously.
 
 ## Live inspection and pprof
 
