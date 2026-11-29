@@ -18,6 +18,7 @@ const (
 	actionMove    = "move"
 	actionJump    = "jump"
 	actionRestart = "restart"
+	actionPause   = "pause"
 )
 
 // platformerGame is the running app: the current run of the level, the input it is played with, the virtual screen it is drawn on and the signals the native HUD shows.
@@ -33,6 +34,7 @@ type platformerGame struct {
 	sparks *core.Signal[int]
 	lives  *core.Signal[int]
 	state  *core.Signal[outcome]
+	paused *core.Signal[bool]
 	frame  *core.Signal[uint64]
 }
 
@@ -61,6 +63,7 @@ func newRoot(cx *core.Scope, hook func(*platformerGame)) core.Node {
 		sparks:   core.NewSignal(cx, 0),
 		lives:    core.NewSignal(cx, 0),
 		state:    core.NewSignal(cx, running),
+		paused:   core.NewSignal(cx, false),
 		frame:    core.NewSignal(cx, uint64(0)),
 	}
 	// Keyboard and controller bindings come from game.yaml's input map; touch drives the same actions through controls.touch.yaml.
@@ -91,6 +94,7 @@ func (g *platformerGame) restart() {
 		panic(err)
 	}
 	g.world = w
+	g.paused.Set(false)
 	g.painter = newPainter(w)
 	g.actions.Reset()
 	g.touch.Wake()
@@ -101,6 +105,14 @@ func (g *platformerGame) restart() {
 func (g *platformerGame) update(dt time.Duration) {
 	g.actions.Step()
 	g.touch.Update(dt)
+	if g.actions.JustPressed(actionPause) && g.world.state == running {
+		g.paused.Set(!g.paused.GetUntracked())
+		g.actions.Reset()
+		return
+	}
+	if g.paused.GetUntracked() {
+		return
+	}
 	if g.world.state != running && g.actions.JustPressed(actionRestart) {
 		g.restart()
 		return
@@ -167,8 +179,9 @@ func (g *platformerGame) view() core.Node {
 		Children: []core.Node{
 			gameView,
 			g.hud(),
+			core.Show{When: func() bool { return g.paused.Get() }, Then: func(*core.Scope) core.Node { return g.pausePanel() }},
 			core.Show{
-				When: func() bool { return g.state.Get() != running },
+				When: func() bool { return g.state.Get() != running && !g.paused.Get() },
 				Then: func(*core.Scope) core.Node { return g.endPanel() },
 			},
 		},
@@ -213,8 +226,32 @@ func (g *platformerGame) hud() core.Node {
 					},
 				},
 			},
+			base.Button{
+				TestID: "pause-button",
+				Label:  "Pause",
+				OnPress: func(core.PressEvent) {
+					if g.state.Get() == running {
+						g.paused.Set(true)
+						g.actions.Reset()
+					}
+				},
+				Style:    core.Style{Padding: core.Symmetric(6, 12), CornerRadius: 8, Background: core.RGB(0x2563eb), Active: &core.Style{Opacity: core.Alpha(0.8)}},
+				Children: []core.Node{core.Text{Content: "Pause", Style: hudText}},
+			},
 		},
 	}
+}
+
+// pausePanel overlays the level while the run is paused.
+func (g *platformerGame) pausePanel() core.Node {
+	button := func(id, label string, press func()) core.Node {
+		return base.Button{TestID: id, Label: label, OnPress: func(core.PressEvent) { press() }, Style: core.Style{Padding: core.Symmetric(8, 18), CornerRadius: 8, Background: core.RGB(0x2563eb)}, Children: []core.Node{core.Text{Content: label, Style: hudText}}}
+	}
+	return core.View{TestID: "pause-menu", Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Background: core.RGBA(0x020617, 0.55)}, Children: []core.Node{core.View{Style: core.Style{AlignItems: core.AlignCenter, Gap: 10, Padding: core.Symmetric(18, 28), CornerRadius: 12, Background: core.RGBA(0x0f172a, 0.92)}, Children: []core.Node{
+		core.Text{TestID: "pause-title", Content: "Paused", Style: core.Style{Color: core.RGB(0xfde68a), FontSize: 24, FontWeight: core.FontWeightBold}},
+		button("resume", "Resume", func() { g.paused.Set(false); g.actions.Reset() }),
+		button("restart", "Restart", g.restart),
+	}}}}
 }
 
 // endPanel says how the run ended and offers another.
