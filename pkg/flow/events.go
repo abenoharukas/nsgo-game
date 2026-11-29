@@ -48,15 +48,26 @@ type EventPage struct {
 	Commands []EventCommand  `yaml:"commands,omitempty"`
 }
 
-func ParseEvent(data []byte) (*MapEventDoc, error) { d, err := ParseMapEvent(data); return &d, err }
+// ParseEvent is [ParseMapEvent] returning a pointer, for callers that keep the document by reference.
+func ParseEvent(data []byte) (*MapEventDoc, error) {
+	d, err := ParseMapEvent(data)
+	if err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+// EncodeEvent is [EncodeMapEvent] for a document held by pointer; a nil document is an error.
 func EncodeEvent(d *MapEventDoc) ([]byte, error) {
 	if d == nil {
 		return nil, errors.New("flow: nil event")
 	}
 	return EncodeMapEvent(*d)
 }
-func (d *MapEventDoc) SelectPage(switches map[string]bool) (EventPage, bool) {
-	i := d.ActivePage(nil, switches, nil)
+
+// SelectPage returns the page [MapEventDoc.ActivePage] picks from the event's self switches alone, with no game switches or variables set, and whether any page's conditions hold.
+func (d *MapEventDoc) SelectPage(self map[string]bool) (EventPage, bool) {
+	i := d.ActivePage(self, nil, nil)
 	if i < 0 {
 		return EventPage{}, false
 	}

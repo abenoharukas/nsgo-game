@@ -6,7 +6,7 @@ import (
 )
 
 func TestEventPageSelectionUsesLastMatchingPage(t *testing.T) {
-	e, err := flow.ParseEvent([]byte("version: 1\npages:\n  - trigger: action\n    sprite: closed\n  - when: {self: opened, is: true}\n    trigger: action\n    sprite: open\n"))
+	e, err := flow.ParseEvent([]byte("version: 1\npages:\n  - trigger: action\n    sprite: closed\n  - when: {self: {opened: true}}\n    trigger: action\n    sprite: open\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestEventRejectsUnknownCommandAndTrigger(t *testing.T) {
 	}
 }
 func TestEventRoundTrip(t *testing.T) {
-	raw := []byte("version: 1\npages:\n  - trigger: touch\n    commands:\n      - wait: {frames: 2}\n")
+	raw := []byte("version: 1\npages:\n  - trigger: touch\n    commands:\n      - wait: {seconds: 0.5}\n")
 	e, err := flow.ParseEvent(raw)
 	if err != nil {
 		t.Fatal(err)

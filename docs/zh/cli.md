@@ -28,7 +28,7 @@ go tool game help
 | `pack` | 把一个文件夹的 PNG 图片打包成精灵图集页面和供 `sprite.LoadAtlas` 读取的 TexturePacker JSON-hash 元数据 |
 | `audio` | 对 WAV 文件做归一化、重采样，并转换为 WAV、AAC 或 MP3 |
 | `manifest` | 从资源目录生成带类型的 Go 资源清单，缺少资源时构建失败 |
-| `tex` | 把 PNG 或 JPEG 纹理编码为 BC1、BC3、ETC2 或 RGBA8 格式的 KTX2 容器，可选生成 mipmap |
+| `tex` | 把 PNG 或 JPEG 纹理编码为 BC1、BC3、BC7、ETC2、ETC2 RGBA、ASTC 4x4、UASTC 或 RGBA8 格式的 KTX2 容器，可选生成 mipmap |
 | `editor` | 在场景编辑器中打开一个项目或 YAML 场景，未指定时打开开始界面 |
 | `mcp` | 通过标准输入输出向智能体提供编辑器的 MCP 工具，把每次调用转发给打开了该项目的编辑器 |
 | `release` | 通过一次 `nsgo build` 为 macOS、Windows、Linux、Web、iOS 和 Android，或为 `game.yaml` 的导出预设，构建游戏的发布包，并附上列出各资源许可证的署名文件 |
@@ -109,7 +109,7 @@ go tool game manifest -in assets -out assets/manifest_gen.go -pkg assets -check
 go tool game tex -format bc1 -mipmaps -srgb -out assets/albedo.ktx2 art/albedo.png
 ```
 
-把位置参数（或 `-in`）指定的图片编码为 `-out`（简写 `-o`）处的 KTX2 文件，默认路径是输入路径换成 `.ktx2` 扩展名。`-format` 可选 `bc1`、`bc3`、`etc2` 或 `rgba8`，`-mipmaps` 写出直到 1x1 的完整 mipmap 链，`-srgb` 把纹理标为 sRGB，并在线性光空间中过滤 mipmap。
+把位置参数（或 `-in`）指定的图片编码为 `-out`（简写 `-o`）处的 KTX2 文件，默认路径是输入路径换成 `.ktx2` 扩展名。`-format` 可选 `bc1`、`bc3`、`bc7`、`etc2`、`etc2-rgba`、`astc4x4`、`uastc` 或 `rgba8`，`-mipmaps` 写出直到 1x1 的完整 mipmap 链，`-srgb` 把纹理标为 sRGB，并在线性光空间中过滤 mipmap。
 
 输入旁边有[导入设置附属文件](#资源旁的导入设置)时（例如 `art/albedo.png.import.yaml`），它的 `image` 设置与对 `assets` 的纹理目标一样生效：`format`、`mipmaps` 和 `srgb` 在命令行给出的参数之下生效（参数优先），`filter` 以 `game.filter` 写入 KTX2 文件。`slice` 和 `pivot` 是图集的设置，这里不读取，因为纹理包含整张图片；附属文件含有其他种类资源的设置时会被拒绝。
 
@@ -350,7 +350,7 @@ assets:
   textures:
     - in: art/albedo.png
       out: assets/albedo.ktx2
-      format: bc1         # rgba8、bc1、bc3 或 etc2；省略时为 rgba8
+      format: bc1         # rgba8、bc1、bc3、bc7、etc2、etc2-rgba、astc4x4 或 uastc；省略时为 rgba8
       mipmaps: true
       srgb: true
   audio:
@@ -420,7 +420,7 @@ assets:
 version: 1
 image:
   filter: nearest     # linear 或 nearest，以 game.filter 写入 KTX2 的键值数据
-  format: rgba8       # rgba8、bc1、bc3 或 etc2
+  format: rgba8       # rgba8、bc1、bc3、bc7、etc2、etc2-rgba、astc4x4 或 uastc
   mipmaps: false
   srgb: true
 ```

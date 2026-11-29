@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://game.nsgo.dev/schemas/scene.v1.json
 version: 1
+uid: cfb456cexv8w4
 name: Hollowbrook
 virtualWidth: 320
 virtualHeight: 180

@@ -47,13 +47,16 @@ type AnimGraphSample struct {
 	Clip string  `yaml:"clip"`
 }
 type AnimGraphTransition struct {
-	From, To string  `yaml:"from"`
-	When     string  `yaml:"when,omitempty"`
-	XFade    float32 `yaml:"xfade,omitempty"`
+	From  string  `yaml:"from"`
+	To    string  `yaml:"to"`
+	When  string  `yaml:"when,omitempty"`
+	XFade float32 `yaml:"xfade,omitempty"`
 }
 type AnimGraphOneShot struct {
-	Clip, Fire      string  `yaml:"clip"`
-	FadeIn, FadeOut float32 `yaml:"fadeIn,omitempty"`
+	Clip    string  `yaml:"clip"`
+	Fire    string  `yaml:"fire"`
+	FadeIn  float32 `yaml:"fadeIn,omitempty"`
+	FadeOut float32 `yaml:"fadeOut,omitempty"`
 }
 type AnimGraphMask struct {
 	Branch string  `yaml:"branch"`

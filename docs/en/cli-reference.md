@@ -91,7 +91,7 @@ go tool game manifest [flags]
 
 ## game tex
 
-Encode a PNG or JPEG texture into a KTX2 container as BC1, BC3, ETC2 or RGBA8, with optional mipmaps.
+Encode a PNG or JPEG texture into a KTX2 container as BC1, BC3, BC7, ETC2, ETC2 RGBA, ASTC 4x4, UASTC or RGBA8, with optional mipmaps.
 
 ```sh
 go tool game tex [flags] [input.png|input.jpg]
@@ -99,7 +99,7 @@ go tool game tex [flags] [input.png|input.jpg]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-format string` | `rgba8` | output format: bc1, bc3, etc2, or rgba8 |
+| `-format string` | `rgba8` | output format: bc1, bc3, bc7, etc2, etc2-rgba, astc4x4, uastc, or rgba8 |
 | `-in string` |  | input PNG/JPEG file path (alternative to the positional argument) |
 | `-mipmaps` |  | generate full mipmap chain down to 1x1 |
 | `-o string` |  | shorthand for -out |

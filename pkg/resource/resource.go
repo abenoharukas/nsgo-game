@@ -71,7 +71,7 @@ func (h *Header) validate(want Kind) error {
 	return nil
 }
 
-// Resource is one parsed resource file: a *Material, *Curve, *Gradient, *Animation, *Theme, *BusLayout, *PhysicsMaterial or *Sound.
+// Resource is one parsed resource file: a *Material, *Curve, *Gradient, *Animation, *Theme, *BusLayout, *PhysicsMaterial, *AnimGraph, *Sound or *Music.
 type Resource interface {
 	// Kind returns the resource's type.
 	Kind() Kind

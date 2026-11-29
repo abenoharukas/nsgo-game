@@ -133,6 +133,9 @@ func defineBench(a *app, fs *flag.FlagSet) func() error {
 				return fmt.Errorf("no benchmark results on retry: -bench %q matched no benchmark", *pattern)
 			}
 			rep = bench.Evaluate(b, measured)
+			if *strict {
+				rep = bench.EvaluateStrict(b, measured)
+			}
 			if rep.Passed() {
 				fmt.Fprintln(a.stdout, "game bench: ns/op-only regression did not reproduce on retry; treating the first result as a warning")
 			}

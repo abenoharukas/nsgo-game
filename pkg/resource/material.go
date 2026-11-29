@@ -48,6 +48,9 @@ type UVSettings struct {
 	Triplanar bool       `yaml:"triplanar,omitempty"`
 }
 
+// IsZero reports whether u sets nothing, so a material without UV settings writes no uv block. yaml.v3's omitempty never omits arrays such as Scale and Offset by itself.
+func (u UVSettings) IsZero() bool { return u == UVSettings{} }
+
 // ToonSettings contains the optional toon shading controls.
 type ToonSettings struct {
 	Bands float32 `yaml:"bands,omitempty"`

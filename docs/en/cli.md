@@ -28,7 +28,7 @@ Running the command as `nsgo game` through NSGo's generic extension mechanism (a
 | `pack` | Packs a folder of PNG images into sprite atlas pages and TexturePacker JSON-hash metadata for `sprite.LoadAtlas` |
 | `audio` | Normalizes, resamples and converts a WAV file to WAV, AAC or MP3 |
 | `manifest` | Generates a typed Go asset manifest from a directory of assets, so a missing asset fails the build |
-| `tex` | Encodes a PNG or JPEG texture into a KTX2 container as BC1, BC3, ETC2 or RGBA8, with optional mipmaps |
+| `tex` | Encodes a PNG or JPEG texture into a KTX2 container as BC1, BC3, BC7, ETC2, ETC2 RGBA, ASTC 4x4, UASTC or RGBA8, with optional mipmaps |
 | `editor` | Opens the scene editor on a project or a YAML scene, or on the start screen when none is named |
 | `mcp` | Serves the editor's MCP tools to an agent on standard input and output, forwarding each call to the editor that has the project open |
 | `release` | Builds the game's release packages for macOS, Windows, Linux, web, iOS and Android, or for `game.yaml`'s export presets, in one run of `nsgo build`, with a credits file of its assets' licenses |
@@ -109,7 +109,7 @@ Writes a Go file declaring a typed reference for every asset under `-in`, skippi
 go tool game tex -format bc1 -mipmaps -srgb -out assets/albedo.ktx2 art/albedo.png
 ```
 
-Encodes the image named by the argument (or `-in`) into a KTX2 file at `-out` (`-o` for short), by default the input's path with a `.ktx2` extension. `-format` is `bc1`, `bc3`, `etc2` or `rgba8`, `-mipmaps` writes the whole chain down to 1x1, and `-srgb` marks the texture sRGB and filters its mipmaps in linear light.
+Encodes the image named by the argument (or `-in`) into a KTX2 file at `-out` (`-o` for short), by default the input's path with a `.ktx2` extension. `-format` is `bc1`, `bc3`, `bc7`, `etc2`, `etc2-rgba`, `astc4x4`, `uastc` or `rgba8`, `-mipmaps` writes the whole chain down to 1x1, and `-srgb` marks the texture sRGB and filters its mipmaps in linear light.
 
 When an [import settings sidecar](#import-settings-beside-each-asset) sits beside the input, such as `art/albedo.png.import.yaml`, its `image` settings apply as they do for a texture target of `assets`: `format`, `mipmaps` and `srgb`, under the flags given, which win, and `filter`, which is written into the KTX2 file as `game.filter`. `slice` and `pivot` are atlas settings and are not read, since a texture holds the whole image, and a sidecar holding settings for another kind of asset is refused.
 
@@ -350,7 +350,7 @@ assets:
   textures:
     - in: art/albedo.png
       out: assets/albedo.ktx2
-      format: bc1         # rgba8, bc1, bc3 or etc2; rgba8 when omitted
+      format: bc1         # rgba8, bc1, bc3, bc7, etc2, etc2-rgba, astc4x4 or uastc; rgba8 when omitted
       mipmaps: true
       srgb: true
   audio:
@@ -420,7 +420,7 @@ An asset may have a sidecar: a YAML file beside it, named after it with `.import
 version: 1
 image:
   filter: nearest     # linear or nearest, written into the KTX2 key/value data as game.filter
-  format: rgba8       # rgba8, bc1, bc3 or etc2
+  format: rgba8       # rgba8, bc1, bc3, bc7, etc2, etc2-rgba, astc4x4 or uastc
   mipmaps: false
   srgb: true
 ```
