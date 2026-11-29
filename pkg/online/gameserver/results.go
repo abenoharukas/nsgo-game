@@ -90,11 +90,17 @@ func (b *ResultsBackend) Commit(ctx context.Context, r ResultCommit) (ResultRece
 		return ResultReceipt{}, ErrResultConflict
 	}
 	for _, g := range r.Records {
-		if old, ok := b.records[g.Key]; ok && old.Version != g.Version {
+		if old, ok := b.records[g.Key]; ok {
+			if old.Version != g.Version {
+				return ResultReceipt{}, ErrResultConflict
+			}
+		} else if g.Version != 0 {
 			return ResultReceipt{}, ErrResultConflict
 		}
 	}
 	for _, g := range r.Records {
+		g.Version++
+		g.Value = bytes.Clone(g.Value)
 		b.records[g.Key] = g
 	}
 	for _, g := range r.Wallet {
@@ -102,7 +108,7 @@ func (b *ResultsBackend) Commit(ctx context.Context, r ResultCommit) (ResultRece
 	}
 	for _, g := range r.Scores {
 		key := g.Board + ":" + g.Account
-		if g.Score > b.scores[key] {
+		if best, ok := b.scores[key]; !ok || g.Score > best {
 			b.scores[key] = g.Score
 		}
 		b.outbox = append(b.outbox, g)
