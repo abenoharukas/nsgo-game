@@ -1026,7 +1026,9 @@ func TestClearcoatAndTransmissionParsingAndValidation(t *testing.T) {
 
 func TestBasisUTextureSourceAndImageBytes(t *testing.T) {
 	src := []byte(`{"asset":{"version":"2.0"},"extensionsUsed":["KHR_texture_basisu"],"extensionsRequired":["KHR_texture_basisu"],"images":[{"uri":"diffuse.png","mimeType":"image/png"},{"uri":"diffuse.ktx2","mimeType":"image/ktx2"}],"textures":[{"source":0,"extensions":{"KHR_texture_basisu":{"source":1}}}]}`)
-	doc, err := gltf.Load(src, func(uri string) ([]byte, error) { return []byte("ktx2"), nil })
+	doc, err := gltf.Load(src, func(uri string) ([]byte, error) {
+		return []byte{0xab, 'K', 'T', 'X', ' ', '2', '0', 0xbb, '\r', '\n', 0x1a, '\n'}, nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1035,5 +1037,12 @@ func TestBasisUTextureSourceAndImageBytes(t *testing.T) {
 	}
 	if _, err := doc.ImageKTX2(1); err != nil {
 		t.Fatalf("ImageKTX2 = %v", err)
+	}
+	bad, err := gltf.Load(src, func(uri string) ([]byte, error) { return []byte("not ktx2"), nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bad.ImageKTX2(1); err == nil {
+		t.Fatal("ImageKTX2 accepted invalid magic")
 	}
 }

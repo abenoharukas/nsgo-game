@@ -417,5 +417,12 @@ func (d *Document) ImageKTX2(index int) ([]byte, error) {
 	if !strings.EqualFold(img.MimeType, "image/ktx2") && !strings.HasSuffix(strings.ToLower(img.URI), ".ktx2") {
 		return nil, fmt.Errorf("gltf: image %d is not KTX2", index)
 	}
-	return d.ImageBytes(index)
+	data, err := d.ImageBytes(index)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) < 12 || !bytes.Equal(data[:12], []byte{0xab, 'K', 'T', 'X', ' ', '2', '0', 0xbb, '\r', '\n', 0x1a, '\n'}) {
+		return nil, fmt.Errorf("gltf: image %d is not a valid KTX2 file", index)
+	}
+	return data, nil
 }
