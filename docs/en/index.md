@@ -1,5 +1,7 @@
 # Overview
 
+For download size, loading groups and web caching, see [Small downloads and fast starts](small-downloads.md).
+
 game is a pure-Go 2D and 3D game layer for [NSGo](https://nsgo.dev) apps. A game draws into one NSGo view—a `Canvas`, a pixel buffer, a shader or a GPU view—while its HUD and menus stay ordinary native NSGo views on top. It uses only NSGo's public API (`core`, `audio`, `gamepad`, and GPU views), so an app that does not import it links none of it.
 
 > NSGo Game `v0.1.0` requires Go 1.27+ and NSGo `v0.4.0+`. [API Stability](stability.md) says which packages are stable and which are experimental. Start with [Getting Started](getting-started.md) to build and run a game, pick one of the [starter templates](templates.md), or follow the [tutorial](tutorial.md) to build a complete game.

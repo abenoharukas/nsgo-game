@@ -1,5 +1,7 @@
 # assets
 
+For the trade-offs between `resources/`, embedded startup files and first-load groups, see [Small downloads and fast starts](small-downloads.md).
+
 `game/assets` loads sprite atlases, sounds, images, raw bytes, and custom game data asynchronously off the engine goroutine, organizes them into per-scene groups with reactive progress signals, releases them cleanly when a scene ends, and provides a ready-made `LoadingScreen` component.
 
 ```go
