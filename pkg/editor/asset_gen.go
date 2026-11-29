@@ -3,6 +3,7 @@ package editor
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -137,6 +138,31 @@ type AssetStyleBrief struct {
 	Backgrounds []AssetPreviewBackground
 }
 
+// ComposeAssetPrompt combines the person's prompt with the brief's stable art
+// direction and kind-specific framing constraints in a deterministic order.
+func ComposeAssetPrompt(prompt string, brief AssetStyleBrief, kind AssetGeneratorKind) string {
+	parts := []string{strings.TrimSpace(prompt), strings.TrimSpace(brief.Summary)}
+	switch kind {
+	case AssetGenImages:
+		parts = append(parts, "transparent background, full subject with comfortable margin")
+	case AssetGenSound:
+		parts = append(parts, "match the brief's tone and audio direction")
+	}
+	var out []string
+	for _, p := range parts {
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, "\n\n")
+}
+
+// AssetReferenceHash returns the SHA-256 digest of reference bytes sent to a generator.
+func AssetReferenceHash(data []byte) string {
+	sum := sha256.Sum256(data)
+	return fmt.Sprintf("%x", sum[:])
+}
+
 // DefaultAssetStyleBrief returns default art and audio brief checks matching a 16 px pixel-art game.
 func DefaultAssetStyleBrief() AssetStyleBrief {
 	return AssetStyleBrief{
@@ -203,12 +229,14 @@ type GeneratedCandidate struct {
 
 // AssetGenerationRequest holds one image or sound generation request and its in-memory candidates.
 type AssetGenerationRequest struct {
-	ID                  string
-	TargetPath          string
-	Kind                AssetGeneratorKind
-	Generator           string
-	Model               string
-	Prompt              string
+	ID         string
+	TargetPath string
+	Kind       AssetGeneratorKind
+	Generator  string
+	Model      string
+	Prompt     string
+	// ComposedPrompt is the text actually sent to the generator: Prompt followed by the brief's style summary and the kind's framing suffix (ComposeAssetPrompt).
+	ComposedPrompt      string
 	UserPrompt          string
 	References          []string
 	ReferenceAsset      string
@@ -246,7 +274,7 @@ type GenerateAssetParams struct {
 	Kind AssetGeneratorKind
 	// Model optionally requests a specific generator model.
 	Model string
-	// Prompt is the generation prompt sent to the MCP server.
+	// Prompt is the person's generation prompt; the editor sends ComposeAssetPrompt's composition of it to the MCP server and records Prompt itself in .source.yaml.
 	Prompt string
 	// UserPrompt is an optional human-facing summary quote shown in the request header (defaults to Prompt).
 	UserPrompt string
@@ -1104,6 +1132,7 @@ type preparedAssetGenCall struct {
 	params     GenerateAssetParams
 	target     string
 	prompt     string
+	composed   string
 	kind       AssetGeneratorKind
 	session    *sdkmcp.ClientSession
 	toolName   string
@@ -1187,9 +1216,10 @@ func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAsset
 		count = maxGeneratedCandidates
 	}
 
+	composedPrompt := ComposeAssetPrompt(prompt, brief, kind)
 	args := map[string]any{
 		"target": target,
-		"prompt": prompt,
+		"prompt": composedPrompt,
 		"count":  count,
 		"kind":   string(kind),
 	}
@@ -1233,6 +1263,7 @@ func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAsset
 		params:     params,
 		target:     target,
 		prompt:     prompt,
+		composed:   composedPrompt,
 		kind:       kind,
 		session:    session,
 		toolName:   toolName,
@@ -1290,20 +1321,21 @@ func executeAssetGenCall(ctx context.Context, prep *preparedAssetGenCall) (*Asse
 
 	// Keep the user's requested prompt authoritative so an untrusted server cannot rewrite .source.yaml prompts.
 	req := &AssetGenerationRequest{
-		TargetPath:    prep.target,
-		Kind:          prep.kind,
-		Generator:     prep.genName,
-		Model:         firstNonEmpty(sanitizeSingleLineMeta(payload.Model), sanitizeSingleLineMeta(prep.params.Model)),
-		Prompt:        prep.prompt,
-		UserPrompt:    firstNonEmpty(strings.TrimSpace(prep.params.UserPrompt), prep.prompt),
-		References:    slices.Clone(prep.params.References),
-		Count:         len(payload.Candidates),
-		Elapsed:       elapsed,
-		License:       sanitizeSingleLineMeta(payload.License),
-		CommercialUse: payload.CommercialUse,
-		Status:        AssetGenPending,
-		Parameters:    assetGenParameters(prep.args),
-		DerivedFrom:   cloneAssetSourceParent(prep.params.DerivedFrom),
+		TargetPath:     prep.target,
+		Kind:           prep.kind,
+		Generator:      prep.genName,
+		Model:          firstNonEmpty(sanitizeSingleLineMeta(payload.Model), sanitizeSingleLineMeta(prep.params.Model)),
+		Prompt:         prep.prompt,
+		ComposedPrompt: prep.composed,
+		UserPrompt:     firstNonEmpty(strings.TrimSpace(prep.params.UserPrompt), prep.prompt),
+		References:     slices.Clone(prep.params.References),
+		Count:          len(payload.Candidates),
+		Elapsed:        elapsed,
+		License:        sanitizeSingleLineMeta(payload.License),
+		CommercialUse:  payload.CommercialUse,
+		Status:         AssetGenPending,
+		Parameters:     assetGenParameters(prep.args),
+		DerivedFrom:    cloneAssetSourceParent(prep.params.DerivedFrom),
 	}
 	loadRequestReferenceFromDir(prep.projectDir, req)
 	req.ReferenceHashes = hashRequestReferences(prep.projectDir, req.Kind, req.References)
