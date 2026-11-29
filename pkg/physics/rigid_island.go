@@ -166,7 +166,8 @@ func (w *RigidWorld) broadphase() []uint64 {
 		proxies = append(proxies, rigidProxy{minX: minX, minY: minY, maxX: maxX, maxY: maxY, index: i})
 	}
 	// Ties on minX fall back to the body index, so the order is total and the sort gives the same result on every run.
-	slices.SortFunc(proxies, func(p, q rigidProxy) int {
+	// Bodies added in X order, such as a row of tiles or a field laid out left to right, keep their proxies sorted between steps, so the comparison sort runs only when the order is not already sorted.
+	proxyCompare := func(p, q rigidProxy) int {
 		switch {
 		case p.minX < q.minX:
 			return -1
@@ -174,7 +175,10 @@ func (w *RigidWorld) broadphase() []uint64 {
 			return 1
 		}
 		return p.index - q.index
-	})
+	}
+	if !slices.IsSortedFunc(proxies, proxyCompare) {
+		slices.SortFunc(proxies, proxyCompare)
+	}
 
 	pairs := w.scratch.pairs[:0]
 	addPair := func(i, j int) {

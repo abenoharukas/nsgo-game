@@ -93,14 +93,15 @@ go tool game editor [flags] [project-dir | game.yaml | scene.yaml] [clip.animati
 
 ## game mcp
 
-Serve the editor's MCP tools on stdio, or run \`mcp install\` to configure Claude Code and Codex for this project.
+Serve the editor's MCP tools on stdio, run \`mcp install\` to configure Claude Code and Codex for this project, or print an agent setup prompt with \`mcp prompt\`.
 
 ```sh
-go tool game mcp [flags] [install]
+go tool game mcp [flags] [install|prompt]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-host string` |  | with prompt: the agent the setup prompt is for, claude, codex or other (default other) |
 | `-project string` | `.` | the project: its directory, a directory inside it, or its game.yaml |
 
 ## game release
@@ -211,6 +212,7 @@ go tool game new [flags] <dir>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-from string` |  | copy the game project in this directory, such as an example, an existing project or a template pack, instead of starting from -template; machine-local files are left out |
 | `-list` |  | list the templates, each with a line describing it, instead of creating a project |
 | `-module string` |  | the module path in go.mod (default: the name in lower case with its words joined by -) |
 | `-name string` |  | the game's display name in game.yaml and nsgo.yaml: letters, digits, spaces, - and \_ (default: the directory's name) |

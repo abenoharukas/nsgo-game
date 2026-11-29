@@ -1492,6 +1492,42 @@ abilities:
     recharge: 4s
 ```
 
+<!-- format: cues -->
+### 玩法提示集
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| 游戏加载的任意 `.yaml` 文件，如 `combat.cues.yaml` | `version: 1` | `cues.Parse`、`cues.Encode` | [cues](cues.md) |
+
+```yaml
+version: 1
+cues:
+  - tag: cue.hit.fire
+    once: true
+    particles:
+      file: fx/hit.yaml
+      attach: chest
+      offset:
+        x: 0.5
+        "y": -1
+    sound:
+      file: sfx/hit.yaml
+    shake:
+      amplitude: 0.5
+      duration: 100ms
+    flash:
+      color: '#ff8800'
+      duration: 50ms
+  - tag: cue.status.burning
+    whileActive: true
+    particles:
+      file: fx/burning.yaml
+    sound:
+      file: sfx/burning.yaml
+      loop: true
+    animation: burning
+```
+
 <!-- format: inventory -->
 ### 物品目录
 
@@ -2565,6 +2601,30 @@ bottom:
       - output
 hidden:
   - layers
+```
+
+<!-- format: editor/diaglog -->
+### 编辑器诊断清单
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| “帮助 → 导出诊断”保存的 zip 中的 `manifest.yaml`（`diaglog.ManifestName`） | `version: 1` | `diaglog.ParseManifest`、`diaglog.EncodeManifest`、`diaglog.Export` | [编辑器](editor.md#编辑器诊断) |
+
+`editorVersion`、`goVersion` 与 `nsgoVersion` 是构建编辑器时的版本，构建未记录时省略；`os` 与 `arch` 是它的 `GOOS` 与 `GOARCH`；`projectVersion` 是已打开项目 `game.yaml` 的 `version`，未打开项目时省略。`entries` 按 `name` 排序列出 zip 中的每个日志文件，`size` 是脱敏后的字节数。未知字段、第二个 YAML 文档以及 1 以外的版本都会被拒绝。
+
+```yaml
+version: 1
+editorVersion: v0.3.0
+goVersion: go1.27.3
+nsgoVersion: v0.3.4
+os: darwin
+arch: arm64
+projectVersion: 1
+entries:
+  - name: agent.log
+    size: 2048
+  - name: editor.log
+    size: 512
 ```
 
 <!-- format: tooling/assetbuild -->

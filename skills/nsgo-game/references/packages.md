@@ -115,6 +115,7 @@ Every non-internal package under `github.com/nsgo-dev` (shown relative to that p
 | `game/pkg/stats` | Experimental | Base stats with sourced add/mul/override modifiers, timed modifiers and YAML configs |
 | `game/pkg/inventory` | Experimental | YAML item catalogs, stacking containers, typed equipment slots and snapshots |
 | `game/pkg/ability` | Experimental | YAML ability sets and per-step `Caster` (costs, cooldowns, charges, cast/channel times) |
+| `game/pkg/cues` | Experimental | YAML cue mappings from gameplay tags to particles, sounds, shake, flash and animation, and a rollback-safe client `Player` |
 | `game/pkg/quest` | Experimental | YAML quest books with objectives, prerequisites, rewards and event-bus progression |
 | `game/pkg/loot` | Experimental | Nested weighted drop tables in YAML with guaranteed drops and hard/soft pity |
 | `game/pkg/rpgdata` | Experimental | RPG database YAML (classes, actors, skills, enemies, troops) with checked references and level progression |
@@ -128,6 +129,7 @@ Every non-internal package under `github.com/nsgo-dev` (shown relative to that p
 | `game/pkg/save` | Stable | Versioned JSON save slots, schema migrations, player settings, part registries and scene object persistence |
 | `game/pkg/save/savetest` | Experimental | Round-trip test helpers for `save.Game` registries |
 | `game/pkg/online/netplay` | Experimental | Cross-target WebSocket/UDP/loopback transports, snapshot replication, lockstep/rollback |
+| `game/pkg/online/netplay/roomstate` | Experimental | Named room fields with owner/team/server views and deterministic JSON deltas of changed fields per viewer |
 | `game/pkg/online/netplay/wire` | Experimental | YAML wire message schemas (`*.wire.yaml`), integer-only `qfloat`/`fixed` quantization, bit packing and zero-allocation Go codec generation |
 | `game/pkg/online/wsclient` | Experimental | Plain RFC 6455 WebSocket client for third-party servers, same API on native and web |
 | `game/pkg/online/gameserver` | Experimental | Headless fixed-step `Runner` for dedicated game servers with multiple match loops |
@@ -171,6 +173,7 @@ Every non-internal package under `github.com/nsgo-dev` (shown relative to that p
 | `game/pkg/statedump` | Experimental | Headless deterministic YAML state dumps and line diffs between runs |
 | `game/pkg/gametest` | Experimental | Testing helpers and fixtures for game-layer tests |
 | `game/pkg/editor` | Experimental | Visual scene and animation clip editor embedded behind `go tool game editor` |
+| `game/pkg/editor/diaglog` | Experimental | The editor's diagnostics logs: size-rotated, redacted JSON-line streams (`diaglog.Writer`, `diaglog.Redactor`) and the diagnostics zip with its versioned `manifest.yaml` (`diaglog.Export`) |
 | `game/pkg/editor/editorcmd` | Experimental | The scene editor's command line, shared by `go tool game editor` and a game's own editor command from `game generate editor` |
 | `game/pkg/editor/editormcp` | Experimental | The editor's MCP server for reviewable scene and file edits, turns and reviews, history, checks, playtests and other editor workflows on the open project, served on a per-project local endpoint that `go tool game mcp` forwards to; see the [complete editor tool reference](https://game.nsgo.dev/docs/mcp/#editor-tools) |
 | `game/pkg/editor/keychain` | Experimental | The editor's OS secret storage behind `keychain.Store` (macOS Keychain, Linux Secret Service, Windows Credential Manager) and the in-memory `keychain.Memory` for tests |

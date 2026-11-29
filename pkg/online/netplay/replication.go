@@ -207,6 +207,9 @@ type ReplicationStats struct {
 	FullSnapshotsSent  uint64
 	DeltaSnapshotsSent uint64
 	AvgBytesPerTick    float64
+	// SnapshotsDeferred counts the times Step held a peer's snapshot back because the peer's budget (SetPeerBudget) could not cover it, and BytesDeferred their sizes. A snapshot held back on several ticks counts once per tick.
+	SnapshotsDeferred uint64
+	BytesDeferred     uint64
 }
 
 type worldSnapshot struct {
@@ -221,6 +224,8 @@ type peerReplState struct {
 	hasAck    bool
 	// err is the version mismatch of the peer's last replication message, nil once it sends one of ReplicationVersion.
 	err error
+	// budget is the peer's token bucket in bytes under SetPeerBudget; it goes negative after a snapshot larger than what was left.
+	budget float64
 }
 
 // ServerWorld owns authoritative entity state and replicates compact full and bitmask-delta snapshots to connected peers over a Transport.
@@ -240,6 +245,25 @@ type ServerWorld struct {
 	stats     ReplicationStats
 	stepTicks uint64
 	maxSize   int
+	// peerBudget is the bytes per second SetPeerBudget allows each peer, 0 for no limit, and budgetPerTick its share of one Step.
+	peerBudget    float64
+	budgetPerTick float64
+}
+
+// defaultBudgetTickRate is the Step rate SetPeerBudget assumes when it is given none.
+const defaultBudgetTickRate = 60
+
+// SetPeerBudget limits the replication bytes Step sends each peer to bytesPerSecond on average, for a server that calls Step ticksPerSecond times a second (60 when ticksPerSecond is 0 or less). Each peer has a token bucket that fills by bytesPerSecond/ticksPerSecond every Step and holds at most one second's worth; a peer's snapshot is sent whole when the bucket covers it and held back otherwise, so the next Step sends a newer one. A snapshot larger than a second's worth is sent once the bucket is full and leaves it in debt, so no peer is starved however large the world grows. A new peer starts with a full bucket and gets its first snapshot at once. Held-back snapshots are counted in Stats().SnapshotsDeferred and BytesDeferred. A bytesPerSecond of 0 or less removes the limit.
+func (w *ServerWorld) SetPeerBudget(bytesPerSecond, ticksPerSecond int) {
+	if bytesPerSecond <= 0 {
+		w.peerBudget, w.budgetPerTick = 0, 0
+		return
+	}
+	if ticksPerSecond <= 0 {
+		ticksPerSecond = defaultBudgetTickRate
+	}
+	w.peerBudget = float64(bytesPerSecond)
+	w.budgetPerTick = w.peerBudget / float64(ticksPerSecond)
 }
 
 // NewServerWorld creates a new authoritative replication world backed by transport, with a random replication epoch. Two runs pick the same epoch with a chance of one in 2^32; SetEpoch takes a number the game chooses instead.
@@ -383,8 +407,10 @@ func (w *ServerWorld) Step(tick uint32) error {
 	for _, peerID := range connected {
 		ps := w.peers[peerID]
 		if ps == nil {
-			ps = &peerReplState{}
+			ps = &peerReplState{budget: w.peerBudget}
 			w.peers[peerID] = ps
+		} else if w.peerBudget > 0 {
+			ps.budget = min(ps.budget+w.budgetPerTick, w.peerBudget)
 		}
 
 		var parts [][]byte
@@ -411,6 +437,19 @@ func (w *ServerWorld) Step(tick uint32) error {
 			parts = fullParts
 		}
 
+		if w.peerBudget > 0 {
+			// The snapshot goes whole or not at all: a part of a full snapshot is useless without the rest.
+			size := 0
+			for _, payload := range parts {
+				size += len(payload)
+			}
+			if ps.budget < float64(size) && ps.budget < w.peerBudget {
+				w.stats.SnapshotsDeferred++
+				w.stats.BytesDeferred += uint64(size)
+				continue
+			}
+		}
+
 		sent := true
 		for _, payload := range parts {
 			if err := w.transport.Send(peerID, ChannelUnreliable, payload); err != nil {
@@ -421,6 +460,9 @@ func (w *ServerWorld) Step(tick uint32) error {
 				break
 			}
 			w.stats.BytesSent += uint64(len(payload))
+			if w.peerBudget > 0 {
+				ps.budget -= float64(len(payload))
+			}
 			w.stats.PacketsSent++
 		}
 		if !sent {

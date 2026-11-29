@@ -79,11 +79,13 @@
 | `game/pkg/battle` | 实验性 | [battle](battle.md) |
 | `game/pkg/bullets` | 实验性 | [bullets](bullets.md) |
 | `game/pkg/cards` | 实验性 | [cards](cards.md) |
+| `game/pkg/cues` | 实验性 | [cues](cues.md) |
 | `game/pkg/cutscene` | 实验性 | [cutscene](cutscene.md) |
 | `game/pkg/datatable` | 实验性 | |
 | `game/pkg/datatable/datatablewatch` | 实验性 | |
 | `game/pkg/dialogue` | 稳定 | [dialogue](dialogue.md) |
 | `game/pkg/editor` | 实验性 | [editor](editor.md) |
+| `game/pkg/editor/diaglog` | 实验性 | [editor](editor.md) |
 | `game/pkg/editor/editorcmd` | 实验性 | [editor](editor.md) |
 | `game/pkg/editor/editormcp` | 实验性 | [mcp](mcp.md) |
 | `game/pkg/editor/keychain` | 实验性 | [editor](editor.md) |
@@ -137,6 +139,7 @@
 | `game/pkg/online/liveops` | 实验性 | [liveops](liveops.md) |
 | `game/pkg/online/liveops/crashreport` | 实验性 | [liveops](liveops.md) |
 | `game/pkg/online/netplay` | 实验性 | [netplay](netplay.md) |
+| `game/pkg/online/netplay/roomstate` | 实验性 | [netplay](netplay.md) |
 | `game/pkg/online/netplay/wire` | 实验性 | [netplay/wire](netplay-wire.md) |
 | `game/pkg/online/presence` | 实验性 | [presence](presence.md) |
 | `game/pkg/online/steam` | 实验性 | [steam](steam-stats.md) |

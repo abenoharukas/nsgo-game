@@ -79,11 +79,13 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/battle` | Experimental | [battle](battle.md) |
 | `game/pkg/bullets` | Experimental | [bullets](bullets.md) |
 | `game/pkg/cards` | Experimental | [cards](cards.md) |
+| `game/pkg/cues` | Experimental | [cues](cues.md) |
 | `game/pkg/cutscene` | Experimental | [cutscene](cutscene.md) |
 | `game/pkg/datatable` | Experimental | |
 | `game/pkg/datatable/datatablewatch` | Experimental | |
 | `game/pkg/dialogue` | Stable | [dialogue](dialogue.md) |
 | `game/pkg/editor` | Experimental | [editor](editor.md) |
+| `game/pkg/editor/diaglog` | Experimental | [editor](editor.md) |
 | `game/pkg/editor/editorcmd` | Experimental | [editor](editor.md) |
 | `game/pkg/editor/editormcp` | Experimental | [mcp](mcp.md) |
 | `game/pkg/editor/keychain` | Experimental | [editor](editor.md) |
@@ -137,6 +139,7 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/online/liveops` | Experimental | [liveops](liveops.md) |
 | `game/pkg/online/liveops/crashreport` | Experimental | [liveops](liveops.md) |
 | `game/pkg/online/netplay` | Experimental | [netplay](netplay.md) |
+| `game/pkg/online/netplay/roomstate` | Experimental | [netplay](netplay.md) |
 | `game/pkg/online/netplay/wire` | Experimental | [netplay/wire](netplay-wire.md) |
 | `game/pkg/online/presence` | Experimental | [presence](presence.md) |
 | `game/pkg/online/steam` | Experimental | [steam](steam-stats.md) |

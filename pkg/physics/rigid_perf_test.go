@@ -96,3 +96,33 @@ func BenchmarkRigidWorld2000Boxes(b *testing.B) {
 		w.Step(step)
 	}
 }
+
+// BenchmarkRigidWorld10000Sparse measures the broadphase on a sparse field of 10,000 dynamic boxes with no overlapping boxes, where the narrow phase has no pair to test.
+func BenchmarkRigidWorld10000Sparse(b *testing.B) {
+	w := &physics.RigidWorld{}
+	for i := range 10000 {
+		w.AddBody(physics.NewRigidBox(float32(i%100)*100, float32(i/100)*100, 10, 10, 1))
+	}
+	for range 30 {
+		w.Step(step)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		w.Step(step)
+	}
+}
+
+// BenchmarkRigidWorld10000Static measures a world of 10,000 static boxes, which stay in the broadphase every step while no contact needs solving.
+func BenchmarkRigidWorld10000Static(b *testing.B) {
+	w := &physics.RigidWorld{}
+	for i := range 10000 {
+		w.AddBody(physics.NewStaticRigidBox(float32(i%100)*100, float32(i/100)*100, 10, 10))
+	}
+	for range 30 {
+		w.Step(step)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		w.Step(step)
+	}
+}

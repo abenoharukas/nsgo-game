@@ -1492,6 +1492,42 @@ abilities:
     recharge: 4s
 ```
 
+<!-- format: cues -->
+### Gameplay cue set
+
+| Files | Version | Read and written by | Fields |
+| --- | --- | --- | --- |
+| Any `.yaml` file the game loads, such as `combat.cues.yaml` | `version: 1` | `cues.Parse`, `cues.Encode` | [cues](cues.md) |
+
+```yaml
+version: 1
+cues:
+  - tag: cue.hit.fire
+    once: true
+    particles:
+      file: fx/hit.yaml
+      attach: chest
+      offset:
+        x: 0.5
+        "y": -1
+    sound:
+      file: sfx/hit.yaml
+    shake:
+      amplitude: 0.5
+      duration: 100ms
+    flash:
+      color: '#ff8800'
+      duration: 50ms
+  - tag: cue.status.burning
+    whileActive: true
+    particles:
+      file: fx/burning.yaml
+    sound:
+      file: sfx/burning.yaml
+      loop: true
+    animation: burning
+```
+
 <!-- format: inventory -->
 ### Item catalog
 
@@ -2565,6 +2601,30 @@ bottom:
       - output
 hidden:
   - layers
+```
+
+<!-- format: editor/diaglog -->
+### Editor diagnostics manifest
+
+| Files | Version | Read and written by | Fields |
+| --- | --- | --- | --- |
+| `manifest.yaml` inside the zip that Help → Export Diagnostics saves (`diaglog.ManifestName`) | `version: 1` | `diaglog.ParseManifest`, `diaglog.EncodeManifest`, `diaglog.Export` | [Editor](editor.md#editor-diagnostics) |
+
+`editorVersion`, `goVersion` and `nsgoVersion` are the versions the editor was built with, omitted when the build records none; `os` and `arch` are its `GOOS` and `GOARCH`; `projectVersion` is the `version` of the open project's `game.yaml`, omitted without a project. `entries` lists every log file in the zip, sorted by `name`, with its `size` in bytes after redaction. Unknown fields, a second YAML document and any version other than 1 are refused.
+
+```yaml
+version: 1
+editorVersion: v0.3.0
+goVersion: go1.27.3
+nsgoVersion: v0.3.4
+os: darwin
+arch: arm64
+projectVersion: 1
+entries:
+  - name: agent.log
+    size: 2048
+  - name: editor.log
+    size: 512
 ```
 
 <!-- format: tooling/assetbuild -->

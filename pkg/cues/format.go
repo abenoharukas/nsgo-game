@@ -1,0 +1,207 @@
+// Package cues maps named gameplay cue events to presentation handlers.
+//
+// The package contains only the deterministic data and event boundary. A game supplies Hooks to connect handlers to particles, sound, camera and sprites. This keeps cue data usable by headless simulations and dedicated servers.
+package cues
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/nsgo-dev/game/internal/yamlzero"
+	"github.com/nsgo-dev/game/pkg/loaderr"
+	"go.yaml.in/yaml/v3"
+)
+
+// CurrentVersion is the cue mapping file version this package reads and writes.
+const CurrentVersion = 1
+
+// MaxCues bounds the cues in one set.
+const MaxCues = 4096
+
+const fixCues = "write cues as version: 1 YAML with unique dotted cue tags, each setting once or whileActive and at least one handler"
+
+// Duration is a Go duration string in YAML, such as 250ms or 1.5s.
+type Duration time.Duration
+
+// MarshalYAML writes d as a Go duration string.
+func (d Duration) MarshalYAML() (any, error) { return time.Duration(d).String(), nil }
+
+// UnmarshalYAML reads a non-negative Go duration string.
+func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.ScalarNode || n.ShortTag() != "!!str" {
+		return errors.New("duration must be a string such as 250ms")
+	}
+	v, err := time.ParseDuration(n.Value)
+	if err != nil {
+		return err
+	}
+	if v < 0 {
+		return errors.New("duration must not be negative")
+	}
+	*d = Duration(v)
+	return nil
+}
+
+// Set is a versioned cue mapping file.
+type Set struct {
+	Version int   `yaml:"version"`
+	Cues    []Cue `yaml:"cues"`
+}
+
+// Cue maps one gameplay tag to presentation handlers. Once makes the cue react to EventExecuted (a one-shot such as a hit spark), WhileActive makes it react to EventAdded and EventRemoved (a loop such as burning); a cue may set both.
+type Cue struct {
+	Tag         string     `yaml:"tag"`
+	Once        bool       `yaml:"once,omitempty"`
+	WhileActive bool       `yaml:"whileActive,omitempty"`
+	Particles   *Particles `yaml:"particles,omitempty"`
+	Sound       *Sound     `yaml:"sound,omitempty"`
+	Shake       *Shake     `yaml:"shake,omitempty"`
+	Flash       *Flash     `yaml:"flash,omitempty"`
+	Animation   string     `yaml:"animation,omitempty"`
+}
+
+// Particles names a particle effect file to spawn, optionally on an attach point of the target and at an offset from it.
+type Particles struct {
+	File   string  `yaml:"file"`
+	Attach string  `yaml:"attach,omitempty"`
+	Offset *Offset `yaml:"offset,omitempty"`
+}
+
+// Sound names a sound file to play; Loop keeps it playing while the cue is active.
+type Sound struct {
+	File string `yaml:"file"`
+	Loop bool   `yaml:"loop,omitempty"`
+}
+
+// Shake is a camera shake of Amplitude world units over Duration.
+type Shake struct {
+	Amplitude float64  `yaml:"amplitude"`
+	Duration  Duration `yaml:"duration"`
+}
+
+// Flash tints the target sprite with Color, a name or #rrggbb string the game resolves, for Duration.
+type Flash struct {
+	Color    string   `yaml:"color"`
+	Duration Duration `yaml:"duration"`
+}
+
+// Offset is a position relative to the particle attach point.
+type Offset struct {
+	X float64 `yaml:"x,omitempty"`
+	Y float64 `yaml:"y,omitempty"`
+	Z float64 `yaml:"z,omitempty"`
+}
+
+var tagPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$`)
+
+// Parse decodes and validates one cue mapping file. Unknown fields, duplicate keys and trailing YAML documents are refused.
+func Parse(data []byte) (*Set, error) {
+	set, err := parse(data)
+	if err != nil {
+		return nil, loaderr.Locate(err, "", data, fixCues)
+	}
+	return set, nil
+}
+
+func parse(data []byte) (*Set, error) {
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, loaderr.Errorf("", fixCues, "cues: empty cue set")
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	var set Set
+	if err := dec.Decode(&set); err != nil {
+		return nil, fmt.Errorf("cues: decode: %w", err)
+	}
+	var extra any
+	if err := dec.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return nil, loaderr.Errorf("", "keep one YAML document in the cue set; remove the trailing --- document", "cues: unexpected trailing YAML document")
+		}
+		return nil, fmt.Errorf("cues: decode: %w", err)
+	}
+	if err := Validate(&set); err != nil {
+		return nil, err
+	}
+	yamlzero.Normalize(&set)
+	// Encode writes no cues as "cues: []", so read it that way; a Set then equals the one its own encoding parses to.
+	if set.Cues == nil {
+		set.Cues = []Cue{}
+	}
+	return &set, nil
+}
+
+// Encode validates set and writes it as deterministic two-space YAML, cues in set order. Parse reads the result back to an equal Set.
+func Encode(set *Set) ([]byte, error) {
+	if err := Validate(set); err != nil {
+		return nil, err
+	}
+	var b bytes.Buffer
+	enc := yaml.NewEncoder(&b)
+	enc.SetIndent(2)
+	if err := enc.Encode(yamlzero.Clean(set)); err != nil {
+		_ = enc.Close()
+		return nil, fmt.Errorf("cues: encode: %w", err)
+	}
+	if err := enc.Close(); err != nil {
+		return nil, fmt.Errorf("cues: encode: %w", err)
+	}
+	return b.Bytes(), nil
+}
+
+func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
+
+// Validate checks cue tags, uniqueness, handler fields and limits.
+func Validate(set *Set) error {
+	if set == nil {
+		return loaderr.Errorf("", fixCues, "cues: nil set")
+	}
+	if set.Version != CurrentVersion {
+		return loaderr.Errorf("version", fmt.Sprintf("set version to %d", CurrentVersion), "cues: unsupported version %d (want %d)", set.Version, CurrentVersion)
+	}
+	if len(set.Cues) > MaxCues {
+		return loaderr.Errorf("cues", fmt.Sprintf("reduce cues to at most %d entries", MaxCues), "cues: %d cues, more than %d", len(set.Cues), MaxCues)
+	}
+	seen := make(map[string]bool, len(set.Cues))
+	for i := range set.Cues {
+		c := &set.Cues[i]
+		base := loaderr.Path("cues", i)
+		if !tagPattern.MatchString(c.Tag) {
+			return loaderr.Errorf(loaderr.Join(base, "tag"), "write the tag as dot-separated names of ASCII letters, digits, '_' and '-', each starting with a letter, such as cue.hit.fire", "cues: cues[%d].tag %q is not a dotted tag", i, c.Tag)
+		}
+		if seen[c.Tag] {
+			return loaderr.Errorf(loaderr.Join(base, "tag"), "give each cue a unique tag", "cues: duplicate cue tag %q", c.Tag)
+		}
+		seen[c.Tag] = true
+		if !c.Once && !c.WhileActive {
+			return loaderr.Errorf(loaderr.Join(base, "tag"), "set once: true, whileActive: true, or both", "cues: cue %q must set once or whileActive", c.Tag)
+		}
+		if c.Particles == nil && c.Sound == nil && c.Shake == nil && c.Flash == nil && c.Animation == "" {
+			return loaderr.Errorf(loaderr.Join(base, "tag"), "add particles, sound, shake, flash or animation", "cues: cue %q has no handler", c.Tag)
+		}
+		if p := c.Particles; p != nil {
+			if strings.TrimSpace(p.File) == "" {
+				return loaderr.Errorf(loaderr.Join(base, "particles"), "set particles.file to a particle effect file", "cues: cue %q particles.file is empty", c.Tag)
+			}
+			if o := p.Offset; o != nil && (!finite(o.X) || !finite(o.Y) || !finite(o.Z)) {
+				return loaderr.Errorf(loaderr.Join(base, "particles", "offset"), "set offset x, y and z to finite numbers", "cues: cue %q particles.offset is not finite", c.Tag)
+			}
+		}
+		if c.Sound != nil && strings.TrimSpace(c.Sound.File) == "" {
+			return loaderr.Errorf(loaderr.Join(base, "sound"), "set sound.file to a sound file", "cues: cue %q sound.file is empty", c.Tag)
+		}
+		if c.Shake != nil && (!finite(c.Shake.Amplitude) || c.Shake.Amplitude < 0) {
+			return loaderr.Errorf(loaderr.Join(base, "shake", "amplitude"), "set amplitude to a finite non-negative number", "cues: cue %q shake.amplitude %v is not a finite non-negative number", c.Tag, c.Shake.Amplitude)
+		}
+		if c.Flash != nil && strings.TrimSpace(c.Flash.Color) == "" {
+			return loaderr.Errorf(loaderr.Join(base, "flash"), "set flash.color", "cues: cue %q flash.color is empty", c.Tag)
+		}
+	}
+	return nil
+}
