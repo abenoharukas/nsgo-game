@@ -1,0 +1,86 @@
+// Package hostbridge connects a game's loop and mixer to an embedding page.
+package hostbridge
+
+import (
+	"github.com/nsgo-dev/game"
+	"github.com/nsgo-dev/game/pkg/sound"
+	"github.com/nsgo-dev/nsgo/core"
+)
+
+const (
+	EventPause           = "pause"
+	EventResume          = "resume"
+	EventMute            = "mute"
+	EventUnmute          = "unmute"
+	EventLoadingProgress = "loadingProgress"
+	EventLoaded          = "loaded"
+	EventGameplayStart   = "gameplayStart"
+	EventGameplayStop    = "gameplayStop"
+)
+
+type Bridge struct {
+	cx         *core.Scope
+	loop       *game.Loop
+	mixer      *sound.Mixer
+	wasPaused  bool
+	hostPaused bool
+	resumeMute func()
+}
+
+// Attach listens for the stable pause and mute events sent by an embedding host.
+func Attach(cx *core.Scope, loop *game.Loop, mixer *sound.Mixer) *Bridge {
+	b := &Bridge{cx: cx, loop: loop, mixer: mixer}
+	if cx == nil {
+		return b
+	}
+	cx.OnHostEvent(EventPause, func(any) {
+		if loop != nil {
+			if !b.hostPaused {
+				b.wasPaused = loop.Paused
+				b.hostPaused = true
+			}
+			loop.SetPaused(true)
+		}
+	})
+	cx.OnHostEvent(EventResume, func(any) {
+		if loop != nil && b.hostPaused {
+			if !b.wasPaused {
+				loop.SetPaused(false)
+			}
+			b.hostPaused = false
+		}
+	})
+	cx.OnHostEvent(EventMute, func(any) {
+		if mixer != nil && b.resumeMute == nil {
+			b.resumeMute = mixer.Suspend()
+		}
+	})
+	cx.OnHostEvent(EventUnmute, func(any) {
+		if b.resumeMute != nil {
+			b.resumeMute()
+			b.resumeMute = nil
+		}
+	})
+	return b
+}
+
+func (b *Bridge) LoadingProgress(loaded, total int64) {
+	if b != nil && b.cx != nil {
+		b.cx.PostHost(EventLoadingProgress, map[string]int64{"loaded": loaded, "total": total})
+	}
+}
+func (b *Bridge) Loaded() {
+	if b != nil && b.cx != nil {
+		b.cx.PostHost(EventLoaded, nil)
+	}
+}
+func (b *Bridge) GameplayStarted() {
+	if b != nil && b.cx != nil {
+		b.cx.PostHost(EventGameplayStart, nil)
+	}
+}
+func (b *Bridge) GameplayStopped() {
+	if b != nil && b.cx != nil {
+		b.cx.PostHost(EventGameplayStop, nil)
+	}
+}

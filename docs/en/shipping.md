@@ -424,3 +424,7 @@ Set an entry to `true` after completing its questionnaire. A matching `-channel 
 - Complete the [age rating questionnaire](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating) and [App Privacy details](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy) in App Store Connect. Answer the encryption export-compliance question as [Apple privacy manifest and export compliance](#apple-privacy-manifest-and-export-compliance) describes.
 - Complete [Data safety](https://support.google.com/googleplay/android-developer/answer/10787469) in Play Console. Apps distributed exclusively on the internal testing track are exempt.
 - Complete the [Content Survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) in Steamworks before submitting the game for review.
+
+## Web host bridge
+
+`pkg/hostbridge.Attach` gives embedding pages stable `pause`, `resume`, `mute`, and `unmute` events. Games can post `loadingProgress` with `{loaded,total}`, then `loaded`, `gameplayStart`, and `gameplayStop` through the returned bridge.
