@@ -43,6 +43,10 @@ func (l Level) Validate() error {
 	if l.Moves < 1 || l.Goal < 1 {
 		return fmt.Errorf("match3: moves and goal must be positive")
 	}
+	maxInt := int(^uint(0) >> 1)
+	if l.Width > maxInt/l.Height {
+		return fmt.Errorf("match3: level dimensions are too large")
+	}
 	if len(l.Cells) != l.Width*l.Height {
 		return fmt.Errorf("match3: cells length %d, want %d", len(l.Cells), l.Width*l.Height)
 	}

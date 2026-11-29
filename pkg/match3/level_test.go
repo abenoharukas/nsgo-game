@@ -11,3 +11,10 @@ func TestParseLevelRejectsBadCellCount(t *testing.T) {
 		t.Fatal("bad level accepted")
 	}
 }
+
+func TestParseLevelRejectsOverflowingDimensions(t *testing.T) {
+	_, err := match3.ParseLevel([]byte("version: 1\nwidth: 9223372036854775807\nheight: 3\nmoves: 10\ngoal: 3\ncells: []"))
+	if err == nil {
+		t.Fatal("overflowing dimensions accepted")
+	}
+}
