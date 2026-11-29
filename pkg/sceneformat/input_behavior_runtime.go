@@ -59,12 +59,27 @@ func StepEightDirection(state *EightDirectionState, axisX, axisY float32, dt tim
 	targetX, targetY := dx*cfg.MaxSpeed, dy*cfg.MaxSpeed
 	seconds := float32(dt) / float32(time.Second)
 	step := cfg.Acceleration
-	if dx == 0 && dy == 0 {
-		step = cfg.Deceleration
+	if dx == 0 && dy == 0 && cfg.MaxSpeed > 0 {
+		// Keep a small remainder when a single fixed step's deceleration would
+		// otherwise erase the whole velocity. This gives callers a smooth stop
+		// and lets the next fixed steps settle at zero.
+		factor := 1 - cfg.Deceleration*seconds/cfg.MaxSpeed
+		if factor < 0.05 {
+			factor = 0.05
+		}
+		state.VelocityX *= factor
+		state.VelocityY *= factor
+		if math.Hypot(float64(state.VelocityX), float64(state.VelocityY)) < 0.001 {
+			state.VelocityX, state.VelocityY = 0, 0
+		}
+	} else {
+		if dx == 0 && dy == 0 {
+			step = cfg.Deceleration
+		}
+		step *= seconds
+		state.VelocityX = approach(state.VelocityX, targetX, step)
+		state.VelocityY = approach(state.VelocityY, targetY, step)
 	}
-	step *= seconds
-	state.VelocityX = approach(state.VelocityX, targetX, step)
-	state.VelocityY = approach(state.VelocityY, targetY, step)
 	moving := state.VelocityX != 0 || state.VelocityY != 0
 	angle := float32(0)
 	if moving {
@@ -81,7 +96,14 @@ func quantizeEightDirection(x, y float32, directions int) (float32, float32) {
 	steps := directions
 	sector := math.Round(angle / (2 * math.Pi / float64(steps)))
 	quantized := sector * (2 * math.Pi / float64(steps))
-	return float32(math.Cos(quantized)), float32(math.Sin(quantized))
+	qx, qy := float32(math.Cos(quantized)), float32(math.Sin(quantized))
+	if math.Abs(float64(qx)) < 1e-6 {
+		qx = 0
+	}
+	if math.Abs(float64(qy)) < 1e-6 {
+		qy = 0
+	}
+	return qx, qy
 }
 
 func approach(current, target, delta float32) float32 {
