@@ -132,6 +132,8 @@ type Window struct {
 	MaxHeight float32 `yaml:"maxHeight,omitempty" schema:"minimum=0"`
 	// Resizable says whether the user may resize the window; nil defaults to true.
 	Resizable *bool `yaml:"resizable,omitempty"`
+	// Fullscreen says whether the app requests fullscreen at startup; nil leaves the platform default unchanged.
+	Fullscreen *bool `yaml:"fullscreen,omitempty"`
 	// Appearance starts the app "light" or "dark" whatever the system's; empty follows the system. nsgo.yaml's appearance follows it.
 	Appearance string `yaml:"appearance,omitempty" schema:"enum=light|dark"`
 }
@@ -696,6 +698,7 @@ func (f *File) Clone() *File {
 		c.Origin = &o
 	}
 	c.Window.Resizable = clonePtr(f.Window.Resizable)
+	c.Window.Fullscreen = clonePtr(f.Window.Fullscreen)
 	if f.Runtime != nil {
 		c.Runtime = &Runtime{}
 		if f.Runtime.Memory != nil {

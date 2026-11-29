@@ -37,6 +37,11 @@ func (f *File) WindowConstraints() core.WindowConstraints {
 	}
 }
 
+// Fullscreen reports the requested startup fullscreen state, or false when the project leaves it at the platform default.
+func (f *File) Fullscreen() bool {
+	return f != nil && f.Window.Fullscreen != nil && *f.Window.Fullscreen
+}
+
 // Appearance returns the appearance the app starts in, as nsgo.Appearance takes it: core.AppearanceSystem when Window.Appearance is empty.
 func (f *File) Appearance() core.Appearance {
 	switch f.Window.Appearance {
