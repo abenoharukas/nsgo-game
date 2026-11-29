@@ -62,6 +62,13 @@ type Modifier struct {
 type Effect struct {
 	// Name identifies the effect within a file; it must be non-empty and unique.
 	Name string `yaml:"name"`
+	// Kind selects instant, timed or infinite application semantics. Empty keeps legacy timed semantics from Steps.
+	Kind string `yaml:"kind,omitempty"`
+	// Period is the fixed-step interval for periodic game hooks.
+	Period int `yaml:"period,omitempty"`
+	// GrantTags and ImmuneTo are gameplay tag metadata interpreted by the caller.
+	GrantTags []string `yaml:"grantTags,omitempty"`
+	ImmuneTo  []string `yaml:"immuneTo,omitempty"`
 	// Steps is how many fixed steps the effect's modifiers last once applied; 0 keeps them until they are removed.
 	Steps int `yaml:"steps,omitempty"`
 	// Modifiers are the effect's modifiers, applied in order.
@@ -179,6 +186,12 @@ func Validate(f *File) error {
 			return loaderr.Errorf(loaderr.Join(ePath, "name"), "give each effect a unique name", "%s: duplicate effect %q", where, e.Name)
 		}
 		effects[e.Name] = true
+		if e.Kind != "" && e.Kind != "instant" && e.Kind != "timed" && e.Kind != "infinite" {
+			return loaderr.Errorf(loaderr.Join(ePath, "kind"), "choose instant, timed or infinite", "%s (%s): unknown kind %q", where, e.Name, e.Kind)
+		}
+		if e.Period < 0 {
+			return loaderr.Errorf(loaderr.Join(ePath, "period"), "set a non-negative fixed-step period", "%s (%s): negative period", where, e.Name)
+		}
 		if e.Steps < 0 {
 			return loaderr.Errorf(loaderr.Join(ePath, "steps"), "set steps to a non-negative integer, or omit it for permanent", "%s (%s): %w %d", where, e.Name, ErrInvalidSteps, e.Steps)
 		}

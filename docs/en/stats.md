@@ -171,3 +171,7 @@ hero.Apply("equip:weapon", sword)
 | `effects[].modifiers[].op` | `add`, `mul` or `override` | How it changes the stat |
 | `effects[].modifiers[].value` | number | The amount, factor or override value |
 | `effects[].modifiers[].priority` | int, optional | Override priority, highest wins |
+
+## Effect application metadata
+
+Stats effects accept `kind: instant|timed|infinite`, a non-negative fixed-step `period`, and optional `grantTags`/`immuneTo` metadata. Existing version 1 effects remain valid with the legacy `steps` behavior; gameplay systems can use the validated metadata to apply periodic and immunity rules deterministically.

@@ -566,3 +566,14 @@ func BenchmarkStep(b *testing.B) {
 		s.Step()
 	}
 }
+
+func TestEffectKindAndPeriodValidation(t *testing.T) {
+	f := &stats.File{Version: stats.CurrentVersion, Stats: []stats.Def{{Name: "hp", Base: 10}}, Effects: []stats.Effect{{Name: "burn", Kind: "timed", Period: 2, Modifiers: []stats.Modifier{{Stat: "hp", Op: stats.OpAdd, Value: -1}}}}}
+	if err := stats.Validate(f); err != nil {
+		t.Fatal(err)
+	}
+	f.Effects[0].Kind = "unknown"
+	if err := stats.Validate(f); err == nil {
+		t.Fatal("unknown effect kind accepted")
+	}
+}
