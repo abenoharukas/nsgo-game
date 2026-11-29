@@ -137,6 +137,11 @@ func TestMCPAppsWidgetsAreNegotiatedAndGated(t *testing.T) {
 	if secondURI := widgetURI(res); secondURI == firstURI || !strings.HasPrefix(secondURI, editormcp.ViewportWidgetURI+"?") {
 		t.Fatalf("viewport_image widget URI did not change per result: first=%q second=%q", firstURI, secondURI)
 	}
+	// A client declaring MCP Apps still receives ordinary text results unchanged.
+	textResult := call(t, apps, editormcp.ToolSkillGet, map[string]any{"file": "SKILL.md", "section": "Core rules"})
+	if textResult.IsError || !strings.HasPrefix(text(textResult), "## Core rules") || widgetURI(textResult) != "" {
+		t.Fatalf("ordinary text result = error:%v widget:%q text:%q", textResult.IsError, widgetURI(textResult), text(textResult))
+	}
 
 	plain := connect(t, s, nil)
 	if got := resourceTemplateURIs(t, plain); slices.Contains(got, "ui://nsgo-game/{+widget}") {
