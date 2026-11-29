@@ -151,6 +151,22 @@ health := gameserver.NewHealth(func() bool { return worldReady() && !overloaded.
 - busy 回调返回 true 期间，`Create` 和新成员加入同样返回 `ErrServerBusy`。已在房间里的成员仍可用 `Join` 恢复，`Leave` 和 `Tick` 照常工作，所以进行中的比赛会正常收尾。
 - 回调运行时不持有任何 `Rooms` 或 `Room` 的锁，可以调用 `List` 或 `MemberCount`。何时判定主机繁忙（某个时间窗内的超时比例、防止抖动的滞回）由游戏决定；把同一个标志接到 `/readyz`，它为 true 时负载均衡就不再把玩家发过来。
 
+### 广播组
+
+`Room.Broadcast` 把同一个 payload 发给房间当前的所有成员；`Group` 是有序的 peer 集合，用于其他需要收到同一条消息的对象，比如一支队伍或一场比赛的观众：
+
+```go
+failed := room.Broadcast(tx, netplay.ChannelReliableOrdered, msg, sender) // 除发送者外的所有人
+var red gameserver.Group
+red.Add(peer)                                                           // 已是成员时返回 false
+failed = red.Broadcast(tx, netplay.ChannelUnreliable, state)
+red.Remove(peer)                                                        // 收到 PeerLeft 时
+```
+
+- 两者都通过 `netplay.SendMany` 按加入顺序发送，并按同样的顺序返回发送失败的 peer，调用方可以只踢出或移除这些 peer；返回 nil 表示每次发送都被接受。
+- `except` 跳过发送者等 peer。`Group.Add` 忽略 `PeerBroadcast` 和已在组内的 peer；`Group` 可以并发使用。
+- `Group` 不会跟随传输层的成员变化：`NextEvent` 报告某个 peer 离开时，把它移除。
+
 ## 速率限制与输入校验
 
 `Guard` 在包进入房间或模拟前执行每个 peer 的策略：

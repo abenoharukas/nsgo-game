@@ -200,6 +200,14 @@ func (r *Room) Members() []netplay.PeerID {
 	return append(make([]netplay.PeerID, 0, len(r.order)), r.order...)
 }
 
+// Broadcast sends payload to the room's current members in join order, skipping the peers in except (such as the sender), and returns the members whose send failed in that order.
+func (r *Room) Broadcast(tx netplay.Transport, ch netplay.Channel, payload []byte, except ...netplay.PeerID) []netplay.PeerID {
+	if r == nil {
+		return nil
+	}
+	return broadcastExcept(tx, r.Members(), ch, payload, except)
+}
+
 // Start begins a match, or starts the next one after End: the epoch advances
 // and the tick resets to zero so every client can drop the previous match's
 // tick state without waiting for the counter to wrap past it.

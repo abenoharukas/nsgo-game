@@ -151,6 +151,22 @@ health := gameserver.NewHealth(func() bool { return worldReady() && !overloaded.
 - While the busy callback returns true, `Create` and the join of a new member return `ErrServerBusy` too. A member already in the room keeps resuming with `Join`, and `Leave` and `Tick` work as before, so running matches drain normally.
 - The callback runs with no `Rooms` or `Room` lock held, so it may call `List` or `MemberCount`. The rule deciding when the host is busy (an overrun ratio over a window, hysteresis so it does not flap) is the game's; feed the same flag to `/readyz` so a load balancer stops sending players while it is set.
 
+### Broadcast groups
+
+`Room.Broadcast` sends one payload to the room's current members, and `Group` is an ordered peer set for anything else that receives the same message, such as a team or a match's spectators:
+
+```go
+failed := room.Broadcast(tx, netplay.ChannelReliableOrdered, msg, sender) // everyone but the sender
+var red gameserver.Group
+red.Add(peer)                                                           // false if already a member
+failed = red.Broadcast(tx, netplay.ChannelUnreliable, state)
+red.Remove(peer)                                                        // on PeerLeft
+```
+
+- Both send in join order through `netplay.SendMany` and return the peers whose send failed, in that order, so the caller can kick or remove exactly those peers; a nil result means every send was accepted.
+- `except` skips peers such as the sender. `Group.Add` ignores `PeerBroadcast` and peers already in the group; `Group` is safe for concurrent use.
+- A `Group` does not follow the transport's membership: remove a peer when `NextEvent` reports it left.
+
 ## Rate limits and input validation
 
 `Guard` enforces a per-peer policy before packets reach a room or simulation:

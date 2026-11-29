@@ -127,6 +127,8 @@ lastWarnings, lastDropped = st.ReliableWarnings, st.UnreliableDropped
 
 `WebSocketServer.Send` 与 `WebTransportServer.Send` 从不在调用方的 goroutine 上写客户端的连接。每个客户端有一个发件队列：`Send` 编码帧、放入队列后立即返回，由该客户端自己的 goroutine 按顺序写出，因此网络慢的玩家或不再读取的客户端只会拖慢自己的帧，不会拖住对局的 tick，也不会影响其他玩家。`WebTransportServer` 为每个客户端准备两个上限相同的发件队列：一个放共用一条 QUIC 流的 `ChannelReliableOrdered` 帧，一个放 `ChannelUnreliable` 数据报，因此不再确认 QUIC 数据包的客户端同样拖不住 `Send`。`Send` 在数据报入队时仍会检查其大小，超出时立即返回 `ErrPayloadTooLarge`。
 
+`netplay.SendMany` 按给定顺序向一组 peer 发送同一个 payload，并返回发送失败的 peer ID 和第一个错误。传输层可以实现 `Multicaster`，一次解析所有会话并在同一把锁内排队，`LoopbackTransport` 已实现；未实现的传输层会按顺序逐个调用 `Send`。
+
 每个发件队列最多保留 `DefaultOutboxFrames`（256）帧、共 `DefaultOutboxBytes`（4 MiB）。放不下的帧会先丢弃该客户端队列中最旧的 `ChannelUnreliable` 帧腾出空间，记入 `OutboxStats().UnreliableDropped`；仍放不下的不可靠帧本身被丢弃。放不下的 `ChannelReliableOrdered` 帧会结束该客户端的会话，因为丢弃它会破坏通道的顺序：`NextEvent` 报告 `PeerLeft`，`Reason` 为 `"outbox full"`，`Send` 对该客户端返回 `ErrDisconnected`，并记入 `OutboxStats().Overflows`。无论多大，空队列总能放下一帧。写入失败或超过 10 秒写超时时，服务端会关闭该客户端的连接，而不是在线路上留下半个帧，`NextEvent` 像对任何断开的连接一样报告 `PeerDropped`。
 
 由于 `Send` 在写出之前就返回，它只报告 `ErrDisconnected`、`ErrUnknownPeer`、`ErrPayloadTooLarge` 和 `ErrClosed`。之后才失败的写入由 `NextEvent` 报告为 `PeerDropped`，不会由 `Send` 返回，该客户端队列中剩余的帧随之丢弃。`WebSocketServer.Kick` 与 `Close` 会先让每个客户端的写入 goroutine 写完已排队的帧，再写关闭帧，因此紧接其前发送的结算结果或告别消息能够送达；它们不等待连接就返回（`Close` 对所有客户端合计最多等待一秒），一秒内仍未取走这些帧的客户端会被直接断开。
