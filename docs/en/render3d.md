@@ -1454,3 +1454,7 @@ Environment files can describe `adjustments` for brightness, contrast, saturatio
 ## Scene post-processing settings
 
 Environment documents can select `glow`, `ssao` and `antialiasing` (`none`, `fxaa`, `msaa2x`, `msaa4x`). Camera documents can set `dof.focusDistance`, `focusRange` and `maxBlur`. These values are validated as scene data before a renderer constructs its post stack.
+
+## Scene light shadow settings
+
+Scene light files can carry `shadow.bias`, `normalBias`, `opacity`, `softness`, `cascades` and `maxDistance`, plus `fade.begin`, `fade.length`, `fade.shadow` and a project-relative `projector` cookie texture. The scene validator enforces finite non-negative values, cascade limits and valid paths before a renderer allocates shadow resources.

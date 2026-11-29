@@ -1454,3 +1454,7 @@ terrainMesh.Draw(pass)
 ## 场景后处理设置
 
 环境文档可设置 `glow`、`ssao` 与 `antialiasing`（`none`、`fxaa`、`msaa2x`、`msaa4x`）。相机文档可设置 `dof.focusDistance`、`focusRange` 与 `maxBlur`。渲染器构建后处理栈前会先校验这些场景数据。
+
+## 场景光源阴影设置
+
+场景光源文件支持 `shadow.bias`、`normalBias`、`opacity`、`softness`、`cascades`、`maxDistance`，以及 `fade.begin`、`fade.length`、`fade.shadow` 和项目相对的 `projector` cookie 纹理。场景校验器会在渲染器分配阴影资源前检查有限的非负值、级联数量上限与有效路径。

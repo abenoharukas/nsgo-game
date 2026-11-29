@@ -2,6 +2,7 @@ package sceneformat
 
 import (
 	"fmt"
+	"io/fs"
 	"path"
 	"slices"
 	"strings"
@@ -21,6 +22,23 @@ const (
 	LightSpot LightKind = "spot"
 )
 
+// ShadowSettings configures per-light shadow quality and bias.
+type ShadowSettings struct {
+	Bias        float32 `yaml:"bias,omitempty"`
+	NormalBias  float32 `yaml:"normalBias,omitempty"`
+	Opacity     float32 `yaml:"opacity,omitempty"`
+	Softness    float32 `yaml:"softness,omitempty"`
+	Cascades    int     `yaml:"cascades,omitempty"`
+	MaxDistance float32 `yaml:"maxDistance,omitempty"`
+}
+
+// FadeSettings controls distance-based light and shadow fading.
+type FadeSettings struct {
+	Begin  float32 `yaml:"begin,omitempty"`
+	Length float32 `yaml:"length,omitempty"`
+	Shadow float32 `yaml:"shadow,omitempty"`
+}
+
 // LightDoc configures a 3D light attached to an object (ObjectDoc.Light). Its world position and forward direction (local -Z) come from the object's 3D transform. Version 4.
 type LightDoc struct {
 	// Kind selects LightDirectional ("directional"), LightPoint ("point") or LightSpot ("spot").
@@ -38,6 +56,14 @@ type LightDoc struct {
 	// Shadows enables shadow casting for this light.
 	Shadows bool   `yaml:"shadows,omitempty"`
 	Bake    string `yaml:"bake,omitempty" schema:"enum=static|dynamic|off"`
+
+	Shadows bool `yaml:"shadows,omitempty"`
+	// Shadow contains optional bias, softness, cascade and distance settings.
+	Shadow ShadowSettings `yaml:"shadow,omitempty"`
+	// Fade contains optional light and shadow distance fade settings.
+	Fade FadeSettings `yaml:"fade,omitempty"`
+	// Projector is a project-relative cookie texture path.
+	Projector string `yaml:"projector,omitempty"`
 }
 
 // EffectiveIntensity returns l.Intensity, defaulting to 1 when nil.
@@ -714,6 +740,15 @@ func validateLight(version int, p []string, where string, l *LightDoc) error {
 	}
 	if !isFinite(l.InnerCone) || l.InnerCone < 0 || l.InnerCone > 90 {
 		return fieldErr(at(lp, "innerCone"), "sceneformat: %s light innerCone %v must be finite and in [0, 90]", where, l.InnerCone)
+	}
+	if l.Shadow.Bias < 0 || l.Shadow.NormalBias < 0 || l.Shadow.Opacity < 0 || l.Shadow.Opacity > 1 || l.Shadow.Softness < 0 || l.Shadow.Cascades < 0 || l.Shadow.Cascades > 4 || l.Shadow.MaxDistance < 0 {
+		return fieldErr(at(lp, "shadow"), "sceneformat: %s light shadow settings are out of range", where)
+	}
+	if l.Fade.Begin < 0 || l.Fade.Length < 0 || l.Fade.Shadow < 0 {
+		return fieldErr(at(lp, "fade"), "sceneformat: %s light fade settings must be non-negative", where)
+	}
+	if l.Projector != "" && (!fs.ValidPath(l.Projector)) {
+		return fieldErr(at(lp, "projector"), "sceneformat: %s light projector must be a project-relative path", where)
 	}
 	if l.OuterCone != nil && (!isFinite(*l.OuterCone) || *l.OuterCone <= 0 || *l.OuterCone > 90) {
 		return fieldErr(at(lp, "outerCone"), "sceneformat: %s light outerCone %v must be finite and in (0, 90]", where, *l.OuterCone)
