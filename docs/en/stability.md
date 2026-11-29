@@ -6,7 +6,7 @@ Every package of the module is either stable or experimental. The status says ho
 
 **Stable** packages change only in ways an app can plan for:
 
-- From v1.0.0, a stable package keeps its exported API compatible within a major version, as [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and Go's own [compatibility promise](https://go.dev/doc/go1compat) describe: no identifier is removed or renamed, no signature changes, and documented behavior holds. Adding methods, fields, functions and types is compatible.
+- From v1.0.0, a stable package keeps its exported API compatible within a major version, as [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and Go's own [compatibility promise](https://go.dev/doc/go1compat) describe: no identifier is removed or renamed, no signature changes, and documented behavior holds. Adding methods, fields, functions and types is compatible when it does not change an existing interface's method set. Adding a method to an exported interface is a breaking change because existing implementations may no longer compile.
 - Before v1.0.0, where Semantic Versioning allows any change, a stable package breaks its API only in a minor release (v0.x.0, never a patch release), and only after deprecating what it removes or changes for at least one minor release, as [Deprecation](#deprecation) describes.
 - A stable package imports no experimental package of this module, so a change to an experimental package never breaks it.
 
@@ -60,6 +60,8 @@ The releases themselves, their tags, changelog sections and the NSGo version eac
 ## Packages
 
 Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in the module, so every package has exactly one row.
+
+Every package starts experimental. An experimental row means its exported API, documented behavior, and package-defined text formats may still change in a minor release. The row's guide is the place to find the current usage contract, while the release process in [Release Checklist](releasing.md) describes how changes are announced and verified.
 
 | Package | Status | Guide |
 | --- | --- | --- |
@@ -242,3 +244,7 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/world3d` | Experimental | [world3d](world3d.md) |
 | `game/pkg/worldmap` | Experimental | [worldmap](worldmap.md) |
 | `game/skills` | Experimental | [Agent Skill](agent-skill.md) |
+
+## Package moves and NSGo types
+
+A stable package keeps its old import path for one minor release when it moves, using deprecated aliases or wrappers. Experimental packages may move in a minor release with a changelog entry naming the new path. Changes to NSGo types in stable signatures follow the same compatibility policy and list affected identifiers when aliases are impossible.
