@@ -30,3 +30,10 @@ func TestNilGridOperationsAreSafe(t *testing.T) {
 	}
 	g.Remove(f, placement.Cell{})
 }
+
+func TestDuplicateFootprintCellsAreRejected(t *testing.T) {
+	g := placement.New[int](3, 3)
+	if got := g.CanPlace(placement.Footprint{ID: "bad", Cells: []placement.Cell{{0, 0}, {0, 0}}}, placement.Cell{}); len(got) != 1 || got[0].Reason != "duplicate footprint cell" {
+		t.Fatalf("duplicate footprint failures = %+v", got)
+	}
+}

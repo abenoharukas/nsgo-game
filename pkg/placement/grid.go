@@ -26,16 +26,20 @@ func (g *Grid[T]) CanPlace(f Footprint, at Cell) []Failure {
 		return []Failure{{Cell: at, Reason: "nil grid"}}
 	}
 	var out []Failure
+	seen := make(map[Cell]struct{}, len(f.Cells))
 	if len(f.Cells) == 0 {
 		return []Failure{{Cell: at, Reason: "empty footprint"}}
 	}
 	for _, rel := range f.Cells {
 		c := Cell{at.X + rel.X, at.Y + rel.Y}
-		if c.X < 0 || c.Y < 0 || c.X >= g.Width || c.Y >= g.Height {
+		if _, duplicate := seen[c]; duplicate {
+			out = append(out, Failure{c, "duplicate footprint cell"})
+		} else if c.X < 0 || c.Y < 0 || c.X >= g.Width || c.Y >= g.Height {
 			out = append(out, Failure{c, "outside grid"})
 		} else if _, ok := g.cells[c]; ok {
 			out = append(out, Failure{c, "occupied"})
 		}
+		seen[c] = struct{}{}
 	}
 	return out
 }
