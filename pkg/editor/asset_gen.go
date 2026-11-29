@@ -36,6 +36,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/importsettings"
 	"github.com/nsgo-dev/game/pkg/tooling/audioconv"
 	"github.com/nsgo-dev/game/pkg/tooling/credits"
+	"github.com/nsgo-dev/game/pkg/tooling/genjob"
 	"github.com/nsgo-dev/game/pkg/tooling/genparams"
 	"github.com/nsgo-dev/nsgo/audio"
 	"github.com/nsgo-dev/nsgo/core"
@@ -263,6 +264,7 @@ type AssetGenerationRequest struct {
 	Parameters map[string]string
 	// DerivedFrom names the candidate a Vary this or Refine started from; nil for a fresh generation or a Regenerate.
 	DerivedFrom *importsettings.AssetSourceParent
+	fingerprint string
 }
 
 // GenerateAssetParams configures an MCP asset generation call.
@@ -1273,6 +1275,8 @@ type preparedAssetGenCall struct {
 	args       map[string]any
 	// paramRecord holds the request's parameters under their canonical keys for the .source.yaml sidecar; nil when the request went through the legacy private argument set, whose own names are recorded as before.
 	paramRecord map[string]string
+	fingerprint string
+	requestID   string
 }
 
 func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAssetGenCall, error) {
@@ -1398,6 +1402,8 @@ func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAsset
 		// validate an extra parameter against; refuse rather than drop it.
 		return nil, fmt.Errorf("editor: generator %q does not advertise a generation parameter schema, so ExtraParams are not available", genName)
 	}
+	referenceHashes := hashRequestReferences(projectDir, kind, params.References)
+	fingerprint := assetGenFingerprint(args, referenceHashes)
 
 	return &preparedAssetGenCall{
 		params:      params,
@@ -1414,6 +1420,8 @@ func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAsset
 		epoch:       epoch,
 		args:        args,
 		paramRecord: paramRecord,
+		fingerprint: fingerprint,
+		requestID:   assetGenRequestID(fingerprint),
 	}, nil
 }
 
@@ -1504,6 +1512,8 @@ func executeAssetGenCall(ctx context.Context, prep *preparedAssetGenCall) (*Asse
 		Status:         AssetGenPending,
 		Parameters:     assetGenParameterRecord(prep),
 		DerivedFrom:    cloneAssetSourceParent(prep.params.DerivedFrom),
+		ID:             prep.requestID,
+		fingerprint:    prep.fingerprint,
 	}
 	loadRequestReferenceFromDir(prep.projectDir, req)
 	req.ReferenceHashes = hashRequestReferences(prep.projectDir, req.Kind, req.References)
@@ -1580,7 +1590,7 @@ func (e *Editor) commitAssetGenResult(prep *preparedAssetGenCall, req *AssetGene
 	e.ensureAssetGenLocked()
 	var existing *AssetGenerationRequest
 	for _, r := range e.assetGen.requests {
-		if r.TargetPath == prep.target {
+		if r.ID == prep.requestID || r.TargetPath == prep.target {
 			existing = r
 			break
 		}
@@ -1591,7 +1601,7 @@ func (e *Editor) commitAssetGenResult(prep *preparedAssetGenCall, req *AssetGene
 		req = existing
 	} else {
 		e.assetGen.nextSeq++
-		req.ID = fmt.Sprintf("gen-%d", e.assetGen.nextSeq)
+		req.ID = prep.requestID
 		e.assetGen.requests = append(e.assetGen.requests, req)
 	}
 	if note != "" {
@@ -1608,6 +1618,11 @@ func (e *Editor) commitAssetGenResult(prep *preparedAssetGenCall, req *AssetGene
 	e.assetGen.rev++
 	out := cloneAssetGenRequest(req)
 	e.assetGen.mu.Unlock()
+	if root := prep.projectDir; root != "" {
+		if err := persistAssetGenJob(root, req, genjob.StateCompleted, "downloaded", ""); err != nil {
+			return nil, fmt.Errorf("editor: persist generated asset job: %w", err)
+		}
+	}
 
 	if updateUI {
 		e.Status = fmt.Sprintf("%s returned %d candidates for %s · waiting for your pick", prep.genName, len(out.Candidates), path.Base(prep.target))
@@ -1622,8 +1637,31 @@ func (e *Editor) GenerateAsset(ctx context.Context, params GenerateAssetParams) 
 	if err != nil {
 		return nil, err
 	}
+	if prep.projectDir != "" {
+		if existing, loadErr := loadAssetGenCompleted(prep.projectDir, prep.requestID, prep.fingerprint); loadErr != nil {
+			return nil, loadErr
+		} else if existing != nil {
+			if existing.State == genjob.StateFailed || existing.State == genjob.StateCancelled {
+				return nil, fmt.Errorf("editor: generation job %q is %s and must be explicitly regenerated", existing.RequestID, existing.State)
+			}
+			if existing.State == genjob.StateCompleted {
+				if req, ok := e.assetGenRequestFromJob(prep.projectDir, existing); ok {
+					return e.commitAssetGenResult(prep, req, "Recovered completed generation job", true)
+				}
+			}
+		}
+	}
+	queued := &AssetGenerationRequest{ID: prep.requestID, TargetPath: prep.target, Kind: prep.kind, Generator: prep.genName, Prompt: prep.prompt, Model: prep.params.Model, References: slices.Clone(prep.params.References), ReferenceHashes: hashRequestReferences(prep.projectDir, prep.kind, prep.params.References), Count: prep.params.Count, fingerprint: prep.fingerprint}
+	if prep.projectDir != "" {
+		if err := persistAssetGenJob(prep.projectDir, queued, genjob.StateQueued, "queued", ""); err != nil {
+			return nil, err
+		}
+	}
 	req, err := executeAssetGenCall(ctx, prep)
 	if err != nil {
+		if prep.projectDir != "" {
+			_ = persistAssetGenJob(prep.projectDir, queued, genjob.StateFailed, "failed", err.Error())
+		}
 		return nil, err
 	}
 	return e.commitAssetGenResult(prep, req, "", true)
@@ -1651,6 +1689,12 @@ func (e *Editor) startAsyncAssetGen(label string, params GenerateAssetParams, no
 	if prevCancel != nil {
 		prevCancel()
 	}
+	queued := &AssetGenerationRequest{ID: prep.requestID, TargetPath: prep.target, Kind: prep.kind, Generator: prep.genName, Prompt: prep.prompt, Model: prep.params.Model, References: slices.Clone(prep.params.References), ReferenceHashes: hashRequestReferences(prep.projectDir, prep.kind, prep.params.References), Count: prep.params.Count, fingerprint: prep.fingerprint}
+	if prep.projectDir != "" {
+		if err := persistAssetGenJob(prep.projectDir, queued, genjob.StateQueued, "queued", ""); err != nil {
+			return err
+		}
+	}
 	e.notify()
 
 	finish := func(req *AssetGenerationRequest, callErr error, onUIThread bool) {
@@ -1668,6 +1712,9 @@ func (e *Editor) startAsyncAssetGen(label string, params GenerateAssetParams, no
 			return
 		}
 		if callErr != nil {
+			if prep.projectDir != "" && req != nil {
+				_ = persistAssetGenJob(prep.projectDir, req, genjob.StateFailed, "failed", callErr.Error())
+			}
 			if onUIThread {
 				if !errors.Is(callErr, context.Canceled) {
 					e.report(callErr)

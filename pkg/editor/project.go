@@ -288,6 +288,7 @@ func (e *Editor) openProject(path, scene string, withScene bool) error {
 	e.resetContextMenuForProject()
 	e.resetAgentComposerForProject()
 	e.resetAssetGenForProject()
+	e.loadAssetGenJobsForProject()
 	e.resetViewport3DAgentPrompt(true)
 	e.resetAgentReviewForProject()
 	e.resetPermissionsForProject()

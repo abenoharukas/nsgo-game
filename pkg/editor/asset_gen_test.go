@@ -312,6 +312,9 @@ func listAllFiles(t *testing.T, root string) []string {
 			return err
 		}
 		if d.IsDir() {
+			if p != root && filepath.Base(p) == ".game" {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		rel, err := filepath.Rel(root, p)
