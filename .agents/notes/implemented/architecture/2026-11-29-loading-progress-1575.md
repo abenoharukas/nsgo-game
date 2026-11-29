@@ -8,7 +8,7 @@ Loading screens could only expose file-count progress while decoded byte estimat
 
 ## Decision
 
-Add `Group.ByteProgress` as a render-neutral loaded/total byte pair. Existing mount retry behavior remains documented and stable.
+Add `Group.ByteProgress` as a render-neutral loaded/total byte pair. Existing mount retry behavior remains documented and stable. A second branch for #1575 added `Group.BytesLoaded` and `Group.BytesTotal` over the same estimates; they were removed before any release so a group has one byte-progress API, and one call returns a loaded count and total from the same snapshot.
 
 ## Consequences
 

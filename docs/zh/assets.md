@@ -230,9 +230,7 @@ mgr := assets.NewManager(cx, assets.WithRemote(assets.RemoteOptions{
 
 `tooling/refs.ParseLFSPointer` 识别 Git LFS 指针并提供真实内容 SHA-256 与声明大小，使索引和加载工具能明确报告尚未获取的内容。
 
-如果使用统一的 `Group.ByteProgress()` API，`Group.BytesLoaded()` 与 `BytesTotal()` 可作为字节进度调用方的兼容别名。
-
-`Group.ByteProgress` 提供已加载字节数和估算的解码总字节数，用于字节进度显示。加载视图重新挂载时会重试失败的资源组。
+`Group.ByteProgress()` 返回资源组中已加载资源的解码字节数和估算总字节数，用于按字节显示进度。资源只有加载完成后才知道大小，所以总数会在加载过程中增长，并在第一个资源完成前为 0；为 0 时请改用 `Progress()`。加载视图重新挂载时会重试失败的资源组。
 
 ## 无缝瓦片与派生贴图
 
