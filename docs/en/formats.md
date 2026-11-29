@@ -344,6 +344,9 @@ An image's `format` is any of `project.TextureFormats` (`rgba8`, `bc1`, `bc3`, `
 ```yaml
 # yaml-language-server: $schema=https://game.nsgo.dev/schemas/source.v1.json
 version: 1
+files:
+  - slime_frost.png
+  - slime_frost.json
 generator: pixel-gen
 model: pixflux-1
 prompt: ice slime, 16 px pixel art, 4-colour shading, 1 px dark outline, facing right
@@ -354,7 +357,13 @@ references:
 license: pixellab-commercial-1.2
 commercialUse: true
 approvedBy: kim
+sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+derivedFrom:
+  asset: art/characters/slime.png
+  sha256: fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
 ```
+
+`files` names each generated output once. `sha256` identifies the picked primary asset, while `derivedFrom` identifies the parent candidate bytes when a variation or refinement was made.
 
 <!-- format: tooling/refs -->
 ### Project index

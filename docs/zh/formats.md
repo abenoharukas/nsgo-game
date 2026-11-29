@@ -344,6 +344,9 @@ credit:
 ```yaml
 # yaml-language-server: $schema=https://game.nsgo.dev/schemas/source.v1.json
 version: 1
+files:
+  - slime_frost.png
+  - slime_frost.json
 generator: pixel-gen
 model: pixflux-1
 prompt: ice slime, 16 px pixel art, 4-colour shading, 1 px dark outline, facing right
@@ -354,7 +357,13 @@ references:
 license: pixellab-commercial-1.2
 commercialUse: true
 approvedBy: kim
+sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+derivedFrom:
+  asset: art/characters/slime.png
+  sha256: fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
 ```
+
+`files` 中每个生成输出只能出现一次。`sha256` 标识选中的主资源字节，`derivedFrom` 在生成变体或精修时标识父候选的字节。
 
 <!-- format: tooling/refs -->
 ### 项目索引
