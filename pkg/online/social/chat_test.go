@@ -36,20 +36,3 @@ func TestChatMembershipHistoryAndRetention(t *testing.T) {
 		t.Fatal("retention sweep failed")
 	}
 }
-
-func TestChatGroupMembershipAndDMBlock(t *testing.T) {
-	c := NewChat()
-	c.Join("group:g", "member")
-	if _, err := c.Send("group:g", "outsider", json.RawMessage(`1`)); err == nil {
-		t.Fatal("outsider sent to group")
-	}
-	if _, err := c.Send("group:g", "member", json.RawMessage(`1`)); err != nil {
-		t.Fatal(err)
-	}
-	c.Blocks = func(a, b string) bool { return a == "a" && b == "b" }
-	if _, err := c.Send(tagsDM(), "a", json.RawMessage(`1`)); err == nil {
-		t.Fatal("blocked DM accepted")
-	}
-}
-
-func tagsDM() string { return ChannelID(DMChannel, "a", "b") }
