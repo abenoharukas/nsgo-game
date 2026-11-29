@@ -1,8 +1,6 @@
 package selfhost
 
-import (
-	"math/rand/v2"
-)
+import "math/rand/v2"
 
 // maxLevel bounds the skip list's height; with p = 1/4 it serves 4^16 entries at the expected O(log n) cost.
 const maxLevel = 16
@@ -11,6 +9,8 @@ const maxLevel = 16
 type entry struct {
 	account  string
 	score    int64
+	subscore int64
+	metadata string
 	achieved int64 // Unix nanoseconds
 }
 
@@ -50,6 +50,9 @@ func (x *index) before(a, b *entry) bool {
 		}
 		return a.score > b.score
 	}
+	if a.subscore != b.subscore {
+		return a.subscore > b.subscore
+	}
 	if a.achieved != b.achieved {
 		return a.achieved < b.achieved
 	}
@@ -57,11 +60,11 @@ func (x *index) before(a, b *entry) bool {
 }
 
 // better reports whether score beats the account's entry e on this index's order.
-func (x *index) better(score int64, e entry) bool {
+func (x *index) better(score, subscore int64, e entry) bool {
 	if x.ascending {
-		return score < e.score
+		return score < e.score || score == e.score && subscore > e.subscore
 	}
-	return score > e.score
+	return score > e.score || score == e.score && subscore > e.subscore
 }
 
 func (x *index) randomLevel() int {

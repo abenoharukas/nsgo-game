@@ -34,6 +34,24 @@ const MaxKeep = 1000
 // Order is the direction a board ranks scores in.
 type Order string
 
+// Operator controls how a submission changes the account's score.
+type Operator string
+
+const (
+	// OperatorBest keeps the better score and is the default.
+	OperatorBest Operator = "best"
+	// OperatorSet replaces the account's score with the submitted score.
+	OperatorSet Operator = "set"
+	// OperatorIncrement adds the submitted score to the account's score.
+	OperatorIncrement Operator = "increment"
+	// OperatorDecrement subtracts the submitted score from the account's score.
+	OperatorDecrement Operator = "decrement"
+)
+
+// MaxMetadataBytes is the largest metadata payload accepted when a board does
+// not set MetadataMaxBytes. A board may lower this limit in its configuration.
+const MaxMetadataBytes = 4096
+
 // The orders a board ranks in.
 const (
 	// Descending ranks the highest score first, as for points.
@@ -53,6 +71,8 @@ const (
 	Daily Reset = "daily"
 	// Weekly starts over every week at midnight UTC on the board's weekStart day.
 	Weekly Reset = "weekly"
+	// Monthly starts over on the first day of each UTC calendar month.
+	Monthly Reset = "monthly"
 )
 
 // Validation is how a board checks where a score came from.
@@ -114,6 +134,10 @@ type Board struct {
 	Name string `yaml:"name"`
 	// Order is the direction scores rank in.
 	Order Order `yaml:"order"`
+	// Operator controls how submissions update an account. Empty means best.
+	Operator Operator `yaml:"operator,omitempty"`
+	// MetadataMaxBytes limits the UTF-8 JSON metadata stored with each entry. Zero uses MaxMetadataBytes.
+	MetadataMaxBytes int `yaml:"metadataMaxBytes,omitempty"`
 	// Reset is how often the board starts over.
 	Reset Reset `yaml:"reset"`
 	// WeekStart is the day a weekly board resets on, such as "monday" (the default when empty); only a weekly board may set it.
@@ -126,6 +150,42 @@ type Board struct {
 	Min *int64 `yaml:"min,omitempty"`
 	// Max is the highest score accepted; nil means MaxSafeScore.
 	Max *int64 `yaml:"max,omitempty"`
+}
+
+func (b Board) metadataLimit() int {
+	if b.MetadataMaxBytes == 0 {
+		return MaxMetadataBytes
+	}
+	return b.MetadataMaxBytes
+}
+
+func (b Board) applyScore(delta int64, old entry, exists bool) (int64, bool) {
+	if !exists || b.Operator == "" || b.Operator == OperatorBest || b.Operator == OperatorSet {
+		return delta, false
+	}
+	if b.Operator == OperatorDecrement {
+		if delta > 0 && old.score < -MaxSafeScore+delta {
+			return 0, true
+		}
+		return old.score - delta, false
+	}
+	if delta > 0 && old.score > MaxSafeScore-delta {
+		return 0, true
+	}
+	return old.score + delta, false
+}
+
+func (b Board) replaces(score, subscore int64, old entry) bool {
+	if b.Operator != "" && b.Operator != OperatorBest {
+		return true
+	}
+	if score != old.score {
+		if b.Order == Ascending {
+			return score < old.score
+		}
+		return score > old.score
+	}
+	return subscore > old.subscore
 }
 
 var weekdays = map[string]time.Weekday{
@@ -247,12 +307,23 @@ func (b Board) validateAt(bPath string) error {
 		if b.Keep != 0 {
 			return loaderr.Errorf(bPath+".keep", "remove keep on an allTime board or change reset to daily or weekly", "selfhost: board %q: an allTime board has no earlier periods to keep", b.Name)
 		}
-	case Daily, Weekly:
+	case Daily, Weekly, Monthly:
 		if b.Keep < 0 || b.Keep > MaxKeep {
 			return loaderr.Errorf(bPath+".keep", fmt.Sprintf("set keep to an integer from 1 to %d or omit it for the default (1)", MaxKeep), "selfhost: board %q: keep %d must be from 1 to %d", b.Name, b.Keep, MaxKeep)
 		}
 	default:
-		return loaderr.Errorf(bPath+".reset", "set reset to allTime, daily or weekly", "selfhost: board %q: reset %q must be allTime, daily or weekly", b.Name, b.Reset)
+		return loaderr.Errorf(bPath+".reset", "set reset to allTime, daily, weekly or monthly", "selfhost: board %q: unsupported reset %q", b.Name, b.Reset)
+	}
+	switch b.Operator {
+	case "", OperatorBest, OperatorSet, OperatorIncrement, OperatorDecrement:
+	default:
+		return loaderr.Errorf(bPath+".operator", "set operator to best, set, increment or decrement", "selfhost: board %q: operator %q is unsupported", b.Name, b.Operator)
+	}
+	if b.MetadataMaxBytes < 0 || b.MetadataMaxBytes > MaxMetadataBytes {
+		return loaderr.Errorf(bPath+".metadataMaxBytes", fmt.Sprintf("set metadataMaxBytes from 0 to %d", MaxMetadataBytes), "selfhost: board %q: metadataMaxBytes %d is outside 0..%d", b.Name, b.MetadataMaxBytes, MaxMetadataBytes)
+	}
+	if b.Operator != "" && b.Operator != OperatorBest && b.Validation != SignedByServer {
+		return loaderr.Errorf(bPath+".validation", "set validation: signed for set, increment and decrement boards", "selfhost: board %q: operator %q requires validation: signed", b.Name, b.Operator)
 	}
 	if b.WeekStart != "" {
 		if b.Reset != Weekly {

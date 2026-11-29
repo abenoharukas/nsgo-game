@@ -69,9 +69,11 @@ func OpenFileStore(dir string, opts FileStoreOptions) (*FileStore, error) {
 
 // fileRecord is one line of a period file.
 type fileRecord struct {
-	Account  string    `json:"account"`
-	Score    int64     `json:"score"`
-	Achieved time.Time `json:"achieved"`
+	Account  string          `json:"account"`
+	Score    int64           `json:"score"`
+	Subscore int64           `json:"subscore,omitempty"`
+	Metadata json.RawMessage `json:"metadata,omitempty"`
+	Achieved time.Time       `json:"achieved"`
 }
 
 func (f *FileStore) path(board, period string) string {
@@ -132,7 +134,7 @@ func (f *FileStore) loadFile(board, period string, fn func(Record) error) error 
 		if err := dec.Decode(&fr); err != nil || dec.Decode(&extra) != io.EOF || !validAccount(fr.Account) {
 			return fmt.Errorf("selfhost: %s line %d: malformed record", path, line)
 		}
-		rec := Record{Board: board, Period: period, Account: fr.Account, Score: fr.Score, Achieved: fr.Achieved}
+		rec := Record{Board: board, Period: period, Account: fr.Account, Score: fr.Score, Subscore: fr.Subscore, Metadata: append(json.RawMessage(nil), fr.Metadata...), Achieved: fr.Achieved}
 		if i, ok := latest[fr.Account]; ok {
 			records[i] = rec
 		} else {
@@ -210,7 +212,7 @@ func cutPartialLine(path string, data []byte) ([]byte, error) {
 }
 
 func encodeRecord(r Record) []byte {
-	line, _ := json.Marshal(fileRecord{Account: r.Account, Score: r.Score, Achieved: r.Achieved.UTC()})
+	line, _ := json.Marshal(fileRecord{Account: r.Account, Score: r.Score, Subscore: r.Subscore, Metadata: r.Metadata, Achieved: r.Achieved.UTC()})
 	return append(line, '\n')
 }
 
