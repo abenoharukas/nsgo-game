@@ -69,7 +69,7 @@ ANTHROPIC_API_KEY=... go run ./tools/agenteval \
 
 It supports both the Anthropic Messages API (`-agent-provider=anthropic`) and OpenAI-compatible Chat Completions APIs (`-agent-provider=openai`), or `-agent-provider=auto` (default), which selects a provider from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `AGENT_EVAL_API_KEY` (with optional `-agent-model`, `-agent-base-url`, and `-agent-max-turns`, or the matching `AGENT_EVAL_*` environment variables).
 
-The built-in agent operates strictly inside the staged temporary directories through five tools (`list_files`, `read_file`, `write_file`, `edit_file`, `run_command`), refuses symlinks and path traversal, and scrubs API keys and CI tokens from `run_command`'s environment. Pass `-skip-if-unconfigured` to emit a skipped report and exit `0` when no API key is configured.
+The built-in agent operates strictly inside the staged temporary directories through file and command tools (`list_files`, `read_file`, `write_file`, `edit_file`, `run_command`) plus `mcp_list_tools` and `mcp_call`. The MCP client connects lazily to the staged `nsgo` server on the first MCP call, refuses symlinks and path traversal, and scrubs API keys and CI tokens from child environments. Pass `-skip-if-unconfigured` to emit a skipped report and exit `0` when no API key is configured.
 
 ### Command mode (external coding agent CLI)
 
