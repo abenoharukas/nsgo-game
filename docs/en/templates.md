@@ -66,6 +66,8 @@ A save slot keeps the options chosen since the start, the id of the line shown a
 
 To make the template your own, write a story in `story/story.yarn` and run its tests, which name every line without a translation and every background, ending or chapter the game does not know; add characters to `story/cast.yaml` with a look in `stage.go`, backgrounds to `backgrounds` in `stage.go`, endings to `endings` in `story.go`, and a language as a string table listed in `story.go`. The template's `README.md` lists the controls.
 
+Every template sets `launch_screen.background` and its dark value in `nsgo.yaml` to match the first frame, avoiding a light or platform-default flash on iOS and Android 12+. Add a transparent `image` when your game has a logo.
+
 ## Create a project from a template
 
 ```sh

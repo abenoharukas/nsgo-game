@@ -66,6 +66,8 @@
 
 要把模板改成自己的游戏，在 `story/story.yarn` 中写故事并运行测试，测试会指出每一句缺少翻译的台词，以及游戏不认识的背景、结局或章节；在 `story/cast.yaml` 中添加角色并在 `stage.go` 中为其设定外观，在 `stage.go` 的 `backgrounds` 中添加背景，在 `story.go` 的 `endings` 中添加结局，并以一张字符串表加上 `story.go` 中的登记添加一种语言。模板的 `README.md` 列出了操作方式。
 
+每个模板都在 `nsgo.yaml` 中设置了与首帧一致的 `launch_screen.background` 及暗色值，避免 iOS 和 Android 12+ 启动时闪过明亮或平台默认画面。游戏有标志时可再添加透明的 `image`。
+
 ## 用模板创建项目
 
 ```sh

@@ -617,3 +617,35 @@ func TestNewCompletesTemplateNames(t *testing.T) {
 		t.Errorf("game new -template completes %q, want %q", got, templateNames())
 	}
 }
+
+// TestTemplatesDeclareLaunchScreens keeps every embedded template's cold-start
+// background explicit, so platform launch screens match the first frame.
+func TestTemplatesDeclareLaunchScreens(t *testing.T) {
+	for _, tmpl := range projectTemplates {
+		t.Run(tmpl.name, func(t *testing.T) {
+			data, err := fs.ReadFile(tmpl.files, "nsgo.yaml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var cfg map[string]any
+			if err := yaml.Unmarshal(data, &cfg); err != nil {
+				t.Fatal(err)
+			}
+			launch, ok := cfg["launch_screen"].(map[string]any)
+			if !ok {
+				t.Fatal("nsgo.yaml has no launch_screen mapping")
+			}
+			background, ok := launch["background"].(string)
+			if !ok || background == "" {
+				t.Fatal("launch_screen.background is empty")
+			}
+			dark, ok := launch["dark"].(map[string]any)
+			if !ok {
+				t.Fatal("launch_screen.dark is missing")
+			}
+			if got, ok := dark["background"].(string); !ok || got != background {
+				t.Fatalf("dark background = %q, want %q", got, background)
+			}
+		})
+	}
+}

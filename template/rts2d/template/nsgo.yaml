@@ -2,6 +2,12 @@ name: Shardfront
 id: dev.nsgo.shardfront
 version: 0.1.0
 game: true
+
+# Match the first frame so iOS and Android 12+ do not flash a platform default splash.
+launch_screen:
+  background: "#0b1120"
+  dark:
+    background: "#0b1120"
 appearance: dark
 
 # macOS and iOS use assets/AppIcon.icon, or assets/AppIcon.icns on macOS; the

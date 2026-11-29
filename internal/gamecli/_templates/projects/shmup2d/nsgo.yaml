@@ -2,6 +2,12 @@ name: Shmup Game
 id: dev.nsgo.shmupgame
 version: 0.1.0
 game: true
+
+# Match the first frame so iOS and Android 12+ do not flash a platform default splash.
+launch_screen:
+  background: "#02040c"
+  dark:
+    background: "#02040c"
 appearance: dark
 
 # macOS and iOS use assets/AppIcon.icon, or assets/AppIcon.icns on macOS; the
