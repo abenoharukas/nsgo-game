@@ -206,7 +206,24 @@ return core.View{
 }
 ```
 
-键盘和手柄的输入动作映射计划在 `game/input` 包中提供（[#3](https://github.com/nsgo-dev/game/issues/3)）。
+## 键盘、手柄与屏幕控件
+
+`input.Actions` 可以把键盘按键、手柄按钮和触控区域绑定到同一个命名动作。`Key` 跟随键盘布局，`KeyCode` 则标识物理按键位置：
+
+```go
+func bindGettingStartedActions(actions *input.Actions) {
+	actions.Bind("jump",
+		input.Key("space"),
+		input.KeyCode("Space"),
+		input.GamepadButton(gamepad.ButtonSouth),
+		input.TouchRegion(core.Bounds{Origin: core.Point{X: 248, Y: 104}, Size: core.Size{Width: 64, Height: 64}}),
+	)
+}
+```
+
+分别调用一次 `actions.WatchKeys(cx)` 和 `actions.WatchGamepads(cx)`，把动作附加到游戏视图，并在每次固定更新开始时调用 `actions.Step()`。用 `actions.BindAxis("move_x", "left", "right")` 可以把两个相反方向的动作合成一个轴。事件附加、手柄摇杆和重新绑定见 [input](input.md)。
+
+在手机上，`input.TouchControls` 根据 YAML `TouchLayout` 构建按钮、方向键和摇杆，驱动同一组动作。调用 `BindActions`，在 `Actions.Attach` 之后附加触控层，在 `Step` 之后调用 `Update(dt)`，并随游戏画布一起调整尺寸和绘制。见[屏幕触控控件](input.md#屏幕触控控件)和[触屏控件布局格式](formats.md#触屏控件布局)。
 
 ## 用 sound.Mixer 播放声音
 

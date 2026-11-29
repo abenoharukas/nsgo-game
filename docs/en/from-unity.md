@@ -63,15 +63,15 @@ An `input.Actions` value is an action map: names bound to inputs, read once per 
 
 | Unity Input System | Here |
 | --- | --- |
-| An action with bindings | `actions.Bind("jump", input.TouchRegion(rect), input.MouseButton(core.MouseButtonLeft))` |
+| An action with bindings | `actions.Bind("jump", input.Key("space"), input.GamepadButton(gamepad.ButtonSouth), input.TouchRegion(rect))` |
 | `action.IsPressed()` | `actions.Pressed("jump")` |
 | `action.WasPressedThisFrame()` | `actions.JustPressed("jump")` |
 | `action.WasReleasedThisFrame()` | `actions.JustReleased("jump")` |
 | A 1D axis composite | `actions.BindAxis("move_x", "left", "right")`, then `actions.Axis("move_x")` |
-| On-Screen Stick and Button | `input.VirtualPad` |
+| On-Screen Stick and Button | `input.TouchControls` with a YAML `TouchLayout`, or `input.VirtualPad` for controls built in Go |
 | Saving rebinding overrides | `actions.Save` and `actions.Load` in `core.Storage` (`Load` merges per name so defaults added later stay bound; `LoadReplace` replaces all) |
 
-Call `actions.Step()` at the start of each update. Bindings today are touch regions, mouse buttons and device motion. Key and gamepad bindings are tracked in [#3](https://github.com/nsgo-dev/game/issues/3); until they land, a key bound with NSGo's `cx.OnKey` can call `actions.Trigger(name)`, which registers the action for one step. See [input](input.md).
+Call `actions.Step()` at the start of each update, `actions.WatchKeys(cx)` to read keys anywhere on the window, and `actions.WatchGamepads(cx)` to read controllers. `Key` follows the keyboard layout and `KeyCode` follows physical position. A `TouchControls` layer calls `BindActions(actions)` so its on-screen controls drive the same actions and axes. See [input](input.md).
 
 ## Physics
 

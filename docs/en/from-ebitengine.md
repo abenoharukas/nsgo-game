@@ -62,13 +62,15 @@ Ebitengine asks about devices directly (`ebiten.IsKeyPressed`, `inpututil.IsMous
 
 | Ebitengine | Here |
 | --- | --- |
+| `ebiten.IsKeyPressed(ebiten.KeySpace)` | `actions.Bind("jump", input.Key("space"))`, then `actions.Pressed("jump")` |
 | `ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)` | `actions.Bind("fire", input.MouseButton(core.MouseButtonLeft))`, then `actions.Pressed("fire")` |
+| `ebiten.IsStandardGamepadButtonPressed` | `input.GamepadButton(gamepad.ButtonSouth)` in `actions.Bind`, with `actions.WatchGamepads(cx)` |
 | `inpututil.IsMouseButtonJustPressed` | `actions.JustPressed` |
 | `inpututil.IsMouseButtonJustReleased` | `actions.JustReleased` |
-| Checking touch positions against a button's rectangle | `input.TouchRegion(rect)`, or a `VirtualPad` |
+| Checking touch positions against a button's rectangle | `input.TouchRegion(rect)`, or `input.TouchControls` with a YAML `TouchLayout` |
 | Two opposing inputs combined into a direction | `actions.BindAxis("move_x", "left", "right")` and `actions.Axis` |
 
-Call `actions.Step()` at the start of each `Update`; a tap that starts and ends between two updates still registers for one. `actions.Save` and `Load` keep remapped bindings in `core.Storage`. Key and gamepad bindings are tracked in [#3](https://github.com/nsgo-dev/game/issues/3); until they land, a key bound with NSGo's `cx.OnKey` can call `actions.Trigger(name)`, which registers the action for one step. See [input](input.md).
+Call `actions.Step()` at the start of each `Update`; a tap that starts and ends between two updates still registers for one. `actions.WatchKeys(cx)` reads keys anywhere on the window, and `KeyCode` binds a physical key position instead of the layout-dependent name used by `Key`. `TouchControls.BindActions(actions)` connects an on-screen layout to the same actions and axes. `actions.Save` and `Load` keep remapped bindings in `core.Storage`. See [input](input.md).
 
 ## Physics
 

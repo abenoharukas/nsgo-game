@@ -62,13 +62,15 @@ Ebitengine 直接查询设备（`ebiten.IsKeyPressed`、`inpututil.IsMouseButton
 
 | Ebitengine | 这里 |
 | --- | --- |
+| `ebiten.IsKeyPressed(ebiten.KeySpace)` | `actions.Bind("jump", input.Key("space"))`，然后 `actions.Pressed("jump")` |
 | `ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)` | `actions.Bind("fire", input.MouseButton(core.MouseButtonLeft))`，然后 `actions.Pressed("fire")` |
+| `ebiten.IsStandardGamepadButtonPressed` | 在 `actions.Bind` 中使用 `input.GamepadButton(gamepad.ButtonSouth)`，并调用 `actions.WatchGamepads(cx)` |
 | `inpututil.IsMouseButtonJustPressed` | `actions.JustPressed` |
 | `inpututil.IsMouseButtonJustReleased` | `actions.JustReleased` |
-| 检查触控位置是否落在按钮矩形内 | `input.TouchRegion(rect)`，或 `VirtualPad` |
+| 检查触控位置是否落在按钮矩形内 | `input.TouchRegion(rect)`，或使用 YAML `TouchLayout` 的 `input.TouchControls` |
 | 把两个相反的输入合成一个方向 | `actions.BindAxis("move_x", "left", "right")` 和 `actions.Axis` |
 
-在每次 `Update` 开始时调用 `actions.Step()`；在两次更新之间开始并结束的轻触仍会被记录一步。`actions.Save` 和 `Load` 把重新映射的绑定保存在 `core.Storage` 中。键盘和手柄绑定在 [#3](https://github.com/nsgo-dev/game/issues/3) 中跟踪；在那之前，可以用 NSGo 的 `cx.OnKey` 绑定按键，在回调里调用 `actions.Trigger(name)`，让该动作在一个步内处于按下状态。见 [input](input.md)。
+在每次 `Update` 开始时调用 `actions.Step()`；在两次更新之间开始并结束的轻触仍会被记录一步。`actions.WatchKeys(cx)` 读取窗口内的按键；`KeyCode` 绑定物理按键位置，而 `Key` 使用跟随布局的名称。`TouchControls.BindActions(actions)` 把屏幕布局连接到相同的动作和轴。`actions.Save` 和 `Load` 把重新映射的绑定保存在 `core.Storage` 中。见 [input](input.md)。
 
 ## 物理
 

@@ -106,15 +106,15 @@ Godot's Input Map becomes an `input.Actions` value: bind names to inputs, call `
 
 | Godot | Here |
 | --- | --- |
-| Adding an action in Project Settings | `actions.Bind("jump", input.TouchRegion(rect), input.MouseButton(core.MouseButtonLeft))` |
+| Adding an action in Project Settings | `actions.Bind("jump", input.Key("space"), input.GamepadButton(gamepad.ButtonSouth), input.TouchRegion(rect))` |
 | `Input.is_action_pressed("jump")` | `actions.Pressed("jump")` |
 | `Input.is_action_just_pressed("jump")` | `actions.JustPressed("jump")` |
 | `Input.is_action_just_released("jump")` | `actions.JustReleased("jump")` |
 | `Input.get_axis("left", "right")` | `actions.BindAxis("move_x", "left", "right")`, then `actions.Axis("move_x")` |
-| `TouchScreenButton` | `input.TouchRegion`, or a `VirtualPad` of on-screen sticks and buttons |
+| `TouchScreenButton` | `input.TouchRegion`, or `input.TouchControls` with a YAML `TouchLayout` of on-screen sticks and buttons |
 | Saving remapped controls | `actions.Save` and `actions.Load` in `core.Storage` (`Load` merges per name so defaults added later stay bound; `LoadReplace` replaces all) |
 
-Bindings today are touch regions, mouse buttons and device motion. Key and gamepad bindings are tracked in [#3](https://github.com/nsgo-dev/game/issues/3); until they land, a key bound with NSGo's `cx.OnKey` can call `actions.Trigger("pause")`, which registers the action for one step. See [input](input.md).
+Call `actions.Step()` at the start of each fixed update, `actions.WatchKeys(cx)` to read keys anywhere on the window, and `actions.WatchGamepads(cx)` to read controllers. `Key` follows the keyboard layout and `KeyCode` follows physical position. After `TouchControls.BindActions(actions)`, its on-screen controls drive the same actions and axes. See [input](input.md).
 
 ## Physics
 
