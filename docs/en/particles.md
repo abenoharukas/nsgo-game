@@ -349,3 +349,7 @@ On Apple Silicon (10,000 active particles with gravity, exponential drag, spin, 
 Both leave over 97% of a 16.6 ms (60 fps) desktop frame budget available, and all 10,000 instances upload as a single 400 KB buffer write and render in one `DrawIndexedInstanced` call.
 
 3D particle definitions accept `simulation: cpu|gpu` and `fallbackMaxParticles` metadata for future compute simulators, while CPU remains the compatible runtime path.
+
+## Forces over life
+
+2D emitters expose optional damping, radial acceleration and tangential acceleration ranges. Zero values preserve the existing behavior, while radial and tangential forces are deterministic from emitter position and fixed-step time.
