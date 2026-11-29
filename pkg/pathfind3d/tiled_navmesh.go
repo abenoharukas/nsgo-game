@@ -1389,6 +1389,20 @@ func (tm *TiledNavMesh) UpdateObstacle(id NavObstacleID, obs NavObstacle) bool {
 	return true
 }
 
+// ObstacleTiles returns the sorted tile coordinates currently affected by id.
+// The returned slice is a copy and is safe for callers to retain while queuing
+// corridor validation or rebakes.
+func (tm *TiledNavMesh) ObstacleTiles(id NavObstacleID) []world3d.ChunkCoord {
+	if tm == nil {
+		return nil
+	}
+	entry, ok := tm.obstacles[id]
+	if !ok {
+		return nil
+	}
+	return slices.Clone(entry.tiles)
+}
+
 // RemoveObstacle removes dynamic obstacle id and rebuilds only the tiles it touched.
 func (tm *TiledNavMesh) RemoveObstacle(id NavObstacleID) bool {
 	if tm == nil {
