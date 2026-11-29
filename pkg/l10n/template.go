@@ -2,18 +2,24 @@ package l10n
 
 // TemplateLocale resolves a device language tag to a catalog locale with deterministic fallback.
 func TemplateLocale(tag string, available []string) string {
-	for _, a := range available {
-		if a == tag {
-			return a
+	candidate := NormalizeLocale(tag)
+	for candidate != "" {
+		for _, a := range available {
+			if NormalizeLocale(a) == candidate {
+				return a
+			}
 		}
-	}
-	for _, a := range available {
-		for len(tag) > 0 && tag[len(tag)-1] != '-' {
-			tag = tag[:len(tag)-1]
+		cut := -1
+		for i := len(candidate) - 1; i >= 0; i-- {
+			if candidate[i] == '-' {
+				cut = i
+				break
+			}
 		}
-		if len(tag) > 0 && a == tag[:len(tag)-1] {
-			return a
+		if cut < 0 {
+			break
 		}
+		candidate = candidate[:cut]
 	}
 	if len(available) > 0 {
 		return available[0]
