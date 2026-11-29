@@ -47,6 +47,19 @@ type rigState struct {
 	drag               rigDragState
 }
 
+func projectAssetPath(projectPath, relPath string) (string, error) {
+	root, err := filepath.Abs(filepath.Dir(projectPath))
+	if err != nil {
+		return "", err
+	}
+	target := filepath.Join(root, filepath.FromSlash(relPath))
+	rel, err := filepath.Rel(root, target)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("editor: path %q is outside the project", relPath)
+	}
+	return target, nil
+}
+
 func (s *rigState) snapshot() *rigState {
 	if s == nil {
 		return nil
@@ -325,6 +338,25 @@ func (e *Editor) NewRig(name, atlasName string) error {
 	}
 	e.swapRig("New rig", next)
 	return nil
+}
+
+// NewRigProjectFile creates a minimal rig, writes it below the open project,
+// and leaves it open in the rig editor.
+func (e *Editor) NewRigProjectFile(relPath, name, atlasName string) error {
+	if e == nil || e.ProjectPath == "" {
+		return errors.New("editor: no open project")
+	}
+	if !strings.HasSuffix(strings.ToLower(relPath), ".skel.yaml") && !strings.HasSuffix(strings.ToLower(relPath), ".skel.yml") {
+		return errors.New("editor: rig path must end in .skel.yaml or .skel.yml")
+	}
+	path, err := projectAssetPath(e.ProjectPath, relPath)
+	if err != nil {
+		return err
+	}
+	if err := e.NewRig(name, atlasName); err != nil {
+		return err
+	}
+	return e.SaveRigFile(path)
 }
 
 // OpenRigYAML parses data as a .skel.yaml rig named name and opens it in the rig editor as an undoable command.
