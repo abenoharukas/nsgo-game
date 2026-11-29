@@ -359,3 +359,5 @@ door.SetCaption("Door creaks", func(label string, pan float32) {
 	emitter.Emit(label, a11y.CaptionSFX, pan, 0)
 })
 ```
+
+Animation resources can now carry timed `sounds` and nested `clips` keys, while events may include scalar `args` for gameplay callbacks.

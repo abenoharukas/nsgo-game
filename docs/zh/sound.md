@@ -359,3 +359,5 @@ door.SetCaption("门吱呀作响", func(label string, pan float32) {
 	emitter.Emit(label, a11y.CaptionSFX, pan, 0)
 })
 ```
+
+动画资源现在可包含定时 `sounds` 与嵌套 `clips` 关键帧，事件也可携带供游戏回调使用的标量 `args`。
