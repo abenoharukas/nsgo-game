@@ -417,10 +417,5 @@ go tool game net stats session.capture.jsonl
 
 如需在游戏运行时以零每帧分配的方式查看实时流量，可用 `gamedebug.NewNetMonitor` 包装传输并将 `mon.Snapshot` 传入 `gamedebug.Options.Net`。浮层面板会借助复用的 `wire` 编解码缓冲区展示各通道与各对等端的字节率与包率、`InboxStats` 计数器以及最近解码的若干消息类型。详见 [gamedebug](gamedebug.md#网络检查面板)。
 
-### 拥塞节流与捎带确认
+`ReconnectSupervisor` 在游戏 goroutine 之外以有界指数退避重试连接，并暴露 connected、reconnecting 与 failed 状态。
 
-`netplay.Pacer` 是供可靠端点使用的确定性字节速率基础组件，目前还没有传输使用它。`Enqueue` 把不超过 MTU（`CongestionConfig.MTU`，含分帧开销）的消息复制进队列；`Poll(now)` 返回在 `now` 时刻到期的数据报，按当前速率在时间上分散发送，每条可靠消息会与其后排队的可靠消息合并，直到放不下为止。数据报中的每条消息带 2 字节大端长度前缀，`SplitDatagram` 把收到的数据报拆回各条消息。队列清空后的空闲时间不会被攒成一次突发。
-
-速率单位是字节每秒。`Acked(bytes)` 把速率提高确认字节数的八分之一，`Lost` 把速率降到 70%，两者都限制在 `CongestionConfig.RateMin` 与 `RateMax` 之间；`DefaultCongestionConfig` 从 256 KiB/s（约 2 Mbit/s）起步，数据报最大 1200 字节。`Rate`、`QueueBytes` 和 `DrainTime` 暴露积压情况，供链路统计使用。
-
-`AckTracker` 记录可靠序号的到达情况并生成 `AckHeader`：下一个缺失的序号和一个 64 位的后续到达掩码，编码后 12 字节，足够小，可以捎带在每个出站数据报上。何时发送独立确认由传输层决定。两者都不读取时钟、不创建协程；`Poll` 接受调用方固定步长提供的 `time.Time`，因此测试和回放可以驱动精确的时间戳。

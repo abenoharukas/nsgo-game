@@ -417,10 +417,5 @@ go tool game net stats session.capture.jsonl
 
 For live in-game inspection without per-frame allocations, wrap your transport with `gamedebug.NewNetMonitor` and pass `mon.Snapshot` to `gamedebug.Options.Net`. The overlay panel displays bytes/s and packets/s per channel and per peer, `InboxStats` counters (queued, dropped, refused, warnings), and the most recent decoded message types using reused `wire` codec buffers. See [gamedebug](gamedebug.md#network-inspector).
 
-### Congestion pacing and piggyback acknowledgements
+`ReconnectSupervisor` retries connection attempts with bounded exponential backoff off the game goroutine and exposes connected, reconnecting and failed states.
 
-`netplay.Pacer` is a deterministic byte-rate building block for reliable endpoints; no transport uses it yet. `Enqueue` copies a message no larger than the MTU (`CongestionConfig.MTU`, framing included) into a queue; `Poll(now)` returns the datagrams due at `now`, spread over time at the current rate, with each reliable message coalesced with the reliable messages queued after it while they fit. Each message in a datagram carries a 2-byte big-endian length prefix, and `SplitDatagram` splits a received datagram back into messages. A pacer whose queue ran empty does not save the idle time for a burst.
-
-Rates are bytes per second. `Acked(bytes)` raises the rate by an eighth of the acknowledged bytes and `Lost` cuts it to 70%, both within `CongestionConfig.RateMin` and `RateMax`; `DefaultCongestionConfig` starts at 256 KiB/s (about 2 Mbit/s) with 1200-byte datagrams. `Rate`, `QueueBytes` and `DrainTime` expose the backlog for link stats.
-
-`AckTracker` records reliable sequence arrivals and emits `AckHeader`: the next missing sequence and a 64-bit mask of later arrivals, 12 bytes encoded, small enough to piggyback on every outgoing datagram. When to send a standalone acknowledgement is the transport's policy. Neither type reads a clock or starts a goroutine; `Poll` takes the caller's fixed-step `time.Time`, so tests and replays drive exact timestamps.
