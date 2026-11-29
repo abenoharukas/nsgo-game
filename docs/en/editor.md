@@ -1792,6 +1792,4 @@ Every color, type size, spacing step, corner radius, height, and motion duration
 
 `agent.builtInFormat` accepts `anthropic` (the default) or `openai`; any other value is refused when `editor.yaml` loads. The OpenAI-compatible Chat Completions adapter is not implemented yet, so with `openai` the built-in runner refuses each request with `ErrBuiltInFormatUnsupported` instead of sending Anthropic requests to the server. These are You-only settings: `ApplySettings` refuses changes made on behalf of an agent. API keys stay in the system keychain and are never written to `editor.yaml`.
 
-New project asset helpers create and save skeletal rigs and GridMaps with canonical extensions beneath the open project.
-
-`sceneformat.DiffScenes` compares live and saved scene documents by stable object ID, reporting added, removed and changed objects for hot-reload integrations.
+Local agent discovery can record a version, sign-in state, model IDs and effort levels in a versioned `agents-cache.yaml` without reading agent credentials.

@@ -1792,6 +1792,4 @@ func main() {
 
 `agent.builtInFormat` 接受 `anthropic`（默认）或 `openai`，其他值在加载 `editor.yaml` 时被拒绝。OpenAI 兼容的 Chat Completions 适配器尚未实现，因此设为 `openai` 时，内置运行器会以 `ErrBuiltInFormatUnsupported` 拒绝每个请求，而不是把 Anthropic 请求发给该服务。这些是仅限本人的设置：代表 Agent 发起的 `ApplySettings` 修改会被拒绝。API key 保存在系统钥匙串中，不会写入 `editor.yaml`。
 
-新的项目资源辅助方法会在打开的项目下用规范扩展名创建并保存骨骼绑定和网格地图。
-
-`sceneformat.DiffScenes` 按稳定对象 ID 比较运行中与已保存的场景文档，报告新增、删除和变更对象，供热重载集成使用。
+本地代理发现可以在版本化的 `agents-cache.yaml` 中记录版本、登录状态、模型 ID 与推理力度，不会读取代理凭据。
