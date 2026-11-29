@@ -149,7 +149,7 @@ func fakeWSServer(t *testing.T, answer int) (string, <-chan struct{}) {
 // #546: the native client had no read deadline either, so a server that vanished left it ConnOpen forever.
 func TestWebSocketClientDetectsASilentServer(t *testing.T) {
 	url := silentWSServer(t)
-	wt, err := dialWebSocket(url, []byte("token"), wsKeepAlive{ping: 20 * time.Millisecond, idle: 150 * time.Millisecond})
+	wt, err := dialWebSocket(url, []byte("token"), wsKeepAlive{ping: 20 * time.Millisecond, idle: 150 * time.Millisecond}, resumeState{})
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
@@ -165,7 +165,7 @@ func TestWebSocketClientDetectsASilentServer(t *testing.T) {
 
 func TestWebSocketClientStaysOpenWhileTheServerAnswersPings(t *testing.T) {
 	url, pinged := fakeWSServer(t, 30)
-	wt, err := dialWebSocket(url, []byte("token"), wsKeepAlive{ping: 25 * time.Millisecond, idle: 400 * time.Millisecond})
+	wt, err := dialWebSocket(url, []byte("token"), wsKeepAlive{ping: 25 * time.Millisecond, idle: 400 * time.Millisecond}, resumeState{})
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}

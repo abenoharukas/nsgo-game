@@ -171,27 +171,19 @@ func webSocketHostPort(u *url.URL) (string, error) {
 //
 // The client pings the server every 2 seconds and counts the connection as dropped, reporting ConnDisconnected, when no frame arrives for 10 seconds.
 func DialWebSocket(rawURL string, token []byte) (*WebSocketTransport, error) {
-	return dialWebSocket(rawURL, token, clientKeepAlive)
+	return dialWebSocket(rawURL, token, clientKeepAlive, resumeState{})
 }
 
-// DialWebSocketResume opens a client with a stored opaque resume token. If the
-// server no longer retains the session, the handshake safely becomes a fresh join.
+// DialWebSocketResume is DialWebSocket for a client that stored a ResumeToken, for example across an app restart: within the server's grace period it resumes the session, keeping the peer ID, and Resumed reports true. Past it, or when the server replaced the token's secret, the handshake is a fresh join that Auth.Verify checks as usual. A malformed token returns ErrInvalidResumeToken without dialing.
 func DialWebSocketResume(rawURL string, token []byte, resume string) (*WebSocketTransport, error) {
-	if len(token) > MaxTokenSize {
-		return nil, ErrTokenTooLarge
-	}
 	r, err := decodeResumeToken(resume)
 	if err != nil {
 		return nil, err
 	}
-	wt := &WebSocketTransport{rawURL: rawURL, token: slices.Clone(token), ka: clientKeepAlive, resume: r, changed: make(chan struct{}, 1)}
-	if err := wt.connect(); err != nil {
-		return nil, err
-	}
-	return wt, nil
+	return dialWebSocket(rawURL, token, clientKeepAlive, r)
 }
 
-// ResumeToken returns the opaque credential for the current session.
+// ResumeToken returns an opaque credential for the current session, empty before the first welcome. Store it after every handshake, because each one replaces the secret it carries, treat it like a password, and clear it after Close. DialWebSocketResume presents it.
 func (wt *WebSocketTransport) ResumeToken() string {
 	if wt == nil {
 		return ""
@@ -204,7 +196,7 @@ func (wt *WebSocketTransport) ResumeToken() string {
 	return encodeResumeToken(wt.resume)
 }
 
-func dialWebSocket(rawURL string, token []byte, ka wsKeepAlive) (*WebSocketTransport, error) {
+func dialWebSocket(rawURL string, token []byte, ka wsKeepAlive, resume resumeState) (*WebSocketTransport, error) {
 	if len(token) > MaxTokenSize {
 		return nil, ErrTokenTooLarge
 	}
@@ -212,6 +204,7 @@ func dialWebSocket(rawURL string, token []byte, ka wsKeepAlive) (*WebSocketTrans
 		rawURL:  rawURL,
 		token:   slices.Clone(token),
 		ka:      ka,
+		resume:  resume,
 		changed: make(chan struct{}, 1),
 	}
 	if err := wt.connect(); err != nil {

@@ -348,29 +348,31 @@ type resumeState struct {
 	secret [hsSecretSize]byte
 }
 
+// resumeTokenVersion is the first byte of a decoded resume token, so a later layout (a server epoch, say) can refuse tokens stored by an older build instead of misreading them.
+const resumeTokenVersion = 1
+
+// encodeResumeToken packs what Reconnect presents (the peer ID and the resume secret) behind a version byte, as unpadded base64url so it can be stored as text.
 func encodeResumeToken(r resumeState) string {
-	b := make([]byte, 4+len(r.secret))
-	binary.LittleEndian.PutUint32(b[:4], uint32(r.peer))
-	copy(b[4:], r.secret[:])
+	b := make([]byte, 0, 1+4+hsSecretSize)
+	b = append(b, resumeTokenVersion)
+	b = binary.LittleEndian.AppendUint32(b, uint32(r.peer))
+	b = append(b, r.secret[:]...)
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
+// ErrInvalidResumeToken reports a resume token that is not one ResumeToken returned: malformed, truncated or from an incompatible build.
+var ErrInvalidResumeToken = errors.New("net: invalid resume token")
+
 func decodeResumeToken(s string) (resumeState, error) {
 	b, err := base64.RawURLEncoding.DecodeString(s)
-	if err != nil || len(b) != 4+hsSecretSize {
-		return resumeState{}, errors.New("net: invalid resume token")
+	if err != nil || len(b) != 1+4+hsSecretSize || b[0] != resumeTokenVersion {
+		return resumeState{}, ErrInvalidResumeToken
 	}
-	r, err := copySecret(b[4:])
-	r.peer = PeerID(binary.LittleEndian.Uint32(b[:4]))
-	return r, err
-}
-
-func copySecret(b []byte) (resumeState, error) {
-	var r resumeState
-	if len(b) != len(r.secret) {
-		return r, errors.New("net: invalid resume token")
+	r := resumeState{peer: PeerID(binary.LittleEndian.Uint32(b[1:5]))}
+	if r.peer == 0 {
+		return resumeState{}, ErrInvalidResumeToken
 	}
-	copy(r.secret[:], b)
+	copy(r.secret[:], b[5:])
 	return r, nil
 }
 
