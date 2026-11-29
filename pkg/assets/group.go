@@ -215,16 +215,29 @@ func (g *Group) BytesLoaded() int64 {
 	if g == nil {
 		return 0
 	}
+	stats := g.Stats()
 	var total int64
-	for _, n := range g.rawBytes {
-		total += n
+	for _, asset := range stats.Assets {
+		if asset.Loaded {
+			total += asset.Bytes
+		}
 	}
 	return total
 }
 
 // BytesTotal returns the currently known byte total. Unknown items are omitted,
 // so callers should use Progress as the fallback when this is zero.
-func (g *Group) BytesTotal() int64 { return g.BytesLoaded() }
+func (g *Group) BytesTotal() int64 {
+	if g == nil {
+		return 0
+	}
+	stats := g.Stats()
+	var total int64
+	for _, asset := range stats.Assets {
+		total += asset.Bytes
+	}
+	return total
+}
 
 // Loaded returns how many assets in the group have finished loading. Read in a
 // reactive computation, it subscribes to updates.
