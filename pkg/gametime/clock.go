@@ -3,19 +3,32 @@ package gametime
 
 import "time"
 
+// Date is the current in-game calendar date and time.
 type Date struct {
-	Day          int
+	// Day is the one-based day within the current season.
+	Day int
+	// Hour and Minute are the in-game clock time.
 	Hour, Minute int
 }
+
+// Clock advances a deterministic in-game calendar without reading the device clock.
 type Clock struct {
-	DayLength     time.Duration
+	// DayLength is the real duration of one in-game day.
+	DayLength time.Duration
+	// DaysPerSeason is the number of days before Season advances. Zero disables rollover.
 	DaysPerSeason int
-	Season        int
-	Day           int
-	Minute        int
+	// Season is the zero-based current season.
+	Season int
+	// Day is the one-based current day within the season.
+	Day int
+	// Minute is the current minute within the day, in [0, 1440).
+	Minute int
 }
 
+// Now returns the current in-game date and time.
 func (c Clock) Now() Date { return Date{Day: c.Day, Hour: c.Minute / 60, Minute: c.Minute % 60} }
+
+// Step advances the clock by dt. Non-positive durations and clocks without a positive DayLength are ignored.
 func (c *Clock) Step(dt time.Duration) {
 	if c == nil || c.DayLength <= 0 || dt <= 0 {
 		return
@@ -23,8 +36,10 @@ func (c *Clock) Step(dt time.Duration) {
 	c.Minute += int((dt.Minutes() * 1440) / c.DayLength.Minutes())
 	c.normalize()
 }
+
+// SkipTo advances to the next occurrence of hour, or to that hour today when it has not passed yet.
 func (c *Clock) SkipTo(hour int) {
-	if c == nil {
+	if c == nil || hour < 0 || hour >= 24 {
 		return
 	}
 	if hour*60 <= c.Minute {

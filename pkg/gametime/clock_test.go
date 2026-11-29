@@ -18,3 +18,12 @@ func TestClockStepAndSkip(t *testing.T) {
 		t.Fatalf("clock=%+v", c)
 	}
 }
+
+func TestClockRejectsInvalidSleepHour(t *testing.T) {
+	c := gametime.Clock{DayLength: 24 * time.Second, Day: 1, Minute: 120}
+	c.SkipTo(-1)
+	c.SkipTo(24)
+	if got := c.Now(); got.Day != 1 || got.Hour != 2 || got.Minute != 0 {
+		t.Fatalf("clock changed for invalid sleep hour: %+v", got)
+	}
+}
