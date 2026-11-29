@@ -475,6 +475,8 @@ type ObjectDoc struct {
 	ModelMesh string `yaml:"modelMesh,omitempty"`
 	// GridMap optionally names a 3D grid map file (*.gridmap.yaml or *.gridmap.yml) by its slash-separated path from the project root, such as "levels/dungeon.gridmap.yaml". Package scenemodel loads it and instances its tiles with world3d.GridMap.BuildInstances. It cannot be combined with Mesh or Model. Version 2.
 	GridMap string `yaml:"gridMap,omitempty"`
+	// Terrain optionally names a terrain height and material file (*.terrain.yaml or *.terrain.yml). It cannot be combined with Mesh, Model or GridMap. Version 4.
+	Terrain string `yaml:"terrain,omitempty"`
 	// Occluder optionally marks this 3D object as an occluder for render3d.OcclusionBuffer, using either its own 3D geometry (mode "model") or an explicit local-space box (mode "box"). Version 2.
 	Occluder *OccluderDoc `yaml:"occluder,omitempty"`
 	// FlipX and FlipY mirror the sprite inside its untrimmed frame box.
@@ -552,6 +554,8 @@ type ObjectOverride struct {
 	ModelMesh *string `yaml:"modelMesh,omitempty"`
 	// GridMap replaces the 3D grid map file the object draws, a slash-separated path from the project root; "" removes it.
 	GridMap *string `yaml:"gridMap,omitempty"`
+	// Terrain replaces the terrain file the object draws.
+	Terrain *string `yaml:"terrain,omitempty"`
 	// Occluder replaces the object's 3D occluder definition.
 	Occluder *OccluderDoc `yaml:"occluder,omitempty"`
 	// FlipX replaces whether the sprite is mirrored horizontally.
@@ -1503,6 +1507,12 @@ func IsGridMapPath(p string) bool {
 	return strings.HasSuffix(lower, ".gridmap.yaml") || strings.HasSuffix(lower, ".gridmap.yml")
 }
 
+// IsTerrainPath reports whether p names a terrain file.
+func IsTerrainPath(p string) bool {
+	p = strings.ToLower(p)
+	return strings.HasSuffix(p, ".terrain.yaml") || strings.HasSuffix(p, ".terrain.yml")
+}
+
 // validateModel checks the 3D look fields of o, found at path in the document; where names it in errors.
 func validateModel(p []string, where string, o *ObjectDoc) error {
 	if o.Mesh != "" && !slices.Contains(meshPrimitives, o.Mesh) {
@@ -1531,6 +1541,17 @@ func validateModel(p []string, where string, o *ObjectDoc) error {
 		}
 		if o.Model != "" {
 			return fieldErr(at(p, "model"), "sceneformat: %s names both model %q and gridMap %q; keep one", where, o.Model, o.GridMap)
+		}
+	}
+	if o.Terrain != "" {
+		if !validFilePath(o.Terrain) {
+			return fieldErr(at(p, "terrain"), "sceneformat: %s terrain %q must be a slash-separated path relative to the project root", where, o.Terrain)
+		}
+		if !IsTerrainPath(o.Terrain) {
+			return fieldErr(at(p, "terrain"), "sceneformat: %s terrain %q must be a terrain file ending in .terrain.yaml or .terrain.yml", where, o.Terrain)
+		}
+		if o.Mesh != "" || o.Model != "" || o.GridMap != "" {
+			return fieldErr(at(p, "terrain"), "sceneformat: %s names terrain with another 3D geometry source; keep one", where)
 		}
 	}
 	if o.ModelNode != "" && o.ModelMesh != "" {

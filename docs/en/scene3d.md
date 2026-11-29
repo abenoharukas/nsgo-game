@@ -150,3 +150,7 @@ When a 3D scene file is built and rendered through [`scenemodel.Renderer`](scene
 - **Direct `render3d.LightRig` without clustering** (`Built.LightRig()` / `Built.LightRigNear`): up to `4` directional, `16` point, and `8` spot lights, keeping slot 0's shadow caster and picking the nearest lights to the camera when truncating.
 
 Run `game check` to flag scenes whose unshadowed local light count exceeds the 16-light fallback cap (with file, line, and dropped count).
+
+## Terrain object references
+
+A 3D scene object may name a relative `.terrain.yaml` or `.terrain.yml` file with `terrain`. It is exclusive with primitive meshes, glTF models, and grid maps, so the scene validator catches ambiguous geometry before rendering.
