@@ -186,3 +186,7 @@ if err := entities.LoadWorld(store, "slot1", fresh); err != nil {
 # 条件系统
 
 向 `Scheduler.AddSystem` 传入 `RunIf(func(*World) bool)`，即可在不改变确定性顺序的情况下按条件运行系统。
+
+## 可选查询组件
+
+`Each2Opt[A, B, C]` 只遍历必需的 `A`/`B` 存储，并在可选组件缺失时传入 nil 的 `C` 指针，保留最小存储驱动的确定性遍历，避免逐实体 `Get` 查询。

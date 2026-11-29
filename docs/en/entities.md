@@ -186,3 +186,7 @@ if err := entities.LoadWorld(store, "slot1", fresh); err != nil {
 # Conditional systems
 
 Pass `RunIf(func(*World) bool)` to `Scheduler.AddSystem` to gate a system without changing its deterministic resolved order.
+
+## Optional query components
+
+`Each2Opt[A, B, C]` iterates required `A`/`B` stores while passing a nil `C` pointer when the optional component is absent, preserving smallest-store deterministic traversal without per-entity `Get` lookups.
