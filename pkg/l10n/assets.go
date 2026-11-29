@@ -27,6 +27,9 @@ func (c *AssetCatalog) Read(fsys fs.FS, name, locale string) ([]byte, ResolvedAs
 	if fsys == nil {
 		return nil, ResolvedAsset{}, fmt.Errorf("l10n: read asset %q: nil filesystem", name)
 	}
+	if c == nil {
+		return nil, ResolvedAsset{}, fmt.Errorf("l10n: read asset %q: nil catalog", name)
+	}
 	asset, ok := c.Resolve(name, locale)
 	if !ok {
 		return nil, ResolvedAsset{}, fmt.Errorf("l10n: asset %q has no variant for locale %q", name, locale)

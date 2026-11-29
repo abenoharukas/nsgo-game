@@ -23,3 +23,10 @@ func TestAssetCatalogReadRejectsNilFilesystem(t *testing.T) {
 		t.Fatal("Read accepted a nil filesystem")
 	}
 }
+
+func TestAssetCatalogReadRejectsNilCatalog(t *testing.T) {
+	var c *l10n.AssetCatalog
+	if _, _, err := c.Read(fstest.MapFS{}, "ui/title", "en"); err == nil {
+		t.Fatal("Read accepted a nil catalog")
+	}
+}
