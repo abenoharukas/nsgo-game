@@ -547,3 +547,7 @@ v := actions.Vector("move")
 ```
 
 A vector longer than 1, such as two digital axes held at once, is scaled back to length 1 so a diagonal is no faster than a straight line; a shorter one, such as a partly tilted stick, is returned as read. Set `Raw: true` to get the two axis values as read. `BindVector` with empty `X` and `Y` unbinds the vector, and `VectorBinding(name)` returns its binding.
+## Glyph sets and prompts
+
+`input.ParseGlyphSet` reads versioned glyph-set YAML and refuses unknown fields, trailing documents, empty devices or entries, returning `*loaderr.Error` with field and source location. `input.EncodeGlyphSet` validates and writes deterministic sorted YAML. `PromptTable` remains the runtime override and fallback layer, while binding-aware prompt resolution remains a follow-up.
+

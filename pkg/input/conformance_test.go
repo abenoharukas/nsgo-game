@@ -15,3 +15,12 @@ func TestTouchLayoutFormatConformance(t *testing.T) {
 		Doc:    "input#touch",
 	})
 }
+
+func TestGlyphSetFormatConformance(t *testing.T) {
+	formattest.Run(t, formattest.Format[*input.GlyphSet]{
+		Decode: input.ParseGlyphSet,
+		Encode: input.EncodeGlyphSet,
+		Files:  []string{"testdata/*.glyphs.yaml"},
+		Doc:    "input#glyphs",
+	})
+}

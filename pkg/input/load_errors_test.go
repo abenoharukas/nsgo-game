@@ -5,6 +5,7 @@ import (
 
 	"github.com/nsgo-dev/game/internal/loaderrtest"
 	"github.com/nsgo-dev/game/pkg/input"
+	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
@@ -39,4 +40,21 @@ func TestHapticsLoadErrorNamesKey(t *testing.T) {
 		nsgotest.Storage(map[string]string{"haptics.enabled": "notabool"}))
 	_, err := (&input.Haptics{}).Load(app.Storage(), "haptics.enabled")
 	loaderrtest.Expect(t, err, "haptics.enabled", 1)
+}
+
+func TestParseGlyphSetErrorsNameFieldAndLine(t *testing.T) {
+	cases := []struct {
+		name, yaml, field string
+	}{
+		{"version", "version: 2\ndevices:\n  keyboard:\n    Space: {label: x}\n", "version"},
+		{"empty device", "version: 1\ndevices:\n  keyboard: {}\n", "devices.keyboard"},
+		{"empty entry", "version: 1\ndevices:\n  keyboard:\n    KeyK: {label: k}\n    Space: {}\n", "devices.keyboard.Space"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			data := []byte(tc.yaml)
+			_, err := input.ParseGlyphSet(data)
+			loaderrtest.ExpectField(t, loaderr.WithFile(err, "prompts.yaml"), "prompts.yaml", data, tc.field)
+		})
+	}
 }

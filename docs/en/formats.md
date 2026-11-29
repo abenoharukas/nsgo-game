@@ -880,6 +880,28 @@ controls:
     text: JUMP
 ```
 
+<!-- format: input#glyphs -->
+### Glyph sets
+
+| Files | Version | Read and written by | Fields |
+| --- | --- | --- | --- |
+| A YAML file the game loads to map device families and input tokens to button prompts | `version: 1` | `input.ParseGlyphSet`, `input.EncodeGlyphSet` | [input](input.md#glyph-sets-and-prompts) |
+
+```yaml
+version: 1
+devices:
+  keyboard:
+    Space:
+      label: '[Space]'
+      icon: key_space
+      glyph: Space
+  xbox:
+    A:
+      label: '[A]'
+      icon: gamepad_xbox_a
+      glyph: A
+```
+
 <!-- format: sceneformat#conflict -->
 ### Scene merge conflict report
 
