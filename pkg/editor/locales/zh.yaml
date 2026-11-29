@@ -255,6 +255,7 @@ strings:
   agentUI.copied: 已复制
   agentUI.copy: 复制
   agentUI.copyInstallCmd: 复制安装命令
+  agentUI.copySetupPrompt: 复制设置提示词
   agentUI.disconnectedOffline: 已断开 · 离线
   agentUI.emptyBodyConnected: 描述你想做的修改。每次编辑都会通过编辑器的 MCP 服务器执行，你可以实时查看并一键撤销。
   agentUI.emptyBodyDisconnected: 连接此计算机上的 Claude Code、Codex 或任意 MCP 客户端。手动编辑工具在任何状态下均可正常使用。

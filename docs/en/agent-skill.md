@@ -13,7 +13,7 @@ Claude Code and Codex install the skill, an onboarding skill ([`skills/nsgo-game
 
 In Codex, add the `nsgo-dev/game` repository as a plugin marketplace (`.agents/plugins/marketplace.json`) and install `nsgo-game` from it. The manifests are [`.claude-plugin/plugin.json`](../../.claude-plugin/plugin.json) and [`.codex-plugin/plugin.json`](../../.codex-plugin/plugin.json).
 
-The onboarding skill keeps unrelated MCP servers, installs only what is missing, and proves the editor connection with a read-only `selection_get` call instead of reporting success because a configuration file exists. For an agent without the plugin, `go tool game mcp prompt -host claude|codex|other` prints a setup prompt with the same steps to paste into it ([`game mcp`](cli.md#mcp)).
+The onboarding skill keeps unrelated MCP servers, installs only what is missing, and proves the editor connection with a read-only `selection_get` call instead of reporting success because a configuration file exists. For an agent without the plugin, `go tool game mcp prompt -host claude|codex|other` prints a setup prompt with the same steps to paste into it ([`game mcp`](cli.md#mcp)), and the Connect dialog's Copy setup prompt button copies the host-neutral prompt directly.
 
 ### Manual install
 

@@ -3343,6 +3343,33 @@ func ConnectAgentDialogView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64]
 												},
 											},
 										},
+
+										core.View{
+											TestID: "connect-copy-setup-prompt",
+											Role:   core.RoleButton,
+											Label:  ed.T("agentUI.copySetupPrompt"),
+											Style: core.Style{
+												Height:         core.Pt(24),
+												Padding:        core.Symmetric(0, 10),
+												CornerRadius:   6,
+												AlignItems:     core.AlignCenter,
+												JustifyContent: core.JustifyCenter,
+												Background:     p.LineRaised,
+												FocusVisible:   p.FocusRing(2),
+											},
+											OnPress: func(core.PressEvent) {
+												ed.CopyConnectSetupPrompt()
+											},
+											Children: []core.Node{
+												core.Text{
+													Content: ed.T("agentUI.copySetupPrompt"),
+													Style: core.Style{
+														FontSize: 12,
+														Color:    p.TextSecondary,
+													},
+												},
+											},
+										},
 									},
 								},
 								core.View{

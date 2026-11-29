@@ -108,6 +108,23 @@ func TestBuiltInAgentModelsAndUsageMacOSScreenshots(t *testing.T) {
 	app.Post(func() { ed.CloseConnectDialog() })
 	app.Settle()
 
+	// 1b. Connect dialog › install step, with the Copy setup prompt button beside
+	// the install command's Copy button and the copied state after pressing it.
+	app.Post(func() { ed.OpenConnectDialogAt(editor.ConnectStepInstall) })
+	app.Settle()
+	if !app.Exists("id:connect-copy-command") {
+		t.Error("the Connect dialog shows no Copy button for the install command")
+	}
+	if !app.Exists("id:connect-copy-setup-prompt") {
+		t.Error("the Connect dialog shows no Copy setup prompt button")
+	}
+	app.Screenshot("connect-install-dark")
+	app.Post(func() { ed.CopyConnectSetupPrompt() })
+	app.Settle()
+	app.Screenshot("connect-setup-prompt-copied")
+	app.Post(func() { ed.CloseConnectDialog() })
+	app.Settle()
+
 	// 2. Agent panel › 529 Model error card (try 2 of 4 · Retrying in 8 s) in Dark & Light
 	app.Post(func() {
 		ed.SetRightRailTab(editor.RightTabAgent)

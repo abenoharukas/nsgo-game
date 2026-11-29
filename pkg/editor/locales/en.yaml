@@ -255,6 +255,7 @@ strings:
   agentUI.copied: Copied
   agentUI.copy: Copy
   agentUI.copyInstallCmd: Copy install command
+  agentUI.copySetupPrompt: Copy setup prompt
   agentUI.disconnectedOffline: Disconnected · offline
   agentUI.emptyBodyConnected: Describe what you want to change. Every edit runs through the editor's MCP server so you can see it live and undo it in one step.
   agentUI.emptyBodyDisconnected: Connect Claude Code, Codex, or any MCP client on this computer. Manual editing tools keep working in every state.
