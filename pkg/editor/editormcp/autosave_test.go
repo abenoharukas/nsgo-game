@@ -3,6 +3,7 @@ package editormcp_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -19,8 +20,12 @@ func TestSaveFailureWarnsAgentUntilRetrySucceeds(t *testing.T) {
 	now := time.Date(2026, 11, 26, 14, 40, 0, 0, time.UTC)
 	f.ed.Now = func() time.Time { return now }
 
-	scenesDir := filepath.Join(f.dir, "scenes")
-	t.Cleanup(func() { _ = os.Chmod(scenesDir, 0o755) })
+	// A read-only scenes/ folder makes the save fail on macOS and Linux. Windows has no read-only folders: chmod only sets the read-only attribute, which a folder ignores, so there the scene file itself is made read-only, which the save cannot rename over and which Windows reports as access denied, the same permission error.
+	readOnly, writable := filepath.Join(f.dir, "scenes"), os.FileMode(0o755)
+	if runtime.GOOS == "windows" {
+		readOnly, writable = f.scenePath(), 0o644
+	}
+	t.Cleanup(func() { _ = os.Chmod(readOnly, writable) })
 
 	s := editormcp.New(f.ed, editormcp.Options{})
 	t.Cleanup(func() { _ = s.Close() })
@@ -37,7 +42,7 @@ func TestSaveFailureWarnsAgentUntilRetrySucceeds(t *testing.T) {
 	}
 
 	// Make scenes/ read-only, make a kept edit, and let autosave fire after 2 s.
-	if err := os.Chmod(scenesDir, 0o555); err != nil {
+	if err := os.Chmod(readOnly, writable&0o555); err != nil {
 		t.Fatalf("chmod read-only: %v", err)
 	}
 	if err := f.ed.MoveObject("hero", 88, 99); err != nil {
@@ -71,7 +76,7 @@ func TestSaveFailureWarnsAgentUntilRetrySucceeds(t *testing.T) {
 	}
 
 	// Restore permissions and Retry: file writes cleanly and clears the MCP warning.
-	if err := os.Chmod(scenesDir, 0o755); err != nil {
+	if err := os.Chmod(readOnly, writable); err != nil {
 		t.Fatalf("restore chmod: %v", err)
 	}
 	if err := f.ed.RetrySave(); err != nil {
