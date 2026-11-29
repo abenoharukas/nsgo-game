@@ -351,10 +351,7 @@ func BenchmarkMemoryPackCacheCommit(b *testing.B) {
 	}
 }
 
-func TestDirPackCacheMountSurvivesRemoveOnUnix(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows refuses to delete an open file")
-	}
+func TestDirPackCacheMountSurvivesRemove(t *testing.T) {
 	packBytes := buildTestZip(t, map[string][]byte{"a.txt": []byte("kept")})
 	cacheDir := t.TempDir()
 	cache := assets.NewDirPackCache(cacheDir)
