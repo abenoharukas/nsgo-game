@@ -310,6 +310,8 @@ credit:
   source: https://kenney.nl/assets/kenney-fonts
 ```
 
+An image's `format` is any of `project.TextureFormats` (`rgba8`, `bc1`, `bc3`, `bc7`, `etc2`, `etc2-rgba`, `astc4x4`, `uastc`), `maxSize` is a longest side from 1 to 16384 pixels (0 keeps the size), and `targets` maps an export platform name to the `filter`, `format`, `maxSize`, `mipmaps` and `srgb` that replace the image's on that platform. A model may list `clips` (each source animation once, renamed or cut into named, non-overlapping frame `slices`, with a `loop` mode), an `fps`, `materials` mapping glTF material names to material files, and `skipNodes`. `Parse` refuses an unknown platform or format, an out-of-range size, an empty or overlapping slice, a clip name used twice and a material path outside the project. These image and model fields are recorded and checked only: `game assets` and `scenemodel` do not apply them yet.
+
 <!-- format: importsettings#source -->
 ### Generated asset source sidecar
 
@@ -3634,5 +3636,3 @@ Media that is binary by nature stays binary: images (PNG), sound (WAV, AAC, MP3)
 ## Keeping this page current
 
 Each entry starts with a line `<!-- format: <package>[#<name>] -->`. Each YAML format's conformance test (`internal/formattest`) names its entry so and checks that every YAML example in it, on this page and its translation, loads and saves to the same bytes. `TestFormatsPage` in `internal/repocheck` checks the rest: that the two languages list the same entries in the same order; that every other entry is listed in the test with the declaration that reads its format, which the package must still have, and that its JSON and Yarn examples load with the format's reader; that every package that decodes JSON has an entry unless the test says why it needs none; and that every exported integer constant whose name ends in `Version` is the version of a format listed here. A format none of these finds, such as an unversioned text format in a package that already has an entry, can still be missed, so a new format adds its entry here in the same change.
-
-Image import settings accept the KTX2 formats supported by the tooling, including BC7, ETC2 RGBA, ASTC 4x4 and UASTC, plus optional `maxSize` and per-target format overrides.

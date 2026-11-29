@@ -73,17 +73,19 @@ type Credit struct {
 	Notice string `yaml:"notice,omitempty"`
 }
 
-// Image holds how an image is imported. A texture target reads Filter, Format, Mipmaps and SRGB; an atlas target reads Slice, Pivot, Collision, Points and CellPoints. Each field left out keeps the target's setting in game.yaml.
+// Image holds how an image is imported. A texture target reads Filter, Format, Mipmaps and SRGB; an atlas target reads Slice, Pivot, Collision, Points and CellPoints. MaxSize and Targets are recorded and checked but not applied by game assets yet. Each field left out keeps the target's setting in game.yaml.
 type Image struct {
 	// Filter is the sampling filter written into the texture's KTX2 key/value data under FilterKey, which render3d.LoadKTX2 sets the sampler's filters from: "linear" or "nearest".
 	Filter string `yaml:"filter,omitempty" schema:"enum=linear|nearest"`
-	// Format is the KTX2 compression format: "rgba8", "bc1", "bc3" or "etc2".
+	// Format is the KTX2 compression format, one of project.TextureFormats: "rgba8", "bc1", "bc3", "bc7", "etc2", "etc2-rgba", "astc4x4" or "uastc".
 	Format string `yaml:"format,omitempty" schema:"enum=rgba8|bc1|bc3|bc7|etc2|etc2-rgba|astc4x4|uastc"`
 	// Mipmaps writes the whole mipmap chain down to 1x1 when true and only the full-size image when false.
 	Mipmaps *bool `yaml:"mipmaps,omitempty"`
 	// SRGB marks the texture sRGB and filters its mipmaps in linear light when true.
-	SRGB    *bool                    `yaml:"srgb,omitempty"`
-	MaxSize int                      `yaml:"maxSize,omitempty"`
+	SRGB *bool `yaml:"srgb,omitempty"`
+	// MaxSize is the longest side in pixels, from 1 to MaxImageSize, the image is to be downscaled to before encoding; 0 keeps its size.
+	MaxSize int `yaml:"maxSize,omitempty" schema:"minimum=0,maximum=16384"`
+	// Targets maps an export platform name of project.Platforms, such as ios or web, to the settings that replace these on that platform.
 	Targets map[string]ImageOverride `yaml:"targets,omitempty"`
 	// Slice cuts a sprite sheet into frames on a grid before an atlas packs them; nil packs the image as one frame.
 	Slice *Slice `yaml:"slice,omitempty"`
@@ -97,14 +99,22 @@ type Image struct {
 	CellPoints []CellPoints `yaml:"cellPoints,omitempty"`
 }
 
-// ImageOverride changes image import settings for one export target.
+// ImageOverride changes image import settings for one export platform. Each field left out keeps the image's setting.
 type ImageOverride struct {
-	Filter  string `yaml:"filter,omitempty"`
-	Format  string `yaml:"format,omitempty"`
-	MaxSize int    `yaml:"maxSize,omitempty"`
-	Mipmaps *bool  `yaml:"mipmaps,omitempty"`
-	SRGB    *bool  `yaml:"srgb,omitempty"`
+	// Filter replaces Image.Filter: "linear" or "nearest".
+	Filter string `yaml:"filter,omitempty" schema:"enum=linear|nearest"`
+	// Format replaces Image.Format, one of project.TextureFormats.
+	Format string `yaml:"format,omitempty" schema:"enum=rgba8|bc1|bc3|bc7|etc2|etc2-rgba|astc4x4|uastc"`
+	// MaxSize replaces Image.MaxSize.
+	MaxSize int `yaml:"maxSize,omitempty" schema:"minimum=0,maximum=16384"`
+	// Mipmaps replaces Image.Mipmaps.
+	Mipmaps *bool `yaml:"mipmaps,omitempty"`
+	// SRGB replaces Image.SRGB.
+	SRGB *bool `yaml:"srgb,omitempty"`
 }
+
+// MaxImageSize is the largest Image.MaxSize a sidecar may set.
+const MaxImageSize = 16384
 
 // PivotPoint is a normalized [x, y] pivot coordinate as fractions of the untrimmed frame's width and height: [0, 0] is the top-left corner, [0.5, 0.5] is the center, and [0.5, 1] is bottom-center.
 type PivotPoint [2]float64
@@ -493,27 +503,39 @@ type Model struct {
 	// LODs declares the model's levels of detail from finest (index 0) to coarsest, with screen-ratio (and optional distance) thresholds. When omitted, scenemodel.Build pairs glTF nodes following the _LOD1, _LOD2 naming convention with default screen-ratio thresholds.
 	LODs []ModelLOD `yaml:"lods,omitempty"`
 	// LODHysteresis is the optional relative deadband in [0, 0.5] used by render3d.Queue to prevent LOD popping near thresholds.
-	LODHysteresis float32           `yaml:"lodHysteresis,omitempty" schema:"minimum=0,maximum=0.5"`
-	FPS           float32           `yaml:"fps,omitempty" schema:"minimum=0"`
-	Clips         []ModelClip       `yaml:"clips,omitempty"`
-	Materials     map[string]string `yaml:"materials,omitempty"`
-	SkipNodes     []string          `yaml:"skipNodes,omitempty"`
+	LODHysteresis float32 `yaml:"lodHysteresis,omitempty" schema:"minimum=0,maximum=0.5"`
+	// FPS is the frame rate that ModelSlice.Start and End count frames at; 0 leaves it unset. Clips, Materials, SkipNodes and FPS are recorded and checked but not applied by game assets or scenemodel yet.
+	FPS float32 `yaml:"fps,omitempty" schema:"minimum=0"`
+	// Clips renames, sets the loop mode of, or slices the model's animations, each naming its source animation once.
+	Clips []ModelClip `yaml:"clips,omitempty"`
+	// Materials maps a glTF material name to the slash-separated path, relative to the project root, of the material file that replaces it.
+	Materials map[string]string `yaml:"materials,omitempty"`
+	// SkipNodes names the glTF nodes to leave out, each once.
+	SkipNodes []string `yaml:"skipNodes,omitempty"`
 }
 
 // ModelClip describes a named source animation and optional frame slices.
 type ModelClip struct {
-	From   string       `yaml:"from"`
-	Name   string       `yaml:"name,omitempty"`
-	Loop   *bool        `yaml:"loop,omitempty"`
+	// From names the source animation in the glTF file.
+	From string `yaml:"from"`
+	// Name renames the animation; empty keeps From. A clip with Slices produces the slices' clips instead and may not set Name or Loop.
+	Name string `yaml:"name,omitempty"`
+	// Loop sets whether the clip loops; nil keeps the player's default.
+	Loop *bool `yaml:"loop,omitempty"`
+	// Slices cuts the source animation into clips by frame range, in ascending, non-overlapping order.
 	Slices []ModelSlice `yaml:"slices,omitempty"`
 }
 
-// ModelSlice cuts a named clip from the frames Start to End of a source animation, looping when Loop is true.
+// ModelSlice cuts a named clip from the frames Start to End (both included) of a source animation, looping when Loop is true.
 type ModelSlice struct {
-	Name  string `yaml:"name"`
-	Start int    `yaml:"start"`
-	End   int    `yaml:"end"`
-	Loop  *bool  `yaml:"loop,omitempty"`
+	// Name names the clip the slice produces.
+	Name string `yaml:"name"`
+	// Start is the first frame of the slice, 0 or more.
+	Start int `yaml:"start"`
+	// End is the last frame of the slice, after Start.
+	End int `yaml:"end"`
+	// Loop sets whether the slice loops; nil keeps the player's default.
+	Loop *bool `yaml:"loop,omitempty"`
 }
 
 // Sections returns the names of the import sections f holds, of "image", "audio", "font" and "model" in that order; Validate allows at most one.
@@ -678,6 +700,24 @@ func (im *Image) validate() error {
 	if im.Format != "" && !slices.Contains(project.TextureFormats, im.Format) {
 		return loaderr.Errorf("image.format", fmt.Sprintf("set image.format to one of %s", strings.Join(project.TextureFormats, ", ")), "importsettings: image: format %q must be %s", im.Format, strings.Join(project.TextureFormats, ", "))
 	}
+	if err := validateMaxSize("image.maxSize", im.MaxSize); err != nil {
+		return err
+	}
+	for _, platform := range slices.Sorted(maps.Keys(im.Targets)) {
+		o, field := im.Targets[platform], "image.targets."+platform
+		if !slices.Contains(project.Platforms, platform) {
+			return loaderr.Errorf(field, "key image.targets by an export platform: "+strings.Join(project.Platforms, ", "), "importsettings: image: targets: platform %q is not one of %s", platform, strings.Join(project.Platforms, ", "))
+		}
+		if o.Filter != "" && !slices.Contains(Filters, o.Filter) {
+			return loaderr.Errorf(field+".filter", fmt.Sprintf("set filter to %s", strings.Join(Filters, " or ")), "importsettings: image: targets: %s: filter %q must be %s", platform, o.Filter, strings.Join(Filters, " or "))
+		}
+		if o.Format != "" && !slices.Contains(project.TextureFormats, o.Format) {
+			return loaderr.Errorf(field+".format", fmt.Sprintf("set format to one of %s", strings.Join(project.TextureFormats, ", ")), "importsettings: image: targets: %s: format %q must be %s", platform, o.Format, strings.Join(project.TextureFormats, ", "))
+		}
+		if err := validateMaxSize(field+".maxSize", o.MaxSize); err != nil {
+			return err
+		}
+	}
 	if s := im.Slice; s != nil {
 		if s.Width <= 0 || s.Height <= 0 {
 			field := "image.slice.width"
@@ -804,6 +844,13 @@ func (im *Image) validate() error {
 	return nil
 }
 
+func validateMaxSize(field string, n int) error {
+	if n < 0 || n > MaxImageSize {
+		return loaderr.Errorf(field, fmt.Sprintf("set maxSize to 0 (keep the size) or a pixel count from 1 to %d", MaxImageSize), "importsettings: image: %s %d is out of range [0, %d]", field, n, MaxImageSize)
+	}
+	return nil
+}
+
 func validatePivotPoint(field, label string, pt PivotPoint) error {
 	for i, v := range pt {
 		if math.IsNaN(v) || math.IsInf(v, 0) {
@@ -925,6 +972,81 @@ func (m *Model) validate() error {
 			}
 		}
 	}
+	return m.validateClips()
+}
+
+// validateClips checks FPS, Clips, Materials and SkipNodes: one entry per source animation, unique non-empty clip names, non-empty slices in ascending order that do not overlap, material paths inside the project, and node names listed once.
+func (m *Model) validateClips() error {
+	if math.IsNaN(float64(m.FPS)) || math.IsInf(float64(m.FPS), 0) || m.FPS < 0 {
+		return loaderr.Errorf("model.fps", "set model.fps to 0 or a finite positive frame rate", "importsettings: model: fps %v must be finite and non-negative", m.FPS)
+	}
+	sources := map[string]int{}
+	names := map[string]string{}
+	claim := func(field, name string) error {
+		if strings.TrimSpace(name) == "" {
+			return loaderr.Errorf(field, "give the clip a non-empty name", "importsettings: model: %s: clip name is empty", field)
+		}
+		if prior, dup := names[name]; dup {
+			return loaderr.Errorf(field, "give each clip a different name", "importsettings: model: %s: clip %q is also produced by %s", field, name, prior)
+		}
+		names[name] = field
+		return nil
+	}
+	for i, c := range m.Clips {
+		cPath := fmt.Sprintf("model.clips[%d]", i)
+		if strings.TrimSpace(c.From) == "" {
+			return loaderr.Errorf(cPath+".from", "set from to the name of an animation in the model", "importsettings: model: clips[%d]: from is empty", i)
+		}
+		if prior, dup := sources[c.From]; dup {
+			return loaderr.Errorf(cPath+".from", "list each source animation once and put its slices together", "importsettings: model: clips[%d]: animation %q is also listed by clips[%d]", i, c.From, prior)
+		}
+		sources[c.From] = i
+		if len(c.Slices) == 0 {
+			name := c.Name
+			if name == "" {
+				name = c.From
+			}
+			if err := claim(cPath, name); err != nil {
+				return err
+			}
+			continue
+		}
+		if c.Name != "" || c.Loop != nil {
+			return loaderr.Errorf(cPath, "set name and loop on each slice instead of on a clip with slices", "importsettings: model: clips[%d]: a clip with slices may not set name or loop", i)
+		}
+		for j, sl := range c.Slices {
+			sPath := fmt.Sprintf("%s.slices[%d]", cPath, j)
+			if err := claim(sPath+".name", sl.Name); err != nil {
+				return err
+			}
+			if sl.Start < 0 || sl.End <= sl.Start {
+				return loaderr.Errorf(sPath, "set start to 0 or more and end after start", "importsettings: model: %s: frames %d to %d are empty or negative", sPath, sl.Start, sl.End)
+			}
+			if j > 0 && sl.Start <= c.Slices[j-1].End {
+				return loaderr.Errorf(sPath+".start", fmt.Sprintf("start the slice after frame %d, where the previous slice ends", c.Slices[j-1].End), "importsettings: model: %s: frames %d to %d overlap or precede the previous slice", sPath, sl.Start, sl.End)
+			}
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(m.Materials)) {
+		field, p := "model.materials."+name, m.Materials[name]
+		if strings.TrimSpace(name) == "" {
+			return loaderr.Errorf("model.materials", "key model.materials by a glTF material name", "importsettings: model: materials: empty material name")
+		}
+		if !fs.ValidPath(p) || p == "." {
+			return loaderr.Errorf(field, "set the material to a slash-separated path relative to the project root", "importsettings: model: materials: %q: path %q must be a slash-separated path inside the project", name, p)
+		}
+	}
+	seen := make(map[string]struct{}, len(m.SkipNodes))
+	for i, n := range m.SkipNodes {
+		field := fmt.Sprintf("model.skipNodes[%d]", i)
+		if strings.TrimSpace(n) == "" {
+			return loaderr.Errorf(field, "name a glTF node or remove the entry", "importsettings: model: skipNodes[%d] is empty", i)
+		}
+		if _, dup := seen[n]; dup {
+			return loaderr.Errorf(field, "list each node once", "importsettings: model: skipNodes lists %q twice", n)
+		}
+		seen[n] = struct{}{}
+	}
 	return nil
 }
 
@@ -932,6 +1054,9 @@ func (m *Model) validate() error {
 func (m *Model) normalize() {
 	if m.LODHysteresis == 0 {
 		m.LODHysteresis = 0
+	}
+	if m.FPS == 0 {
+		m.FPS = 0
 	}
 	for i := range m.LODs {
 		if m.LODs[i].MinScreenRatio == 0 {

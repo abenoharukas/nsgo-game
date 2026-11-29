@@ -370,6 +370,6 @@ go tool nsgo test ./pkg/placeholder/internal/samplegltf -update
 
 The glTF loader preserves `KHR_texture_basisu` texture entries. Use `Texture.ImageIndex()` to select the extension's KTX2 image, then pass its bytes from `Document.ImageKTX2` to `render3d.LoadKTX2`. Required `KHR_texture_basisu` is accepted by the loader, while malformed source indices are refused.
 
-Model sidecars can declare named clip slices, loop preferences, material remaps and skipped helper nodes through `model.clips`, `model.materials` and `model.skipNodes`.
+Model sidecars can declare named clip slices, loop preferences, material remaps and skipped helper nodes through `model.clips`, `model.materials` and `model.skipNodes` ([File Formats](formats.md#import-settings-sidecar)). They are recorded and checked only for now: `game assets` does not slice the animations or skip the nodes yet, and `scenemodel` does not remap the materials, so set loop flags in Go meanwhile.
 
 Keep reviewed `boneMap` YAML beside rigs when sharing animation clips between differently named skeletons.

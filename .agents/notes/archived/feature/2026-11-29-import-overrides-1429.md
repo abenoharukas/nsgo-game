@@ -1,6 +1,7 @@
 # Agent Note: Image import target overrides
 
 Status: implemented
+Archived: 2026-11-30
 
 ## Problem
 
