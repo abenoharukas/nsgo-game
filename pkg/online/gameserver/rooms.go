@@ -76,17 +76,16 @@ type Room struct {
 	private  bool
 	created  time.Time
 
-	mu      sync.Mutex
-	closed  bool
-	emptyAt time.Time // when the room became empty (created or last member left); zero while occupied
-	state   RoomState
-	epoch   uint64
-	tick    uint64
-	members map[netplay.PeerID]struct{}
-	order   []netplay.PeerID // members in join order
-	inbox   map[netplay.PeerID][]netplay.Packet
-	handler MatchHandler
-	label   map[string]string
+	mu           sync.Mutex
+	closed       bool
+	emptyAt      time.Time // when the room became empty (created or last member left); zero while occupied
+	state        RoomState
+	epoch        uint64
+	tick         uint64
+	members      map[netplay.PeerID]struct{}
+	reservations map[string]time.Time
+	order        []netplay.PeerID // members in join order
+	inbox        map[netplay.PeerID][]netplay.Packet
 
 	perPeer  int // resolved RoomLimits.PerPeer, 0 for none
 	warning  int // resolved RoomLimits.Warning, 0 for none
@@ -449,17 +448,6 @@ func (rs *Rooms) join(r *Room, peer netplay.PeerID, details ...any) (Join, error
 		if len(r.members)+len(r.reservations) >= r.capacity {
 			r.mu.Unlock()
 			return Join{}, ErrRoomFull
-		}
-		rs.admitMu.Lock()
-		maxMembers := rs.capacity.MaxMembers
-		full := maxMembers > 0 && rs.members >= maxMembers
-		if !full {
-			rs.members++
-		}
-		rs.admitMu.Unlock()
-		if full {
-			r.mu.Unlock()
-			return Join{}, fmt.Errorf("%w: %d members admitted", ErrServerBusy, maxMembers)
 		}
 		r.members[peer] = struct{}{}
 		r.order = append(r.order, peer)
