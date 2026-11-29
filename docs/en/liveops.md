@@ -434,3 +434,5 @@ For server-owned balances, see [Economy](economy.md). The wallet core is concurr
 ### Crash fingerprints
 
 `liveops.CrashReport.Fingerprint()` returns a stable SHA-256 grouping key derived from the top application stack frames. It omits file paths, line numbers, goroutine IDs and runtime frames, so moving a line or recovering the same panic on another goroutine keeps the same grouping key. Include the fingerprint with an uploaded report, while retaining the full stack for diagnosis.
+
+The WeChat delivery payload contract is also published as [`delivery.v1.json`](../pkg/online/storeverify/wechatpay/schema/delivery.v1.json). `Handler.Handle` validates the required identity, order number, product, quantity, and non-negative prices before invoking `Deliver`; platform extension fields remain forward-compatible.

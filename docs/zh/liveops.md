@@ -434,3 +434,5 @@ ads.ShowRewarded("revive", func(r liveops.AdResult) {
 ### 崩溃指纹
 
 `liveops.CrashReport.Fingerprint()` 返回稳定的 SHA-256 分组键，来自堆栈顶部的应用帧。它忽略文件路径、行号、goroutine ID 和 runtime 帧，因此移动代码行或在另一个 goroutine 中恢复同一个 panic 时仍使用相同的分组键。上传报告时应一并发送指纹，同时保留完整堆栈用于诊断。
+
+微信发货 Payload 契约同时发布为 [`delivery.v1.json`](../pkg/online/storeverify/wechatpay/schema/delivery.v1.json)。`Handler.Handle` 在调用 `Deliver` 前验证身份、订单号、商品、数量和非负价格；平台扩展字段保持向前兼容。
