@@ -66,3 +66,13 @@ metrics:
       summary: answers in under 50 ms
       source: playtest.yaml
       max: 50
+
+baselines:
+  idle:
+    outcome: stall
+    within: 5m0s
+  reference:
+    winRate: 0
+  degraded:
+    reactionScale: 2
+    maxWinRate: 1

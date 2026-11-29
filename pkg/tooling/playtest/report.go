@@ -21,7 +21,7 @@ const ReportVersion = 1
 const ReportFileName = "playtest.report.yaml"
 
 var (
-	validOutcomes    = []string{OutcomeFinished, OutcomeFailed, OutcomeTimeout, OutcomeRunning}
+	validOutcomes    = []string{OutcomeFinished, OutcomeWin, OutcomeLose, OutcomeFailed, OutcomeTimeout, OutcomeRunning}
 	validStatuses    = []string{StatusMet, StatusMissed, StatusInfo}
 	validSeriesFlags = []string{"", FlagProblem, FlagWarning}
 )
@@ -471,7 +471,7 @@ func ValidateReport(r *Report) error {
 			return loaderr.Errorf(loaderr.Join(at, "index"), "set run index to a 1-based positive integer", "invalid run index %d", run.Index)
 		}
 		if !slices.Contains(validOutcomes, run.Outcome) {
-			return loaderr.Errorf(loaderr.Join(at, "outcome"), "use finished, failed, timeout or running", "unknown run outcome %q", run.Outcome)
+			return loaderr.Errorf(loaderr.Join(at, "outcome"), "use win, lose, finished, failed, timeout or running", "unknown run outcome %q", run.Outcome)
 		}
 		if run.Steps < 0 {
 			return loaderr.Errorf(loaderr.Join(at, "steps"), "set steps to 0 or more", "negative steps %d", run.Steps)

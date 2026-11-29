@@ -11,6 +11,8 @@ import (
 const (
 	OutcomeRunning  = "running"
 	OutcomeFinished = "finished"
+	OutcomeWin      = "win"
+	OutcomeLose     = "lose"
 	OutcomeFailed   = "failed"
 	OutcomeTimeout  = "timeout"
 )
@@ -267,6 +269,20 @@ func (c *Collector) Finish() {
 		return
 	}
 	c.outcome = OutcomeFinished
+}
+
+// Win marks the run as an explicit win for baseline policies.
+func (c *Collector) Win() {
+	if c != nil && c.outcome == OutcomeRunning {
+		c.outcome = OutcomeWin
+	}
+}
+
+// Lose marks the run as an explicit loss for baseline policies.
+func (c *Collector) Lose(reason string) {
+	if c != nil && c.outcome == OutcomeRunning {
+		c.outcome, c.reason = OutcomeLose, reason
+	}
 }
 
 // Fail marks the run as failed with an optional human-readable reason (such as "out of lives").
