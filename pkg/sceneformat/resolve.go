@@ -465,6 +465,10 @@ func (ov *ObjectOverride) applyTo(o *ObjectDoc) {
 	if ov.LightProbeGrid != nil {
 		o.LightProbeGrid = ov.LightProbeGrid.Clone()
 	}
+	setPointer(&o.CSG, ov.CSG)
+	setPointer(&o.Sound, ov.Sound)
+	setPointer(&o.SoundZone, ov.SoundZone)
+	setPointer(&o.Lightmap, ov.Lightmap)
 	if ov.Decal != nil {
 		o.Decal = cloneScene3D(ov.Decal)
 	}
@@ -661,6 +665,10 @@ func cloneObjectFields(o *ObjectDoc) ObjectDoc {
 	out.Camera = o.Camera.Clone()
 	out.ReflectionProbe = o.ReflectionProbe.Clone()
 	out.LightProbeGrid = o.LightProbeGrid.Clone()
+	out.CSG = clonePtr(o.CSG)
+	out.Sound = clonePtr(o.Sound)
+	out.SoundZone = clonePtr(o.SoundZone)
+	out.Lightmap = clonePtr(o.Lightmap)
 	out.Decal = cloneScene3D(o.Decal)
 	out.Particles3D = cloneScene3D(o.Particles3D)
 	out.Label3D = cloneScene3D(o.Label3D)
@@ -701,6 +709,7 @@ func cloneOverrides(ovs map[string]ObjectOverride) map[string]ObjectOverride {
 		c.ModelNode = clonePtr(ov.ModelNode)
 		c.ModelMesh = clonePtr(ov.ModelMesh)
 		c.GridMap = clonePtr(ov.GridMap)
+		c.Terrain = clonePtr(ov.Terrain)
 		c.Occluder = cloneOccluder(ov.Occluder)
 		c.FlipX = clonePtr(ov.FlipX)
 		c.FlipY = clonePtr(ov.FlipY)
@@ -713,6 +722,10 @@ func cloneOverrides(ovs map[string]ObjectOverride) map[string]ObjectOverride {
 		c.Camera = ov.Camera.Clone()
 		c.ReflectionProbe = ov.ReflectionProbe.Clone()
 		c.LightProbeGrid = ov.LightProbeGrid.Clone()
+		c.CSG = clonePtr(ov.CSG)
+		c.Sound = clonePtr(ov.Sound)
+		c.SoundZone = clonePtr(ov.SoundZone)
+		c.Lightmap = clonePtr(ov.Lightmap)
 		c.Decal = cloneScene3D(ov.Decal)
 		c.Particles3D = cloneScene3D(ov.Particles3D)
 		c.Label3D = cloneScene3D(ov.Label3D)

@@ -617,7 +617,7 @@ func validateSky(p []string, s *SkyDoc) error {
 	switch s.Kind {
 	case SkyColor, SkyGradient, SkyHDR, SkyProcedural, SkyPhysical:
 	default:
-		return fieldErr(at(p, "kind"), "sceneformat: environment sky kind %q is invalid (want color, gradient or hdr)", s.Kind)
+		return fieldErr(at(p, "kind"), "sceneformat: environment sky kind %q is invalid (want color, gradient, hdr, procedural or physical)", s.Kind)
 	}
 	if s.Color != "" {
 		if s.Kind != SkyColor {

@@ -680,23 +680,23 @@ func TestMergeCoversAllDocumentFields(t *testing.T) {
 		reflect.TypeFor[sceneformat.SceneDoc]():           17,
 		reflect.TypeFor[sceneformat.CameraDoc]():          5,
 		reflect.TypeFor[sceneformat.BoundsDoc]():          4,
-		reflect.TypeFor[sceneformat.EnvironmentDoc]():     7,
-		reflect.TypeFor[sceneformat.SkyDoc]():             6,
+		reflect.TypeFor[sceneformat.EnvironmentDoc]():     13,
+		reflect.TypeFor[sceneformat.SkyDoc]():             12,
 		reflect.TypeFor[sceneformat.FogDoc]():             10,
 		reflect.TypeFor[sceneformat.LayerDoc]():           12,
 		reflect.TypeFor[sceneformat.TilemapDoc]():         13,
 		reflect.TypeFor[sceneformat.TileLayerDoc]():       4,
-		reflect.TypeFor[sceneformat.ObjectDoc]():          39,
+		reflect.TypeFor[sceneformat.ObjectDoc]():          49,
 		reflect.TypeFor[sceneformat.OccluderDoc]():        4,
 		reflect.TypeFor[sceneformat.SpriteRef]():          2,
 		reflect.TypeFor[sceneformat.ParticlesRef]():       2,
-		reflect.TypeFor[sceneformat.LightDoc]():           7,
-		reflect.TypeFor[sceneformat.Camera3DDoc]():        6,
+		reflect.TypeFor[sceneformat.LightDoc]():           11,
+		reflect.TypeFor[sceneformat.Camera3DDoc]():        7,
 		reflect.TypeFor[sceneformat.ReflectionProbeDoc](): 8,
 		reflect.TypeFor[sceneformat.LightProbeGridDoc]():  5,
 		reflect.TypeFor[sceneformat.LayerOverride]():      10,
-		reflect.TypeFor[sceneformat.ObjectOverride]():     35,
-		reflect.TypeFor[sceneformat.ConnectionDoc]():      6,
+		reflect.TypeFor[sceneformat.ObjectOverride]():     45,
+		reflect.TypeFor[sceneformat.ConnectionDoc]():      7,
 	}
 	for typ, want := range wantCounts {
 		if got := typ.NumField(); got != want {
@@ -1086,4 +1086,72 @@ func TestMergeVersionMonotonic(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestMergeKeepsSkyLightingCSGAndSoundFields merges disjoint edits to the sky, post-processing, light, camera, CSG, sound and lightmap fields added after Merge was written, which Merge used to drop silently.
+func TestMergeKeepsSkyLightingCSGAndSoundFields(t *testing.T) {
+	base := &sceneformat.SceneDoc{
+		Version:  sceneformat.CurrentVersion,
+		Inherits: "scenes/base3d.scene.yaml",
+		Environment: &sceneformat.EnvironmentDoc{
+			Sky: &sceneformat.SkyDoc{Kind: sceneformat.SkyProcedural},
+		},
+		Overrides: map[string]sceneformat.ObjectOverride{
+			"door": {Lightmap: &sceneformat.LightmapDoc{Static: true}},
+		},
+		Layers: []sceneformat.LayerDoc{{
+			Name: "world",
+			Objects: []sceneformat.ObjectDoc{
+				{ID: "sun", Light: &sceneformat.LightDoc{Kind: sceneformat.LightDirectional}},
+				{ID: "cam", Camera: &sceneformat.Camera3DDoc{Projection: sceneformat.ProjectionPerspective}},
+				{ID: "wall", CSG: &sceneformat.CSGDoc{Shape: "box", Size: [3]float32{1, 1, 1}}},
+				{ID: "hum"},
+			},
+		}},
+	}
+	ours := cloneDoc(t, base)
+	theirs := cloneDoc(t, base)
+
+	ours.Environment.Sky.Rotation = [3]float32{0, 90, 0}
+	ours.Environment.Glow = &sceneformat.GlowDoc{Intensity: 0.5}
+	ours.Layers[0].Objects[0].Light.Bake = "static"
+	ours.Layers[0].Objects[1].Camera.DOF = &sceneformat.DOFDoc{FocusDistance: 4}
+	ours.Layers[0].Objects[3].Sound = &sceneformat.SoundEmitterDoc{Sound: "sfx/hum.ogg", Loop: true}
+
+	theirs.Environment.Sky.Update = "incremental"
+	theirs.Environment.Antialiasing = "fxaa"
+	theirs.Layers[0].Objects[0].Light.Shadow = sceneformat.ShadowSettings{Bias: 0.01}
+	theirs.Layers[0].Objects[2].CSG.Size = [3]float32{2, 1, 1}
+	theirs.Layers[0].Objects[3].Lightmap = &sceneformat.LightmapDoc{Static: true}
+	door := theirs.Overrides["door"]
+	door.SoundZone = &sceneformat.SoundZoneDoc{Bus: "cave"}
+	theirs.Overrides["door"] = door
+
+	res, err := sceneformat.Merge(base, ours, theirs)
+	if err != nil {
+		t.Fatalf("Merge: %v", err)
+	}
+	if res.HasConflicts() {
+		t.Fatalf("unexpected conflicts: %+v", res.Conflicts)
+	}
+	env := res.Doc.Environment
+	if env.Sky.Rotation != [3]float32{0, 90, 0} || env.Sky.Update != "incremental" || env.Glow == nil || env.Glow.Intensity != 0.5 || env.Antialiasing != "fxaa" {
+		t.Errorf("merged environment = %+v, sky %+v", env, env.Sky)
+	}
+	objs := res.Doc.Layers[0].Objects
+	if l := objs[0].Light; l.Bake != "static" || l.Shadow.Bias != 0.01 {
+		t.Errorf("merged light = %+v", l)
+	}
+	if c := objs[1].Camera; c.DOF == nil || c.DOF.FocusDistance != 4 {
+		t.Errorf("merged camera = %+v", c)
+	}
+	if c := objs[2].CSG; c == nil || c.Size != [3]float32{2, 1, 1} {
+		t.Errorf("merged csg = %+v", c)
+	}
+	if o := objs[3]; o.Sound == nil || o.Sound.Sound != "sfx/hum.ogg" || o.Lightmap == nil || !o.Lightmap.Static {
+		t.Errorf("merged sound object = %+v", o)
+	}
+	if ov := res.Doc.Overrides["door"]; ov.Lightmap == nil || !ov.Lightmap.Static || ov.SoundZone == nil || ov.SoundZone.Bus != "cave" {
+		t.Errorf("merged override = %+v", ov)
+	}
 }
