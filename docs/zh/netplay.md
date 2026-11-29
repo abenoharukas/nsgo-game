@@ -419,10 +419,14 @@ go tool game net stats session.capture.jsonl
 
 ## 复制实体布局文件
 
-`pkg/online/netplay` 会校验版本 1 的 `LayoutDocument` YAML 文件，其中包含命名实体布局以及每个字段的 `sync`、`every`、`interpolate` 和可选量化设置。`ParseLayoutYAML` 在未来的编解码器生成器读取文件前拒绝未知字段、重复名称或类型编号以及无效量化范围。
+### 拥塞节流与捎带确认
 
-`EntityLayout` 与 `FieldLayout` 描述逐字段同步和插值意图，包括仅生成时发送的字段及周期更新字段，供生成的复制编解码器使用。
+`netplay.Pacer` 是供可靠端点使用的确定性字节速率基础组件，目前还没有传输使用它。`Enqueue` 把不超过 MTU（`CongestionConfig.MTU`，含分帧开销）的消息复制进队列；`Poll(now)` 返回在 `now` 时刻到期的数据报，按当前速率在时间上分散发送，每条可靠消息会与其后排队的可靠消息合并，直到放不下为止。数据报中的每条消息带 2 字节大端长度前缀，`SplitDatagram` 把收到的数据报拆回各条消息。队列清空后的空闲时间不会被攒成一次突发。
 
-`ChannelUnreliableSequenced` 适用于快照等尽力而为的数据流，在更新数据到达后会丢弃更旧的数据包。
+速率单位是字节每秒。`Acked(bytes)` 把速率提高确认字节数的八分之一，`Lost` 把速率降到 70%，两者都限制在 `CongestionConfig.RateMin` 与 `RateMax` 之间；`DefaultCongestionConfig` 从 256 KiB/s（约 2 Mbit/s）起步，数据报最大 1200 字节。`Rate`、`QueueBytes` 和 `DrainTime` 暴露积压情况，供链路统计使用。
 
-`netplay.LinkStats` 为 RTT、方差、丢包与数据包计数提供稳定的传输质量结构。`LossFraction` 统一各传输实现的丢包计算。
+`AckTracker` 记录可靠序号的到达情况并生成 `AckHeader`：下一个缺失的序号和一个 64 位的后续到达掩码，编码后 12 字节，足够小，可以捎带在每个出站数据报上。何时发送独立确认由传输层决定。两者都不读取时钟、不创建协程；`Poll` 接受调用方固定步长提供的 `time.Time`，因此测试和回放可以驱动精确的时间戳。
+
+### 持久化 WebSocket 恢复令牌
+
+收到首个 welcome 后，`WebSocketTransport.ResumeToken` 返回一个不透明的 base64url 凭据，在此之前返回空字符串。每次握手都会替换其中的密钥，所以每次 welcome 后都要把它保存到 `core.Storage`，而不是只存第一次。浏览器刷新或应用重启后，用 `DialWebSocketResume(url, token, stored)` 代替 `DialWebSocket` 创建客户端：在服务器的 `Auth.GracePeriod` 内会沿用原来的 peer ID，`Resumed` 返回 true。超过宽限期，或令牌已被服务器替换时，握手是一次新加入，照常由 `Auth.Verify` 校验，`LocalID` 会变化。格式错误的令牌不会发起连接，直接返回 `ErrInvalidResumeToken`。请像对待密码一样对待令牌，主动 `Close` 后删除它，因为 `Close` 会立即结束会话。UDP 恢复令牌和按 peer 延长宽限期暂不支持。

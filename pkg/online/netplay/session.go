@@ -4,6 +4,7 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"slices"
@@ -345,6 +346,34 @@ func newHello(token []byte, res resumeState) (hello, error) {
 type resumeState struct {
 	peer   PeerID
 	secret [hsSecretSize]byte
+}
+
+// resumeTokenVersion is the first byte of a decoded resume token, so a later layout (a server epoch, say) can refuse tokens stored by an older build instead of misreading them.
+const resumeTokenVersion = 1
+
+// encodeResumeToken packs what Reconnect presents (the peer ID and the resume secret) behind a version byte, as unpadded base64url so it can be stored as text.
+func encodeResumeToken(r resumeState) string {
+	b := make([]byte, 0, 1+4+hsSecretSize)
+	b = append(b, resumeTokenVersion)
+	b = binary.LittleEndian.AppendUint32(b, uint32(r.peer))
+	b = append(b, r.secret[:]...)
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// ErrInvalidResumeToken reports a resume token that is not one ResumeToken returned: malformed, truncated or from an incompatible build.
+var ErrInvalidResumeToken = errors.New("net: invalid resume token")
+
+func decodeResumeToken(s string) (resumeState, error) {
+	b, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil || len(b) != 1+4+hsSecretSize || b[0] != resumeTokenVersion {
+		return resumeState{}, ErrInvalidResumeToken
+	}
+	r := resumeState{peer: PeerID(binary.LittleEndian.Uint32(b[1:5]))}
+	if r.peer == 0 {
+		return resumeState{}, ErrInvalidResumeToken
+	}
+	copy(r.secret[:], b[5:])
+	return r, nil
 }
 
 // session is the server's record of one authenticated peer, connected or inside its grace period.

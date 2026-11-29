@@ -38,13 +38,17 @@ type WebSocketTransport struct {
 
 // DialWebSocket opens a browser WebSocket connection to rawURL (ws:// or wss://) that presents token in the connection handshake, and returns a Transport ready for non-blocking Send/Recv. The server assigns the client's ID, which LocalID reports once State is ConnOpen.
 func DialWebSocket(rawURL string, token []byte) (*WebSocketTransport, error) {
+	return dialWebSocket(rawURL, token, resumeState{})
+}
+
+func dialWebSocket(rawURL string, token []byte, resume resumeState) (*WebSocketTransport, error) {
 	if len(token) > MaxTokenSize {
 		return nil, ErrTokenTooLarge
 	}
 	if !js.Global().Get("WebSocket").Truthy() {
 		return nil, errors.New("net: browser WebSocket API unavailable")
 	}
-	wt := &WebSocketTransport{rawURL: rawURL, token: slices.Clone(token), ws: js.Null()}
+	wt := &WebSocketTransport{rawURL: rawURL, token: slices.Clone(token), resume: resume, ws: js.Null()}
 	wt.mu.Lock()
 	err := wt.openLocked()
 	wt.mu.Unlock()
@@ -52,6 +56,28 @@ func DialWebSocket(rawURL string, token []byte) (*WebSocketTransport, error) {
 		return nil, err
 	}
 	return wt, nil
+}
+
+// DialWebSocketResume is DialWebSocket for a page that stored a ResumeToken, for example in core.Storage across a reload: within the server's grace period it resumes the session, keeping the peer ID, and Resumed reports true once State is ConnOpen. Past it, or when the server replaced the token's secret, the handshake is a fresh join that Auth.Verify checks as usual. A malformed token returns ErrInvalidResumeToken without dialing.
+func DialWebSocketResume(rawURL string, token []byte, resume string) (*WebSocketTransport, error) {
+	r, err := decodeResumeToken(resume)
+	if err != nil {
+		return nil, err
+	}
+	return dialWebSocket(rawURL, token, r)
+}
+
+// ResumeToken returns an opaque credential for the current session, empty before the first welcome. Store it after every handshake, because each one replaces the secret it carries, treat it like a password, and clear it after Close. DialWebSocketResume presents it.
+func (wt *WebSocketTransport) ResumeToken() string {
+	if wt == nil {
+		return ""
+	}
+	wt.mu.Lock()
+	defer wt.mu.Unlock()
+	if wt.resume.peer == 0 {
+		return ""
+	}
+	return encodeResumeToken(wt.resume)
 }
 
 // Reconnect closes the current browser socket, if any, and opens a new one that resumes the session: within the server's grace period the client keeps its ID, and Resumed reports true once State is ConnOpen again. Past it, the server admits the client as a new peer when its token is still valid, and LocalID changes. The old socket closes with a code that tells the server to keep the session, so Reconnect works while the connection is still open too.
