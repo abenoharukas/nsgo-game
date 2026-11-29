@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -197,4 +198,42 @@ func TestBothDownedRespawnTogether(t *testing.T) {
 	if a, b := player(t, s, "a"), player(t, s, "b"); a.Downed || b.Downed {
 		t.Fatalf("players with no one standing did not respawn: %+v %+v", a, b)
 	}
+}
+
+func TestRoomSnapshotsStaySortedWhileTheAuthoritativeTickRuns(t *testing.T) {
+	s := newTestRoom(t, "b", "a")
+	var wg sync.WaitGroup
+	stop := make(chan struct{})
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for range 1000 {
+			if _, err := s.Tick("ROOM1"); err != nil {
+				t.Errorf("Tick: %v", err)
+				return
+			}
+		}
+		close(stop)
+	}()
+	go func() {
+		defer wg.Done()
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			st, ok := s.Room("ROOM1")
+			if !ok {
+				t.Error("Room closed while players remained connected")
+				return
+			}
+			for i := 1; i < len(st.Players); i++ {
+				if st.Players[i-1].ID >= st.Players[i].ID {
+					t.Fatalf("room players are not strictly sorted: %+v", st.Players)
+				}
+			}
+		}
+	}()
+	wg.Wait()
 }

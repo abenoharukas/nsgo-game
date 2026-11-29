@@ -17,6 +17,10 @@ or with NSGo's own command, `nsgo init -template github.com/nsgo-dev/game/templa
 
 `Server.Room` returns a copy of a room's state with its players sorted by ID, and `Server` is safe for concurrent use.
 
+## Validation
+
+The template's headless tests cover room creation and joining, invite links, leave and rejoin within the grace period, expiry, teammate revival, solo respawn, YAML validation and concurrent snapshots during the authoritative tick. CI runs those tests and builds the generated project for Linux desktop and WebAssembly.
+
 ## What it does not hold yet
 
 The template has no network transport, lobby screen or play screen: the client is one screen showing the rules from `coop.yaml`, and the tests drive `Server` in process. A game connects `Server` to its clients over [netplay](netplay.md) or its own transport and runs it on its server; players are identified by the ID the game gives them, not by a resume token.
