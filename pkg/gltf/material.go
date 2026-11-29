@@ -57,11 +57,23 @@ type Sampler struct {
 // Texture binds an Image source with an optional Sampler.
 // Sampler and Source are -1 when unset.
 type Texture struct {
-	Name       string
-	Sampler    int
-	Source     int
-	Extras     json.RawMessage
-	Extensions map[string]json.RawMessage
+	Name    string
+	Sampler int
+	Source  int
+	// BasisSource is the image selected by KHR_texture_basisu, or -1 when the
+	// texture has no Basis Universal source.
+	BasisSource int
+	Extras      json.RawMessage
+	Extensions  map[string]json.RawMessage
+}
+
+// ImageIndex returns the image source used by the texture. A KTX2 source from
+// KHR_texture_basisu takes precedence over the ordinary source.
+func (t Texture) ImageIndex() int {
+	if t.BasisSource >= 0 {
+		return t.BasisSource
+	}
+	return t.Source
 }
 
 // Image represents an embedded or external texture image.
@@ -392,4 +404,25 @@ func (d *Document) DecodeImage(index int) (image.Image, error) {
 		return nil, fmt.Errorf("gltf: decode image %d: %w", index, err)
 	}
 	return img, nil
+}
+
+// ImageKTX2 returns the encoded KTX2 bytes for image index. It refuses a
+// non-KTX2 image so callers do not accidentally send PNG or JPEG bytes to a
+// compressed-texture uploader.
+func (d *Document) ImageKTX2(index int) ([]byte, error) {
+	if index < 0 || index >= len(d.Images) {
+		return nil, fmt.Errorf("gltf: image index %d out of range", index)
+	}
+	img := d.Images[index]
+	if !strings.EqualFold(img.MimeType, "image/ktx2") && !strings.HasSuffix(strings.ToLower(img.URI), ".ktx2") {
+		return nil, fmt.Errorf("gltf: image %d is not KTX2", index)
+	}
+	data, err := d.ImageBytes(index)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) < 12 || !bytes.Equal(data[:12], []byte{0xab, 'K', 'T', 'X', ' ', '2', '0', 0xbb, '\r', '\n', 0x1a, '\n'}) {
+		return nil, fmt.Errorf("gltf: image %d is not a valid KTX2 file", index)
+	}
+	return data, nil
 }
