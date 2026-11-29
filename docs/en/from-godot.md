@@ -16,37 +16,23 @@ The biggest change is where a game lives. In Godot you assemble scenes in the ed
 | `VisibleOnScreenNotifier2D`, `VisibleOnScreenEnabler2D` | A scene object's built-in `on_screen` component (`entered`/`exited` events, `pause` list), or `scene.ScreenNotifier` in Go | [scene](scene.md#on-screen-notifiers-in-scene-files) |
 | `Node3D` tree, groups | `scene3d.Node` tree, `FindByTag` | [scene3d](scene3d.md) |
 | `CSGBox3D`, `CSGCombiner3D`, `CSGPolygon3D` | Typed scene `csg` records for future deterministic mesh and collider baking | [World 3D](world3d.md) |
-
-| `LightmapGI`, `LightmapGIData` | Scene `lightmap` participation and light `bake` mode fields | [3D rendering](render3d.md) || `Control`, `TextureProgressBar` | [gameui](gameui.md) widgets; `gameui.ImageProgress` fills an under/progress/over image stack directionally or radially | [gameui](gameui.md) |
-
+| `LightmapGI`, `LightmapGIData` | Scene `lightmap` participation and light `bake` mode fields | [3D rendering](render3d.md) |
+| `Control`, `TextureProgressBar` | [gameui](gameui.md) widgets; `gameui.ImageProgress` fills an under/progress/over image stack directionally or radially | [gameui](gameui.md) |
 | `Decal`, `GPUParticles3D`, `Sprite3D`, `Label3D`, `Path3D` | Scene object `decal`, `particles3d`, `sprite3d`, `label3d` and `path3d` records | [3D scenes](scene3d.md) |
-| `Control`, `TextureProgressBar` | [gameui](gameui.md) widgets; `gameui.ImageProgress` fills an under/progress/over image stack directionally or radially | [gameui](gameui.md) || Instantiating a scene as a template | `entities.Prefab`, or a scene object's `prefab` field | [Entities](entities.md) |
-
+| Instantiating a scene as a template | `entities.Prefab`, or a scene object's `prefab` field | [Entities](entities.md) |
 | `Sprite3D`, `AnimatedSprite3D`, `Label3D` | `render3d.BillboardBatch` instance records for future depth-tested GPU drawing | [3D rendering](render3d.md) |
-
-| `FogVolume` | Validated analytic `render3d.FogVolume` primitives; froxel volumetric fog remains out of scope | [3D rendering](render3d.md) || `Control`, `TextureProgressBar` | [gameui](gameui.md) widgets; `gameui.ImageProgress` fills an under/progress/over image stack directionally or radially | [gameui](gameui.md) |
-| Instantiating a scene as a template | `entities.Prefab`, or a scene object's `prefab` field | [Entities](entities.md) || `Resource`, `.tres`, `ResourceLoader` | YAML resource files in a `resource.Library`; images and sounds under `resources/`; data through `assets.Manager` with `WithFS` | [resource](resources.md), [assets](assets.md) |
-
+| `FogVolume` | Validated analytic `render3d.FogVolume` primitives; froxel volumetric fog remains out of scope | [3D rendering](render3d.md) |
+| `Resource`, `.tres`, `ResourceLoader` | YAML resource files in a `resource.Library`; images and sounds under `resources/`; data through `assets.Manager` with `WithFS` | [resource](resources.md), [assets](assets.md) |
 | `ProceduralSkyMaterial`, `PhysicalSkyMaterial`, sky rotation | `sceneformat.SkyDoc` procedural/physical kinds and update fields | [3D rendering](render3d.md) |
-
-| Environment color adjustment, LUT, auto exposure and SSR | `EnvironmentDoc.adjustments`, `autoExposure` and `ssr` | [3D rendering](render3d.md) || `Control`, `TextureProgressBar` | [gameui](gameui.md) widgets; `gameui.ImageProgress` fills an under/progress/over image stack directionally or radially | [gameui](gameui.md) |
-
+| Environment color adjustment, LUT, auto exposure and SSR | `EnvironmentDoc.adjustments`, `autoExposure` and `ssr` | [3D rendering](render3d.md) |
 | `Environment`, `CameraAttributesPractical`, `Compositor` | Environment glow/SSAO/AA and camera `dof` settings in scene files | [3D rendering](render3d.md) |
-| `Control`, `TextureProgressBar` | [gameui](gameui.md) widgets; `gameui.ImageProgress` fills an under/progress/over image stack directionally or radially | [gameui](gameui.md) || Instantiating a scene as a template | `entities.Prefab`, or a scene object's `prefab` field | [Entities](entities.md) |
-| `Resource`, `.tres`, `ResourceLoader` | YAML resource files in a `resource.Library`; images and sounds under `resources/`; data through `assets.Manager` with `WithFS` | [resource](resources.md), [assets](assets.md) || Signals, `connect`, `emit` | `flow.Bus` with `Subscribe` and `Publish`; `core.Signal` for UI state | [flow](flow.md) |
-
+| Signals, `connect`, `emit` | `flow.Bus` with `Subscribe` and `Publish`; `core.Signal` for UI state | [flow](flow.md) |
 | Light shadows, cascades, softness, fade and projectors | `sceneformat.LightDoc.shadow`, `fade` and `projector` fields | [3D rendering](render3d.md) |
-
-| `ShaderMaterial`, `ShaderInclude`, global uniforms | `resource.Material.shader`, typed `params`, and future global shader parameter bindings | [Resources](resources.md), [3D rendering](render3d.md) || `Control`, `TextureProgressBar` | [gameui](gameui.md) widgets; `gameui.ImageProgress` fills an under/progress/over image stack directionally or radially | [gameui](gameui.md) |
-
+| `ShaderMaterial`, `ShaderInclude`, global uniforms | `resource.Material.shader`, typed `params`, and future global shader parameter bindings | [Resources](resources.md), [3D rendering](render3d.md) |
 | Advanced `BaseMaterial3D` effects (`rim`, anisotropy, detail, height, fade, stencil) | `render3d.Material.Features` with validated optional feature blocks | [3D rendering](render3d.md) |
-| `Control`, `TextureProgressBar` | [gameui](gameui.md) widgets; `gameui.ImageProgress` fills an under/progress/over image stack directionally or radially | [gameui](gameui.md) || Instantiating a scene as a template | `entities.Prefab`, or a scene object's `prefab` field | [Entities](entities.md) |
-
 | `StandardMaterial3D` maps and alpha/cull/depth modes | `resource.Material` texture-map, `alpha`, `cull`, `depth`, `uv` and `shading` fields | [Resources](resources.md) |
-
-| `MultiMesh`, `MultiMeshInstance3D` | `render3d.MultiMesh`, `InstanceBuffer` and `GPUMesh.DrawInstanced` | [3D rendering](render3d.md) || `Control`, `TextureProgressBar` | [gameui](gameui.md) widgets; `gameui.ImageProgress` fills an under/progress/over image stack directionally or radially | [gameui](gameui.md) |
-| Instantiating a scene as a template | `entities.Prefab`, or a scene object's `prefab` field | [Entities](entities.md) || `Resource`, `.tres`, `ResourceLoader` | YAML resource files in a `resource.Library`; images and sounds under `resources/`; data through `assets.Manager` with `WithFS` | [resource](resources.md), [assets](assets.md) |
-| Signals, `connect`, `emit` | `flow.Bus` with `Subscribe` and `Publish`; `core.Signal` for UI state | [flow](flow.md) || `[connection]` in a `.tscn` | A scene file's `connections`, run by `sceneformat.Connect` and `Signals.Emit`, or deferred, as `CONNECT_DEFERRED` does, with `Signals.Enqueue` and `Flush`; `SpawnConnected` binds them to entities, and `Signals.Listen` subscribes from Go at run time, as `Signal.connect` does | [Editor & Scene Format](editor.md#connections-490) |
+| `MultiMesh`, `MultiMeshInstance3D` | `render3d.MultiMesh`, `InstanceBuffer` and `GPUMesh.DrawInstanced` | [3D rendering](render3d.md) |
+| `[connection]` in a `.tscn` | A scene file's `connections`, run by `sceneformat.Connect` and `Signals.Emit`, or deferred, as `CONNECT_DEFERRED` does, with `Signals.Enqueue` and `Flush`; `SpawnConnected` binds them to entities, and `Signals.Listen` subscribes from Go at run time, as `Signal.connect` does | [Editor & Scene Format](editor.md#connections-490) |
 | `Timer` node, `await` on a signal | `flow.Timers`, `flow.Seq` and `flow.Wait` in Go; the built-in `timer` component in a scene, emitting `timeout` into its connections on `Signals.Update` | [flow](flow.md), [Editor & Scene Format](editor.md#built-in-timer-component-1362) |
 | `Tween` | `tween.Tween`, `tween.Timeline` | [tween](tween.md) |
 | `RandomNumberGenerator` (`randf`, `randi_range`, `randfn`, `rand_weighted`) | `random.Stream` (`Float64`, `IntRange`, `Normal`, `WeightedIndex`), seeded and forked per purpose | [Determinism](determinism.md) |

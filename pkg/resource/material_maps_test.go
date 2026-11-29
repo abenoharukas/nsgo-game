@@ -1,8 +1,11 @@
 package resource_test
 
 import (
-	"github.com/nsgo-dev/game/pkg/resource"
+	"errors"
 	"testing"
+
+	"github.com/nsgo-dev/game/pkg/loaderr"
+	"github.com/nsgo-dev/game/pkg/resource"
 )
 
 func TestMaterialMapsRoundTripAndValidation(t *testing.T) {
@@ -64,5 +67,23 @@ func TestMaterialMapsRejectUnknownAndBadPaths(t *testing.T) {
 	}
 	if _, err := resource.Parse([]byte("type: material\nversion: 1\nunknown: true\n")); err == nil {
 		t.Fatal("expected unknown field")
+	}
+}
+
+func TestMaterialMapsRefuseNonFiniteControls(t *testing.T) {
+	for _, tc := range []struct{ name, extra, field string }{
+		{"NaN normal scale", "normalMap:\n  texture: textures/n.png\n  scale: .nan\n", "normalMap.scale"},
+		{"negative emission strength", "emissiveMap:\n  texture: textures/e.png\n  strength: -1\n", "emissiveMap.strength"},
+		{"NaN toon bands", "toon:\n  bands: .nan\n", "toon.bands"},
+		{"toon rim above 1", "toon:\n  rim: 2\n", "toon.rim"},
+		{"infinite uv offset", "uv:\n  offset: [0, .inf]\n", "uv.offset[1]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := resource.Parse([]byte("type: material\nversion: 1\n" + tc.extra))
+			var le *loaderr.Error
+			if !errors.As(err, &le) || le.Field != tc.field {
+				t.Fatalf("Parse error = %v, want a *loaderr.Error for field %s", err, tc.field)
+			}
+		})
 	}
 }

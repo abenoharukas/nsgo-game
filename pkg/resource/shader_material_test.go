@@ -1,8 +1,12 @@
 package resource_test
 
 import (
-	"github.com/nsgo-dev/game/pkg/resource"
+	"bytes"
+	"errors"
 	"testing"
+
+	"github.com/nsgo-dev/game/pkg/loaderr"
+	"github.com/nsgo-dev/game/pkg/resource"
 )
 
 func TestShaderMaterialRoundTrip(t *testing.T) {
@@ -46,5 +50,59 @@ func TestShaderMaterialValidation(t *testing.T) {
 	bad = []byte("type: material\nversion: 1\nshader: shaders/water.wgsl\nparams:\n  texture:\n    noise: ../noise.png\n")
 	if _, err := resource.Parse(bad); err == nil {
 		t.Fatal("expected invalid parameter texture")
+	}
+}
+
+func TestShaderMaterialRefusesMixedAndInvalidParams(t *testing.T) {
+	for _, tc := range []struct{ name, extra, field string }{
+		{"normal map with shader", "normalMap:\n  texture: textures/n.png\n", "normalMap"},
+		{"orm map with shader", "ormMap: textures/orm.png\n", "ormMap"},
+		{"emissive with shader", "emissive: '#ff0000'\n", "emissive"},
+		{"shading with shader", "shading: toon\n", "shading"},
+		{"toon with shader", "toon:\n  bands: 3\n", "toon"},
+		{"name in two maps", "params:\n  float:\n    tint: 1\n  vec4:\n    tint: [1, 1, 1, 1]\n", "params.vec4.tint"},
+		{"non-finite float", "params:\n  float:\n    speed: .nan\n", "params.float.speed"},
+		{"non-finite vector", "params:\n  vec2:\n    flow: [1, .inf]\n", "params.vec2.flow"},
+		{"bad color", "params:\n  color:\n    foam: notacolor\n", "params.color.foam"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := []byte("type: material\nversion: 1\nshader: shaders/water.wgsl\n" + tc.extra)
+			_, err := resource.Parse(data)
+			var le *loaderr.Error
+			if !errors.As(err, &le) || le.Field != tc.field {
+				t.Fatalf("Parse error = %v, want a *loaderr.Error for field %s", err, tc.field)
+			}
+		})
+	}
+	data := []byte("type: material\nversion: 1\nparams:\n  float:\n    speed: 1\n")
+	var le *loaderr.Error
+	if _, err := resource.Parse(data); !errors.As(err, &le) || le.Field != "params" {
+		t.Fatalf("params without shader: error = %v, want a *loaderr.Error for field params", err)
+	}
+}
+
+func TestShaderMaterialEncodeIsStable(t *testing.T) {
+	data := []byte("type: material\nversion: 1\nshader: shaders/water.wgsl\nparams:\n  float:\n    b: 2\n    a: 1\n    c: 3\n  texture:\n    noise: textures/noise.png\n    foam: textures/foam.png\n")
+	m, err := resource.ParseAs[*resource.Material](data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := resource.Encode(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := resource.ParseAs[*resource.Material](first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := resource.Encode(again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(first, second) {
+		t.Fatalf("encode is not stable:\n%s\n---\n%s", first, second)
+	}
+	if a, b, c := bytes.Index(first, []byte("a: 1")), bytes.Index(first, []byte("b: 2")), bytes.Index(first, []byte("c: 3")); a < 0 || a > b || b > c {
+		t.Fatalf("float params not in sorted key order:\n%s", first)
 	}
 }
