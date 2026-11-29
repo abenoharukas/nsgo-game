@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -393,6 +394,12 @@ func TestPhoneWebBuildPlayModeBridgeHeadlessBrowserIntegration(t *testing.T) {
 		if runtime.GOOS == "darwin" || runtime.GOOS == "linux" {
 			return browserCmd.Process.Signal(syscall.SIGTERM)
 		}
+		// Killing only the browser process leaves its renderer, GPU and utility children holding the profile's files open on Windows, so TempDir cannot remove them; end the whole tree.
+		if runtime.GOOS == "windows" {
+			if err := exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(browserCmd.Process.Pid)).Run(); err == nil {
+				return nil
+			}
+		}
 		return browserCmd.Process.Kill()
 	}
 	browserCmd.WaitDelay = 5 * time.Second
@@ -413,6 +420,14 @@ func TestPhoneWebBuildPlayModeBridgeHeadlessBrowserIntegration(t *testing.T) {
 				_ = browserCmd.Process.Kill()
 			}
 			<-browserDone
+		}
+		// Windows refuses to delete a file another process still has open, and the browser's children can outlive the parent by a moment; remove the profile here, retrying, before TempDir's own cleanup runs and fails the test.
+		for deadline := time.Now().Add(10 * time.Second); ; {
+			err := os.RemoveAll(profileDir)
+			if err == nil || runtime.GOOS != "windows" || time.Now().After(deadline) {
+				break
+			}
+			time.Sleep(200 * time.Millisecond)
 		}
 	})
 
