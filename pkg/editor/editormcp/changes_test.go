@@ -73,3 +73,29 @@ func TestObjectSetFieldReportsChangeInTurn(t *testing.T) {
 		t.Fatalf("object_set_field change = %+v, want %+v", out.Change, want)
 	}
 }
+
+func TestSceneEditReportsOverrideLocationAndNoOpHistory(t *testing.T) {
+	ed := openOverrideProject(t)
+	s := editormcp.New(ed, editormcp.Options{})
+	t.Cleanup(func() { _ = s.Close() })
+	cs := connect(t, s, nil)
+	history := ed.History.Index()
+	res := call(t, cs, editormcp.ToolSceneEdit, map[string]any{"edits": []any{map[string]any{"op": "set", "id": "slime_1/body", "fields": map[string]any{"x": 25}}}})
+	mustOK(t, res)
+	var out editormcp.EditResult
+	structured(t, res, &out)
+	if len(out.Changes) != 1 || out.Changes[0].Override == nil || out.Changes[0].Override.Instance != "slime_1" || out.Changes[0].Override.Key != "body" || out.Changes[0].Changed != true {
+		t.Fatalf("override receipt = %+v", out.Changes)
+	}
+	if ed.History.Index() != history+1 {
+		t.Fatalf("override edit history = %d, want %d", ed.History.Index(), history+1)
+	}
+	before := ed.History.Index()
+	res = call(t, cs, editormcp.ToolSceneEdit, map[string]any{"edits": []any{map[string]any{"op": "set", "id": "slime_1/body", "fields": map[string]any{"x": 25}}}})
+	mustOK(t, res)
+	var noop editormcp.EditResult
+	structured(t, res, &noop)
+	if len(noop.Changes) != 1 || noop.Changes[0].Changed || ed.History.Index() != before {
+		t.Fatalf("no-op override receipt/history = %+v/%d", noop.Changes, ed.History.Index())
+	}
+}
