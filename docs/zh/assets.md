@@ -1,5 +1,7 @@
 # assets
 
+关于 `resources/`、嵌入式启动文件和首个加载资源组之间的取舍，请参见[更小的下载与更快的启动](small-downloads.md)。
+
 `game/assets` 在后台 goroutine 异步加载精灵图集、音效、图片、原始字节与自定义游戏数据而不阻塞显示帧，按场景组织成带响应式进度的资源组，在场景结束时统一释放，并提供开箱即用的 `LoadingScreen` 组件。
 
 ```go

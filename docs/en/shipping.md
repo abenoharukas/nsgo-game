@@ -1,5 +1,7 @@
 # Building and Shipping
 
+For a first-load plan that connects resources, loading progress, web caching and size budgets, see [Small downloads and fast starts](small-downloads.md).
+
 ## Web portal uploads
 
 Build one self-contained web folder and connect its page adapter to `liveops.Portal`. Test loading, gameplay start and stop, commercial breaks, rewarded success and rewarded errors with each portal's local SDK mode. Keep the game paused and muted until the SDK callback, and grant opt-in rewards only after a successful result.
