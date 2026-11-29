@@ -377,3 +377,7 @@ Scene objects can reference a `sound` resource with autoplay, looping, distance 
 ### Dynamics and EQ effects
 
 The sound effect contract includes portable compressor, limiter and EQ constructors. They can be placed in a `resource.BusLayout` effect chain and also run through offline PCM processing.
+
+### Opt-in software mixer
+
+`NewSoftwareMixer` provides a deterministic interleaved-float mixer for stateful effects implementing `StatefulBusEffect`. Each bus owns effect instances so filters and delays retain state across blocks. The existing native mixer remains the default path.
