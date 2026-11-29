@@ -183,9 +183,8 @@ if err := entities.LoadWorld(store, "slot1", fresh); err != nil {
 	return err
 }
 ```
+# Conditional systems
 
-## Component change detection
+Pass `RunIf(func(*World) bool)` to `Scheduler.AddSystem` to gate a system without changing its deterministic resolved order.
 
-`World.ChangeTick` is a monotonic observation point. `Store.Set` records `ChangeAdded` for a new component and `ChangeChanged` for replacement, `Mut` marks a pointer write before returning it, and `MarkChanged` covers writes through a pointer returned by `Get`. `AddedSince`, `ChangedSince`, `RemovedSince` and the lower-level `EachChange` read the journal after a saved tick in deterministic order. A removal record carries the stale entity handle and a nil component pointer. Callers keep one tick per system when they need independent observations.
-
-The journal is an additive observer boundary. Existing `Each*` queries remain unchanged, and snapshots, system sets and automatic scheduler-owned last-run cursors remain follow-up work.
+Compose predicates with `Not`, `And` and `Or`. Each condition runs immediately before its system, so a skipped system does not disturb later systems. System sets, state enter/exit schedules, state-scoped cleanup and profiler adapters remain follow-up work.
