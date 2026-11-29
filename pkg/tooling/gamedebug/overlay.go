@@ -139,6 +139,9 @@ func (o *Overlay) RecordFrame(total, update, draw time.Duration) {
 	if o == nil {
 		return
 	}
+	if o.opts.Monitors != nil {
+		o.opts.Monitors.Sample()
+	}
 	var gcHitch bool
 	if o.opts.GC != nil {
 		gcHitch = o.opts.GC.SampleFrame(total).Hitched
@@ -179,6 +182,14 @@ func (o *Overlay) RecordFrame(total, update, draw time.Duration) {
 			}
 		}
 	}
+}
+
+// Monitors returns the monitor registry attached through Options, or nil.
+func (o *Overlay) Monitors() *Monitors {
+	if o == nil {
+		return nil
+	}
+	return o.opts.Monitors
 }
 
 // WrapLoop wraps l.Update and l.Draw so every frame automatically times Update and Draw and calls RecordFrame.

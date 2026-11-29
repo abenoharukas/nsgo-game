@@ -90,6 +90,19 @@ overlay := gamedebug.New(gamedebug.Options{
 
 `overlay.DrawStats()` 返回当前数值，`overlay.HasDrawStats()` 表示两种来源是否设置了其一；都未设置时不显示这一行。[`game/mcp`](mcp.md) 的 `game_perf_readout` 报告的是同一组数值。
 
+## 命名监视器
+
+使用 `Monitors` 记录能解释长期帧耗时趋势的计数器。注册稳定的名称和单位，再把注册表放入 `Options.Monitors`。`RecordFrame` 每帧对每个回调采样一次，并为性能检查器或自定义视图保留有界历史：
+
+```go
+monitors := gamedebug.NewMonitors(120)
+monitors.Add("entities/alive", "count", func() float64 { return float64(world.Count()) })
+monitors.Add("net/bytes_in", "bytes/s", func() float64 { return netStats.BytesInPerSecond })
+overlay := gamedebug.New(gamedebug.Options{Monitors: monitors})
+```
+
+`monitors.Series()` 返回按注册顺序排列的快照，其中包含最新值和按时间顺序排列的采样。`Reset` 清空采样但保留注册。监视器回调每个记录帧执行一次，应返回标量且不修改游戏状态。使用 `-tags release` 时注册表及采样会编译为空操作。
+
 ## 音频发声与并发状态
 
 在 `gamedebug.Options` 中传入 `Sound: mixer` 后，浮层 HUD 会显示当前活跃/淡出中的发声数与全局发声预算、各并发分组的活跃数，以及正在闪避的总线增益。`overlay.Sound()` 返回挂载的 `*sound.Mixer`，[`game/mcp`](mcp.md) 的 `game_sound_readout` 读取的是同一份快照。

@@ -31,6 +31,8 @@ type Options struct {
 	Console *Console
 	// Profiler, when set, displays top named timing scopes inside the overlay.
 	Profiler *Profiler
+	// Monitors, when set, samples named runtime counters once per recorded frame.
+	Monitors *Monitors
 	// Memory, when set, displays asset memory usage and budget status inside the overlay.
 	Memory *MemoryTracker
 	// GC, when set, samples GC pauses each frame and highlights GC-hitched frames in the overlay.
