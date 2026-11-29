@@ -170,10 +170,13 @@ func runAsyncJob(ctx context.Context, fn func(context.Context) (any, error)) (va
 
 // PanicError reports a panic recovered from an asynchronous job.
 type PanicError struct {
+	// Value is the recovered panic value.
 	Value any
+	// Stack is the goroutine stack captured at the panic.
 	Stack []byte
 }
 
+// Error returns the panic value as an asynchronous job error.
 func (e *PanicError) Error() string { return fmt.Sprintf("gameserver: async job panic: %v", e.Value) }
 
 func (j *jobManager) process(result jobResult, invoke func(func())) {
