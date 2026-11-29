@@ -5,9 +5,13 @@
 package crashreport
 
 import (
+	"crypto/sha256"
 	"encoding"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"regexp"
+	"strings"
 	"time"
 )
 
@@ -66,4 +70,13 @@ func jsonSafePanic(v any) any {
 		return fmt.Sprint(v)
 	}
 	return v
+}
+
+var fingerprintNoise = regexp.MustCompile(`(?m)(goroutine )[0-9]+|0x[0-9a-fA-F]+|:[0-9]+`)
+
+// Fingerprint returns a stable grouping key for the report stack. Runtime addresses, goroutine IDs and line numbers are removed so source line shifts and scheduling do not split the same failure.
+func (r CrashReport) Fingerprint() string {
+	stack := strings.TrimSpace(fingerprintNoise.ReplaceAllString(r.Stack, `${1}#`))
+	h := sha256.Sum256([]byte(stack + "\n" + r.Message))
+	return "sha256:" + hex.EncodeToString(h[:])
 }
