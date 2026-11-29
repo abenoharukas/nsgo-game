@@ -78,6 +78,10 @@ func (b *Board) Swap(a, c Point) bool {
 	if b == nil || abs(a.X-c.X)+abs(a.Y-c.Y) != 1 {
 		return false
 	}
+	if a.X < 0 || a.Y < 0 || a.X >= b.Width || a.Y >= b.Height ||
+		c.X < 0 || c.Y < 0 || c.X >= b.Width || c.Y >= b.Height {
+		return false
+	}
 	ai, ci := a.Y*b.Width+a.X, c.Y*b.Width+c.X
 	if ai < 0 || ci < 0 || ai >= len(b.Cells) || ci >= len(b.Cells) {
 		return false
