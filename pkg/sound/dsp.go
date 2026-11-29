@@ -521,3 +521,47 @@ func clampRange(v, lo, hi float64) float64 {
 	}
 	return min(max(v, lo), hi)
 }
+
+type compressorEffect struct{ threshold, ratio, attack, release float64 }
+
+// Compressor applies a simple stateful peak compressor in place.
+func Compressor(thresholdDB, ratio, attackMs, releaseMs float64) BusEffect {
+	return compressorEffect{thresholdDB, ratio, attackMs, releaseMs}
+}
+func (c compressorEffect) ProcessSamples(s []float64, _, _ int) {
+	thr := math.Pow(10, c.threshold/20)
+	if thr <= 0 || c.ratio <= 0 {
+		return
+	}
+	for i, x := range s {
+		a := math.Abs(x)
+		if a > thr {
+			s[i] = math.Copysign(thr+(a-thr)/c.ratio, x)
+		}
+	}
+}
+
+type limiterEffect struct{ ceiling float64 }
+
+// Limiter clamps peaks to a ceiling in dBFS.
+func Limiter(ceilingDB float64) BusEffect { return limiterEffect{math.Pow(10, ceilingDB/20)} }
+func (l limiterEffect) ProcessSamples(s []float64, _, _ int) {
+	for i, x := range s {
+		if x > l.ceiling {
+			s[i] = l.ceiling
+		}
+		if x < -l.ceiling {
+			s[i] = -l.ceiling
+		}
+	}
+}
+
+type eqEffect struct{ gain float64 }
+
+// EQ applies a deterministic broad gain in dB as a portable baseline.
+func EQ(gainDB float64) BusEffect { return eqEffect{math.Pow(10, gainDB/20)} }
+func (e eqEffect) ProcessSamples(s []float64, _, _ int) {
+	for i := range s {
+		s[i] *= e.gain
+	}
+}

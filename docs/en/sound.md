@@ -373,3 +373,7 @@ Scene objects can reference a `sound` resource with autoplay, looping, distance 
 ### Adaptive music resources
 
 `resource.Music` files define BPM, clips, synchronized stems, bar-synced transitions and deterministic playlists. Sources are project-relative paths validated during resource parsing.
+
+### Dynamics and EQ effects
+
+The sound effect contract includes portable compressor, limiter and EQ constructors. They can be placed in a `resource.BusLayout` effect chain and also run through offline PCM processing.

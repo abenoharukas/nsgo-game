@@ -373,3 +373,7 @@ door.SetCaption("门吱呀作响", func(label string, pan float32) {
 ### 自适应音乐资源
 
 `resource.Music` 文件定义 BPM、片段、同步 stem、小节切换和确定性播放列表。资源解析时会校验项目相对的音频路径。
+
+### 动态与 EQ 效果
+
+声音效果契约提供可移植的压缩器、限制器和 EQ 构造函数。它们可放入 `resource.BusLayout` 效果链，也可用于离线 PCM 处理。
