@@ -219,4 +219,8 @@ overlay := gamedebug.New(gamedebug.Options{
 
 `RecordMovie` 以固定数量的更新步进暂停的 `game.Loop`，为每个输出帧写入 `frame-000001.png` 以及确定性的 `movie.yaml` 清单。`MovieOptions.FPS` 必须是循环速率的因数，并通过 `Capture` 提供完整 PNG。录制器会等待每次回调，即使渲染比实时慢也不会丢帧。MP4 编码仍由外部 `ffmpeg` 完成。
 
+## 运行时性能分析
+
 `ProfileCPU` 与 `ProfileHeap` 为编辑器诊断提供受控的 pprof 快照。调用方应将采集放在明确的开发者操作之后。
+
+需要开始和停止按钮时，`StartCPUProfile` 把 Go 采样的 CPU profile 持续写入一个 writer，直到调用 `StopCPUProfile`；`WriteHeapProfile` 把堆 profile 写入 writer。同一时间只能运行一个 CPU profile，因此另一个 profile（包括 `ProfileCPU` 快照）正在运行时，`StartCPUProfile` 会返回错误。

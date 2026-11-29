@@ -248,6 +248,10 @@ sh.Uniforms["FlashStrength"] = flashNode // 跟随平台帧时钟动画，无需
 | 小程序 | 经离屏 2D 画布 `putImageData` 精确渲染全部特效 | `DrawTintedImageFrom` 闪光降级；完全溶解跳过 | 不可用（`nsgo_noshader`；请使用 `Batch.Draw`） |
 | 无头测试（`gametest.RenderOps`） | 完整逐像素输出，可直接做像素比对测试 | 记录 `DrawTintedImageFrom` / `DrawImageFrom` 指令 | 在 `nsgotest` 中建模 uniform 通道与绑定 |
 
+### 颜色矩阵
+
+`sprite.ColorMatrix` 是用于可复用重着色和状态处理的 4x5 颜色矩阵，例如 `Grayscale`、`Brightness`、`Invert` 和 `HueRotate`；`Apply` 变换单个颜色，矩阵可以与帧效果组合。
+
 ## Batch 与 Z 排序
 
 `Batch` 把来自同一个 `Atlas` 的一组精灵绘制到 `*core.Drawing` 中：

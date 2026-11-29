@@ -262,7 +262,7 @@ opened := vars.Self("chest_01").Bool("opened")
 - **静态检查**：`go tool game check` 会校验每个 `vars.yaml` / `*.vars.yaml` 文件，并核对 `.yarn` 对话脚本中的每个 `$name` 和 `{name}` 变量引用，对未声明名称报告精确的文件路径与行号。
 - **实时远程检查**：将 `Vars: vars`（或 `VarsFunc`）配置到 `mcp.Config` 即可注册 `game_vars_list`、`game_var_get` 与 `game_var_set`；编辑器的远程检查器会实时列出并允许编辑所有已声明变量，同时展示当前活跃的对象独立变量。
 
-## YAML 地图事件
+## 地图事件（`ParseMapEvent`、`EventRunner`）
 
 地图事件把宝箱、告示牌、门和一次性触发写成 YAML，而不是 Go 代码：一个按顺序排列的页面列表，每页有条件、触发方式和一串命令。
 

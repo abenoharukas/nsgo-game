@@ -346,6 +346,115 @@ go tool nsgo build -target android_arm64
 - **Google Play**：使用 `-channel store` 生成已签名的 `.aab`（Android App Bundle），再按下文[发布到商店](#发布到商店)用 `go tool nsgo publish -target android` 上传。每次上传需递增 `build_number`（`versionCode`），按 Google Play 当前要求设置 `android.target_sdk`（`minSdkVersion` 为 28），并在 `android.permissions` 下声明额外权限。
 - **中国大陆商店（无 Google Play 服务）与鸿蒙**：关于版号与 ISBN、工信部 APP 备案、首次启动隐私弹窗、华为/小米/OPPO/vivo/荣耀/TapTap 等渠道的已签名 `.apk` 分发、无 Google 服务时各在线包的替代方案，以及鸿蒙与小程序预览状态，详见[在中国大陆发布](shipping-china.md)。
 - **屏幕方向**：清单不固定屏幕方向；游戏在运行时通过 `cx.RequestOrientation` 请求游玩时的方向（见[手机上的屏幕方向](screen.md#手机上的屏幕方向)）。
+
 ### 微信与抖音小游戏发布
 
 “构建与发布”界面将 `miniprogram_wechat` 和 `miniprogram_douyin` 识别为带版本号的上传目标。它会为所选 AppID 显示手机预览二维码，并在用户确认上传前校验 AppID、版本、上传密钥和可选的来源 IP 白名单。凭据保存在系统钥匙串中，通过 `NSGO_MINIPROGRAM_UPLOAD_KEY` 传给平台工具，最终上传仍需要平台开发者工具。
+
+## 商店列表
+
+把商店元数据以 YAML 和 Markdown 纯文本纳入版本库，默认放在 `store/`，也可在 `nsgo.yaml` 中用 `store.dir` 修改目录：
+
+```text
+store/
+  listing.yaml              # version: 1、default_locale、app_store 与 google_play 设置
+  en-US/
+    listing.yaml            # version: 1、标题、副标题、简短描述、关键词与 URL
+    description.md          # 完整描述；也可改用 YAML 的 description 字段
+    release_notes.md        # 更新说明；也可改用 YAML 的 release_notes 字段
+    promotional_text.md     # 可选的 App Store 宣传文本
+    screenshots/
+  zh-Hans/
+    listing.yaml
+    description.md
+    release_notes.md
+    screenshots/
+```
+
+两层 `listing.yaml` 都必须包含 `version: 1`，并拒绝未知字段。规范的语言目录名会自动映射到各商店的语言代码；也可用 `app_store.locale` 或 `google_play.locale` 单独覆盖。`app_store.bundle_id`、`app_store.version` 和 `google_play.package_name` 默认使用从 `game.yaml` 同步的身份信息。全部字段、媒体类型和各商店覆盖规则见 [NSGo 构建指南](https://nsgo.dev/zh/docs/building/#商店列表)。
+
+每次发布前验证所有语言：
+
+```sh
+go tool nsgo publish -store all -dry-run
+```
+
+它会检查必填项、语言代码、URL 协议、媒体文件及数量，以及各商店的字符上限，不读取凭据，也不发起 HTTP 请求。这些上限包括：两个商店的标题均为 30 字符，Google Play 简短描述为 80，两个商店的完整描述均为 4000，Google Play 更新说明为 500。App Store Connect 还限制副标题 30、关键词 100、宣传文本 170、更新说明 4000 字符。
+
+要上传验证通过的元数据，运行 `go tool nsgo publish -store appstore,play`；在 `-store play` 后加 `-track production` 还会更新该轨道的发布说明。App Store Connect 读取 `NSGO_APP_STORE_KEY`、`NSGO_APP_STORE_KEY_ID` 和 `NSGO_APP_STORE_ISSUER`，未设置时回退到对应的 `NSGO_NOTARY_*` 变量。Google Play 读取 `NSGO_PLAY_SERVICE_ACCOUNT`。凭据只从环境变量读取，不写进列表文件。
+
+### 商店截图计划
+
+`store/capture.yaml` 记录每张商店截图和封面由哪个场景、哪段输入录像和哪一帧生成，以及各商店需要的尺寸，因此美术更新后可以重建整套图片，差异也能直接看出改了什么：
+
+```yaml
+version: 1
+shots:
+  - name: title
+    scene: scenes/title.scene.yaml
+    frame: 30
+    output: title
+    sizes:
+      - preset: itch_cover
+      - preset: minigame_share
+  - name: boss
+    scene: scenes/boss.scene.yaml
+    recording: recordings/boss.replay.yaml
+    time: 2.5
+    output: play/boss
+    sizes:
+      - preset: google_play
+      - width: 2796
+        height: 1290
+```
+
+每个镜头声明一个场景和可选的 `.replay.yaml` 输入录像（都相对项目目录）、要截取的固定步 `frame` 或以秒为单位的 `time`（至多其一，都不写表示第一帧）、`output` 名称，以及 `sizes`，每项是一个 `preset` 或显式的 `width` 和 `height`。镜头在每个尺寸下的图片是媒体目录（默认 `store/media`）下的 `<output>-<width>x<height>.png`。预设有 `app_store_iphone`（1290x2796）、`app_store_ipad`（2064x2752）、`google_play`（1920x1080）、`google_play_feature`（1024x500）、`itch_cover`（630x500）和 `minigame_share`（1280x720）；横屏的 App Store 截图写显式尺寸。计划必须包含 `version: 1`，拒绝未知字段、项目之外的路径以及写到同一文件的两张图片，并且重新编码后字节不变。
+
+`go tool game capture` 检查计划：每个场景和录像都存在，每张图片都存在且是目标尺寸的 PNG；缺失或尺寸不对的文件会逐个报告，并以 1 退出；`-shot name` 只检查一个镜头。它目前还不渲染图片：渲染需要 [#1438](https://github.com/nsgo-dev/game/issues/1438) 的固定步电影模式，在那之前请用运行时 MCP 桥的 `game_screenshot` 或手动截取。
+
+## 发布到商店
+
+上传前先在 App Store Connect 和 Google Play Console 创建应用记录。NSGo 负责上传构建和商店元数据，但处理完成的构建仍需你在各商店中单独提交审核。
+
+对于 App Store Connect 和 TestFlight，iOS `.ipa` 要用 App Store 分发描述文件签名，macOS 商店 `.pkg` 要用团队的安装器身份签名。在安装了 Xcode 的 Mac 上，把 `NSGO_APP_STORE_KEY` 设为 App Store Connect `.p8` 密钥的路径或内容，并设置 `NSGO_APP_STORE_KEY_ID` 和 `NSGO_APP_STORE_ISSUER`；该密钥要有权访问此应用并上传构建。然后把已签名的包传给对应命令：
+
+```sh
+go tool nsgo publish ios path/to/MyGame.ipa
+go tool nsgo publish macos path/to/MyGame.pkg
+```
+
+命令会检查包内构建号、上传包并报告 Apple 的处理结果。下次上传前递增 `build_number`。macOS 的构建号要跨所有应用版本递增；iOS 可以在新版本重新安排构建号序列。
+
+对于 Google Play，启用 Google Play Developer API，并授予服务账号向目标轨道发布此应用的权限。把 `NSGO_PLAY_SERVICE_ACCOUNT` 设为服务账号 JSON 密钥的内容或文件路径，构建已签名的 App Bundle，然后发布：
+
+```sh
+GOFLAGS=-tags=release go tool nsgo build -channel store -target android
+go tool nsgo publish -target android -track internal
+```
+
+`publish` 会在 `build.output/releases` 中查找当前项目版本的 `.aab`。有多个匹配文件时，在参数后传入要上传的 `.aab` 路径。轨道可以填写 `internal`、`production` 或封闭测试轨道的 ID。NSGo 从包中读取包名和版本代码，确认版本代码高于该轨道上的所有版本后，上传包并提交发布。
+
+### 发布记录
+
+在编辑器的“构建与发布”界面每成功上传一次（itch.io、Google Play 内部测试或 TestFlight），都会记录到 `.game/publish/<destination>.yaml`，位于项目不纳入版本库的 `.game` 文件夹下。记录包含最近一次上传的版本、`nsgo.yaml` 中的 `build_number`、构件名称、SHA-256、大小、上传时间、结果 URL 和结果，以及人在商店控制台确认的每个步骤的时间。该文件带版本号（`version: 1`），拒绝未知字段，原子写入，永远不包含凭据。新的上传会清除上一版本的确认，保留应用级的确认，例如商店账号。
+
+## 商店合规
+
+用 `nsgo.yaml` 跟踪包外各项发布问卷的进度：
+
+```yaml
+compliance:
+  app_store: { age_rating: false }
+  google_play: { data_safety: false }
+  steam: { content_survey: false }
+```
+
+完成问卷后将对应条目标记为 `true`。匹配的 `-channel store` 或 `-channel steam` 构建会提醒你处理仍为 `false` 的条目；不想在 YAML 中跟踪的条目可以省略。
+
+- 在 App Store Connect 填写[年龄分级问卷](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating)和[应用隐私信息](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy)。加密出口合规问题按上文 [Apple 隐私清单与出口合规](#apple-隐私清单与出口合规)填写。
+- 在 Play Console 填写[数据安全表单](https://support.google.com/googleplay/android-developer/answer/10787469)。仅通过内部测试轨道分发的应用可免填。
+- 在提交游戏审核前，在 Steamworks 填写[内容调查](https://partner.steamgames.com/doc/gettingstarted/contentsurvey)。
+
+## Web 宿主桥接
+
+`pkg/hostbridge.Attach` 为嵌入页面提供稳定的 `pause`、`resume`、`mute` 和 `unmute` 事件。游戏可以通过返回的桥接发送带 `{loaded,total}` 的 `loadingProgress`，以及 `loaded`、`gameplayStart` 和 `gameplayStop`。
