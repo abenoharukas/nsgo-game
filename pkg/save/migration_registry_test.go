@@ -29,4 +29,7 @@ func TestMigrationRegistryRejectsGapAndInvalidJSON(t *testing.T) {
 	if _, err := r.Apply(json.RawMessage(`{}`), 1, 2); err == nil {
 		t.Fatal("invalid json accepted")
 	}
+	if _, err := r.Apply(json.RawMessage(`bad`), 1, 1); err == nil {
+		t.Fatal("invalid input accepted without migrations")
+	}
 }
