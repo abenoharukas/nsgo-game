@@ -129,6 +129,7 @@ type gestureTouch struct {
 	id          int
 	startPos    core.Point
 	pos         core.Point
+	prevPos     core.Point
 	startTime   time.Duration
 	maxDist     float32
 	longPressed bool
@@ -165,6 +166,7 @@ type GestureRecognizer struct {
 	pinchRefDist   float32
 	pinchScale     float64
 	stepPinchScale float64
+	stepPan        core.Point
 
 	pending []GestureEvent
 	current []GestureEvent
@@ -240,6 +242,11 @@ func (g *GestureRecognizer) PinchScale() float64 {
 	return 1
 }
 
+// Pan returns the two-finger midpoint delta observed on the most recent update.
+func (g *GestureRecognizer) Pan() (core.Point, bool) {
+	return g.stepPan, g.stepPan.X != 0 || g.stepPan.Y != 0
+}
+
 // Reset clears active touches, pinch state, pending tap history, and the current step's events while keeping Config, MapPoint, OnGesture, and gesture bindings.
 func (g *GestureRecognizer) Reset() {
 	clear(g.touches)
@@ -249,6 +256,7 @@ func (g *GestureRecognizer) Reset() {
 	g.pinchRefDist = 0
 	g.pinchScale = 0
 	g.stepPinchScale = 0
+	g.stepPan = core.Point{}
 	g.pending = g.pending[:0]
 	g.current = g.current[:0]
 }
@@ -332,6 +340,7 @@ func (g *GestureRecognizer) OnTouch(ev core.TouchEvent) {
 				id:        t.ID,
 				startPos:  pos,
 				pos:       pos,
+				prevPos:   pos,
 				startTime: g.now,
 			}
 		}
@@ -353,6 +362,10 @@ func (g *GestureRecognizer) OnTouch(ev core.TouchEvent) {
 			}
 		}
 		wokeActions = g.checkPinchMove(cfg)
+		g.stepPan = g.twoFingerPan()
+		for _, t := range g.touches {
+			t.prevPos = t.pos
+		}
 
 	case core.TouchEnd:
 		hasChanged := touchesHaveChanged(ev.Touches)
@@ -404,6 +417,20 @@ func (g *GestureRecognizer) OnTouch(ev core.TouchEvent) {
 	if len(ev.Touches) > 0 || (ev.Phase == core.TouchCancel && hadTouches) {
 		g.notifyWake(wokeActions)
 	}
+}
+
+func (g *GestureRecognizer) twoFingerPan() core.Point {
+	if len(g.touches) != 2 {
+		return core.Point{}
+	}
+	var cur, prev core.Point
+	for _, t := range g.touches {
+		cur.X += t.pos.X
+		cur.Y += t.pos.Y
+		prev.X += t.prevPos.X
+		prev.Y += t.prevPos.Y
+	}
+	return core.Point{X: (cur.X - prev.X) / 2, Y: (cur.Y - prev.Y) / 2}
 }
 
 func (g *GestureRecognizer) syncPinchStart() {

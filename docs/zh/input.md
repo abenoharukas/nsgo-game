@@ -2,6 +2,8 @@
 
 `game/input` 将触摸区域、鼠标按键、指针锁定下的鼠标相对移动、键盘按键与游戏手柄映射为命名动作（action）和轴（axis），在每个 `game.Loop` 固定步长采样一次，并支持通过 `core.Storage` 跨启动持久化。
 
+`GestureRecognizer.Pan` 会在最近一次更新中报告两根手指的中点位移，让相机代码可以把捏合缩放与双指移动结合起来，而不必自行跟踪触点 ID。
+
 ```go
 import "github.com/nsgo-dev/game/pkg/input"
 ```
