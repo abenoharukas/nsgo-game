@@ -1861,9 +1861,7 @@ func (e *Editor) automationRunner() AgentRunner {
 	return nil
 }
 
-// startAutomationTask takes a checkpoint BEFORE starting the runner, creates an AgentTurn in the Agent panel
-// and a matching TaskSourceAutomation entry in the shared background task list, and executes the automation
-// under bounded concurrency, WithAgentActor, and the project's permission rules.
+// startAutomationTask takes a checkpoint BEFORE starting the runner, creates an AgentTurn in the Agent panel and a matching TaskSourceAutomation entry in the shared background task list, and executes the automation under bounded concurrency and the project's permission rules; the runner's edits arrive as MCP tool calls, each run as the agent.
 func (e *Editor) startAutomationTask(rule AutomationRule, triggerDetail string) bool {
 	if e == nil || e.AutomationsHeld() || e.AutomationsPausedToday() || e.agent.mode == AgentModeNone || e.playing || e.HistoryPreviewActive() {
 		return false
@@ -1970,11 +1968,10 @@ func (e *Editor) startAutomationTask(rule AutomationRule, triggerDetail string) 
 			})
 			return
 		}
-		err := e.WithAgentActor(func() error {
-			return runner.Run(ctx, req, func(ev AgentEvent) {
-				e.postOrRun(func() {
-					e.applyAutomationEvent(runGen, turnID, ev)
-				})
+		// The runner runs off the editor's goroutine, so it must not hold the editor-wide agent actor: agentActorDepth is not tied to a goroutine, and holding it for the whole run made every call the person made meanwhile (Keep, ConfirmProposedDeletion, AllowProjectAutomations) fail with ErrAutomationYouOnly. The runner reaches the editor through MCP tool calls, which each run as the agent on the editor's goroutine (editormcp.Server.asAgent).
+		err := runner.Run(ctx, req, func(ev AgentEvent) {
+			e.postOrRun(func() {
+				e.applyAutomationEvent(runGen, turnID, ev)
 			})
 		})
 		e.postOrRun(func() {

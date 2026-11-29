@@ -131,6 +131,18 @@ func TestAutomationsYAMLStrictValidationAndRoundTrip(t *testing.T) {
 	}
 }
 
+// asAutomationAgent runs fn the way an automation's runner reaches the editor: as one MCP tool call, which owns the scope-less editor for its duration and runs as the agent (editormcp.Server.asAgent).
+func asAutomationAgent(ed *editor.Editor, fn func()) {
+	ed.RunHeadless(func() {
+		_ = ed.WithAgentActor(func() error {
+			return ed.RunAsAgent(func() error {
+				fn()
+				return nil
+			})
+		})
+	})
+}
+
 // #1029 Acceptance 1: saving a level file starts an automation task whose result lands in Ready to review,
 // with a checkpoint taken first, under the same permission rules, and never able to apply You-only drafts.
 func TestAutomationsSaveLevelStartsTaskWithCheckpointFirstAndReadyToReview(t *testing.T) {
@@ -166,10 +178,13 @@ func TestAutomationsSaveLevelStartsTaskWithCheckpointFirstAndReadyToReview(t *te
 			}
 		}
 		actorActive := ed.AgentActorActive()
-		keepErr := ed.RunAsAgent(func() error { return ed.KeepAgentTurnReview("auto-turn-1") })
-		draftErr := ed.RunAsAgent(func() error { return ed.KeepAutomationDraft() })
-		toggleErr := ed.RunAsAgent(func() error { return ed.SetAutomationEnabled("level-check", false) })
-		pauseErr := ed.RunAsAgent(func() error { return ed.PauseAutomationsForToday() })
+		var keepErr, draftErr, toggleErr, pauseErr error
+		asAutomationAgent(ed, func() {
+			keepErr = ed.KeepAgentTurnReview("auto-turn-1")
+			draftErr = ed.KeepAutomationDraft()
+			toggleErr = ed.SetAutomationEnabled("level-check", false)
+			pauseErr = ed.PauseAutomationsForToday()
+		})
 
 		mu.Lock()
 		gotReq = req
@@ -224,8 +239,8 @@ func TestAutomationsSaveLevelStartsTaskWithCheckpointFirstAndReadyToReview(t *te
 	if reqCopy.CheckpointID == "" || !cpExisted || !cpManifest {
 		t.Fatalf("checkpoint must exist on disk before runner starts: id=%q existed=%v manifest=%v", reqCopy.CheckpointID, cpExisted, cpManifest)
 	}
-	if !actorActive {
-		t.Fatal("expected AgentActorActive() == true inside automation runner")
+	if actorActive {
+		t.Fatal("AgentActorActive() == true on the automation runner's goroutine: a running automation must not make the person's calls the agent's")
 	}
 	if reqCopy.Permissions != ed.AgentPermissions() {
 		t.Fatalf("automation runner received permissions %+v, want %+v", reqCopy.Permissions, ed.AgentPermissions())
@@ -681,7 +696,7 @@ func TestAutomationsHardeningYouOnlyPermissionsTasksAndHistoryPreview(t *testing
 		t.Fatalf("Autonomous run shell = %q, want deny", got)
 	}
 
-	// 3. Automations running under WithAgentActor can NEVER tick or apply an open You-only PermissionsDraft.
+	// 3. An automation's tool calls, which run as the agent, can NEVER tick or apply an open You-only PermissionsDraft.
 	if _, err := ed.SubmitPermissionsDraft(editor.PermissionsDraftRequest{
 		Request: "allow shell",
 		Rules: []editor.PermissionsDraftRuleSpec{
@@ -697,16 +712,14 @@ func TestAutomationsHardeningYouOnlyPermissionsTasksAndHistoryPreview(t *testing
 		tickedAfter int
 	)
 	ed.AgentRunner = editor.AgentRunnerFunc(func(ctx context.Context, req editor.AgentRequest, emit func(editor.AgentEvent)) error {
-		var aErr error
-		aErr = ed.RunAsAgent(func() error {
+		asAutomationAgent(ed, func() {
 			ed.SetPermissionsDraftRuleTicked(0, true)
-			_, err := ed.ApplyPermissionsDraft()
-			return err
+			_, aErr := ed.ApplyPermissionsDraft()
+			mu.Lock()
+			applyErr = aErr
+			tickedAfter = ed.PermissionsDraftTickedCount()
+			mu.Unlock()
 		})
-		mu.Lock()
-		applyErr = aErr
-		tickedAfter = ed.PermissionsDraftTickedCount()
-		mu.Unlock()
 		emit(editor.AgentEvent{Kind: editor.AgentEventDone, Text: "checked level"})
 		return nil
 	})
