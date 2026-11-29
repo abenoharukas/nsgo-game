@@ -2,6 +2,7 @@ package editor
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	"image/png"
@@ -12,6 +13,26 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/tooling/genjob"
 )
+
+func TestAssetGenLegacyRequestCarriesStableRequestID(t *testing.T) {
+	ed, _ := newAssetGenTestProject(t)
+	defer ed.DisconnectAllAssetGenerators()
+	transport, calls, mu := startFixtureImageGenerator(t, "fake", true, nil)
+	if err := ed.ConnectAssetGenerator(context.Background(), GeneratorServerConfig{Name: "fake", Kind: AssetGenImages}, transport); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ed.GenerateAsset(context.Background(), GenerateAssetParams{TargetPath: "art/a.png", Generator: "fake", Prompt: "a"}); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(*calls) != 1 {
+		t.Fatalf("calls=%d", len(*calls))
+	}
+	if id, ok := (*calls)[0].args["request_id"].(string); !ok || len(id) < 8 || id[:4] != "gen-" {
+		t.Fatalf("request_id=%v", (*calls)[0].args["request_id"])
+	}
+}
 
 func TestCancelAssetGenerationMarksJobCancelled(t *testing.T) {
 	root := t.TempDir()
