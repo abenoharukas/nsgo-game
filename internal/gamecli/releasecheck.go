@@ -1,6 +1,7 @@
 package gamecli
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"image"
@@ -42,6 +43,7 @@ type releaseCheck struct {
 var documentedMCPTools = []string{
 	editormcp.ToolGameCheck,
 	editormcp.ToolGamePlaytest,
+	editormcp.ToolPlaytestDefine,
 	editormcp.ToolSceneEdit,
 	editormcp.ToolSceneRead,
 	editormcp.ToolSelectionGet,
@@ -204,7 +206,7 @@ func runMCPReleaseSelftest(a *app, dir, out string) error {
 				}
 				for _, content := range res.Content {
 					if imageContent, ok := content.(*mcp.ImageContent); ok && imageContent.MIMEType == "image/png" {
-						cfg, _, err := image.DecodeConfig(strings.NewReader(string(imageContent.Data)))
+						cfg, _, err := image.DecodeConfig(bytes.NewReader(imageContent.Data))
 						if err != nil || cfg.Width == 0 || cfg.Height == 0 {
 							return fmt.Errorf("viewport_image returned invalid PNG: %v", err)
 						}
@@ -251,14 +253,8 @@ func runMCPReleaseSelftest(a *app, dir, out string) error {
 }
 
 func callSelftestTool(client *mcp.ClientSession, name string, args any) error {
-	res, err := client.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: args})
-	if err != nil {
-		return err
-	}
-	if res.IsError {
-		return fmt.Errorf("%s returned an error", name)
-	}
-	return nil
+	_, err := selftestToolText(client, name, args)
+	return err
 }
 
 func selftestToolText(client *mcp.ClientSession, name string, args any) (string, error) {
@@ -287,7 +283,7 @@ func buildTag() string {
 
 func decodeReleaseCheckReport(data []byte) (releaseCheckReport, error) {
 	var report releaseCheckReport
-	decoder := yaml.NewDecoder(strings.NewReader(string(data)))
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
 	err := decoder.Decode(&report)
 	return report, err

@@ -34,6 +34,9 @@ func defineMCP(a *app, fs *flag.FlagSet) func() error {
 		if fs.NArg() > 0 {
 			if fs.Arg(0) == "selftest" {
 				if err := fs.Parse(fs.Args()[1:]); err != nil {
+					if errors.Is(err, flag.ErrHelp) {
+						return flag.ErrHelp
+					}
 					return errUsageReported
 				}
 				if fs.NArg() > 0 {

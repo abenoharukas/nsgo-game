@@ -525,6 +525,6 @@ NSGo 的 `automation` 只在 `nsgo dev -automation` 和测试构建中注册应�
 
 ## 发布 MCP 自检
 
-`go tool game mcp selftest -project <dir>` 会启动无范围编辑器，并通过内存中的 MCP 客户端驱动已发布的 `game mcp` 路径。它检查文档中的工具、`game_check`、`scene_read`、一次 `scene_edit` 添加/读取/撤销往返，以及可解码且非空的 `viewport_image` PNG。任一检查失败时命令以非零状态退出。使用 `-output` 选择证据路径。
+`go tool game mcp selftest -project <dir>` 会以私有的端点目录在项目上启动无范围编辑器，在同一进程中对它运行 `game mcp` 代理，并通过内存中的 MCP 客户端驱动它，因此不需要显示器、网络或模型服务商。它检查每个文档中的工具都已列出（`game_check`、`game_playtest`、`playtest_define`、`scene_edit`、`scene_read`、`selection_get`、`states_test`、`states_write`、`tileset_edit`、`tileset_read` 与 `viewport_image`），调用 `game_check` 和 `scene_read`，完成一次 `scene_edit` 往返（添加一个对象、读回、撤销、再读回未改变的场景），要求 `viewport_image` 返回可解码且非空的 PNG，并在项目有 `playtest.yaml` 时运行一次单局 `game_playtest`。任一检查失败时命令以非零状态退出。`-output` 选择报告路径（默认 `release-check.yaml`），viewport PNG 写在其旁边，名为 `release-check-viewport.png`。
 
-命令写出确定性的 `release-check.yaml`，包含 `version: 1`、`tag`、`os`、`template`、`passed` 和有序的 `checks`。每项检查包含 `name`、`status`（`pass` 或 `fail`）、`duration_ms` 和可选的 `error`。报告解码器会拒绝未知字段，解码后重新编码会得到相同字节。发布工作流会为每个模板上传此 YAML 与 viewport PNG，包括失败运行。
+报告是 YAML，包含 `version: 1`、`tag`（运行的 `game` 的模块版本，或 `devel`）、`os`、`template`（项目目录名）、`passed` 和有序的 `checks`。每项检查包含 `name`、`status`（`pass`、`fail`，或项目没有场景时场景类检查的 `skip`）、`duration_ms`，失败时还有 `error`。失败时同样写出报告；读回时拒绝未知字段，解码后重新编码得到相同字节。发布完成后，发布工作流会用已发布的 `game new` 从每个模板创建项目，在其中运行已发布的 `game mcp selftest`，并把报告和 PNG 作为工作流产物上传。
