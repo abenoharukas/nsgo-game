@@ -369,3 +369,7 @@ door.SetCaption("门吱呀作响", func(label string, pan float32) {
 ### 声音资源
 
 `resource.Sound` 文件定义总线、声音限制、确定性变体模式、音高与音量范围、带权重的音频片段及可选 3D 衰减。
+
+### 自适应音乐资源
+
+`resource.Music` 文件定义 BPM、片段、同步 stem、小节切换和确定性播放列表。资源解析时会校验项目相对的音频路径。

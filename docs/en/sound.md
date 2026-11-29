@@ -369,3 +369,7 @@ Scene objects can reference a `sound` resource with autoplay, looping, distance 
 ### Sound resources
 
 `resource.Sound` files define bus, voice limit, deterministic variant mode, pitch and volume ranges, weighted source clips and optional 3D attenuation.
+
+### Adaptive music resources
+
+`resource.Music` files define BPM, clips, synchronized stems, bar-synced transitions and deterministic playlists. Sources are project-relative paths validated during resource parsing.
