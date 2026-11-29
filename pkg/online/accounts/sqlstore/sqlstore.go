@@ -348,3 +348,19 @@ func (s *Store) DeleteSession(ctx context.Context, id string) error {
 	}
 	return nil
 }
+
+// DeleteAccount implements accounts.Store. Foreign-key cascades remove all identities and sessions atomically.
+func (s *Store) DeleteAccount(ctx context.Context, id string) error {
+	res, err := s.db.ExecContext(ctx, s.q(`DELETE FROM accounts WHERE id = ?`), id)
+	if err != nil {
+		return s.wrap("delete account", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return s.wrap("delete account", err)
+	}
+	if n == 0 {
+		return accounts.ErrNotFound
+	}
+	return nil
+}

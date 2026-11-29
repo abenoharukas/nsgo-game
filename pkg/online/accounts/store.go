@@ -81,4 +81,6 @@ type Store interface {
 	Session(ctx context.Context, id string) (Session, error)
 	// DeleteSession deletes the session with id, or returns ErrNotFound.
 	DeleteSession(ctx context.Context, id string) error
+	// DeleteAccount removes an account and all linked identities and sessions.
+	DeleteAccount(ctx context.Context, id string) error
 }
