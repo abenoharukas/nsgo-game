@@ -399,6 +399,7 @@ claude mcp add game-editor -- go tool game mcp
 | `object_visibility` | edit | `id`、`hidden`、`locked`（可选） | 设置本地或解析对象 `id` 的会话级隐藏与/或锁定状态，不修改场景文件。省略 `id` 时见[编辑目标](#编辑目标)。 |
 | `object_find_usages` | read | `id`（可选） | 在打开的项目中查找对象的实例化场景、预制体或 ID 的引用与搜索匹配（对场景/预制体路径打开查找用法界面，对普通 ID 打开搜索面板）。 |
 | `release_notes_draft` | edit | `markdown`、`kept_reviews`（均可选） | 根据自上一发布标签（无标签时自初始提交）以来的 git 提交、已保留的审查摘要及 `changelog.d` 片段起草面向玩家的 Markdown 发布说明（或直接保存经校验的 `markdown`，上限 256 KiB），并仅原子写入 `game release -release-notes` 读取的同一文件。 |
+| `release_publish_status` | read | `destination` | 读取经过校验目标的无凭据发布状态和有序上线步骤，不会上传或确认步骤。 |
 | `release_review_uploads` | run | 无 | 打开构建与发布界面的 **Review uploads** 确认对话框，列出每个产物的名称、体积、目标商店（`itch.io`、`Google Play · internal testing`、`TestFlight`）与版本号。绝不启动上传：无论权限配置如何，商店上传始终需要开发者本人显式确认。 |
 | `agent_report_step` | read | `text`（必填）、`objects`、`status`（`running` 或 `done`，默认 `done`）（可选） | 在智能体面板报告实时进度步骤，可指出步骤涉及的场景对象 ID，并返回用户在运行中的请求上补充的后续指示。 |
 | `agent_turn_get` | read | `turnId`、`includeScene`、`includeImage`（可选） | 读取从 `⌘L` 就地提问框或智能体面板提交的最新（或指定）请求，返回提示词、`skipPlan` 标记、选中对象 ID 与名称、打开场景的路径与 YAML，以及捕获的视口 PNG 图像。 |
