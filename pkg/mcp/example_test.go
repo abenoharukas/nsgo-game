@@ -81,4 +81,5 @@ func ExampleNew() {
 	// game_assets_reload_group
 	// game_screenshot
 	// game_log_read
+	// game_vlog_read
 }
