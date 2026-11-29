@@ -2,20 +2,24 @@ package gameserver
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
-func TestMemoryResultCommitterIdempotent(t *testing.T) {
-	c := NewMemoryResultCommitter()
-	r := MatchResults{MatchID: "m", Records: []byte("r")}
-	if err := c.Commit(context.Background(), r); err != nil {
-		t.Fatal(err)
+func TestResultsCommitIsIdempotentAndAtomic(t *testing.T) {
+	b := NewResultsBackend()
+	r := ResultCommit{MatchID: "room:1", Records: []RecordGrant{{Key: "xp:a", Version: 1}}, Wallet: []WalletGrant{{Account: "a", Currency: "coin", Amount: 5}}, Scores: []ScoreGrant{{Board: "b", Account: "a", Score: 10}}}
+	got, e := b.Commit(context.Background(), r)
+	if e != nil || !got.Applied {
+		t.Fatalf("commit=%+v %v", got, e)
 	}
-	if err := c.Commit(context.Background(), r); err != nil {
-		t.Fatal(err)
+	got, e = b.Commit(context.Background(), r)
+	if e != nil || got.Applied {
+		t.Fatalf("retry=%+v %v", got, e)
 	}
-	r.Records = []byte("changed")
-	if err := c.Commit(context.Background(), r); err != ErrResultConflict {
-		t.Fatalf("err=%v", err)
+	r.MatchID = "other"
+	r.Records[0].Version = 2
+	if _, e = b.Commit(context.Background(), r); !errors.Is(e, ErrResultConflict) {
+		t.Fatalf("conflict=%v", e)
 	}
 }

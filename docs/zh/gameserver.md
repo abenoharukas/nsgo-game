@@ -340,12 +340,7 @@ claims, err := v.Verify(tok) // claims.Subject 是账号 ID
 ```
 
 玩家发来的令牌属于游戏服务器，即密钥集的受众；运营服务器的人在它过期前都可以重放它。云存档、排行榜和账号服务都拒绝这种令牌，所以服务器无法用它触及玩家的存档、成绩或账号（见[令牌受众](accounts.md#令牌受众)）。不要把玩家的令牌转发给其他服务，也不要向玩家索要其他受众的令牌或会话。
-# 比赛处理器边界
 
-## 对局邮箱与单写入者状态
+### 幂等的比赛结果
 
-`Match` 在 runner goroutine 上独占对局状态。外部 goroutine 应使用 `Post` 将有界 FIFO 工作排到下一次 `Update` 之前；需要结果时使用 `Call`。`Post` 不会阻塞，邮箱达到容量（默认 `1024`）时返回 `ErrMailboxFull`，停止后返回 `ErrMatchStopped`。runner 每个 tick 最多处理 64 个回调，因此突发会分散到多个 tick。对局停止时，已排队的工作被丢弃，等待中的 `Call` 返回 `ErrMatchStopped`。排队回调里的 panic 与 `Update` 里的 panic 处理方式相同：由 `Runner.OnPanic` 决定只停止该对局还是让进程崩溃，排入它的 `Call` 返回 `ErrMatchStopped`。回调应保持简短，不要在对局自己的 goroutine 上对它调用 `Call`（会阻塞到上下文结束），房间级处理器通过邮箱访问状态，不要直接触碰对局状态。邮箱不会让 UDP 或 HTTP 处理器可以安全地同步读取游戏状态。
-
-## 实时检查与 pprof
-
-只在经过认证的管理监听器上挂载 `gameserver.NewInspector(authorize)`；回调为 nil 时所有请求都以 401 拒绝，处理器只响应 `GET`。它在 `/admin/v1/runtime` 提供即时 JSON 运行时视图（`goroutines`、`heapBytes`、`heapInUse`、`numGC`、`gcPauseTotalNs`），并在 `/admin/v1/pprof/<name>` 下提供 `runtime/pprof` 中按名称登记的任意 profile，例如 `goroutine`、`heap` 或 `mutex`。profile 默认是 `go tool pprof` 读取的 protobuf 格式，加 `?debug=1` 则返回文本。它不会注册到 `http.DefaultServeMux`；除非主动挂载，否则面向玩家的监听器没有 profiling 端点。认证回调由应用负责，运行时不应持有对局锁。对局、房间与 peer 的详细信息仍由应用作为扩展点提供。
+`gameserver.ResultsBackend` 为结束的比赛提供结果提交边界。`Commit` 在 `MatchID` 键下用同一把锁应用记录授予、钱包授予和最佳分数授予。重复提交相同结果是空操作，不同负载或记录版本冲突会在任何修改前拒绝。持久化适配器可将该契约映射到数据库事务与分数 outbox。

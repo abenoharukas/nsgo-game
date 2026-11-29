@@ -340,12 +340,7 @@ claims, err := v.Verify(tok) // claims.Subject is the account ID
 ```
 
 The token a player sends is for the game's servers, the key set's audience, and whoever runs a server can replay it until it expires; cloud save, the leaderboard and the account service refuse it, so a server cannot reach the player's saves, scores or account with it (see [Token audiences](accounts.md#token-audiences)). Never forward a player's token to another service, and never ask a player for a token for another audience or for their session.
-# Match handler boundary
 
-## Match mailbox and one-writer state
+### Idempotent match results
 
-A `Match` owns its game state on its runner goroutine. Use `Post` for bounded FIFO work that should run before a future `Update`, and `Call` when an outside goroutine needs a result. `Post` never blocks. It returns `ErrMailboxFull` when the configured capacity is reached (`1024` by default), and `ErrMatchStopped` after shutdown. The runner drains at most 64 callbacks per tick, so a burst spreads across ticks. When the match stops, queued work is dropped and a pending `Call` returns `ErrMatchStopped`. A panic in a queued callback is handled like a panic in `Update`: `Runner.OnPanic` chooses between stopping the match and crashing, and the `Call` that queued it returns `ErrMatchStopped`. Keep callbacks short, never `Call` a match from its own goroutine (it blocks until the context ends), and route room-scoped handlers through this mailbox instead of touching match state directly. The mailbox does not make UDP or HTTP handlers safe to read game state synchronously.
-
-## Live inspection and pprof
-
-Mount `gameserver.NewInspector(authorize)` only on an authenticated admin listener; a nil callback refuses every request with 401, and the handler answers only `GET`. It serves a point-in-time JSON runtime view at `/admin/v1/runtime` (`goroutines`, `heapBytes`, `heapInUse`, `numGC`, `gcPauseTotalNs`), plus any profile `runtime/pprof` knows by name under `/admin/v1/pprof/<name>`, such as `goroutine`, `heap` or `mutex`. A profile comes in the protobuf form `go tool pprof` reads, or as text with `?debug=1`. It never registers on `http.DefaultServeMux`, and a player-facing listener has no profiling endpoint unless you mount the handler there yourself. The callback owns authentication and should not hold a match lock while it runs. Match, room and peer detail remain application-owned extension points.
+`gameserver.ResultsBackend` provides the result-commit boundary for finished matches. `Commit` applies record grants, wallet grants and best-score grants under one lock keyed by `MatchID`. Retrying the same result is a no-op, while a different payload or record version conflict is rejected before any mutation. Persistent adapters can map the same contract to a database transaction and score outbox.
