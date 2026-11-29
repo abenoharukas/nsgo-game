@@ -95,8 +95,8 @@ type Emitter struct {
 	RadialAccelMin, RadialAccelMax float32
 	// TangentialAccelMin and TangentialAccelMax accelerate perpendicular to radial direction.
 	TangentialAccelMin, TangentialAccelMax float32
-// Damping reduces speed per second. Radial and tangential accelerations act around the emitter origin.
-	Damping, RadialAccel, TangentialAccel float32	// InitialRotationMin and InitialRotationMax give each particle's starting rotation in radians.
+	// Damping reduces speed per second. Radial and tangential accelerations act around the emitter origin.
+	Damping, RadialAccel, TangentialAccel  float32 // InitialRotationMin and InitialRotationMax give each particle's starting rotation in radians.
 	InitialRotationMin, InitialRotationMax float32
 	// RotationSpeedMin and RotationSpeedMax give each particle's angular velocity in radians per second.
 	RotationSpeedMin, RotationSpeedMax float32
@@ -246,7 +246,7 @@ func (e *Emitter) Update(dt time.Duration) {
 				p.VY += (ny*radial + nx*tangential) * dtSec
 			}
 		}
-r := float32(math.Hypot(float64(p.X), float64(p.Y)))
+		r := float32(math.Hypot(float64(p.X), float64(p.Y)))
 		if r > 1e-5 {
 			nx, ny := p.X/r, p.Y/r
 			p.VX += (nx*e.RadialAccel - ny*e.TangentialAccel) * dtSec
@@ -256,7 +256,8 @@ r := float32(math.Hypot(float64(p.X), float64(p.Y)))
 			factor := float32(math.Max(0, 1-float64(e.Damping*dtSec)))
 			p.VX *= factor
 			p.VY *= factor
-		}		p.X += p.VX * dtSec
+		}
+		p.X += p.VX * dtSec
 		p.Y += p.VY * dtSec
 
 		if collideActive {
