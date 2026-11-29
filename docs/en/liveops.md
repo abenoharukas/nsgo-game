@@ -405,6 +405,6 @@ ads.ShowRewarded("revive", func(r liveops.AdResult) {
 
 Not yet available: an `ads.yaml` declaring unit IDs and placements, banner ads, and the mini-game `AdHost`, which waits on NSGo's mini-game ad API ([nsgo#2672](https://github.com/nsgo-dev/nsgo/issues/2672)). Grant currency rewards on the server, keyed by your own show ID, so a reward is not granted twice.
 
-### Durable analytics batches
+### Purpose-based consent
 
-`liveops.NewBatchProvider` writes analytics events as bounded JSON Lines before delivery. `Flush` passes the queue to a caller-supplied sink and clears it only after success. Failed sinks leave the file intact for retry, and `Purge` removes queued events when consent is revoked.
+`liveops.Consent` stores a versioned record independently for analytics, crash diagnostics, personalization and marketing. Each record has a choice, policy version, timestamp and source. `OptIn` fails closed until an explicit grant. `OptOut` allows a purpose until the player denies it. A policy-version change makes `RequiresPrompt` true.

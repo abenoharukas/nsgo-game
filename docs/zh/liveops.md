@@ -405,6 +405,6 @@ ads.ShowRewarded("revive", func(r liveops.AdResult) {
 
 尚未提供：声明广告单元 ID 与广告位的 `ads.yaml`、横幅广告，以及小游戏 `AdHost`（等待 NSGo 的小游戏广告 API，[nsgo#2672](https://github.com/nsgo-dev/nsgo/issues/2672)）。发放货币类奖励请在服务端进行，并以你自己的展示 ID 作为幂等键，避免重复发放。
 
-### 持久化分析批次
+### 按用途管理同意
 
-`liveops.NewBatchProvider` 在发送前将分析事件写入有大小上限的 JSON Lines 队列。`Flush` 把队列交给调用者提供的 sink，只有成功后才清空。sink 失败时文件保留以便重试，撤销同意时可调用 `Purge` 删除排队事件。
+`liveops.Consent` 分别为分析、崩溃诊断、个性化和营销保存带版本的记录。每条记录包含选择、隐私政策版本、时间和来源。`OptIn` 在明确同意前安全关闭，`OptOut` 在玩家拒绝前允许该用途。隐私政策版本变化会让 `RequiresPrompt` 返回 true。
