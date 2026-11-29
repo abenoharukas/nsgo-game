@@ -419,6 +419,14 @@ For live in-game inspection without per-frame allocations, wrap your transport w
 
 `ReconnectSupervisor` retries connection attempts with bounded exponential backoff off the game goroutine and exposes connected, reconnecting and failed states.
 
+### Congestion pacing and piggyback acknowledgements
+
+`netplay.Pacer` is a deterministic byte-rate building block for reliable endpoints; no transport uses it yet. `Enqueue` copies a message no larger than the MTU (`CongestionConfig.MTU`, framing included) into a queue; `Poll(now)` returns the datagrams due at `now`, spread over time at the current rate, with each reliable message coalesced with the reliable messages queued after it while they fit. Each message in a datagram carries a 2-byte big-endian length prefix, and `SplitDatagram` splits a received datagram back into messages. A pacer whose queue ran empty does not save the idle time for a burst.
+
+Rates are bytes per second. `Acked(bytes)` raises the rate by an eighth of the acknowledged bytes and `Lost` cuts it to 70%, both within `CongestionConfig.RateMin` and `RateMax`; `DefaultCongestionConfig` starts at 256 KiB/s (about 2 Mbit/s) with 1200-byte datagrams. `Rate`, `QueueBytes` and `DrainTime` expose the backlog for link stats.
+
+`AckTracker` records reliable sequence arrivals and emits `AckHeader`: the next missing sequence and a 64-bit mask of later arrivals, 12 bytes encoded, small enough to piggyback on every outgoing datagram. When to send a standalone acknowledgement is the transport's policy. Neither type reads a clock or starts a goroutine; `Poll` takes the caller's fixed-step `time.Time`, so tests and replays drive exact timestamps.
+
 ### Persisted WebSocket resume tokens
 
 `WebSocketTransport.ResumeToken` returns an opaque base64url credential once the first welcome arrives, and an empty string before it. Every handshake replaces the secret inside it, so save it to `core.Storage` after each welcome, not only the first. After a browser reload or an app restart, create the client with `DialWebSocketResume(url, token, stored)` instead of `DialWebSocket`: within the server's `Auth.GracePeriod` it keeps the old peer ID and `Resumed` reports true. Past the grace period, or with a token the server has already replaced, the handshake is a fresh join that `Auth.Verify` checks as usual, so `LocalID` changes. A malformed token returns `ErrInvalidResumeToken` without dialing. Treat the token like a password and delete it after a deliberate `Close`, which ends the session at once. UDP resume tokens and per-peer grace extension are not available yet.
