@@ -9,6 +9,7 @@ import type { PlaygroundExample, PlaygroundSource } from '../content/types'
 import { type Copy, copies } from '../copy'
 import { type Lang, pageHead, useLang } from '../i18n'
 import { GITHUB_URL } from '../links'
+import { initialPlaygroundRunState, playgroundShareURL, restartPlaygroundRun, startPlaygroundRun } from './playgroundState'
 import {
   createMobilePlayState,
   enterMobilePlay,
@@ -144,7 +145,8 @@ export function PlaygroundExamplePage({ example }: { example: PlaygroundExample 
 // Stage loads the game only when asked, since its WebAssembly is megabytes, and restarts it by loading its frame again. On coarse pointers it offers a mobile play mode that uses native fullscreen when available and falls back to a fixed full-viewport overlay where element fullscreen is unavailable, locking page scroll while playing and prompting to rotate when the example expects another orientation.
 function Stage({ example, name, copy }: { example: PlaygroundExample; name: string; copy: PlaygroundCopy }) {
   // run counts the starts, 0 before the first; each remounts the frame.
-  const [run, setRun] = useState(0)
+  const [runState, setRunState] = useState(initialPlaygroundRunState)
+  const run = runState.run
   const orientation = playgroundEntry(example.id).orientation
   const [mobile, dispatch] = useReducer(mobilePlayReducer, orientation, (pref) => createMobilePlayState(pref))
   const stage = useRef<HTMLElement>(null)
@@ -173,12 +175,12 @@ function Stage({ example, name, copy }: { example: PlaygroundExample; name: stri
   }, [focus, applyFrameTouchLock])
 
   const startInline = () => {
-    setRun((n) => (n === 0 ? 1 : n))
+    setRunState(startPlaygroundRun)
     dispatch({ type: 'started' })
   }
 
   const enterPlay = () => {
-    setRun((n) => (n === 0 ? 1 : n))
+    setRunState(startPlaygroundRun)
     void enterMobilePlay(stage.current, document, window.screen, orientation).then(({ mode, orientationLocked }) => {
       dispatch({ type: 'enteredMode', mode, orientationLocked })
     })
@@ -279,7 +281,7 @@ function Stage({ example, name, copy }: { example: PlaygroundExample; name: stri
           <span className="playground__mobile-title">{name}</span>
           <div className="playground__mobile-actions">
             {run > 0 && (
-              <button type="button" className="btn btn--secondary playground__mobile-btn" onClick={() => setRun((n) => n + 1)}>
+              <button type="button" className="btn btn--secondary playground__mobile-btn" onClick={() => setRunState(restartPlaygroundRun)}>
                 {copy.restart}
               </button>
             )}
@@ -340,7 +342,7 @@ function Stage({ example, name, copy }: { example: PlaygroundExample; name: stri
             </button>
           )}
           {run > 0 && (
-            <button type="button" className="btn btn--secondary" onClick={() => setRun((n) => n + 1)}>
+              <button type="button" className="btn btn--secondary" onClick={() => setRunState(restartPlaygroundRun)}>
               {copy.restart}
             </button>
           )}
@@ -389,7 +391,7 @@ function SourcePane({ example, copy }: { example: PlaygroundExample; copy: Playg
     setSelected(index)
     const file = files[index]
     // The router's state stays as it is: only the fragment changes, without a history entry or a scroll.
-    if (file) window.history.replaceState(window.history.state, '', `#${encodeURIComponent(file.name)}`)
+    if (file) window.history.replaceState(window.history.state, '', playgroundShareURL(window.location.href, file.name))
   }
 
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
