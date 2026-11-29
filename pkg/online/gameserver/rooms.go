@@ -17,6 +17,8 @@ var (
 	ErrRoomNotFound = errors.New("gameserver: room not found")
 	// ErrRoomFull reports a join to a room already at capacity.
 	ErrRoomFull = errors.New("gameserver: room full")
+	// ErrServerBusy reports that admission is capped or the server is overloaded.
+	ErrServerBusy = errors.New("gameserver: server busy")
 	// ErrRoomEnded reports an action on a room whose match has ended.
 	ErrRoomEnded = errors.New("gameserver: room match ended")
 	// ErrNotInRoom reports a packet from a peer that is not a room member.
@@ -202,6 +204,42 @@ type Rooms struct {
 	limits RoomLimits
 	rooms  map[uint64]*Room
 	codes  map[string]*Room
+
+	// admitMu guards the process-wide admission state. It is a leaf lock: it may be taken while holding rs.mu or a room's mu, and nothing else is locked while it is held.
+	admitMu  sync.Mutex
+	capacity Capacity
+	busy     func() bool
+	members  int
+}
+
+// Capacity limits process-wide admission across all rooms. A zero field leaves that limit off.
+type Capacity struct {
+	// MaxRooms caps the number of open rooms; Create past it returns ErrServerBusy.
+	MaxRooms int
+	// MaxMembers caps the number of members across all rooms; a join of a new member past it returns ErrServerBusy.
+	MaxMembers int
+}
+
+// SetCapacity sets the process-wide admission limits and an optional busy callback. While busy reports true, Create and the join of a new member return ErrServerBusy; members already in a room keep resuming and leaving. busy runs without any Rooms or Room lock held, so it may call back into Rooms; a nil busy is never busy.
+func (rs *Rooms) SetCapacity(c Capacity, busy func() bool) {
+	rs.admitMu.Lock()
+	rs.capacity, rs.busy = c, busy
+	rs.admitMu.Unlock()
+}
+
+// MemberCount returns the number of members across all open rooms, the count MaxMembers caps.
+func (rs *Rooms) MemberCount() int {
+	rs.admitMu.Lock()
+	defer rs.admitMu.Unlock()
+	return rs.members
+}
+
+// overloaded calls the busy callback with no lock held.
+func (rs *Rooms) overloaded() bool {
+	rs.admitMu.Lock()
+	busy := rs.busy
+	rs.admitMu.Unlock()
+	return busy != nil && busy()
 }
 
 // NewRooms returns an empty room manager.
@@ -215,8 +253,17 @@ func (rs *Rooms) Create(capacity int, private bool) (*Room, error) {
 	if capacity <= 0 {
 		capacity = 4
 	}
+	if rs.overloaded() {
+		return nil, ErrServerBusy
+	}
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
+	rs.admitMu.Lock()
+	maxRooms := rs.capacity.MaxRooms
+	rs.admitMu.Unlock()
+	if maxRooms > 0 && len(rs.rooms) >= maxRooms {
+		return nil, fmt.Errorf("%w: %d rooms open", ErrServerBusy, maxRooms)
+	}
 	if rs.rooms == nil {
 		rs.rooms = make(map[uint64]*Room)
 		rs.codes = make(map[string]*Room)
@@ -283,6 +330,8 @@ func (rs *Rooms) join(r *Room, peer netplay.PeerID) (Join, error) {
 	if rs.beforeJoin != nil {
 		rs.beforeJoin(r)
 	}
+	// The busy callback runs before r.mu is taken so it can call back into Rooms; it only refuses new members below.
+	overloaded := rs.overloaded()
 	r.mu.Lock()
 	if r.closed {
 		r.mu.Unlock()
@@ -293,9 +342,24 @@ func (rs *Rooms) join(r *Room, peer netplay.PeerID) (Join, error) {
 		return Join{}, ErrRoomEnded
 	}
 	if _, exists := r.members[peer]; !exists {
+		if overloaded {
+			r.mu.Unlock()
+			return Join{}, ErrServerBusy
+		}
 		if len(r.members) >= r.capacity {
 			r.mu.Unlock()
 			return Join{}, fmt.Errorf("%w: room %d seats %d", ErrRoomFull, r.id, r.capacity)
+		}
+		rs.admitMu.Lock()
+		maxMembers := rs.capacity.MaxMembers
+		full := maxMembers > 0 && rs.members >= maxMembers
+		if !full {
+			rs.members++
+		}
+		rs.admitMu.Unlock()
+		if full {
+			r.mu.Unlock()
+			return Join{}, fmt.Errorf("%w: %d members admitted", ErrServerBusy, maxMembers)
 		}
 		r.members[peer] = struct{}{}
 		r.order = append(r.order, peer)
@@ -323,6 +387,11 @@ func (rs *Rooms) Leave(id uint64, peer netplay.PeerID) bool {
 	r.mu.Lock()
 	_, member := r.members[peer]
 	delete(r.members, peer)
+	if member {
+		rs.admitMu.Lock()
+		rs.members--
+		rs.admitMu.Unlock()
+	}
 	if i := slices.Index(r.order, peer); i >= 0 {
 		r.order = slices.Delete(r.order, i, i+1)
 	}
