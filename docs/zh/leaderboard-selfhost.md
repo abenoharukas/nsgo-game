@@ -142,4 +142,6 @@ leaderboardd serve  -config leaderboards.yaml -keyset keys.yaml -data scores -ad
 
 `init` 写出一份只有一个总榜 `high-score` 且不含 `allowedOrigins` 的配置供修改；如果网页构建需要从其他 origin 调用该服务，请在 `serve` 之前把游戏页面的 origin 加入 `leaderboards.yaml` 的 `allowedOrigins`。`genkey` 写出一个游戏服务器签名密钥，并打印要粘贴进配置的 `serverKeys` 条目。`serve` 用账号服务的密钥集文件（由 `accountsd genkey` 写出）校验玩家令牌，只接受配置中 `audience` 的令牌，如果它等于密钥集的受众（即游戏服务器的受众）就拒绝启动，把成绩保存在 `-data` 下，收到 SIGINT 或 SIGTERM 时停止。`-sync` 在确认每条成绩之前先把它刷到磁盘，适用于可能断电的机器。
 
-另见[后端部署](backend-deploy.md)，了解生产存储和守护进程拓扑。
+## 赛事边界
+
+当前服务提供固定排行榜和周期。参赛者、尝试次数限制、计划赛事窗口和回合结束回调仍是后续扩展。
