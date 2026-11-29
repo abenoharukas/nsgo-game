@@ -2,39 +2,61 @@ package postfx
 
 import "github.com/nsgo-dev/nsgo/core"
 
-// Over describes a post-processing boundary around child nodes. The chain and
-// its uniforms are retained as a stable contract while targets without a
-// child-to-image shader path render children directly.
+// Over draws Children as one effect target. On platforms whose core shader
+// effect accepts the postfx Kage program, Chain and its uniforms are applied
+// to that target. Until that platform capability is available, the node keeps
+// the children unchanged, preserving layout, input and accessibility behavior.
 type Over struct {
-	Chain        *Chain
-	Uniforms     []core.Uniforms
-	UniformsFunc func() []core.Uniforms
-	Children     []core.Node
-	Style        core.Style
-	StyleFunc    func() core.Style
-	OnPress      func(core.PressEvent)
-	OnLayout     func(core.Bounds)
-	Ref          *core.Ref
-	Label        string
-	TestID       string
+	Chain           *Chain
+	Uniforms        []core.Uniforms
+	UniformsFunc    func() []core.Uniforms
+	Children        []core.Node
+	MaxSampleOffset float64
+	Class           string
+	Style           core.Style
+	StyleFunc       func() core.Style
+	OnLayout        func(core.Bounds)
+	Ref             *core.Ref
+	TestID          string
 }
 
-// Render preserves child layout and input routing on platforms where the
-// engine cannot capture a subtree into a shader image.
-func (o Over) Render(cx *core.Scope) core.Node {
-	return core.Group(o.Children).Render(cx)
+func (o Over) Render(*core.Scope) core.Node {
+	s := core.ShaderEffect{
+		Children:        o.Children,
+		MaxSampleOffset: o.MaxSampleOffset,
+		Class:           o.Class,
+		Style:           o.Style,
+		StyleFunc:       o.StyleFunc,
+		OnLayout:        o.OnLayout,
+		Ref:             o.Ref,
+		TestID:          o.TestID,
+	}
+	if o.Chain != nil {
+		s.Uniforms = o.Chain.Uniforms(o.Uniforms)
+		if o.UniformsFunc != nil {
+			s.UniformsFunc = func() core.Uniforms { return o.Chain.Uniforms(o.UniformsFunc()) }
+		}
+	}
+	return s
 }
 
-// OverScreen describes a whole-surface post-processing boundary. Its chain is
-// available to render backends that support screen effects.
+// OverScreen applies a chain to the whole surface. It currently keeps the
+// platform's existing surface because core.ScreenEffect accepts WGSL while
+// Chain stores Kage source. The API is ready for the core Kage bridge.
 type OverScreen struct {
-	Chain        *Chain
-	Uniforms     []core.Uniforms
-	UniformsFunc func() []core.Uniforms
-	Progress     float64
-	ProgressFunc func() float64
+	Chain           *Chain
+	Uniforms        []core.Uniforms
+	UniformsFunc    func() []core.Uniforms
+	MaxSampleOffset float64
 }
 
-// Render is a no-op until the active NSGo target provides a Kage-backed screen
-// effect. It keeps the boundary available for target integration.
-func (OverScreen) Render(*core.Scope) core.Node { return nil }
+func (o OverScreen) Render(*core.Scope) core.Node {
+	s := core.ScreenEffect{MaxSampleOffset: o.MaxSampleOffset}
+	if o.Chain != nil {
+		s.Uniforms = o.Chain.Uniforms(o.Uniforms)
+		if o.UniformsFunc != nil {
+			s.UniformsFunc = func() core.Uniforms { return o.Chain.Uniforms(o.UniformsFunc()) }
+		}
+	}
+	return s
+}

@@ -2,6 +2,8 @@
 
 `game/postfx` draws a game's frame through a chain of shader passes, in order, with uniforms animated on the platform's frame clock. The frame is usually a pixel buffer the game writes each frame (`core.ImageSource.Pixels`), which NSGo shaders read since [nsgo#1052](https://github.com/nsgo-dev/nsgo/issues/1052).
 
+`postfx.Over` and `postfx.OverScreen` are the canvas-facing entry points. `Over` keeps a game's canvas children together as one effect target, so sprites, tilemaps, scenes, particles and text retain their input and layout behavior. `OverScreen` targets the whole surface. The current NSGo core shader nodes accept WGSL while this package's chains are Kage, so these nodes preserve their children unchanged until the Kage bridge tracked by [nsgo#2686](https://github.com/nsgo-dev/nsgo/issues/2686) lands. `View` remains the active path for CPU pixel buffers.
+
 ```go
 import "github.com/nsgo-dev/game/pkg/postfx"
 ```
