@@ -52,6 +52,11 @@ func TestParseRejectsUnknownDuplicateTrailingAndBadVersion(t *testing.T) {
 
 func TestValidateCandidateHashAndPath(t *testing.T) {
 	job := validJob()
+	job.Fingerprint = "not-a-hash"
+	if err := Validate(job); err == nil {
+		t.Fatal("invalid fingerprint accepted")
+	}
+	job = validJob()
 	job.Candidates[0].SHA256 = strings.Repeat("A", 64)
 	if err := Validate(job); err == nil {
 		t.Fatal("uppercase hash accepted")
@@ -60,5 +65,18 @@ func TestValidateCandidateHashAndPath(t *testing.T) {
 	job.Candidates[0].FileName = "../candidate.png"
 	if err := Validate(job); err == nil {
 		t.Fatal("path traversal candidate accepted")
+	}
+	job = validJob()
+	job.Candidates[1].FileName = job.Candidates[0].FileName
+	if err := Validate(job); err == nil {
+		t.Fatal("duplicate candidate file accepted")
+	}
+}
+
+func TestValidateRejectsCaseInsensitiveCandidateCollisions(t *testing.T) {
+	job := validJob()
+	job.Candidates[1].FileName = "CANDIDATE-02.PNG"
+	if err := Validate(job); err == nil {
+		t.Fatal("case-insensitive candidate collision accepted")
 	}
 }
