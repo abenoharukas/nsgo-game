@@ -45,6 +45,32 @@ type recordedGenCall struct {
 	Refine     string
 }
 
+func TestAssetGeneratorReusesCompletedDurableJobWithoutSecondCall(t *testing.T) {
+	ed, _ := newAssetGenTestProject(t)
+	defer ed.DisconnectAllAssetGenerators()
+	transport, calls, mu := startFixtureImageGenerator(t, "cc0", true, nil)
+	if err := ed.ConnectAssetGenerator(context.Background(), editor.GeneratorServerConfig{Name: "pixel-gen", Kind: editor.AssetGenImages}, transport); err != nil {
+		t.Fatal(err)
+	}
+	params := editor.GenerateAssetParams{TargetPath: "art/generated.png", Generator: "pixel-gen", Prompt: "a blue orb", Count: 1}
+	first, err := ed.GenerateAsset(context.Background(), params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := ed.GenerateAsset(context.Background(), params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.ID != second.ID || len(second.Candidates) != len(first.Candidates) {
+		t.Fatalf("recovered request = %q/%d, first = %q/%d", second.ID, len(second.Candidates), first.ID, len(first.Candidates))
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if got := len(*calls); got != 1 {
+		t.Fatalf("generator calls = %d, want one durable request", got)
+	}
+}
+
 func makePixelSpritePNG(t *testing.T, w, h int, colors []color.RGBA) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
