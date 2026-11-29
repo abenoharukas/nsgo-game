@@ -193,3 +193,6 @@ overlay := gamedebug.New(gamedebug.Options{
 `NetMonitor` decodes sent and received packets using the generated `pkg/online/netplay/wire` codecs into reused struct buffers, so steady-state packet observation, rate sampling, and `Overlay.RecordFrame` perform zero heap allocations. Under `-tags release`, `NewNetMonitor` returns a no-op stub and `Wrap` returns the inner transport unchanged.
 
 When an overlay wraps a loop, `SetPaused`, `Step`, and `SetTimeScale` provide the same controls to a keyboard or touch panel. `Step` queues one fixed update while paused, and release builds compile these methods to no-ops.
+
+`MemoryTracker.OnBudget` optionally receives one snapshot when a group or total crosses its configured budget. The callback fires again after usage returns below the limit and crosses it later, so overlays and telemetry can report each pressure episode without refusing the load.
+
