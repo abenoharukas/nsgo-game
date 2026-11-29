@@ -24,3 +24,12 @@ func TestSampleWeightedDistinctAndDeterministic(t *testing.T) {
 		}
 	}
 }
+
+func TestSampleWeightedRejectsInvalidWeightsEvenWhenEmpty(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("SampleWeighted accepted a negative weight with k=0")
+		}
+	}()
+	random.New(1).SampleWeighted([]float64{-1}, 0)
+}

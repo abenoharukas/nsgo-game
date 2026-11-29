@@ -354,6 +354,11 @@ func (s *Stream) WeightedIndex(weights []float64) int {
 // with probability proportional to each remaining weight. Invalid weights are
 // rejected like WeightedIndex. The returned order is draw order.
 func (s *Stream) SampleWeighted(weights []float64, k int) []int {
+	for _, w := range weights {
+		if w < 0 || math.IsNaN(w) || math.IsInf(w, 0) {
+			panic("random: SampleWeighted weights must be finite and non-negative")
+		}
+	}
 	if k <= 0 || len(weights) == 0 {
 		return nil
 	}
