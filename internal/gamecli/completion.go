@@ -120,6 +120,16 @@ func commandSpecs() []commandSpec {
 		specs = append(specs, specOf(c))
 		names = append(names, c.name)
 	}
+	if exts, err := findExtensions(); err == nil {
+		for _, ext := range exts {
+			specs = append(specs, commandSpec{
+				name:    ext.name,
+				usage:   "game " + ext.name + " [arguments]",
+				summary: "Extension (" + ext.source + ")",
+			})
+			names = append(names, ext.name)
+		}
+	}
 	names = append(names, "help")
 	return append(specs, commandSpec{
 		name:    "help",

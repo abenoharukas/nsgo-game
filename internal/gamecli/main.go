@@ -110,6 +110,12 @@ func run(args []string, a *app) int {
 	}
 	c := lookup(name)
 	if c == nil {
+		if ext, ok, err := findExtension(name); err != nil {
+			fmt.Fprintln(a.stderr, err)
+			return 1
+		} else if ok {
+			return runExtension(ext, rest, a.readBuildInfo, a.stdout, a.stderr)
+		}
 		fmt.Fprintf(a.stderr, "game: unknown command %q\nRun 'game help' for the commands.\n", name)
 		return 2
 	}
@@ -151,6 +157,12 @@ func help(args []string, a *app) int {
 		}
 		c := lookup(args[0])
 		if c == nil {
+			if ext, ok, err := findExtension(args[0]); err != nil {
+				fmt.Fprintln(a.stderr, err)
+				return 1
+			} else if ok {
+				return runExtension(ext, []string{"-h"}, a.readBuildInfo, a.stdout, a.stderr)
+			}
 			fmt.Fprintf(a.stderr, "game help: unknown command %q\nRun 'game help' for the commands.\n", args[0])
 			return 2
 		}
@@ -180,6 +192,11 @@ func printUsage(w io.Writer) {
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	for _, c := range commands {
 		fmt.Fprintf(tw, "  %s\t%s\n", c.name, c.summary)
+	}
+	if exts, err := findExtensions(); err == nil {
+		for _, ext := range exts {
+			fmt.Fprintf(tw, "  %s\tExtension (%s)\n", ext.name, ext.source)
+		}
 	}
 	fmt.Fprintf(tw, "  help\t%s\n", helpSummary)
 	_ = tw.Flush()
