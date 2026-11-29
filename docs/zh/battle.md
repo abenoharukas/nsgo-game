@@ -44,3 +44,7 @@ events := r.Resolve([]battle.Command{
 ## 尚未覆盖
 
 这个运行器是 #1757 的第一部分。它还没有时间进度（gauge）模式、状态、属性倍率或自定义伤害公式、道具、逃跑、敌人 AI、敌群事件和奖励，rpg2d 模板也还没有使用它。
+
+## 状态
+
+`battle.State` 为战斗者增加确定性的状态效果。动作可以通过 `AddState` 在敌对命中成功后附加状态。每回合开始时施加 `Damage`，`CannotAct` 会产生 `StateBlocked`，`Turns` 递减到零时产生 `StateExpired`。状态包含在 `Fighter` 与 `Snapshot` 中，因此带种子的回放和恢复的战斗会保留相同效果。

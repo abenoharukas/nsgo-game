@@ -44,3 +44,7 @@ Damage is `Power + Attack - Defense`, at least 1. Each target of a hostile actio
 ## Not covered yet
 
 The runner is the first part of #1757. It has no time-progress (gauge) mode, states, element rates or custom damage formulas, items, escape, enemy AI, troop events or rewards, and the rpg2d template does not use it yet.
+
+## States
+
+`battle.State` adds a deterministic status effect to a fighter. An action can carry `AddState`, which applies after a successful hostile hit. A state's `Damage` is applied at the start of each turn, `CannotAct` emits `StateBlocked`, and `Turns` decrements until `StateExpired`. State changes are included in `Fighter` and `Snapshot`, so seeded replays and restored battles retain the same effects.

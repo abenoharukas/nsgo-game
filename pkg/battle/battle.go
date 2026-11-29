@@ -82,6 +82,16 @@ type Fighter struct {
 	Agility int `json:"agility,omitempty"`
 	// Alive reports whether the fighter can still act and be targeted.
 	Alive bool `json:"alive"`
+	// States are the ordered status effects currently affecting the fighter.
+	States []State `json:"states,omitempty"`
+}
+
+// State is a deterministic status effect. Turns counts remaining turns, Damage is applied at the start of each turn, and CannotAct skips the fighter's command while the state is active.
+type State struct {
+	ID        string `json:"id"`
+	Turns     int    `json:"turns"`
+	Damage    int    `json:"damage,omitempty"`
+	CannotAct bool   `json:"cannot_act,omitempty"`
 }
 
 // Action is a skill, an attack or an item use.
@@ -96,6 +106,8 @@ type Action struct {
 	Cost int
 	// Accuracy is the chance in (0, 1] that a hostile action hits each target; 0 means it always hits.
 	Accuracy float64
+	// AddState applies a copy of this state to each living hostile target after a successful hit.
+	AddState *State
 }
 
 // Ref names one fighter by side and index.
@@ -130,6 +142,14 @@ const (
 	Defeated EventKind = "defeated"
 	// NoMP is an actor lacking the MP its action costs; the action does nothing.
 	NoMP EventKind = "no_mp"
+	// StateDamage is damage applied by a state at turn start.
+	StateDamage EventKind = "state_damage"
+	// StateAdded reports a state applied by an action.
+	StateAdded EventKind = "state_added"
+	// StateExpired reports a state whose turns reached zero.
+	StateExpired EventKind = "state_expired"
+	// StateBlocked reports a living actor that could not act because of a state.
+	StateBlocked EventKind = "state_blocked"
 	// Won is the last living troop member falling.
 	Won EventKind = "won"
 	// Lost is the last living party member falling.
@@ -148,6 +168,8 @@ type Event struct {
 	Amount int
 	// Critical reports whether a Damaged event was a critical hit.
 	Critical bool
+	// State names the state involved in a state event.
+	State string
 }
 
 // Rules are the battle-wide tuning values.
@@ -189,7 +211,13 @@ func New(party, troop []Fighter, rules Rules, rng *random.Stream) *Runner {
 	return &Runner{Party: p, Troop: t, Rules: rules, RNG: rng}
 }
 
-func clone(in []Fighter) []Fighter { return append([]Fighter(nil), in...) }
+func clone(in []Fighter) []Fighter {
+	out := append([]Fighter(nil), in...)
+	for i := range out {
+		out[i].States = append([]State(nil), in[i].States...)
+	}
+	return out
+}
 
 // side returns the fighters of s.
 func (r *Runner) side(s Side) []Fighter {
@@ -236,9 +264,53 @@ func (r *Runner) Resolve(commands []Command) []Event {
 	}
 	r.Turn++
 	var events []Event
+	var blocked = map[Ref]bool{}
+	for _, side := range []Side{PartySide, TroopSide} {
+		fs := r.side(side)
+		for i := range fs {
+			f := &fs[i]
+			if !f.Alive {
+				continue
+			}
+			var active []State
+			for _, state := range f.States {
+				if state.Damage > 0 {
+					damage := min(state.Damage, f.HP)
+					f.HP -= damage
+					events = append(events, Event{Kind: StateDamage, Target: Ref{Side: side, Index: i}, Amount: damage, State: state.ID})
+					if f.HP <= 0 {
+						f.Alive = false
+						events = append(events, Event{Kind: Defeated, Target: Ref{Side: side, Index: i}, State: state.ID})
+					}
+				}
+				if f.Alive && state.CannotAct {
+					blocked[Ref{Side: side, Index: i}] = true
+				}
+				state.Turns--
+				if state.Turns > 0 {
+					active = append(active, state)
+				} else {
+					events = append(events, Event{Kind: StateExpired, Target: Ref{Side: side, Index: i}, State: state.ID})
+				}
+			}
+			f.States = active
+		}
+	}
+	if !anyAlive(r.Troop) {
+		r.Won = true
+		return append(events, Event{Kind: Won})
+	}
+	if !anyAlive(r.Party) {
+		r.Lost = true
+		return append(events, Event{Kind: Lost})
+	}
 	for _, c := range r.Order(commands) {
 		actor := r.fighter(c.Actor)
 		if !actor.Alive {
+			continue
+		}
+		if blocked[c.Actor] {
+			events = append(events, Event{Kind: StateBlocked, Actor: c.Actor})
 			continue
 		}
 		if c.Action.Cost > 0 {
@@ -277,6 +349,13 @@ func (r *Runner) strike(events []Event, c Command, actor Fighter, target Ref) []
 	f.HP -= d
 	events = append(events, Event{Kind: Damaged, Actor: c.Actor, Target: target, Amount: d, Critical: crit})
 	if f.HP > 0 {
+		if c.Action.AddState != nil {
+			state := *c.Action.AddState
+			if state.ID != "" && state.Turns > 0 {
+				f.States = append(f.States, state)
+				events = append(events, Event{Kind: StateAdded, Actor: c.Actor, Target: target, State: state.ID})
+			}
+		}
 		return events
 	}
 	f.Alive = false
