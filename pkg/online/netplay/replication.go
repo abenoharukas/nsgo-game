@@ -266,6 +266,15 @@ func (w *ServerWorld) SetPeerBudget(bytesPerSecond, ticksPerSecond int) {
 	w.budgetPerTick = w.peerBudget / float64(ticksPerSecond)
 }
 
+// PeerBudget returns the configured per-peer byte rate and tick rate. A zero
+// byte rate means replication is unlimited.
+func (w *ServerWorld) PeerBudget() (bytesPerSecond, ticksPerSecond int) {
+	if w == nil || w.peerBudget <= 0 {
+		return 0, 0
+	}
+	return int(w.peerBudget), int(w.peerBudget / w.budgetPerTick)
+}
+
 // NewServerWorld creates a new authoritative replication world backed by transport, with a random replication epoch. Two runs pick the same epoch with a chance of one in 2^32; SetEpoch takes a number the game chooses instead.
 func NewServerWorld(transport Transport) *ServerWorld {
 	return &ServerWorld{
