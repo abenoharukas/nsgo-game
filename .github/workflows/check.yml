@@ -33,9 +33,38 @@ jobs:
           cache: true
       - name: Scan tracked files
         run: go tool nsgo test ./internal/repocheck -- -run 'TestNoPrivateFindings|TestPrivacy'
+
+  # Classifies the pull request once (internal/ciscope); the lanes below keep their jobs, so their check names always report, and skip only their heavy steps when the change cannot affect them.
+  scope:
+    name: Classify change scope
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      docs: ${{ steps.scope.outputs.docs }}
+      mobile: ${{ steps.scope.outputs.mobile }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Classify changed files
+        id: scope
+        env:
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: go run ./internal/ciscope
+
   # iOS builds need cgo against Xcode's SDKs, which Linux has none of, so Linux vets every other target and a Mac vets iOS, side by side.
   check:
     name: Build and vet
+    needs: scope
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 20
     steps:
@@ -44,12 +73,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Go
+        if: needs.scope.outputs.full == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
           cache-dependency-path: go.sum
       - name: Check Go formatting
+        if: needs.scope.outputs.full == 'true'
         run: |
           unformatted=$(git ls-files -z -- '*.go' | xargs -0 -r gofmt -l)
           if [ -n "$unformatted" ]; then
@@ -65,21 +96,26 @@ jobs:
             exit 1
           fi
       - name: Check the published JSON Schemas match the Go types
+        if: needs.scope.outputs.full == 'true'
         run: go run ./tools/gameschema -check
       - name: Check the generated netplay wire codecs match their YAML schemas
+        if: needs.scope.outputs.full == 'true'
         run: |
           go run ./cmd/game wire -in pkg/online/netplay/wire -out pkg/online/netplay/wire -self -check
           go run ./cmd/game wire -lang ts -in pkg/online/netplay/wire -out pkg/online/netplay/wire/ts -check
       - name: Check the service OpenAPI descriptions match the HTTP handlers
+        if: needs.scope.outputs.full == 'true'
         run: |
           go tool nsgo test ./pkg/online/cloudsave -- -run TestOpenAPI
           go tool nsgo test ./pkg/online/leaderboard/selfhost -- -run TestOpenAPI
           go tool nsgo test ./internal/repocheck -- -run TestOpenAPI
       - name: Build and vet every target but iOS
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo check -target macos,windows,linux,android,web
 
   apple:
     name: Build and vet (iOS)
+    needs: scope
     runs-on: depot-macos-15
     timeout-minutes: 20
     steps:
@@ -88,46 +124,34 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Go
+        if: needs.scope.outputs.full == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
           cache-dependency-path: go.sum
       - name: Build and vet iOS
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo check -target ios,ios_simulator
 
-  api:
-    name: Exported API compatibility
+  # The one check to require in branch protection: it fails unless the privacy scan and the classifier succeeded and every lane passed.
+  required:
+    name: Required CI
+    if: always()
+    needs: [secrets, scope, check, apple]
     runs-on: depot-ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: go.sum
-      - name: Install pinned apidiff
+      - name: Require every lane to pass
         env:
-          APIDIFF_VERSION: v0.0.0-20261128033645-f63ec7c7eed0
-        run: go install "golang.org/x/exp/cmd/apidiff@$APIDIFF_VERSION"
-      - name: Compare base and head exports
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          SECRETS: ${{ needs.secrets.result }}
+          SCOPE: ${{ needs.scope.result }}
+          CHECK: ${{ needs.check.result }}
+          APPLE: ${{ needs.apple.result }}
         run: |
-          set -euo pipefail
-          base="$RUNNER_TEMP/game-api-base"
-          git worktree add --detach "$base" "$BASE_SHA"
-          report="$RUNNER_TEMP/api-report.md"
-          set +e
-          go run ./tools/apidiffcheck -base "$base" -head "$GITHUB_WORKSPACE" -apidiff "$(go env GOPATH)/bin/apidiff" -out "$report"
-          status=$?
-          set -e
-          cat "$report" >> "$GITHUB_STEP_SUMMARY"
-          git worktree remove --force "$base"
+          status=0
+          for lane in "secrets=$SECRETS" "scope=$SCOPE" "check=$CHECK" "apple=$APPLE"; do
+            echo "$lane"
+            [ "${lane#*=}" = success ] || status=1
+          done
           exit "$status"

@@ -1,0 +1,208 @@
+// Command ciscope classifies what a pull request changed so CI can skip the heavy steps a documentation-only change cannot affect. It writes full, mobile and docs to GITHUB_OUTPUT; anything it cannot classify, including a diff it cannot compute, is full.
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path"
+	"strings"
+)
+
+// Result is the scope of a change. Full runs every heavy step; Mobile marks Android or iOS code, platform build files or size budgets; Docs marks that at least one documentation file changed.
+type Result struct{ Full, Mobile, Docs bool }
+
+// DocDelta is a documentation file's content at the merge base and at the head of the pull request; a side where the file does not exist is empty.
+type DocDelta struct{ Before, After string }
+
+// fullPrefixes are trees that hold code, build inputs or files embedded into binaries (template READMEs, served agent skills), so even their Markdown runs the full suite.
+var fullPrefixes = []string{
+	".github/",
+	".agents/skills/",
+	"benchmarks/",
+	"cmd/",
+	"examples/",
+	"internal/",
+	"pkg/",
+	"skills/",
+	"template/",
+	"tools/",
+	"website/",
+}
+
+// lightPrefixes are documentation trees; Markdown anywhere else outside fullPrefixes is light too.
+var lightPrefixes = []string{
+	".agents/notes/",
+	"changelog.d/",
+	"design/",
+	"docs/",
+}
+
+func classify(paths []string, docs map[string]DocDelta) Result {
+	r := Result{}
+	seen := false
+	for _, raw := range paths {
+		p := strings.TrimSpace(raw)
+		if p == "" {
+			continue
+		}
+		seen = true
+		if !isDoc(p) {
+			r.Full = true
+			if isMobile(p) {
+				r.Mobile = true
+			}
+			continue
+		}
+		r.Docs = true
+		if d, ok := docs[p]; ok && documentationContractChanged(d.Before, d.After) {
+			r.Full = true
+		}
+	}
+	if !seen {
+		r.Full = true
+	}
+	return r
+}
+
+func isDoc(p string) bool {
+	for _, prefix := range fullPrefixes {
+		if strings.HasPrefix(p, prefix) {
+			return false
+		}
+	}
+	for _, prefix := range lightPrefixes {
+		if strings.HasPrefix(p, prefix) {
+			return true
+		}
+	}
+	return strings.EqualFold(path.Ext(p), ".md")
+}
+
+func isMobile(p string) bool {
+	for _, token := range strings.FieldsFunc(strings.ToLower(p), func(r rune) bool {
+		return r == '/' || r == '_' || r == '-' || r == '.'
+	}) {
+		switch token {
+		case "android", "ios", "aab", "ipa", "gradle", "xcodeproj", "plist":
+			return true
+		}
+	}
+	return false
+}
+
+func documentationContractChanged(before, after string) bool {
+	before = strings.ReplaceAll(before, "\r\n", "\n")
+	after = strings.ReplaceAll(after, "\r\n", "\n")
+	if before == after {
+		return false
+	}
+	return contractLines(before) != contractLines(after)
+}
+
+// contractLines returns the lines a reader copies and runs: every line of a fenced sh, bash, shell or console block, and any line naming one of the repository's commands.
+func contractLines(s string) string {
+	var out []string
+	fenced := false
+	shell := false
+	for _, line := range strings.Split(s, "\n") {
+		trim := strings.TrimSpace(line)
+		if strings.HasPrefix(trim, "```") {
+			if !fenced {
+				lang := strings.Fields(strings.TrimPrefix(trim, "```"))
+				shell = len(lang) > 0 && (lang[0] == "sh" || lang[0] == "bash" || lang[0] == "console" || lang[0] == "shell")
+			} else {
+				shell = false
+			}
+			fenced = !fenced
+			continue
+		}
+		if fenced && shell {
+			out = append(out, line)
+			continue
+		}
+		lower := strings.ToLower(line)
+		if strings.Contains(lower, "go tool game") || strings.Contains(lower, "go tool nsgo") || strings.Contains(lower, "game new") || strings.Contains(lower, "go run") {
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+func git(args ...string) (string, error) {
+	out, err := exec.Command("git", args...).Output()
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			return "", fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(exit.Stderr)))
+		}
+		return "", fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
+	}
+	return string(out), nil
+}
+
+// fileAt returns path's content at rev, or "" when the file does not exist there.
+func fileAt(rev, p string) string {
+	out, err := git("show", rev+":"+p)
+	if err != nil {
+		return ""
+	}
+	return out
+}
+
+// scope classifies the pull request against base. Every path is listed on its own line, with renames split into the deleted and the added path, so a rename out of a code tree is full.
+func scope(base string) (Result, error) {
+	mergeBase, err := git("merge-base", base, "HEAD")
+	if err != nil {
+		return Result{}, err
+	}
+	mergeBase = strings.TrimSpace(mergeBase)
+	out, err := git("diff", "--name-only", "--no-renames", "-z", mergeBase, "HEAD")
+	if err != nil {
+		return Result{}, err
+	}
+	paths := strings.Split(strings.TrimRight(out, "\x00"), "\x00")
+	docs := map[string]DocDelta{}
+	for _, p := range paths {
+		if p != "" && isDoc(p) {
+			docs[p] = DocDelta{Before: fileAt(mergeBase, p), After: fileAt("HEAD", p)}
+		}
+	}
+	return classify(paths, docs), nil
+}
+
+func main() {
+	r := Result{Full: true}
+	base := strings.TrimSpace(os.Getenv("CI_BASE_SHA"))
+	switch {
+	case os.Getenv("GITHUB_EVENT_NAME") != "pull_request":
+		fmt.Fprintln(os.Stderr, "ciscope: not a pull request, running the full suite")
+	case base == "":
+		fmt.Fprintln(os.Stderr, "ciscope: no pull request base, running the full suite")
+	default:
+		s, err := scope(base)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "ciscope: %v; running the full suite\n", err)
+		} else {
+			r = s
+		}
+	}
+	lines := fmt.Sprintf("full=%t\nmobile=%t\ndocs=%t\n", r.Full, r.Mobile, r.Docs)
+	fmt.Print(lines)
+	if out := os.Getenv("GITHUB_OUTPUT"); out != "" {
+		f, err := os.OpenFile(out, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		_, werr := f.WriteString(lines)
+		if cerr := f.Close(); werr == nil {
+			werr = cerr
+		}
+		if werr != nil {
+			fmt.Fprintln(os.Stderr, werr)
+			os.Exit(1)
+		}
+	}
+}
