@@ -63,10 +63,6 @@ func (d *SessionDirectory) Open(s DeviceSession, secretHash string) {
 func (d *SessionDirectory) Check(id, secretHash string) (DeviceSession, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.checkLocked(id, secretHash)
-}
-
-func (d *SessionDirectory) checkLocked(id, secretHash string) (DeviceSession, error) {
 	s, ok := d.sessions[id]
 	if !ok {
 		return DeviceSession{}, ErrInvalidCredentials
@@ -90,15 +86,15 @@ func (d *SessionDirectory) checkLocked(id, secretHash string) (DeviceSession, er
 	return s, nil
 }
 func (d *SessionDirectory) Refresh(id, secretHash, newSecretHash string) (DeviceSession, error) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	s, e := d.checkLocked(id, secretHash)
+	s, e := d.Check(id, secretHash)
 	if e != nil {
 		return DeviceSession{}, e
 	}
 	if !d.policy.Rotate {
 		return s, nil
 	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	d.overlap[id] = oldSecret{hash: secretHash, until: d.clock().Add(d.policy.Overlap), generation: s.Generation}
 	s.Generation++
 	s.LastUsed = d.clock()
