@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://game.nsgo.dev/schemas/brief.v1.json
+version: 1
+basis: assumption
+pitch: A one-touch endless stacker with instant retry, a deterministic difficulty curve and a best score saved between sessions.
+genre: [2D arcade]
+platforms: [desktop, web, mobile]
+artDirection: Placeholder art that is easy to replace with the game's own.
+toneAndAudio: Clear, readable feedback for every action, with room for the game's own sound direction.
+feel:
+  basis: assumption
+  summary: A playable first tap appears immediately, retries reuse the in-memory run, and obstacle speed rises with score.

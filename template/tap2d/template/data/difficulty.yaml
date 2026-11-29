@@ -1,0 +1,5 @@
+version: 1
+startSpeed: 0.22
+speedStep: 0.012
+gap: 0.58
+obstacleWidth: 0.08
