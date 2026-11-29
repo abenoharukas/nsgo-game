@@ -236,3 +236,7 @@ got, err := chain.Reference(frame, 640, 360, []core.Uniforms{{"Amount": 0.6}, {"
 ```
 
 有效果缺少 `Reference`、uniform 不是该效果声明的、或 uniform 设为动画节点（例如 `Clock` 的返回值，其值只有平台知道）时，`Reference` 返回错误；这时请传入要绘制的具体数值。
+
+## 画布边界
+
+`Over` 为 GPU 子节点声明后处理边界，并在当前目标上保持布局和输入路由不变。`OverScreen` 为支持屏幕效果路径的目标声明整屏边界。在 NSGo 提供 Kage 子树捕获之前（nsgo#2686），现有 `View` 仍是帧缓冲路径。
