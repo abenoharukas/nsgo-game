@@ -234,6 +234,37 @@ func finiteGamepadAxisOptions(opts GamepadAxisOptions) GamepadAxisOptions {
 }
 
 func (a *Actions) setGamepads(pads []gamepad.Pad) {
+	old := make(map[int]bool, len(a.gpPads))
+	for _, p := range a.gpPads {
+		old[p.ID] = true
+	}
+	next := make(map[int]bool, len(pads))
+	for _, p := range pads {
+		next[p.ID] = true
+	}
+	if a.gpSeen == nil {
+		a.gpSeen = make(map[int]bool)
+	}
+	if a.gpLost == nil {
+		a.gpLost = make(map[int]bool)
+	}
+	for id := range old {
+		if !next[id] && a.gpSeen[id] {
+			a.gpLost[id] = true
+			if a.OnControllerLost != nil {
+				a.OnControllerLost(id)
+			}
+		}
+	}
+	for id := range next {
+		if a.gpLost[id] {
+			delete(a.gpLost, id)
+			if a.OnControllerRestored != nil {
+				a.OnControllerRestored(id)
+			}
+		}
+		a.gpSeen[id] = true
+	}
 	if len(pads) == 0 {
 		a.gpPads = a.gpPads[:0]
 	} else {
