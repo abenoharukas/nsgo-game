@@ -8,21 +8,6 @@ entries:
     reason: the recent projects example uses a made-up user name
   - path: internal/repocheck/testdata/privacy-exemptions.yaml
     reason: this file lists the exempted values themselves
-  - path: pkg/editor/diaglog/diaglog_test.go
-    pattern: /Users/ana/
-    reason: the redaction tests use a made-up user name to check that home paths are replaced
-  - path: pkg/editor/diaglog/diaglog_test.go
-    pattern: /home/ana/
-    reason: the redaction tests use a made-up user name to check that home paths are replaced
-  - path: pkg/editor/diaglog/diaglog_test.go
-    pattern: C:/Users/ana/
-    reason: the redaction tests use a made-up user name to check that home paths are replaced
-  - path: pkg/editor/diaglog/diaglog_test.go
-    pattern: C:\Users\ana\
-    reason: the redaction tests use a made-up user name to check that home paths are replaced
-  - path: pkg/editor/diaglog/diaglog_test.go
-    pattern: C:\\Users\\ana\
-    reason: the redaction tests use a made-up user name to check that home paths are replaced
   - path: pkg/editor/testdata/recent_projects.yaml
     pattern: /Users/alex/
     reason: the recent projects fixture uses a made-up user name
