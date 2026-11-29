@@ -279,3 +279,5 @@ Games can implement `CustomWidget` and place it in `gameui.Custom` to participat
 ## Custom widgets
 
 Games can implement `CustomWidget` and place it in `gameui.Custom` to participate in measurement, layout, drawing, focus order and hit testing. Optional `Focusable` and `HitTest` methods adapt interaction without forking `gameui`.
+
+Custom controls can use `l10n.MirrorRect` for RTL coordinates and `l10n.ReadingOrder` for visual reading order.

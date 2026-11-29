@@ -279,3 +279,5 @@ screen, err := gameui.BuildScreen(doc, gameui.ScreenBuildOptions{
 ## 自定义控件
 
 游戏可以实现 `CustomWidget`，并将其放入 `gameui.Custom`，参与测量、布局、绘制、焦点顺序和命中测试。可选的 `Focusable` 与 `HitTest` 方法可以接入交互，无需复制 `gameui`。
+
+自定义控件可以使用 `l10n.MirrorRect` 处理 RTL 坐标，并用 `l10n.ReadingOrder` 获取视觉阅读顺序。
