@@ -148,6 +148,10 @@ Controllers are polled once per step, so a press and release that both happen be
 
 Run the evaluation from the fixed-step update and use the same target order in replays. The line-of-sight callback stays in the game because only the game knows its collision world.
 
+## Haptic feedback
+
+`input.NewHaptics(cx)` sends mobile haptics and timed motor updates through its `GamepadRumble` sink. `PlayPreset` provides `PresetHit`, `PresetHeavyHit`, `PresetExplosion` and a short `PresetEngine` segment. Call `SetVibrationScale` for the player's accessibility strength, and call `SetPaused(true)` when a pause menu opens. Pausing stops an active pattern and suppresses new feedback until `SetPaused(false)`.
+
 ## On-screen touch controls
 
 On a phone the player needs controls under their thumbs. `TouchControls` draws a layer of them from a `TouchLayout`, a YAML document, and drives the same named actions and axes the keyboard and game controllers do, so the game reads `Pressed("jump")` and `Axis("move")` whatever the player holds:

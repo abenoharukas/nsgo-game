@@ -20,6 +20,16 @@ type RumbleStep struct {
 	Duration time.Duration
 }
 
+// RumblePreset identifies a built-in tactile feedback pattern.
+type RumblePreset string
+
+const (
+	PresetHit       RumblePreset = "hit"
+	PresetHeavyHit  RumblePreset = "heavy_hit"
+	PresetExplosion RumblePreset = "explosion"
+	PresetEngine    RumblePreset = "engine"
+)
+
 // Haptics plays tactile feedback through core.Scope.PlayHaptic on iOS and Android, runs timed
 // rumble and multi-step patterns on Update(dt), and forwards motor updates to an optional
 // GamepadRumble sink (a seam for gamepad rumble hardware).
@@ -50,6 +60,7 @@ type Haptics struct {
 
 	cx         *core.Scope
 	background bool
+	paused     bool
 	// attenuation is 1 minus the player's vibration strength, so the zero value plays at full strength.
 	attenuation float32
 
@@ -59,6 +70,43 @@ type Haptics struct {
 	pulseAcc  time.Duration
 	rumbling  bool
 	motorOn   bool
+}
+
+// SetPaused suppresses feedback while a game pause menu is open. Pausing stops
+// an active pattern immediately. Starting a pattern while paused has no effect.
+func (h *Haptics) SetPaused(paused bool) {
+	if h == nil {
+		return
+	}
+	h.paused = paused
+	if paused {
+		h.StopRumble()
+	}
+}
+
+// Paused reports whether feedback is suppressed by SetPaused.
+func (h *Haptics) Paused() bool {
+	return h != nil && h.paused
+}
+
+// PlayPreset starts one of the built-in feedback patterns. Unknown presets are
+// ignored. The engine pattern is a short loop segment and can be started again
+// from each game update while an engine remains active.
+func (h *Haptics) PlayPreset(preset RumblePreset) {
+	switch preset {
+	case PresetHit:
+		h.PlayPattern(RumbleStep{LowFreq: 0.45, HighFreq: 0.3, Duration: 45 * time.Millisecond})
+	case PresetHeavyHit:
+		h.PlayPattern(RumbleStep{LowFreq: 0.9, HighFreq: 0.65, Duration: 90 * time.Millisecond})
+	case PresetExplosion:
+		h.PlayPattern(
+			RumbleStep{LowFreq: 1, HighFreq: 0.8, Duration: 100 * time.Millisecond},
+			RumbleStep{Duration: 70 * time.Millisecond},
+			RumbleStep{LowFreq: 0.45, HighFreq: 0.3, Duration: 140 * time.Millisecond},
+		)
+	case PresetEngine:
+		h.PlayPattern(RumbleStep{LowFreq: 0.22, HighFreq: 0.14, Duration: 120 * time.Millisecond})
+	}
 }
 
 // NewHaptics returns a Haptics bound to cx with Enabled set to true.
@@ -288,7 +336,7 @@ func (h *Haptics) beginStep(idx int) {
 }
 
 func (h *Haptics) canEmit() bool {
-	if !h.Enabled || h.background || h.attenuation >= 1 {
+	if !h.Enabled || h.background || h.paused || h.attenuation >= 1 {
 		return false
 	}
 	if h.cx != nil && h.cx.Disposed() {

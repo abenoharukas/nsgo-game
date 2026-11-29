@@ -148,6 +148,10 @@ actions.WatchGamepads(cx)
 
 在固定步更新中执行辅助，并在回放中使用相同的目标顺序。可见性回调由游戏提供，因为只有游戏知道自己的碰撞世界。
 
+## 触觉反馈
+
+`input.NewHaptics(cx)` 发送手机触觉反馈，并通过 `GamepadRumble` 接口更新手柄马达。`PlayPreset` 提供 `PresetHit`、`PresetHeavyHit`、`PresetExplosion` 和短时的 `PresetEngine` 片段。调用 `SetVibrationScale` 设置玩家的无障碍震动强度，暂停菜单打开时调用 `SetPaused(true)`。暂停会立即停止正在播放的序列，并在 `SetPaused(false)` 前抑制新的反馈。
+
 ## 屏幕触控控件
 
 在手机上，玩家需要拇指底下的控件。`TouchControls` 按 YAML 文档 `TouchLayout` 绘制一层控件，驱动的命名动作和轴与键盘、手柄相同，所以无论玩家拿的是什么，游戏都读 `Pressed("jump")` 和 `Axis("move")`：
