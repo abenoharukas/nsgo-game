@@ -474,3 +474,30 @@ func (m *Streams) Restore(states map[string]State) {
 		}
 	}
 }
+
+// SampleWeighted selects up to k distinct indices without replacement. Each
+// pick is weighted by the remaining weights, making repeated offers
+// deterministic for a stream and never returning a zero-weight index.
+// The returned slice reuses dst when it has enough capacity.
+func SampleWeighted(s *Stream, weights []float64, k int, dst []int) []int {
+	if s == nil {
+		panic("random: SampleWeighted needs a stream")
+	}
+	if k < 0 {
+		panic("random: SampleWeighted requires k >= 0")
+	}
+	if k > len(weights) {
+		k = len(weights)
+	}
+	work := append([]float64(nil), weights...)
+	out := dst[:0]
+	for len(out) < k {
+		i := s.WeightedIndex(work)
+		if i < 0 {
+			break
+		}
+		out = append(out, i)
+		work[i] = 0
+	}
+	return out
+}

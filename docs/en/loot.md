@@ -109,6 +109,10 @@ if err := roller.SetState(save.Pity); err != nil { ... }
 
 `random.Stream.SampleWeighted` returns up to `k` distinct indexes by proportional remaining weight, preserving seeded draw order for loot offers.
 
+## Distinct weighted offers
+
+`random.SampleWeighted` selects up to `k` distinct indices from a weight list without replacement. It consumes the same deterministic `random.Stream` used by `loot.Roller`, so level-up offers can avoid duplicates while staying replayable. Zero-weight entries are skipped and fewer than `k` results are returned when the pool runs out.
+
 ## Spawn directors
 
 `spawn.Document` and `spawn.Director` provide a deterministic, versioned wave schedule for shooters and survivors-like games. `Director.Step` emits `Spawn` values without creating entities, enforces `maxLive`, and uses `RingPosition` to place events outside a camera rectangle. Save `Director.State` with the game save or replay.

@@ -109,6 +109,10 @@ if err := roller.SetState(save.Pity); err != nil { ... }
 
 `random.Stream.SampleWeighted` 按剩余权重比例返回最多 `k` 个不重复索引，并保持种子抽取顺序，适合战利品选项。
 
+## 不重复的加权选项
+
+`random.SampleWeighted` 从权重列表中无放回地选择最多 `k` 个不同索引。它使用与 `loot.Roller` 相同的确定性 `random.Stream`，因此升级选项可以避免重复并保持可回放。权重为零的条目会跳过，候选不足 `k` 个时返回较少结果。
+
 ## 生成导演
 
 `spawn.Document` 与 `spawn.Director` 为射击和幸存者类游戏提供确定性的带版本波次计划。`Director.Step` 只输出 `Spawn` 而不创建实体，强制执行 `maxLive`，并用 `RingPosition` 把事件放在摄像机矩形外。把 `Director.State` 与游戏存档或回放一起保存。
