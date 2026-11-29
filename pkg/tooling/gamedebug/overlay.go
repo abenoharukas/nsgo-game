@@ -39,6 +39,7 @@ type Overlay struct {
 	drawStats    DrawStats
 	hasDrawStats bool
 	pendingCause string
+	loop         *game.Loop
 
 	attached  *core.Scope
 	visSig    *core.Signal[bool]
@@ -185,6 +186,7 @@ func (o *Overlay) WrapLoop(l *game.Loop) {
 	if o == nil || l == nil {
 		return
 	}
+	o.loop = l
 	origUpdate := l.Update
 	origDraw := l.Draw
 	nowFn := o.opts.Now
@@ -222,6 +224,27 @@ func (o *Overlay) WrapLoop(l *game.Loop) {
 		u := updateCost
 		updateCost = 0
 		o.RecordFrame(total, u, drawCost)
+	}
+}
+
+// SetPaused pauses or resumes the loop wrapped by the overlay.
+func (o *Overlay) SetPaused(paused bool) {
+	if o != nil && o.loop != nil {
+		o.loop.SetPaused(paused)
+	}
+}
+
+// Step advances one fixed update while the wrapped loop is paused.
+func (o *Overlay) Step() {
+	if o != nil && o.loop != nil {
+		o.loop.StepOnce()
+	}
+}
+
+// SetTimeScale changes the simulation speed of the wrapped loop.
+func (o *Overlay) SetTimeScale(scale float64) {
+	if o != nil && o.loop != nil {
+		o.loop.SetTimeScale(scale)
 	}
 }
 

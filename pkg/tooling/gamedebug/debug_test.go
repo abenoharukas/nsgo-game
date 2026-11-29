@@ -199,6 +199,31 @@ func TestWrapLoopMeasuresUpdateAndDrawCosts(t *testing.T) {
 	}
 }
 
+func TestOverlayLoopControls(t *testing.T) {
+	dbg := gamedebug.New(gamedebug.Options{})
+	updates := 0
+	loop := &game.Loop{Rate: 60, Paused: true, Update: func(time.Duration) { updates++ }}
+	dbg.WrapLoop(loop)
+	dbg.SetTimeScale(0.5)
+	if loop.TimeScale != 0.5 {
+		t.Fatalf("TimeScale = %v", loop.TimeScale)
+	}
+	dbg.Step()
+	if updates != 0 {
+		t.Fatalf("Step before a frame ran %d updates", updates)
+	}
+	dbg.SetPaused(false)
+	if loop.Paused {
+		t.Fatal("SetPaused(false) did not resume")
+	}
+	dbg.SetPaused(true)
+	dbg.Step()
+	loop.StepNow(1)
+	if updates != 1 {
+		t.Fatalf("updates = %d, want 1", updates)
+	}
+}
+
 func TestFrameGraphDrawsStackedBarsAndReferenceLine(t *testing.T) {
 	dbg := gamedebug.New(gamedebug.Options{Visible: true})
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
