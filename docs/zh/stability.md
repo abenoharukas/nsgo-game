@@ -209,6 +209,7 @@
 | `game/pkg/skeletal` | 实验性 | [skeletal](skeletal.md) |
 | `game/pkg/sound` | 稳定 | [sound](sound.md) |
 | `game/pkg/spatial` | 实验性 | [spatial](spatial.md) |
+| `game/pkg/spawn` | 实验性 | [loot](loot.md) |
 | `game/pkg/sprite` | 稳定 | [sprite](sprite.md) |
 | `game/pkg/statedump` | 实验性 | [statedump](statedump.md) |
 | `game/pkg/stats` | 实验性 | [stats](stats.md) |
@@ -238,5 +239,4 @@
 | `game/pkg/voxel` | 实验性 | [voxel](voxel.md) |
 | `game/pkg/world3d` | 实验性 | [world3d](world3d.md) |
 | `game/pkg/worldmap` | 实验性 | [worldmap](worldmap.md) |
-| `game/pkg/spawn` | 实验性 | [loot](loot.md) |
 | `game/skills` | 实验性 | [Agent Skill](agent-skill.md) |

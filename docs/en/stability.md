@@ -209,6 +209,7 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/skeletal` | Experimental | [skeletal](skeletal.md) |
 | `game/pkg/sound` | Stable | [sound](sound.md) |
 | `game/pkg/spatial` | Experimental | [spatial](spatial.md) |
+| `game/pkg/spawn` | Experimental | [loot](loot.md) |
 | `game/pkg/sprite` | Stable | [sprite](sprite.md) |
 | `game/pkg/statedump` | Experimental | [statedump](statedump.md) |
 | `game/pkg/stats` | Experimental | [stats](stats.md) |
@@ -238,5 +239,4 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/voxel` | Experimental | [voxel](voxel.md) |
 | `game/pkg/world3d` | Experimental | [world3d](world3d.md) |
 | `game/pkg/worldmap` | Experimental | [worldmap](worldmap.md) |
-| `game/pkg/spawn` | Experimental | [loot](loot.md) |
 | `game/skills` | Experimental | [Agent Skill](agent-skill.md) |
