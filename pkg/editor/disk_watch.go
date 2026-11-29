@@ -172,7 +172,9 @@ type diskWatchState struct {
 	mu       sync.Mutex
 	mirrored diskWatchMirrored
 	stopCh   chan struct{}
-	running  bool
+	// doneCh is closed when the loop stopCh stops has returned, so stopDiskWatcher can wait for a scan in flight to let go of the project's folders.
+	doneCh  chan struct{}
+	running bool
 
 	// UI-goroutine-only state below.
 	sceneDisk         diskSnapshot
@@ -460,28 +462,38 @@ func (e *Editor) setDiskWatcherScope(cx *core.Scope) {
 		return
 	}
 	if !e.disk.running {
-		stopCh := make(chan struct{})
+		stopCh, doneCh := make(chan struct{}), make(chan struct{})
 		e.disk.stopCh = stopCh
+		e.disk.doneCh = doneCh
 		e.disk.running = true
 		e.disk.mu.Unlock()
-		go e.diskWatchLoop(stopCh)
+		go func() {
+			defer close(doneCh)
+			e.diskWatchLoop(stopCh)
+		}()
 		return
 	}
 	e.disk.mu.Unlock()
 }
 
+// stopDiskWatcher stops the watcher and waits for a scan in flight to finish, so the project's files and folders are no longer open when it returns: Windows refuses to delete a folder another goroutine is still walking, which Close's callers and the starter-project delete rely on.
 func (e *Editor) stopDiskWatcher() {
 	if e == nil {
 		return
 	}
 	e.disk.mu.Lock()
 	e.disk.mirrored.scope = nil
+	doneCh := e.disk.doneCh
+	e.disk.doneCh = nil
 	if e.disk.running && e.disk.stopCh != nil {
 		close(e.disk.stopCh)
 		e.disk.stopCh = nil
 		e.disk.running = false
 	}
 	e.disk.mu.Unlock()
+	if doneCh != nil {
+		<-doneCh
+	}
 }
 
 func (e *Editor) diskWatchLoop(stopCh <-chan struct{}) {

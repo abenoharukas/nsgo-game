@@ -195,6 +195,8 @@ func newEditor(t testing.TB) *editor.Editor {
 		t.Fatal(err)
 	}
 	t.Cleanup(ed.WaitForProblems)
+	// Close before the checks are waited on and before the project's t.TempDir is removed (cleanups run last-registered first), so no watcher, check or task still has the project's files open: Windows refuses to delete them then.
+	t.Cleanup(func() { _ = ed.Close() })
 	return ed
 }
 
