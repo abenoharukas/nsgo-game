@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -278,6 +279,31 @@ func TestAutoSaveSkipsEditsInsideOpenReviewUntilKept(t *testing.T) {
 	}
 }
 
+// setScenesWritable makes saving a scene into scenesDir fail with a permission error, as a read-only folder does, or lets it succeed again. Windows ignores the read-only attribute of a folder, so there the scene files themselves are made read-only, which refuses the save's rename over them with "Access is denied", the same permission error.
+func setScenesWritable(scenesDir string, writable bool) error {
+	if runtime.GOOS != "windows" {
+		mode := os.FileMode(0o555)
+		if writable {
+			mode = 0o755
+		}
+		return os.Chmod(scenesDir, mode)
+	}
+	files, err := filepath.Glob(filepath.Join(scenesDir, "*.yaml"))
+	if err != nil {
+		return err
+	}
+	mode := os.FileMode(0o444)
+	if writable {
+		mode = 0o644
+	}
+	for _, f := range files {
+		if err := os.Chmod(f, mode); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func TestAutoSaveReadOnlyFolderFailureRedDotQuitGuardAndRetry(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores read-only directory permissions")
@@ -288,7 +314,7 @@ func TestAutoSaveReadOnlyFolderFailureRedDotQuitGuardAndRetry(t *testing.T) {
 	ed.SavingIndicatorDelay = 300 * time.Millisecond
 
 	scenesDir := filepath.Join(dir, "scenes")
-	t.Cleanup(func() { _ = os.Chmod(scenesDir, 0o755) })
+	t.Cleanup(func() { _ = setScenesWritable(scenesDir, true) })
 
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return editor.EditorView(cx, ed)
@@ -299,8 +325,8 @@ func TestAutoSaveReadOnlyFolderFailureRedDotQuitGuardAndRetry(t *testing.T) {
 		t.Fatal("expected status-save-saved initially")
 	}
 
-	// Make scenes/ read-only so atomic temp-file creation fails with permission denied.
-	if err := os.Chmod(scenesDir, 0o555); err != nil {
+	// Make scenes/ read-only so the atomic save fails with permission denied.
+	if err := setScenesWritable(scenesDir, false); err != nil {
 		t.Fatalf("chmod read-only: %v", err)
 	}
 
@@ -346,7 +372,7 @@ func TestAutoSaveReadOnlyFolderFailureRedDotQuitGuardAndRetry(t *testing.T) {
 	}
 
 	// Restore folder permissions and click Retry in the status bar.
-	if err := os.Chmod(scenesDir, 0o755); err != nil {
+	if err := setScenesWritable(scenesDir, true); err != nil {
 		t.Fatalf("restore chmod: %v", err)
 	}
 	app.Press("id:status-save-retry")
