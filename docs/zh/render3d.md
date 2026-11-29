@@ -1425,46 +1425,7 @@ terrainMesh.Draw(pass)
 - **光照、阴影、雾效与 HDR**：`NewTerrainMaterialPipeline` 按选项编译 `TerrainMaterialWGSL`、`TerrainMaterialShadowWGSL`（`ShadowLayout`）、`TerrainMaterialCSMWGSL`（`CSMLayout`）或 `TerrainMaterialFogWGSL`（`FogLayout`），并支持配合 `HDRTarget` / `ToneMapPass` 的 `LinearOutput` 变体。
 - **动态更新与 CPU 参考**：调用 `UpdateUniforms` 可原地更新变换矩阵、高度混合对比度、三平面参数或各层因子与平铺比例而不重建纹理；调用 `UpdateSplatMaps` 可原地上传重新绘制的权重图；`EvaluateTerrainMaterial` 提供与 WGSL 着色器一致的纯 Go CPU 参考求值器。
 - **直接从 `*.terrain.yaml` 加载**：`TerrainMaterialFromDoc(fsys, doc)` 自动解码打包 RGBA `splatMaps` 或逐层灰度 `weightMap` PNG，解析可选的 `resource.Material` 材质资源及显式 PBR 覆盖项，并返回可直接交给 `NewGPUTerrainMaterial` 的已校验 `TerrainMaterial`；`MeshFromTerrainMesh` 可将 `world3d.TerrainMesh` 区块直接转换为 `render3d.Mesh`。
-`Texture.TranscodeLevel` 可以逐个转换 mip 层，让 Web 加载器把 KTX2 工作分散到多个帧，而不是一次阻塞整个纹理。
 
-## 场景光照贴图设置
+## 持久化管线缓存
 
-场景对象可用 `lightmap.static` 与 `texelScale` 选择烘焙光照贴图，光源可设置 `bake: static`、`dynamic` 或 `off`。这些字段保存烘焙器意图，供后续图集 sidecar 与渲染器光照贴图绑定使用。
-
-## 代码生成的网格属性
-
-`Mesh` 支持可选的每顶点颜色、切线和第二 UV 集。`GenerateNormals(smooth, angle)` 计算三角形法线，`GenerateTangents()` 根据 UV 构建正交切线框，让程序生成的几何体在上传 GPU 前即可使用法线贴图材质。
-
-## 深度测试广告牌批次契约
-
-`BillboardBatch` 将带尺寸、枢轴、UV 矩形、颜色、透明模式和深度标志的摄像机朝向 `BillboardInstance` 分组。`AppendBillboardData` 提供确定性的 64 字节 GPU 批次记录，现有画布广告牌路径仍可用于覆盖层。
-
-## 局部雾体积
-
-`render3d.FogVolume` 描述带密度、颜色、发光、高度衰减、边缘淡化和各向异性的解析盒体、椭球或圆柱。经过校验的变换与参数可供深度感知的 `FogVolumePass` 使用，保持仅片元实现以兼容 WebGL 2。
-
-## 程序化与物理天空
-
-天空文档除纯色、渐变和 HDR 外还支持 `procedural` 与 `physical` 类型。`rotation`、`update`（`automatic`、`incremental`、`everyFrame`）、`radianceSize` 与 `sunDiskScale` 描述运行时天空和 IBL 更新。天空烘焙器创建前，场景校验器会检查更新模式与辐射图尺寸上限。
-
-## 色彩分级、曝光与 SSR 设置
-
-环境文件可通过 `adjustments` 描述亮度、对比度、饱和度和项目相对 LUT，通过 `autoExposure` 描述曝光范围与适应速度，并通过 `ssr` 描述光线步进上限与淡出参数。场景解析时会校验这些值，使渲染器与编辑器使用同一契约。
-
-## 场景后处理设置
-
-环境文档可设置 `glow`、`ssao` 与 `antialiasing`（`none`、`fxaa`、`msaa2x`、`msaa4x`）。相机文档可设置 `dof.focusDistance`、`focusRange` 与 `maxBlur`。渲染器构建后处理栈前会先校验这些场景数据。
-
-## 场景光源阴影设置
-
-场景光源文件支持 `shadow.bias`、`normalBias`、`opacity`、`softness`、`cascades`、`maxDistance`，以及 `fade.begin`、`fade.length`、`fade.shadow` 和项目相对的 `projector` cookie 纹理。场景校验器会在渲染器分配阴影资源前检查有限的非负值、级联数量上限与有效路径。
-
-## 高级 PBR 特性契约
-
-`render3d.Material.Features` 保存可选的边缘光、背光、各向异性、细节层、高度/视差、距离淡出、邻近淡出、alpha hash 以及 stencil 描边/x-ray 设置。`MaterialFeatures.Validate` 会拒绝越界值和失效的 GPU 句柄，零值会关闭全部特性。着色器与管线变体可使用 `Enabled`，保持默认材质路径不变。
-
-## 实例化网格与 MultiMesh
-
-`InstanceBuffer` 保存可增长的实例步进顶点缓冲。每条 84 字节记录包含列主序模型矩阵、RGBA8 颜色和四个自定义浮点值。使用 `Write(transforms, colors, custom)` 填充，并通过 `GPUMesh.DrawInstanced(pass, instances, first, count)` 绘制一个前缀。在顶点槽位 1 使用 `InstancedMeshLayout`，槽位 0 仍使用 `MeshVertexLayout`。颜色和自定义数据切片为空时分别使用白色和零值，稳态上传会复用暂存空间。
-
-`MultiMesh` 将网格、变换、可选的每实例颜色与自定义值以及可见前缀放在一起。`WriteMultiMesh` 可将其转换到 `InstanceBuffer`，让植被、网格瓦片和重复道具共享一次网格绘制。
+设备创建后调用一次 `render3d.AttachPipelineCache(cx, dev)`。原生目标把编译产物保存在 `cx.CacheDir()/pipelines`；浏览器没有应用缓存目录，因此 Web 目标使用内存缓存。GPU 缓存根据着色器和管线描述符版本化，任一描述符变化都会创建新条目并保留无关条目。排查首次使用着色器造成的卡顿时，可以查看 `cache.CacheStats()`。

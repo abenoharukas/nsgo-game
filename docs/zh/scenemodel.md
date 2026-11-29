@@ -127,8 +127,6 @@ pass.End()
 
 [Lantern 3D](https://github.com/nsgo-dev/game/tree/main/examples/lantern3d) 从 `assets/shrine.scene.yaml` 加载关卡，该文件指定了它的 glTF 场景模型；示例用 `Build` 构建关卡，通过 `Build` 为模型的两个节点创建的 `scene3d` 节点来驱动动画，并用它自己带雾效的着色器绘制这些部件。
 
-动画切片与材质重映射的导入元数据保存在 glTF 模型旁的版本化 sidecar 中。
+### 管线预热
 
-### glTF 材质贴图
-
-`scenemodel.Material` 在构建模型部件时保留 glTF 金属度粗糙度、法线、遮蔽和自发光贴图引用，以及法线缩放和遮蔽强度。渲染器无需重新解析模型即可使用这些贴图。
+在构造 `scenemodel.Renderer` 前调用 `render3d.AttachPipelineCache` 连接持久化缓存。在加载阶段构造渲染器，使内置的 lit 管线在第一帧前完成编译。如果游戏会切换到 `ShadingUnlit`，也应在加载阶段切换，避免游戏过程中才编译该变体。

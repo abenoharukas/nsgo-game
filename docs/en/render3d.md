@@ -1425,46 +1425,7 @@ terrainMesh.Draw(pass)
 - **Lighting, shadows, fog, and HDR**: `NewTerrainMaterialPipeline` compiles `TerrainMaterialWGSL`, `TerrainMaterialShadowWGSL` (`ShadowLayout`), `TerrainMaterialCSMWGSL` (`CSMLayout`), or `TerrainMaterialFogWGSL` (`FogLayout`), plus `LinearOutput` variants for `HDRTarget` / `ToneMapPass`.
 - **Live updates & CPU reference**: call `UpdateUniforms` to tweak transforms, blend contrast, triplanar settings, or per-layer factors/tiling without reallocating textures, `UpdateSplatMaps` to upload repainted splat maps in place, and `EvaluateTerrainMaterial` as the pure-Go CPU reference matching the WGSL shader.
 - **Loading directly from `*.terrain.yaml`**: `TerrainMaterialFromDoc(fsys, doc)` decodes either packed RGBA `splatMaps` or per-layer grayscale `weightMap` PNGs, resolves optional `resource.Material` files alongside explicit PBR overrides, and validates a `TerrainMaterial` ready for `NewGPUTerrainMaterial`; `MeshFromTerrainMesh` converts `world3d.TerrainMesh` chunks directly into `render3d.Mesh` geometry.
-`Texture.TranscodeLevel` can convert one mip level at a time, allowing a web loader to spread KTX2 work across frames instead of blocking on a whole texture.
 
-## Scene lightmap settings
+## Persistent pipeline cache
 
-A scene object can opt into baked lightmaps with `lightmap.static` and `texelScale`; lights carry `bake: static`, `dynamic` or `off`. These fields preserve the baker's intent for future atlas sidecars and renderer lightmap bindings.
-
-## Code-built mesh attributes
-
-`Mesh` accepts optional per-vertex colors, tangents and a second UV set. `GenerateNormals(smooth, angle)` computes triangle normals and `GenerateTangents()` builds an orthogonal tangent frame from UVs, so procedural geometry can feed normal-mapped materials before GPU upload.
-
-## Depth-tested billboard batch contract
-
-`BillboardBatch` groups camera-facing `BillboardInstance` values with size, pivot, UV rectangle, color, alpha mode and depth flags. `AppendBillboardData` provides deterministic 64-byte records for a GPU batch, while the existing canvas billboard path remains available for overlays.
-
-## Local fog volumes
-
-`render3d.FogVolume` describes an analytic box, ellipsoid or cylinder with density, color, emission, height falloff, edge fade and anisotropy. Its validated transform and controls are ready for a depth-aware `FogVolumePass`; the implementation stays fragment-only for WebGL 2 compatibility.
-
-## Procedural and physical skies
-
-Sky documents accept `procedural` and `physical` kinds alongside color, gradient and HDR. `rotation`, `update` (`automatic`, `incremental`, `everyFrame`), `radianceSize` and `sunDiskScale` describe runtime sky and IBL updates. The scene validator checks update modes and radiance limits before a sky baker is created.
-
-## Color grading, exposure and SSR settings
-
-Environment files can describe `adjustments` for brightness, contrast, saturation and a project-relative LUT, `autoExposure` limits and adaptation speed, and `ssr` ray-march limits and fades. Values are validated when the scene is parsed so renderer and editor paths share the same contract.
-
-## Scene post-processing settings
-
-Environment documents can select `glow`, `ssao` and `antialiasing` (`none`, `fxaa`, `msaa2x`, `msaa4x`). Camera documents can set `dof.focusDistance`, `focusRange` and `maxBlur`. These values are validated as scene data before a renderer constructs its post stack.
-
-## Scene light shadow settings
-
-Scene light files can carry `shadow.bias`, `normalBias`, `opacity`, `softness`, `cascades` and `maxDistance`, plus `fade.begin`, `fade.length`, `fade.shadow` and a project-relative `projector` cookie texture. The scene validator enforces finite non-negative values, cascade limits and valid paths before a renderer allocates shadow resources.
-
-## Advanced PBR feature contract
-
-`render3d.Material.Features` carries optional rim, backlight, anisotropy, detail, height/parallax, distance fade, proximity fade, alpha hash and stencil outline/x-ray settings. `MaterialFeatures.Validate` rejects invalid ranges and stale GPU handles, while the zero value keeps every feature disabled. Shader and pipeline variants can use `Enabled` to keep the default material path unchanged.
-
-## Instanced meshes and MultiMesh
-
-`InstanceBuffer` stores a growable instance-step vertex buffer. Each 84-byte record contains a column-major model matrix, an RGBA8 color and four custom float values. Fill it with `Write(transforms, colors, custom)` and draw a prefix with `GPUMesh.DrawInstanced(pass, instances, first, count)`. Use `InstancedMeshLayout` at vertex slot 1 beside `MeshVertexLayout` at slot 0. Empty color and custom slices use white and zero defaults, and uploads reuse scratch storage in steady state.
-
-`MultiMesh` groups a mesh, transforms, optional per-instance colors and custom values, and a visible prefix. `WriteMultiMesh` converts it to an `InstanceBuffer`, allowing foliage, grid tiles and repeated props to share one mesh draw.
+Call `render3d.AttachPipelineCache(cx, dev)` once after the device is created. Native targets store compiled artifacts under `cx.CacheDir()/pipelines`; web targets use an in-memory cache because browsers have no app cache directory. The GPU cache is versioned by the shader and pipeline descriptors, so changing either creates a new entry while retaining unrelated entries. Inspect `cache.CacheStats()` when diagnosing first-use shader hitches.
