@@ -112,6 +112,16 @@ func TestDatabaseRoundTripAndReferences(t *testing.T) {
 	if got.Classes[0].StatAt("hp", 2) != 30 {
 		t.Fatalf("stat = %d", got.Classes[0].StatAt("hp", 2))
 	}
+	if got.Class("hero") != &got.Classes[0] || got.Class("missing") != nil {
+		t.Fatalf("class lookup = %v, %v", got.Class("hero"), got.Class("missing"))
+	}
+	if got.Enemy("slime") != &got.Enemies[0] || got.Enemy("missing") != nil {
+		t.Fatalf("enemy lookup = %v, %v", got.Enemy("slime"), got.Enemy("missing"))
+	}
+	var nilDB *Database
+	if nilDB.Class("hero") != nil || nilDB.Enemy("slime") != nil {
+		t.Fatal("nil database lookup returned a record")
+	}
 	bad := *d
 	bad.Troops = []Troop{{ID: "bad", Members: []TroopMember{{Enemy: "missing"}}}}
 	if _, err := Encode(&bad); err == nil {
