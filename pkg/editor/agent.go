@@ -105,6 +105,36 @@ var AgentReconnectDelays = []time.Duration{
 // AgentInstallCommand is the one-time command shown in the Connect dialog and copied by its Copy button.
 const AgentInstallCommand = "go tool game mcp install"
 
+// agentPromptHosts lists the hosts AgentSetupPrompt accepts, in the order its error names them.
+var agentPromptHosts = []string{"claude", "codex", "other"}
+
+// AgentSetupPrompt returns the setup prompt `go tool game mcp prompt` prints for host (claude, codex or other; empty means other), so the Connect dialog's Copy setup prompt button and the command hand the agent the same steps: reuse what is installed and keep other MCP servers, install only what is missing, prove the editor connection with a read-only tool call, check `go tool game` resolves, then wait for the person's brief. skills/nsgo-game-onboarding/SKILL.md gives the agent the same steps.
+func AgentSetupPrompt(host string) (string, error) {
+	if host == "" {
+		host = "other"
+	}
+	if !slices.Contains(agentPromptHosts, host) {
+		return "", fmt.Errorf("unknown host %q (expected %s)", host, strings.Join(agentPromptHosts, ", "))
+	}
+	var install string
+	switch host {
+	case "claude":
+		install = "If the nsgo-game plugin is not installed, install it with `/plugin marketplace add nsgo-dev/game` and `/plugin install nsgo-game@nsgo-dev`. Without plugins, run `go tool game mcp install` in the project, which writes the `nsgo-game-editor` server into `.mcp.json`, and add the running game's server with `claude mcp add nsgo-game -- go tool nsgo mcp` if `.mcp.json` does not list `nsgo-game`."
+	case "codex":
+		install = "If the nsgo-game plugin is not installed, add the `nsgo-dev/game` repository as a plugin marketplace and install `nsgo-game` from it. Without plugins, run `go tool game mcp install` in the project, which writes the `nsgo-game-editor` server into `.codex/config.toml`, and add the running game's server with `codex mcp add nsgo-game -- go tool nsgo mcp` if that file does not list `nsgo-game`."
+	case "other":
+		install = "Configure two stdio MCP servers that start in the project directory, `nsgo-game-editor` running `go tool game mcp` (the editor) and `nsgo-game` running `go tool nsgo mcp` (the running game), and install the skills with `bunx skills add nsgo-dev/game` and `bunx skills add nsgo-dev/nsgo`."
+	}
+	return fmt.Sprintf(`Set up this NSGo game project for agent work:
+
+1. Check what is already installed: the nsgo-game skill, the nsgo-game-editor MCP server and the nsgo-game MCP server. Reuse what is there and keep every other MCP server and setting unchanged.
+2. Install only what is missing. %s
+3. Prove the connection: call the read-only selection_get tool on the nsgo-game-editor server. A configuration file alone does not prove a connection. If the call says no editor has the project open, tell me to open it with `+"`go tool game editor .`"+` and do not report the editor as connected.
+4. Check that `+"`go tool game`"+` resolves in this project (`+"`go tool game help`"+`). If it does not, add it with `+"`go get -tool github.com/nsgo-dev/game/cmd/game@latest`"+`.
+5. Then ask me for the game brief, and change nothing before I give it.
+`, install), nil
+}
+
 // AgentClientInfo identifies one connected MCP client session attached to the editor's MCP server.
 type AgentClientInfo struct {
 	// ID uniquely identifies the session on the server.
@@ -1099,6 +1129,39 @@ func (e *Editor) CopyConnectInstallCommand() {
 	e.EmitToastEvent(ToastEvent{
 		Kind:    ToastEventCopied,
 		Target:  "agent-install",
+		Message: e.Status,
+	})
+	e.notify()
+}
+
+// CopyConnectSetupPrompt copies the host-neutral agent setup prompt (editor.AgentSetupPrompt with no host) to the clipboard.
+func (e *Editor) CopyConnectSetupPrompt() {
+	if e == nil {
+		return
+	}
+	prompt, err := AgentSetupPrompt("")
+	if err != nil {
+		return
+	}
+	e.clipboardText = prompt
+	if e.WriteClipboard != nil {
+		e.WriteClipboard(prompt)
+	} else if e.scope != nil {
+		e.scope.SetClipboard(prompt)
+	}
+	e.agent.connectCopied = true
+	if e.agent.connectCopiedStop != nil {
+		e.agent.connectCopiedStop()
+	}
+	e.agent.connectCopiedStop = e.scheduleAgentAfter(2*time.Second, func() {
+		e.agent.connectCopied = false
+		e.agent.connectCopiedStop = nil
+		e.notify()
+	})
+	e.Status = "Copied agent setup prompt"
+	e.EmitToastEvent(ToastEvent{
+		Kind:    ToastEventCopied,
+		Target:  "agent-setup-prompt",
 		Message: e.Status,
 	})
 	e.notify()

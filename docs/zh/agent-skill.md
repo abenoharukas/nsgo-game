@@ -13,7 +13,7 @@ Claude Code 和 Codex 可以从本仓库的插件一步安装该技能、一个�
 
 在 Codex 中，把 `nsgo-dev/game` 仓库添加为插件市场（`.agents/plugins/marketplace.json`），再从中安装 `nsgo-game`。插件清单为 [`.claude-plugin/plugin.json`](../../.claude-plugin/plugin.json) 与 [`.codex-plugin/plugin.json`](../../.codex-plugin/plugin.json)。
 
-引导技能会保留无关的 MCP 服务器，只安装缺少的部分，并通过只读的 `selection_get` 调用证明编辑器已连接，而不是因为配置文件存在就报告成功。对没有安装插件的智能体，`go tool game mcp prompt -host claude|codex|other` 会输出包含相同步骤的设置提示，可直接粘贴给它（[`game mcp`](cli.md#mcp)）。
+引导技能会保留无关的 MCP 服务器，只安装缺少的部分，并通过只读的 `selection_get` 调用证明编辑器已连接，而不是因为配置文件存在就报告成功。对没有安装插件的智能体，`go tool game mcp prompt -host claude|codex|other` 会输出包含相同步骤的设置提示，可直接粘贴给它（[`game mcp`](cli.md#mcp)）；Connect 对话框的「Copy setup prompt」按钮则直接复制不区分宿主的提示。
 
 ### 手动安装
 
