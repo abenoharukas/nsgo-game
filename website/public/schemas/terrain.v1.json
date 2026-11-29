@@ -98,6 +98,35 @@
   ],
   "additionalProperties": false,
   "definitions": {
+    "FoliageInstanceDoc": {
+      "description": "FoliageInstanceDoc is one deterministic hand-placed foliage transform.",
+      "type": "object",
+      "properties": {
+        "position": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "yaw": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "scale": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "exclusiveMinimum": 0,
+          "maximum": 3.4028234663852886e+38
+        }
+      },
+      "required": [
+        "position"
+      ],
+      "additionalProperties": false
+    },
     "FoliageLayerDoc": {
       "description": "FoliageLayerDoc describes one procedural foliage scatter layer in a [FoliageDoc].",
       "type": "object",
@@ -195,6 +224,13 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 18446744073709552000
+        },
+        "instances": {
+          "description": "Instances lists explicit landmark placements in terrain XZ coordinates.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FoliageInstanceDoc"
+          }
         }
       },
       "required": [

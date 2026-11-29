@@ -337,7 +337,11 @@
             "rgba8",
             "bc1",
             "bc3",
-            "etc2"
+            "bc7",
+            "etc2",
+            "etc2-rgba",
+            "astc4x4",
+            "uastc"
           ]
         },
         "mipmaps": {
@@ -347,6 +351,17 @@
         "srgb": {
           "description": "SRGB marks the texture sRGB and filters its mipmaps in linear light when true.",
           "type": "boolean"
+        },
+        "maxSize": {
+          "type": "integer",
+          "minimum": -9223372036854776000,
+          "maximum": 9223372036854776000
+        },
+        "targets": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/ImageOverride"
+          }
         },
         "slice": {
           "description": "Slice cuts a sprite sheet into frames on a grid before an atlas packs them; nil packs the image as one frame.",
@@ -388,6 +403,30 @@
           "items": {
             "$ref": "#/definitions/CellPoints"
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ImageOverride": {
+      "description": "PivotPoint is a normalized [x, y] pivot coordinate as fractions of the untrimmed frame's width and height: [0, 0] is the top-left corner, [0.5, 0.5] is the center, and [0.5, 1] is bottom-center. ImageOverride changes image import settings for one export target.",
+      "type": "object",
+      "properties": {
+        "filter": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "maxSize": {
+          "type": "integer",
+          "minimum": -9223372036854776000,
+          "maximum": 9223372036854776000
+        },
+        "mipmaps": {
+          "type": "boolean"
+        },
+        "srgb": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false
@@ -436,6 +475,51 @@
           "type": "number",
           "minimum": 0,
           "maximum": 0.5
+        },
+        "fps": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3.4028234663852886e+38
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ModelClip"
+          }
+        },
+        "materials": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "skipNodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ModelClip": {
+      "description": "ModelClip describes a named source animation and optional frame slices.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "loop": {
+          "type": "boolean"
+        },
+        "slices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ModelSlice"
+          }
         }
       },
       "additionalProperties": false
@@ -467,6 +551,28 @@
           "type": "number",
           "minimum": 0,
           "maximum": 3.4028234663852886e+38
+        }
+      },
+      "additionalProperties": false
+    },
+    "ModelSlice": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "start": {
+          "type": "integer",
+          "minimum": -9223372036854776000,
+          "maximum": 9223372036854776000
+        },
+        "end": {
+          "type": "integer",
+          "minimum": -9223372036854776000,
+          "maximum": 9223372036854776000
+        },
+        "loop": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

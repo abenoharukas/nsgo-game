@@ -125,8 +125,6 @@ type BuiltScene struct {
 	tileSolidsReady bool
 }
 
-func (b *BuiltScene) Step(dt time.Duration) { _ = dt }
-
 // SetAnimator attaches ctrl as the runtime AnimatorController for objectID on this built scene (passing nil removes it).
 // BuiltScene implements AnimatorProvider, so passing a BuiltScene as Call.Context to Connect lets the built-in "animator" component's setState and trigger handlers drive any animator registered here.
 func (s *BuiltScene) SetAnimator(objectID string, ctrl AnimatorController) {
