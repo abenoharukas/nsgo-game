@@ -4332,6 +4332,7 @@ strings:
   status.buildError: 'Build error: {error}'
   status.changes: Changes
   status.changesCount: 'Changes: {count}'
+  status.debugAddress: Delve {address}
   status.debugAttachLabel: Copy the VS Code attach configuration for this Delve session
   status.debugVSCode: VS Code
   status.debugVSCodeLabel: Write the attach configuration to .vscode/launch.json

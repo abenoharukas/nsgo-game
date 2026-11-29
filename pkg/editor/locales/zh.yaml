@@ -4332,6 +4332,7 @@ strings:
   status.buildError: 构建错误：{error}
   status.changes: 变更
   status.changesCount: 变更：{count}
+  status.debugAddress: Delve {address}
   status.debugAttachLabel: 复制此 Delve 会话的 VS Code 附加配置
   status.debugVSCode: VS Code
   status.debugVSCodeLabel: 将附加配置写入 .vscode/launch.json

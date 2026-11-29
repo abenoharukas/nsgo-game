@@ -2847,7 +2847,7 @@ func mainStatusBarView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64]) cor
 											core.Text{
 												ContentFunc: func() string {
 													_ = rev.Get()
-													return "Delve " + ed.GameDebugAddress()
+													return ed.T("status.debugAddress", l10n.Param("address", ed.GameDebugAddress()))
 												},
 												MaxLines: 1,
 												StyleFunc: func() core.Style {

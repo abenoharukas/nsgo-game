@@ -242,7 +242,7 @@ layers:
 
 	// Override format (bc3 -> etc2) then Reset format back to game.yaml target default (bc3).
 	app.Press("id:import-image-format")
-	app.Press("role:option etc2")
+	app.Press(`role:option "etc2"`)
 	app.Settle()
 	info, _ = ed.InspectAssetImport("art/hero.png")
 	if fmtVal, over := info.EffectiveImageFormat(); fmtVal != "etc2" || !over {
