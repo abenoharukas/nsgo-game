@@ -348,36 +348,6 @@ func TestMixerCrossfadeAndMute(t *testing.T) {
 	}
 }
 ```
+## 无障碍字幕
 
-## 空间声音的字幕
-
-`Effect.SetCaption(label, callback)` 会在 `PlayAt`、`PlayAt3D`、它们的 `With` 形式，或在某个位置播放该音效的 `Cue` 开始一次播放时，以 `label` 和听者的声像值调用 `callback`，字幕的方向因此就是玩家听到声音的方向。普通的 `Play` 没有位置，不会调用它；传入 nil 回调即可移除。把它接到 `a11y.CaptionEmitter.Emit`：它在 `CaptionTrack` 上显示字幕，并丢弃 `MinInterval`（默认 `a11y.DefaultCaptionMinInterval`，250 毫秒，按字幕轨道的时钟计）内重复的同一标签：
-
-```go
-emitter := a11y.NewCaptionEmitter(captions)
-door.SetCaption("门吱呀作响", func(label string, pan float32) {
-	emitter.Emit(label, a11y.CaptionSFX, pan, 0)
-})
-```
-
-动画资源现在可包含定时 `sounds` 与嵌套 `clips` 关键帧，事件也可携带供游戏回调使用的标量 `args`。
-
-### 场景发声器与区域
-
-场景对象可引用带自动播放、循环、距离裁剪、远距截止滤波和多普勒意图的 `sound` 资源。`soundZone` 记录定义监听器进入区域时使用的总线及淡入/混响发送值。
-
-### 声音资源
-
-`resource.Sound` 文件定义总线、声音限制、确定性变体模式、音高与音量范围、带权重的音频片段及可选 3D 衰减。
-
-### 自适应音乐资源
-
-`resource.Music` 文件定义 BPM、片段、同步 stem、小节切换和确定性播放列表。资源解析时会校验项目相对的音频路径。
-
-### 动态与 EQ 效果
-
-声音效果契约提供可移植的压缩器、限制器和 EQ 构造函数。它们可放入 `resource.BusLayout` 效果链，也可用于离线 PCM 处理。
-
-### 可选软件混音器
-
-`NewSoftwareMixer` 为实现 `StatefulBusEffect` 的有状态效果提供确定性的交错浮点混音。每条总线拥有独立效果实例，使滤波器和延迟在数据块之间保留状态。现有原生混音器仍是默认路径。
+位置声音成功播放后调用 `a11y.CaptionBridge.ShowSFXAt`。传入听者使用的相同声像方向，并为脚步声等重复效果设置 `minInterval`。这样方向字幕与播放保持一致，同时避免连续声音填满字幕轨道。

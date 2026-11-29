@@ -348,36 +348,6 @@ func TestMixerCrossfadeAndMute(t *testing.T) {
 	}
 }
 ```
+## Accessibility captions
 
-## Captions for positional sounds
-
-`Effect.SetCaption(label, callback)` calls `callback` with `label` and the listener pan each time `PlayAt`, `PlayAt3D`, their `With` forms, or a `Cue` playing the effect at a position starts a playback, so a caption points where the player hears the sound. Plain `Play` has no position and does not call it; a nil callback removes it. Connect it to `a11y.CaptionEmitter.Emit`, which shows the caption on a `CaptionTrack` and drops a label repeated within `MinInterval` (default `a11y.DefaultCaptionMinInterval`, 250 ms, on the track's clock):
-
-```go
-emitter := a11y.NewCaptionEmitter(captions)
-door.SetCaption("Door creaks", func(label string, pan float32) {
-	emitter.Emit(label, a11y.CaptionSFX, pan, 0)
-})
-```
-
-Animation resources can now carry timed `sounds` and nested `clips` keys, while events may include scalar `args` for gameplay callbacks.
-
-### Scene emitters and zones
-
-Scene objects can reference a `sound` resource with autoplay, looping, distance culling, far-cutoff filtering and Doppler intent. A `soundZone` record names the bus and fade/reverb-send values for listener transitions.
-
-### Sound resources
-
-`resource.Sound` files define bus, voice limit, deterministic variant mode, pitch and volume ranges, weighted source clips and optional 3D attenuation.
-
-### Adaptive music resources
-
-`resource.Music` files define BPM, clips, synchronized stems, bar-synced transitions and deterministic playlists. Sources are project-relative paths validated during resource parsing.
-
-### Dynamics and EQ effects
-
-The sound effect contract includes portable compressor, limiter and EQ constructors. They can be placed in a `resource.BusLayout` effect chain and also run through offline PCM processing.
-
-### Opt-in software mixer
-
-`NewSoftwareMixer` provides a deterministic interleaved-float mixer for stateful effects implementing `StatefulBusEffect`. Each bus owns effect instances so filters and delays retain state across blocks. The existing native mixer remains the default path.
+Use `a11y.CaptionBridge.ShowSFXAt` immediately after a positional sound succeeds. Pass the same pan calculated for the listener and a `minInterval` for repeated effects such as footsteps. This keeps directional captions aligned with playback while preventing a burst from filling the track.
