@@ -1,6 +1,9 @@
 package save
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 // LoadDiagnostic explains a save/load outcome for user-facing template UI.
 type LoadDiagnostic struct {
@@ -18,11 +21,11 @@ func DiagnosticError(slot string, err error) LoadDiagnostic {
 		d.Message = "save loaded"
 		return d
 	}
-	if err == ErrFutureVersion {
+	if errors.Is(err, ErrFutureVersion) {
 		d.Code = "future_version"
 		d.Recoverable = false
 	}
-	if err == ErrCorrupt {
+	if errors.Is(err, ErrCorrupt) {
 		d.Code = "corrupt"
 	}
 	return d
