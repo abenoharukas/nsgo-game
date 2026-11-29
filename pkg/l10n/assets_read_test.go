@@ -15,3 +15,11 @@ func TestAssetCatalogReadUsesLocaleFallback(t *testing.T) {
 		t.Fatalf("read=%q asset=%+v err=%v", b, asset, err)
 	}
 }
+
+func TestAssetCatalogReadRejectsNilFilesystem(t *testing.T) {
+	c := l10n.NewAssetCatalog("en")
+	c.Register("ui/title", "en", "ui/en.txt")
+	if _, _, err := c.Read(nil, "ui/title", "en"); err == nil {
+		t.Fatal("Read accepted a nil filesystem")
+	}
+}
