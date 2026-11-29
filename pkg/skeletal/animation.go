@@ -45,6 +45,7 @@ func (s *Skeleton) Play(anim string, loop bool) error {
 		return err
 	}
 	s.current = trackState{anim: a, loop: loop}
+	s.prevEventTime = 0
 	s.outgoing = trackState{}
 	s.outgoingSnapshot = false
 	s.blending = false
@@ -110,7 +111,9 @@ func (s *Skeleton) Update(dt time.Duration) {
 		return
 	}
 	if dt > 0 {
+		oldTime := s.current.elapsed
 		s.current.advance(dt)
+		s.fireEvents(oldTime, s.current.elapsed)
 		if s.blending {
 			if !s.outgoingSnapshot {
 				s.outgoing.advance(dt)
@@ -371,4 +374,15 @@ func lerpAngle(from, to, t float32) float32 {
 		return to
 	}
 	return float32(math.Remainder(float64(from+shortestAngleDelta(from, to)*t), 2*math.Pi))
+}
+
+func (s *Skeleton) fireEvents(prev, cur time.Duration) {
+	if s.OnEvent == nil || s.current.anim == nil {
+		return
+	}
+	for _, ev := range s.current.anim.Events {
+		if ev.Time > prev && ev.Time <= cur {
+			s.OnEvent(s.current.anim.Name, ev.Name)
+		}
+	}
 }

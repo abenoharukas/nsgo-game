@@ -184,3 +184,5 @@ hero.Draw(d)
 `.skel.yaml` 骨骼文件可在 `game/editor` 中可视化编辑（骨骼手柄、插槽附件原点手柄、换肤、时间轴关键帧以及运行时播放与交叉淡入预览），并通过内置的 `skeletal` 组件（`sceneformat.SkeletalComponent`，字段为 `version`、`rig`、`atlas`、`skin`、`animation`、`loop`）放置到 `.scene.yaml` 场景中。详见 [2D 骨骼绑定编辑器](editor.md#2d-骨骼绑定编辑器886)。
 
 `MeshAttachment` 与 `DeformMeshChecked` 提供经过验证的加权三角形数据和确定性的 CPU 线性蒙皮变形流程。`DeformMesh` 作为便捷封装，在输入无效时返回 `nil`。变形偏移必须为每个顶点提供一对 x/y 值，所有引用的骨骼都必须存在且变换为有限值。该独立辅助功能目前尚未把网格附件接入 `.skel.yaml`、`Skeleton.Draw`、编辑器或图集 UV 重映射。现有刚性附件保持不变。
+
+动画可以携带手工编写的 `AnimationEvent` 标记，在固定步长越过时间点时通过 `Skeleton.OnEvent` 发送一次。事件是确定性的，不改变现有动画播放行为。
