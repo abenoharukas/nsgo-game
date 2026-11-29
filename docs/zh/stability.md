@@ -231,3 +231,11 @@
 | `game/pkg/world3d` | 实验性 | [world3d](world3d.md) |
 | `game/pkg/worldmap` | 实验性 | [worldmap](worldmap.md) |
 | `game/skills` | 实验性 | [智能体技能](agent-skill.md) |
+| `game/pkg/datatable` | 实验性 |  |
+| `game/pkg/datatable/datatablewatch` | 实验性 |  |
+| `game/pkg/ktx2` | 实验性 |  |
+| `game/pkg/tooling/atlaspack` | 实验性 |  |
+| `game/pkg/tooling/audioconv` | 实验性 |  |
+| `game/pkg/tooling/devstate` | 实验性 |  |
+| `game/pkg/tooling/hotreload` | 实验性 |  |
+| `game/pkg/tooling/manifest` | 实验性 |  |

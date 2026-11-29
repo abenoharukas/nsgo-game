@@ -231,3 +231,11 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/world3d` | Experimental | [world3d](world3d.md) |
 | `game/pkg/worldmap` | Experimental | [worldmap](worldmap.md) |
 | `game/skills` | Experimental | [Agent Skill](agent-skill.md) |
+| `game/pkg/datatable` | Experimental |  |
+| `game/pkg/datatable/datatablewatch` | Experimental |  |
+| `game/pkg/ktx2` | Experimental |  |
+| `game/pkg/tooling/atlaspack` | Experimental |  |
+| `game/pkg/tooling/audioconv` | Experimental |  |
+| `game/pkg/tooling/devstate` | Experimental |  |
+| `game/pkg/tooling/hotreload` | Experimental |  |
+| `game/pkg/tooling/manifest` | Experimental |  |

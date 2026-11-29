@@ -65,6 +65,7 @@ func Attach(cx *core.Scope, loop *game.Loop, mixer *sound.Mixer) *Bridge {
 	return b
 }
 
+// LoadingProgress reports loading progress to the host.
 func (b *Bridge) LoadingProgress(loaded, total int64) {
 	if b != nil && b.cx != nil {
 		b.cx.PostHost(EventLoadingProgress, map[string]int64{"loaded": loaded, "total": total})
