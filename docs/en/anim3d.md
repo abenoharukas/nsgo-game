@@ -132,3 +132,7 @@ A step that crosses the end of a looping clip, whether passed as wrapped times (
 ### Spring bone contract
 
 `SpringBones` stores named chains and sphere colliders for deterministic secondary-motion integration after animation and IK. `Reset` clears accumulated state for teleports; the integration hook currently preserves the pose snapshot for future solvers.
+
+### Modifier stacks
+
+`ModifierStack` applies deterministic post-animation pose modifiers in order with per-modifier influence weights. The stack is allocation-free after construction for callers that reuse poses; look-at, IK, limits and foot-placement modifiers can plug into this contract.

@@ -132,3 +132,7 @@ characterTransform = anim3d.ApplyRootMotion(characterTransform, rm)
 ### 弹簧骨骼契约
 
 `SpringBones` 保存命名链与球体碰撞器，供动画和 IK 之后的确定性次级运动使用。传送时调用 `Reset` 清除累积状态，当前集成钩子会保留姿态快照供后续求解器使用。
+
+### 修改器栈
+
+`ModifierStack` 按顺序应用确定性的动画后姿态修改器，并为每个修改器提供 influence 权重。调用方复用姿态后可避免稳态分配，look-at、IK、关节限制和脚部贴地修改器均可接入此契约。
