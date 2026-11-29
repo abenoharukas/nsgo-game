@@ -1323,9 +1323,8 @@ func mainHeaderView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], dirty 
 							return ed.Playing() || ed.Project == nil || ed.ProjectPath == "" || ed.GameRunning()
 						},
 						StyleFunc: func() core.Style {
-							cur := ed.specPalette(cx)
-
-cur := ed.Palette(cx)							return core.Style{
+							cur := ed.Palette(cx)
+							return core.Style{
 								Direction:      core.Row,
 								AlignItems:     core.AlignCenter,
 								JustifyContent: core.JustifyCenter,
@@ -1354,13 +1353,7 @@ cur := ed.Palette(cx)							return core.Style{
 								StyleFunc: func() core.Style {
 									return core.Style{
 										FontSize: 12.5,
-<<<<<<< ours
-										Color:    ed.specPalette(cx).TextPrimary,
-||||||| base
-										Color:    ed.SpecPalette(cx).TextPrimary,
-=======
 										Color:    ed.Palette(cx).TextPrimary,
->>>>>>> theirs
 									}
 								},
 							},
@@ -2858,13 +2851,7 @@ func mainStatusBarView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64]) cor
 												},
 												MaxLines: 1,
 												StyleFunc: func() core.Style {
-<<<<<<< ours
-													return core.Style{FontSize: 11.5, Color: ed.specPalette(cx).TextFaint}
-||||||| base
-													return core.Style{FontSize: 11.5, Color: ed.SpecPalette(cx).TextFaint}
-=======
 													return core.Style{FontSize: 11.5, Color: ed.Palette(cx).TextFaint}
->>>>>>> theirs
 												},
 											},
 										},
@@ -2884,13 +2871,7 @@ func mainStatusBarView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64]) cor
 												Content:  ed.T("status.debugVSCode"),
 												MaxLines: 1,
 												StyleFunc: func() core.Style {
-<<<<<<< ours
-													return core.Style{FontSize: 11.5, Color: ed.specPalette(cx).TextFaint}
-||||||| base
-													return core.Style{FontSize: 11.5, Color: ed.SpecPalette(cx).TextFaint}
-=======
 													return core.Style{FontSize: 11.5, Color: ed.Palette(cx).TextFaint}
->>>>>>> theirs
 												},
 											},
 										},

@@ -27,6 +27,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/datatable"
 	"github.com/nsgo-dev/game/pkg/editor/internal/profiler"
 	"github.com/nsgo-dev/game/pkg/editor/keychain"
+	"github.com/nsgo-dev/game/pkg/editor/theme"
 	"github.com/nsgo-dev/game/pkg/l10n"
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/math2d"
@@ -280,6 +281,7 @@ type Prefab struct {
 // Editor owns the editable SceneDoc, its resolved BuiltScene, undo/redo History,
 // viewport tool/selection state, asset browser selection, and play-mode lifecycle.
 type Editor struct {
+	SpecPalette   func(*core.Scope) theme.Palette
 	Doc           *sceneformat.SceneDoc
 	Built         *sceneformat.BuiltScene
 	BuildErr      error
