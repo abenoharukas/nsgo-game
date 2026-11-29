@@ -239,3 +239,7 @@ An export preset in `game.yaml` can say where each asset group ships: `delivery.
 `github.com/nsgo-dev/game/pkg/tooling/texseam` provides deterministic image tooling for tiles and lit sprites. `texseam.Check` compares each wrap edge with interior neighbor differences and reports a pass when both ratios are at most `1.3`; `texseam.Fix` feathers opposite edges toward a matching seam. `texseam.Merge` limits an edited tile to a feathered center cross, preserving the original outside that band.
 
 Use `texseam.Height` to derive grayscale height from blurred luminance, `texseam.Normal` to make an RGBA8 tangent-space map, and `texseam.Roughness` to make an inverted contrast-stretched grayscale map. `Height` and `Normal` take `texseam.Wrap` for repeating textures, so the derived maps stay seamless, or `texseam.Clamp` for sprites. A flat area encodes as `(128, 128, 255)`; pass `texseam.GreenUp` for a `render3d` material's normal texture (glTF, +Y up) and `texseam.GreenDown` for `lights2d.ShadeNormalMap` (screen y down).
+
+## Export package delivery and caps (#1735)
+
+`pkg/tooling/assets.Layout` produces a deterministic package report from measured asset groups and an export preset's `delivery` mapping. Unmentioned groups stay in `main`; named subpackages and `remote` groups are reported separately. `AssetCaps.Main` and `AssetCaps.Total` fail the layout with a report listing the exceeded byte limits, before a release is published. Files and package names are sorted for stable CI output.
