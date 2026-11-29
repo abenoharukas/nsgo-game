@@ -287,7 +287,8 @@ type GenerateAssetParams struct {
 	// VaryFromSeed optionally requests variations anchored on an earlier candidate's seed.
 	VaryFromSeed *int64
 	// Refine optionally adds refinement words while keeping the same references.
-	Refine string
+	Refine      string
+	DerivedFrom *importsettings.AssetSourceParent
 	// Params contains optional canonical generation parameters validated against the connected tool schema.
 	Params map[string]any
 }

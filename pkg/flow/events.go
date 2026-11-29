@@ -44,7 +44,23 @@ type MapEventDoc struct {
 type EventPage struct {
 	When     EventConditions `yaml:"when,omitempty"`
 	Trigger  string          `yaml:"trigger"`
+	Sprite   string          `yaml:"sprite,omitempty"`
 	Commands []EventCommand  `yaml:"commands,omitempty"`
+}
+
+func ParseEvent(data []byte) (*MapEventDoc, error) { d, err := ParseMapEvent(data); return &d, err }
+func EncodeEvent(d *MapEventDoc) ([]byte, error) {
+	if d == nil {
+		return nil, errors.New("flow: nil event")
+	}
+	return EncodeMapEvent(*d)
+}
+func (d *MapEventDoc) SelectPage(switches map[string]bool) (EventPage, bool) {
+	i := d.ActivePage(nil, switches, nil)
+	if i < 0 {
+		return EventPage{}, false
+	}
+	return d.Pages[i], true
 }
 
 // EventConditions must all hold for a page to be eligible: each self switch and switch equals its value, and each variable is at least its value. No conditions always hold.

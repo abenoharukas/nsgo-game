@@ -29,6 +29,7 @@ var mcpCommand = &command{
 
 func defineMCP(a *app, fs *flag.FlagSet) func() error {
 	dir := fs.String("project", ".", "the project: its directory, a directory inside it, or its game.yaml")
+	host := fs.String("host", "", "host name for the setup prompt")
 	out := fs.String("output", "release-check.yaml", "selftest evidence YAML path")
 	return func() error {
 		if fs.NArg() > 0 && fs.Arg(0) == "prompt" {

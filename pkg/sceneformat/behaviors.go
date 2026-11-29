@@ -29,3 +29,13 @@ func RegisterBehaviorComponents(reg *ComponentRegistry) error {
 	}
 	return nil
 }
+
+func BehaviorComponentNames() []string {
+	return []string{"platform", "eight_direction", "tile_movement", "car", "drag_drop", "turret", "line_of_sight", "path_agent"}
+}
+
+func BehaviorComponentRegistry() *ComponentRegistry {
+	r := NewComponentRegistry()
+	_ = RegisterBehaviorComponents(r)
+	return r
+}

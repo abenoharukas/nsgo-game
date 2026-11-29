@@ -23,8 +23,8 @@ const objectSetFieldSchema = `{"type":"object","additionalProperties":false,"req
 	`"property":{"type":"boolean","description":"When true, edit a custom property key on the object"},` +
 	`"field":{"type":"string","description":"Object field name (e.g. x, y, rotation, scaleX, z, alpha, sprite, material, model, gridMap, particles, occluder, light, camera), component field name, or custom property key"},` +
 	`"value":{"description":"New field value"},` +
-	`"baseRevision":{"type":"integer","minimum":0,"description":"Revision returned by the preceding read; the edit is refused if the editor changed since then"},` +
-	`"requestId":{"type":"string","description":"Unique retry key; a request ID already applied is refused"},` +
+	`"baseVersion":{"type":"string","description":"The scene version the preceding scene_read, selection_get or write reported; when given, the call is refused and nothing applies if the scene changed since then"},` +
+	`"requestId":{"type":"string","maxLength":200,"description":"A retry key: a repeated call with the same requestId and identical arguments returns the first call's result without applying again; the same requestId with different arguments is refused"},` +
 	`"label":{"type":"string","description":"Optional undo step label"},` +
 	`"why":{"type":"string","description":"Optional reason for this edit, shown in turn review"}` +
 	`}}`
@@ -102,15 +102,15 @@ func inspectorTools() []Tool {
 
 func objectSetField(ctx context.Context, c *Call) (*Result, error) {
 	var args struct {
-		ID           string          `json:"id"`
-		Component    string          `json:"component"`
-		Property     bool            `json:"property"`
-		Field        string          `json:"field"`
-		Value        json.RawMessage `json:"value"`
-		BaseRevision *uint64         `json:"baseRevision"`
-		RequestID    string          `json:"requestId"`
-		Label        string          `json:"label"`
-		Why          string          `json:"why"`
+		ID          string          `json:"id"`
+		Component   string          `json:"component"`
+		Property    bool            `json:"property"`
+		Field       string          `json:"field"`
+		Value       json.RawMessage `json:"value"`
+		BaseVersion *string         `json:"baseVersion"`
+		RequestID   string          `json:"requestId"`
+		Label       string          `json:"label"`
+		Why         string          `json:"why"`
 	}
 	if err := c.Decode(&args); err != nil {
 		return nil, fmt.Errorf("object_set_field: %w", err)
@@ -129,9 +129,9 @@ func objectSetField(ctx context.Context, c *Call) (*Result, error) {
 		return replay, nil
 	}
 	var (
-		res          ObjectFieldResult
-		inTurn       bool
-		releaseWrite func()
+		out       *Result
+		res       ObjectFieldResult
+		committed bool
 	)
 	defer func() {
 		if out == nil && committed {
@@ -173,10 +173,8 @@ func objectSetField(ctx context.Context, c *Call) (*Result, error) {
 		if obj, _, _ := ed.FindObject(targetID); obj == nil {
 			return &EditError{File: name, Object: targetID, Field: args.Field, Problem: "the open scene has no object " + quote(targetID), Fix: "use an object ID present in the open scene"}
 		}
-		var guardErr error
-		releaseWrite, guardErr = c.beginWriteGuard(ed, ToolObjectSetField, args.RequestID, args.BaseRevision, name)
-		if guardErr != nil {
-			return guardErr
+		if err := checkBaseVersion(ed, args.BaseVersion, name); err != nil {
+			return err
 		}
 		if c.taskID != "" {
 			c.s.captureTaskBeforeYAML(c.taskID, ed)
@@ -275,9 +273,6 @@ func objectSetField(ctx context.Context, c *Call) (*Result, error) {
 		return nil
 	})
 	if err != nil {
-		if releaseWrite != nil {
-			releaseWrite()
-		}
 		return nil, err
 	}
 	committed = true

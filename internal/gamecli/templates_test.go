@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-"encoding/json"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -23,6 +22,7 @@ import (
 
 	"github.com/nsgo-dev/game/internal/releaseplan"
 	"github.com/nsgo-dev/game/pkg/project"
+	"github.com/nsgo-dev/game/pkg/tooling/godebug"
 	"github.com/nsgo-dev/game/pkg/tooling/playtest"
 	"github.com/nsgo-dev/game/pkg/tooling/templatemeta"
 )
@@ -450,6 +450,7 @@ func TestTemplatesShipBriefsAndResolveBriefPlaytestGoals(t *testing.T) {
 func sameBound(a, b *float64) bool {
 	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }
+
 // TestTemplateDebugConfigs keeps every template's .vscode/launch.json attach configuration identical to what godebug.AttachConfig produces for the placeholder port 40000, and its README pointing at `nsgo dev -target native -debug`: game dev -debug and the editor write the real port Delve announces.
 func TestTemplateDebugConfigs(t *testing.T) {
 	for _, tmpl := range projectTemplates {
@@ -460,8 +461,8 @@ func TestTemplateDebugConfigs(t *testing.T) {
 			continue
 		}
 		var file struct {
-			Version        string             `json:"version"`
-			Configurations []json.RawMessage  `json:"configurations"`
+			Version        string            `json:"version"`
+			Configurations []json.RawMessage `json:"configurations"`
 		}
 		if err := json.Unmarshal(launch, &file); err != nil {
 			t.Errorf("template %s: .vscode/launch.json does not parse: %v", tmpl.name, err)
@@ -498,6 +499,7 @@ func jsonEqual(a, b []byte) bool {
 	}
 	return reflect.DeepEqual(va, vb)
 }
+
 // TestCheckTemplateModulesNested runs checkTemplateModules against a repository made up here, with starter and a nested template x, so that what only a template other than the default reaches is covered before one is registered.
 func TestCheckTemplateModulesNested(t *testing.T) {
 	files := fstest.MapFS{"main.go": {Data: []byte("package main\n")}}
