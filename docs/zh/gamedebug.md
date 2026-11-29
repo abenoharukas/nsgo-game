@@ -196,3 +196,6 @@ overlay := gamedebug.New(gamedebug.Options{
 
 `MemoryTracker.OnBudget` 可选地在组或总量首次越过配置预算时收到一次快照。使用量回到限制以下并再次越过时会再次回调，因此浮层和遥测可以报告每次内存压力，而不会拒绝加载。
 
+## 确定性影片帧
+
+`RecordMovie` 以固定数量的更新步进暂停的 `game.Loop`，为每个输出帧写入 `frame-000001.png` 以及确定性的 `movie.yaml` 清单。`MovieOptions.FPS` 必须是循环速率的因数，并通过 `Capture` 提供完整 PNG。录制器会等待每次回调，即使渲染比实时慢也不会丢帧。MP4 编码仍由外部 `ffmpeg` 完成。

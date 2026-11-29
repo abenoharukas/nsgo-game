@@ -196,3 +196,6 @@ When an overlay wraps a loop, `SetPaused`, `Step`, and `SetTimeScale` provide th
 
 `MemoryTracker.OnBudget` optionally receives one snapshot when a group or total crosses its configured budget. The callback fires again after usage returns below the limit and crosses it later, so overlays and telemetry can report each pressure episode without refusing the load.
 
+## Deterministic movie frames
+
+`RecordMovie` advances a paused `game.Loop` by a fixed number of updates per output frame and writes `frame-000001.png` files plus a deterministic `movie.yaml` manifest. Set `MovieOptions.FPS` to a divisor of the loop rate and provide a complete PNG from `Capture`. The recorder waits for each callback and never drops a frame when rendering is slower than real time. MP4 encoding remains an external `ffmpeg` step.
