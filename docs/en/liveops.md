@@ -401,6 +401,6 @@ ads.ShowRewarded("revive", func(r liveops.AdResult) {
 
 Not yet available: an `ads.yaml` declaring unit IDs and placements, banner ads, and the mini-game `AdHost`, which waits on NSGo's mini-game ad API ([nsgo#2672](https://github.com/nsgo-dev/nsgo/issues/2672)). Grant currency rewards on the server, keyed by your own show ID, so a reward is not granted twice.
 
-## Load funnel
+### App Store account tokens and promotional offers
 
-`liveops.LoadFunnel` records named startup stages and emits one consent-gated `load` event with stage durations when the first playable stage finishes.
+Use `accounts.AppAccountToken(accountID)` for StoreKit's UUID app-account token, and call `Purchases.BuyOffer` with a server-signed `core.PromotionalOffer` to preserve the normal ledger and verification path. App Store JWS chain and notification verification remain server responsibilities.

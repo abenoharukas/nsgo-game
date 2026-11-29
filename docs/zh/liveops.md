@@ -401,6 +401,6 @@ ads.ShowRewarded("revive", func(r liveops.AdResult) {
 
 尚未提供：声明广告单元 ID 与广告位的 `ads.yaml`、横幅广告，以及小游戏 `AdHost`（等待 NSGo 的小游戏广告 API，[nsgo#2672](https://github.com/nsgo-dev/nsgo/issues/2672)）。发放货币类奖励请在服务端进行，并以你自己的展示 ID 作为幂等键，避免重复发放。
 
-## 加载漏斗
+### App Store 账户令牌与促销优惠
 
-`liveops.LoadFunnel` 记录命名的启动阶段，并在首个可游玩阶段完成时发送一次经过同意门控、包含阶段时长的 `load` 事件。
+使用 `accounts.AppAccountToken(accountID)` 生成 StoreKit 所需的 UUID app-account token，调用 `Purchases.BuyOffer` 传入服务器签名的 `core.PromotionalOffer`，即可复用现有 ledger 和验证流程。App Store JWS 证书链与通知验证仍由服务端负责。
