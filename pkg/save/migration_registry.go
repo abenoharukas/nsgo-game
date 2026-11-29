@@ -38,6 +38,9 @@ func (r *MigrationRegistry) Plan(from, to int) ([]int, error) {
 
 // Apply runs the planned adjacent migrations in ascending version order.
 func (r *MigrationRegistry) Apply(data json.RawMessage, from, to int) (json.RawMessage, error) {
+	if !json.Valid(data) {
+		return nil, fmt.Errorf("save: migration input is invalid JSON")
+	}
 	plan, err := r.Plan(from, to)
 	if err != nil {
 		return nil, err
