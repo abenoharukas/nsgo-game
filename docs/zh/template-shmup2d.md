@@ -1,13 +1,16 @@
-# shmup2d 模板
+# 模板指南
 
-`shmup2d` 模板是完整且确定性的示例项目，可用 `game new -template shmup2d` 复制，或从 `github.com/nsgo-dev/game/template/shmup2d` 初始化。
+以下四个模板的完整指南单独列出，便于侧栏和语言模型索引直接链接到每个项目。总览和模块表仍在[模板](templates.md)。
 
-## 展示内容
+## shmup2d
 
-- 固定步长游戏循环，以及项目支持的键盘、鼠标、触控和手柄输入。
-- 可测试的规则模型和版本化 YAML 数据。
-- 原生 HUD、保存数据，以及覆盖主要玩法循环的无头 `nsgotest` 测试。
 
-## 修改位置
+`shmup2d` 是一个纵向射击游戏的一关，场地为 270×480 的竖屏。敌机波次沿俯冲、摆动、横穿和悬停路径飞入，发射 [`bullets`](bullets.md) 弹幕；击毁整波敌机会掉落强化、炸弹或残机道具；关底是一个有三个阶段的 Boss。击败 Boss 即胜利，失去最后一条命即失败。可用方向键或 WASD、手柄的摇杆、十字键和按键操作，也可以用手指或鼠标拖动，触屏上另有一个炸弹按钮。
 
-项目位于 `template/shmup2d/template`。从 `game.go` 和 README 开始，再编辑数据文件并运行 `go tool nsgo test ./...`。运行 `go tool nsgo dev` 可在修改代码时试玩。
+- `data/stage.yaml` 是关卡：自机的速度、残机、炸弹和武器，敌机种类及其路径和弹幕，各波次的时间、位置和掉落，以及 Boss 和它的各阶段。格式由 `stage.go` 定义，带版本号、拒绝未知字段、编码规范，测试和模糊测试都会检查。
+- `data/patterns.yaml` 以 `bullets` 格式保存全部弹幕，`data/explosion.yaml` 以 [`particles`](particles.md) 格式定义爆炸。
+- `world.go` 是一局关卡：自机、敌机、波次、道具和 Boss，以及推进它们的各个系统；它接收每一步的操作，并报告需要播放音效的事件。`controls.go` 把输入映射和拖动转换成这些操作，`game.go` 和 `hud.go` 负责循环、标题、游戏和结束画面以及原生 HUD。
+- 精灵在代码中绘制，音效来自[占位资源包](placeholder.md)，`CREDITS.md` 列出了它们的来源。
+- 测试通过 `nsgotest` 游玩整关：会躲避和射击的自动驾驶用手柄通关，什么都不做的自机则在键盘操作下被击落。其他测试覆盖触屏、鼠标、暂停、关卡的每个系统和数据文件。`playtest.yaml` 和 `playtest_test.go` 接入了 `shooter` 机器人配置，运行 `go tool game playtest` 即可按种子无头试玩关卡并输出通关率、各波受击数和道具拾取率。
+
+模板的 `README.md` 列出了操作方式，以及修改关卡、弹幕、路径、道具、美术和音效的位置。

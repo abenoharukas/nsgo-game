@@ -1071,6 +1071,8 @@ sword.Draw(d, basis, cam.ViewProj(), viewportBounds)
 
 `plan.Stats` (`RenderStats`) reports exact culled/visible counts, draw calls, instanced batches, triangles, vertices, material/pipeline switches, and GPU memory. Track rolling frame timing with `NewFrameProfiler(120)` (`Record`, `AverageFrameTime`, `P95FrameTime`, `FPS`, `PeakDrawCalls`, `PeakTriangles`) and assert budgets in dev builds or tests with `CheckBudget`:
 
+These are starting estimates for the `render3d` budget helpers, not measurements from a named device. Measure a representative scene on each target device with `RenderStats` and `FrameProfiler`, then set a project-specific ceiling after profiling.
+
 | Preset | MaxDrawCalls | MaxTriangles | MaxVertices | MaxMaterialSwitches | MaxPipelineSwitches | MaxTextureBytes | MaxBufferBytes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `MobileBudget()` | 150 | 150,000 | 300,000 | 60 | 32 | 128 MiB | 64 MiB |

@@ -1,13 +1,8 @@
-# rhythm 模板
+# 模板指南
 
-`rhythm` 模板是完整且确定性的示例项目，可用 `game new -template rhythm` 复制，或从 `github.com/nsgo-dev/game/template/rhythm` 初始化。
+以下四个模板的完整指南单独列出，便于侧栏和语言模型索引直接链接到每个项目。总览和模块表仍在[模板](templates.md)。
 
-## 展示内容
+## rhythm
 
-- 固定步长游戏循环，以及项目支持的键盘、鼠标、触控和手柄输入。
-- 可测试的规则模型和版本化 YAML 数据。
-- 原生 HUD、保存数据，以及覆盖主要玩法循环的无头 `nsgotest` 测试。
 
-## 修改位置
-
-项目位于 `template/rhythm/template`。从 `game.go` 和 README 开始，再编辑数据文件并运行 `go tool nsgo test ./...`。运行 `go tool nsgo dev` 可在修改代码时试玩。
+音符随着歌曲的节拍沿四条轨道落下，玩家在音符到达判定线时敲击对应的轨道；命中会累积连击并充满能量条，漏掉则消耗能量，在能量耗尽之前坚持到歌曲结束即通关，能量耗尽则失败。由于四条纵向轨道和堆叠的菜单需要竖屏高度，根作用域在手机上请求竖屏方向（`cx.RequestOrientation(core.OrientationPortrait)`）。这个模板展示节奏游戏如何成长：歌曲列表、判定窗口和能量规则在 `songs.yaml` 中，这是一个带版本号、拒绝未知字段并有规范形式的 YAML 文件，由 `songs.go` 读写，每首歌的速度信息放在旁边的 `rhythm` 节拍图文件中；规则在 `run.go` 中，`Run` 按音轨位置判定命中，不依赖任何时钟，因此测试可以精确地驱动它；音乐通过 `audio.Player` 播放，并由 `rhythm.Clock` 跟随，比歌曲短的音轨循环播放时，模板先把播放器报告的位置展开成歌曲位置（`unwrapLoop`），再传给 `rhythm.Clock.Sync`；命中按按键或手指按下的时刻判定，而不是按读取输入的游戏步；延迟校准使用 `rhythm.CalibrationScreen`，与谱面走同一套输入，并由 `rhythm.OffsetStore` 按设备保存；输入映射在 `game.yaml` 中，绑定到 `input.Actions`，每条轨道所在的列还绑定了触屏和鼠标；每张谱面的最佳成绩用 `save` 保存。要修改游戏，可以在 `songs.yaml` 中为新歌制谱，并把它的节拍图和音乐放在 `songs/` 下，测试会检查文件是规范形式、每张谱面都公平；判定窗口和能量也在那里调整；在 `game.yaml` 中重新绑定操作；在 `draw.go` 中修改游戏区域的外观。模板的 README 列出了全部操作、歌曲格式和每个文件。
