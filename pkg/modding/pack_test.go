@@ -26,8 +26,13 @@ func TestPackDirDeterministic(t *testing.T) {
 		t.Fatal("pack is not deterministic")
 	}
 	z, err := zip.OpenReader(a)
-	if err != nil || len(z.File) != 2 {
-		t.Fatalf("zip=%v files=%d", err, len(z.File))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Close the archive before t.TempDir removes it: Windows refuses to delete a file that is still open.
+	defer z.Close()
+	if len(z.File) != 2 {
+		t.Fatalf("files=%d, want 2", len(z.File))
 	}
 }
 
