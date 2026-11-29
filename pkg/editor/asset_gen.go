@@ -2951,7 +2951,7 @@ func assetGenParameters(args map[string]any) map[string]string {
 	out := make(map[string]string, len(args))
 	for k, v := range args {
 		switch k {
-		case "target", "prompt", "references":
+		case "target", "prompt", "references", "request_id", "requestId":
 			continue
 		}
 		out[k] = sanitizeSingleLineMeta(fmt.Sprint(v))
