@@ -85,6 +85,24 @@
         },
         "notes": {
           "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["planned", "placeholder", "generating", "picked", "imported"]
+        },
+        "generator": {
+          "type": "string"
+        },
+        "maxRetries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reuse": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fallbackReason": {
+          "type": "string"
         }
       },
       "required": [

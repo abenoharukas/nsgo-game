@@ -38,12 +38,17 @@ type AssetsPlanBatch struct {
 
 // AssetsPlanItem describes one asset still needed by the project.
 type AssetsPlanItem struct {
-	ID          string `yaml:"id" schema:"required,minLength=1"`
-	Kind        string `yaml:"kind" schema:"required,enum=image|texture|sound|music|model|animation|tileset"`
-	Target      string `yaml:"target" schema:"required,minLength=1"`
-	Priority    string `yaml:"priority" schema:"required,enum=high|normal|low"`
-	Placeholder string `yaml:"placeholder,omitempty"`
-	Notes       string `yaml:"notes,omitempty"`
+	ID             string `yaml:"id" schema:"required,minLength=1"`
+	Kind           string `yaml:"kind" schema:"required,enum=image|texture|sound|music|model|animation|tileset"`
+	Target         string `yaml:"target" schema:"required,minLength=1"`
+	Priority       string `yaml:"priority" schema:"required,enum=high|normal|low"`
+	Placeholder    string `yaml:"placeholder,omitempty"`
+	Notes          string `yaml:"notes,omitempty"`
+	Status         string `yaml:"status,omitempty"`
+	Generator      string `yaml:"generator,omitempty"`
+	MaxRetries     int    `yaml:"maxRetries,omitempty"`
+	Reuse          int    `yaml:"reuse,omitempty"`
+	FallbackReason string `yaml:"fallbackReason,omitempty"`
 }
 
 // ParseAssetsPlan decodes and validates assets.plan.yaml.
@@ -125,6 +130,12 @@ func ValidateAssetsPlan(plan *AssetsPlan) error {
 			}
 			if !contains([]string{"high", "normal", "low"}, asset.Priority) {
 				return loaderr.Errorf(ap+".priority", "choose high, normal, or low", "project: unsupported assets plan priority %q", asset.Priority)
+			}
+			if asset.Status != "" && !contains([]string{"planned", "placeholder", "generating", "picked", "imported"}, asset.Status) {
+				return loaderr.Errorf(ap+".status", "choose planned, placeholder, generating, picked, or imported", "project: unsupported assets plan status %q", asset.Status)
+			}
+			if asset.MaxRetries < 0 || asset.Reuse < 0 {
+				return loaderr.Errorf(ap, "set maxRetries and reuse to non-negative integers", "project: assets plan retry and reuse counts must be non-negative")
 			}
 		}
 	}

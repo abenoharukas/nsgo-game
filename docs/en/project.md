@@ -310,3 +310,4 @@ The starter template and the four example games (`caverun`, `cryptquest`, `slide
 # Steam Deck
 
 Steam Deck controller detection is exposed by `pkg/input`; display defaults and Steam Input action files remain export-platform integrations.
+<!-- assets plan proposal fields are documented in formats.md -->
