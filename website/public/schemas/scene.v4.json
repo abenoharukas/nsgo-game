@@ -217,43 +217,6 @@
       },
       "additionalProperties": false
     },
-    "CSGDoc": {
-      "description": "ObjectDoc is one entity or visual object placed on a layer. CSGDoc describes one constructive-solid-geometry node or primitive.",
-      "type": "object",
-      "properties": {
-        "op": {
-          "type": "string"
-        },
-        "shape": {
-          "type": "string"
-        },
-        "size": {
-          "type": "array",
-          "items": {
-            "type": "number",
-            "minimum": -3.4028234663852886e+38,
-            "maximum": 3.4028234663852886e+38
-          }
-        },
-        "radius": {
-          "type": "number",
-          "minimum": -3.4028234663852886e+38,
-          "maximum": 3.4028234663852886e+38
-        },
-        "height": {
-          "type": "number",
-          "minimum": -3.4028234663852886e+38,
-          "maximum": 3.4028234663852886e+38
-        },
-        "collision": {
-          "type": "boolean"
-        },
-        "useCollision": {
-          "type": "boolean"
-        }
-      },
-      "additionalProperties": false
-    },
     "Camera3DDoc": {
       "description": "Camera3DDoc configures a 3D camera attached to an object (ObjectDoc.Camera). Its world position and orientation (looking down local -Z with +Y up) come from the object's 3D transform. Version 4.",
       "type": "object",
@@ -390,6 +353,42 @@
         "to",
         "handler"
       ],
+      "additionalProperties": false
+    },
+    "DecalDoc": {
+      "description": "ObjectDoc is one entity or visual object placed on a layer. DecalDoc places a projected texture on nearby geometry.",
+      "type": "object",
+      "properties": {
+        "texture": {
+          "type": "string"
+        },
+        "normal": {
+          "type": "string"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "near": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "far": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "layers": {
+          "type": "integer",
+          "minimum": -9223372036854776000,
+          "maximum": 9223372036854776000
+        }
+      },
       "additionalProperties": false
     },
     "DestroyOutsideComponent": {
@@ -630,6 +629,30 @@
           "type": "number",
           "minimum": 0,
           "maximum": 3.4028234663852886e+38
+        }
+      },
+      "additionalProperties": false
+    },
+    "Label3DDoc": {
+      "description": "Label3DDoc places world-space text.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "font": {
+          "type": "string"
+        },
+        "size": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "billboard": {
+          "type": "boolean"
+        },
+        "outline": {
+          "type": "string"
         }
       },
       "additionalProperties": false
@@ -1120,10 +1143,6 @@
           "description": "GridMap optionally names a 3D grid map file (*.gridmap.yaml or *.gridmap.yml) by its slash-separated path from the project root, such as \"levels/dungeon.gridmap.yaml\". Package scenemodel loads it and instances its tiles with world3d.GridMap.BuildInstances. It cannot be combined with Mesh or Model. Version 2.",
           "type": "string"
         },
-        "terrain": {
-          "description": "Terrain optionally names a terrain height and material file (*.terrain.yaml or *.terrain.yml). It cannot be combined with Mesh, Model or GridMap. Version 4.",
-          "type": "string"
-        },
         "occluder": {
           "description": "Occluder optionally marks this 3D object as an occluder for render3d.OcclusionBuffer, using either its own 3D geometry (mode \"model\") or an explicit local-space box (mode \"box\"). Version 2.",
           "allOf": [
@@ -1204,8 +1223,20 @@
             }
           ]
         },
-        "csg": {
-          "$ref": "#/definitions/CSGDoc"
+        "decal": {
+          "$ref": "#/definitions/DecalDoc"
+        },
+        "particles3d": {
+          "$ref": "#/definitions/Particles3DRef"
+        },
+        "label3d": {
+          "$ref": "#/definitions/Label3DDoc"
+        },
+        "sprite3d": {
+          "$ref": "#/definitions/Sprite3DDoc"
+        },
+        "path3d": {
+          "$ref": "#/definitions/Path3DDoc"
         },
         "components": {
           "description": "Components holds structured component data keyed by component type name.",
@@ -1457,10 +1488,6 @@
           "description": "GridMap replaces the 3D grid map file the object draws, a slash-separated path from the project root; \"\" removes it.",
           "type": "string"
         },
-        "terrain": {
-          "description": "Terrain replaces the terrain file the object draws.",
-          "type": "string"
-        },
         "occluder": {
           "description": "Occluder replaces the object's 3D occluder definition.",
           "allOf": [
@@ -1541,8 +1568,20 @@
             }
           ]
         },
-        "csg": {
-          "$ref": "#/definitions/CSGDoc"
+        "decal": {
+          "$ref": "#/definitions/DecalDoc"
+        },
+        "particles3d": {
+          "$ref": "#/definitions/Particles3DRef"
+        },
+        "label3d": {
+          "$ref": "#/definitions/Label3DDoc"
+        },
+        "sprite3d": {
+          "$ref": "#/definitions/Sprite3DDoc"
+        },
+        "path3d": {
+          "$ref": "#/definitions/Path3DDoc"
         },
         "components": {
           "description": "Components replaces the object's components key by key, keeping the others.",
@@ -1642,6 +1681,19 @@
       },
       "additionalProperties": false
     },
+    "Particles3DRef": {
+      "description": "Particles3DRef places a 3D particle emitter resource.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "autostart": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
     "ParticlesRef": {
       "description": "ParticlesRef binds an object to a versioned 2D particle emitter YAML file (particles.Config) and an optional sprite atlas for its frameNames.",
       "type": "object",
@@ -1659,6 +1711,58 @@
       "required": [
         "file"
       ],
+      "additionalProperties": false
+    },
+    "Path3DDoc": {
+      "description": "Path3DDoc describes a deterministic 3D curve path.",
+      "type": "object",
+      "properties": {
+        "closed": {
+          "type": "boolean"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Path3DPoint"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Path3DPoint": {
+      "description": "Path3DPoint is one curve point with handles and tilt.",
+      "type": "object",
+      "properties": {
+        "p": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "in": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "out": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "tilt": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        }
+      },
       "additionalProperties": false
     },
     "ReflectionProbeDoc": {
@@ -1843,6 +1947,37 @@
       "required": [
         "kind"
       ],
+      "additionalProperties": false
+    },
+    "Sprite3DDoc": {
+      "description": "Sprite3DDoc places a billboard sprite sheet.",
+      "type": "object",
+      "properties": {
+        "texture": {
+          "type": "string"
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -9223372036854776000,
+            "maximum": 9223372036854776000
+          }
+        },
+        "fps": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "pixelSize": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "billboard": {
+          "type": "string"
+        }
+      },
       "additionalProperties": false
     },
     "SpriteRef": {

@@ -2,6 +2,7 @@ package sceneformat_test
 
 import (
 	"bytes"
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -213,8 +214,6 @@ func TestSceneV4ResolveInheritanceAndOverrides(t *testing.T) {
 		t.Fatalf("resolved cam = %+v", got)
 	}
 }
-<<<<<<< ours
-<<<<<<< ours
 
 func TestCSGSceneRecordRoundTrip(t *testing.T) {
 	data := []byte("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: room\n        csg: {op: union, collision: true}\n        children:\n          - id: shell\n            csg: {shape: box, size: [10, 4, 8]}\n")
@@ -248,8 +247,6 @@ func TestCSGValidationRejectsInvalidMetadata(t *testing.T) {
 		})
 	}
 }
-||||||| base
-=======
 
 func TestSoundEmitterAndZoneRecords(t *testing.T) {
 	data := []byte("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: waterfall\n        sound: {sound: sounds/water.sound.yaml, autoplay: true, loop: true, far: 300, doppler: true}\n      - id: cave\n        soundZone: {bus: cave, fade: 0.5, reverbSend: 0.8}\n")
@@ -261,9 +258,6 @@ func TestSoundEmitterAndZoneRecords(t *testing.T) {
 		t.Fatal("sound records not decoded")
 	}
 }
->>>>>>> theirs
-||||||| base
-=======
 
 func TestLightmapSceneSettings(t *testing.T) {
 	data := []byte("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: wall\n        lightmap: {static: true, texelScale: 2}\n      - id: sun\n        light: {kind: directional, bake: static}\n")
@@ -278,4 +272,33 @@ func TestLightmapSceneSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 }
->>>>>>> theirs
+
+func TestScene3DObjectAttachmentsRoundTrip(t *testing.T) {
+	data := []byte("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: sign\n        label3d: {text: Guard, size: 0.25, billboard: true, outline: '#000000'}\n      - id: path\n        path3d: {closed: true, points: [{p: [0, 0, 0], out: [1, 0, 0]}, {p: [2, 0, 0], in: [-1, 0, 0]}]}\n")
+	doc, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Layers[0].Objects[0].Label3D.Text != "Guard" || !doc.Layers[0].Objects[1].Path3D.Closed {
+		t.Fatal("3D attachments not decoded")
+	}
+	if _, err := sceneformat.Encode(doc); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestScene3DAttachmentValidation(t *testing.T) {
+	base := "version: 4\nlayers:\n  - name: world\n    objects:\n      - id: object\n        %s\n"
+	for name, field := range map[string]string{
+		"bad decal path":    "decal: {texture: ../mark.png}",
+		"bad label size":    "label3d: {text: Sign, size: -1}",
+		"bad sprite frames": "sprite3d: {texture: sprites/sign.png, frames: [2, 0]}",
+		"bad path points":   "path3d: {points: [{p: [0, 0, 0]}]}",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := sceneformat.Parse([]byte(fmt.Sprintf(base, field))); err == nil {
+				t.Fatal("accepted invalid 3D attachment")
+			}
+		})
+	}
+}

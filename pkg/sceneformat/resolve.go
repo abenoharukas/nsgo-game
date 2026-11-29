@@ -465,6 +465,21 @@ func (ov *ObjectOverride) applyTo(o *ObjectDoc) {
 	if ov.LightProbeGrid != nil {
 		o.LightProbeGrid = ov.LightProbeGrid.Clone()
 	}
+	if ov.Decal != nil {
+		o.Decal = cloneScene3D(ov.Decal)
+	}
+	if ov.Particles3D != nil {
+		o.Particles3D = cloneScene3D(ov.Particles3D)
+	}
+	if ov.Label3D != nil {
+		o.Label3D = cloneScene3D(ov.Label3D)
+	}
+	if ov.Sprite3D != nil {
+		o.Sprite3D = cloneScene3D(ov.Sprite3D)
+	}
+	if ov.Path3D != nil {
+		o.Path3D = cloneScene3D(ov.Path3D)
+	}
 	o.Components = mergeAnyMap(o.Components, ov.Components)
 	o.Properties = mergeAnyMap(o.Properties, ov.Properties)
 }
@@ -645,6 +660,11 @@ func cloneObjectFields(o *ObjectDoc) ObjectDoc {
 	out.Camera = o.Camera.Clone()
 	out.ReflectionProbe = o.ReflectionProbe.Clone()
 	out.LightProbeGrid = o.LightProbeGrid.Clone()
+	out.Decal = cloneScene3D(o.Decal)
+	out.Particles3D = cloneScene3D(o.Particles3D)
+	out.Label3D = cloneScene3D(o.Label3D)
+	out.Sprite3D = cloneScene3D(o.Sprite3D)
+	out.Path3D = cloneScene3D(o.Path3D)
 	out.Components = cloneAnyMap(o.Components)
 	out.Properties = cloneAnyMap(o.Properties)
 	out.Overrides = cloneOverrides(o.Overrides)
@@ -691,6 +711,11 @@ func cloneOverrides(ovs map[string]ObjectOverride) map[string]ObjectOverride {
 		c.Camera = ov.Camera.Clone()
 		c.ReflectionProbe = ov.ReflectionProbe.Clone()
 		c.LightProbeGrid = ov.LightProbeGrid.Clone()
+		c.Decal = cloneScene3D(ov.Decal)
+		c.Particles3D = cloneScene3D(ov.Particles3D)
+		c.Label3D = cloneScene3D(ov.Label3D)
+		c.Sprite3D = cloneScene3D(ov.Sprite3D)
+		c.Path3D = cloneScene3D(ov.Path3D)
 		c.Components = cloneAnyMap(ov.Components)
 		c.Properties = cloneAnyMap(ov.Properties)
 		out[k] = c

@@ -472,7 +472,53 @@ type LightmapDoc struct {
 	TexelScale float32 `yaml:"texelScale,omitempty"`
 }
 
-type ObjectDoc struct {
+// DecalDoc places a projected texture on nearby geometry.
+type DecalDoc struct {
+	Texture string     `yaml:"texture"`
+	Normal  string     `yaml:"normal,omitempty"`
+	Size    [3]float32 `yaml:"size,omitempty"`
+	Near    float32    `yaml:"near,omitempty"`
+	Far     float32    `yaml:"far,omitempty"`
+	Layers  int        `yaml:"layers,omitempty"`
+}
+
+// Particles3DRef places a 3D particle emitter resource.
+type Particles3DRef struct {
+	File      string `yaml:"file"`
+	Autostart bool   `yaml:"autostart,omitempty"`
+}
+
+// Label3DDoc places world-space text.
+type Label3DDoc struct {
+	Text      string  `yaml:"text"`
+	Font      string  `yaml:"font,omitempty"`
+	Size      float32 `yaml:"size,omitempty"`
+	Billboard bool    `yaml:"billboard,omitempty"`
+	Outline   string  `yaml:"outline,omitempty"`
+}
+
+// Sprite3DDoc places a billboard sprite sheet.
+type Sprite3DDoc struct {
+	Texture   string  `yaml:"texture"`
+	Frames    [2]int  `yaml:"frames,omitempty"`
+	FPS       float32 `yaml:"fps,omitempty"`
+	PixelSize float32 `yaml:"pixelSize,omitempty"`
+	Billboard string  `yaml:"billboard,omitempty"`
+}
+
+// Path3DDoc describes a deterministic 3D curve path.
+type Path3DDoc struct {
+	Closed bool          `yaml:"closed,omitempty"`
+	Points []Path3DPoint `yaml:"points"`
+}
+
+// Path3DPoint is one curve point with handles and tilt.
+type Path3DPoint struct {
+	P    [3]float32 `yaml:"p"`
+	In   [3]float32 `yaml:"in,omitempty"`
+	Out  [3]float32 `yaml:"out,omitempty"`
+	Tilt float32    `yaml:"tilt,omitempty"`
+}type ObjectDoc struct {
 	// ID uniquely identifies the object across the entire scene.
 	ID string `yaml:"id" schema:"required,minLength=1"`
 	// Name is an optional human-readable display name.
@@ -538,7 +584,12 @@ type ObjectDoc struct {
 	Sound          *SoundEmitterDoc   `yaml:"sound,omitempty"`
 	SoundZone      *SoundZoneDoc      `yaml:"soundZone,omitempty"`
 	Lightmap       *LightmapDoc       `yaml:"lightmap,omitempty"`
-	// Components holds structured component data keyed by component type name.
+
+Decal          *DecalDoc          `yaml:"decal,omitempty"`
+	Particles3D    *Particles3DRef    `yaml:"particles3d,omitempty"`
+	Label3D        *Label3DDoc        `yaml:"label3d,omitempty"`
+	Sprite3D       *Sprite3DDoc       `yaml:"sprite3d,omitempty"`
+	Path3D         *Path3DDoc         `yaml:"path3d,omitempty"`	// Components holds structured component data keyed by component type name.
 	Components map[string]any `yaml:"components,omitempty"`
 	// Properties holds arbitrary custom metadata for gameplay scripts or editors. Encode writes a whole-number float with a decimal point (2.0), so that every value reads back with the kind it was written with.
 	Properties map[string]any `yaml:"properties,omitempty"`
@@ -622,7 +673,12 @@ type ObjectOverride struct {
 	Sound          *SoundEmitterDoc   `yaml:"sound,omitempty"`
 	SoundZone      *SoundZoneDoc      `yaml:"soundZone,omitempty"`
 	Lightmap       *LightmapDoc       `yaml:"lightmap,omitempty"`
-	// Components replaces the object's components key by key, keeping the others.
+
+Decal          *DecalDoc          `yaml:"decal,omitempty"`
+	Particles3D    *Particles3DRef    `yaml:"particles3d,omitempty"`
+	Label3D        *Label3DDoc        `yaml:"label3d,omitempty"`
+	Sprite3D       *Sprite3DDoc       `yaml:"sprite3d,omitempty"`
+	Path3D         *Path3DDoc         `yaml:"path3d,omitempty"`	// Components replaces the object's components key by key, keeping the others.
 	Components map[string]any `yaml:"components,omitempty"`
 	// Properties replaces the object's custom properties key by key, keeping the others.
 	Properties map[string]any `yaml:"properties,omitempty"`
@@ -1503,6 +1559,9 @@ func validateObject(version int, path []string, where string, o *ObjectDoc) erro
 			return fieldErr(at(path, "particles", "file"), "sceneformat: %s particles file %q must be a slash-separated path relative to the project root", where, o.Particles.File)
 		}
 	}
+	if err := validateScene3DAttachments(path, where, o); err != nil {
+		return err
+	}
 	if err := validateLight(version, path, where, o.Light); err != nil {
 		return err
 	}
@@ -1565,7 +1624,87 @@ func validateCSG(p []string, where string, o *ObjectDoc) error {
 	return nil
 }
 
-// The built-in primitives ObjectDoc.Mesh names.
+func validateScene3DAttachments(path []string, where string, o *ObjectDoc) error {
+	if d := o.Decal; d != nil {
+		if d.Texture == "" || !validFilePath(d.Texture) {
+			return fieldErr(at(path, "decal", "texture"), "sceneformat: %s decal texture %q must be a project-relative path", where, d.Texture)
+		}
+		if d.Normal != "" && !validFilePath(d.Normal) {
+			return fieldErr(at(path, "decal", "normal"), "sceneformat: %s decal normal %q must be a project-relative path", where, d.Normal)
+		}
+		for i, v := range d.Size {
+			if !isFinite(v) || v < 0 {
+				return fieldErr(at(path, "decal", "size", strconv.Itoa(i)), "sceneformat: %s decal size must be finite and non-negative", where)
+			}
+		}
+		if !isFinite(d.Near) || !isFinite(d.Far) || d.Near < 0 || d.Far < 0 || (d.Far != 0 && d.Near > d.Far) {
+			return fieldErr(at(path, "decal"), "sceneformat: %s decal near/far must be finite, non-negative and ordered", where)
+		}
+	}
+	if p := o.Particles3D; p != nil {
+		if p.File == "" || !validFilePath(p.File) {
+			return fieldErr(at(path, "particles3d", "file"), "sceneformat: %s particles3d file %q must be a project-relative path", where, p.File)
+		}
+	}
+	if l := o.Label3D; l != nil {
+		if l.Font != "" && !validFilePath(l.Font) {
+			return fieldErr(at(path, "label3d", "font"), "sceneformat: %s label3d font %q must be a project-relative path", where, l.Font)
+		}
+		if !isFinite(l.Size) || l.Size < 0 {
+			return fieldErr(at(path, "label3d", "size"), "sceneformat: %s label3d size must be finite and non-negative", where)
+		}
+		if l.Outline != "" {
+			if _, err := core.ParseColor(l.Outline); err != nil {
+				return fieldErr(at(path, "label3d", "outline"), "sceneformat: %s label3d outline: %w", where, err)
+			}
+		}
+	}
+	if s := o.Sprite3D; s != nil {
+		if s.Texture == "" || !validFilePath(s.Texture) {
+			return fieldErr(at(path, "sprite3d", "texture"), "sceneformat: %s sprite3d texture %q must be a project-relative path", where, s.Texture)
+		}
+		if (s.Frames[0] < 0 || s.Frames[1] < 0) || (s.Frames[0] == 0) != (s.Frames[1] == 0) || (s.Frames[0] != 0 && (s.Frames[0] < 1 || s.Frames[1] < 1)) {
+			return fieldErr(at(path, "sprite3d", "frames"), "sceneformat: %s sprite3d frames must be omitted or positive in both axes", where)
+		}
+		if !isFinite(s.FPS) || s.FPS < 0 {
+			return fieldErr(at(path, "sprite3d", "fps"), "sceneformat: %s sprite3d fps must be finite and non-negative", where)
+		}
+		if !isFinite(s.PixelSize) || s.PixelSize < 0 {
+			return fieldErr(at(path, "sprite3d", "pixelSize"), "sceneformat: %s sprite3d pixelSize must be finite and non-negative", where)
+		}
+		switch s.Billboard {
+		case "", "enabled", "axial", "fixed":
+		default:
+			return fieldErr(at(path, "sprite3d", "billboard"), "sceneformat: %s sprite3d billboard %q must be enabled, axial or fixed", where, s.Billboard)
+		}
+	}
+	if p := o.Path3D; p != nil {
+		if len(p.Points) < 2 {
+			return fieldErr(at(path, "path3d", "points"), "sceneformat: %s path3d needs at least two points", where)
+		}
+		for i, point := range p.Points {
+			for axis, v := range point.P {
+				if !isFinite(v) {
+					return fieldErr(at(path, "path3d", "points", strconv.Itoa(i), "p", strconv.Itoa(axis)), "sceneformat: %s path3d point coordinates must be finite", where)
+				}
+			}
+			for axis, v := range point.In {
+				if !isFinite(v) {
+					return fieldErr(at(path, "path3d", "points", strconv.Itoa(i), "in", strconv.Itoa(axis)), "sceneformat: %s path3d handles must be finite", where)
+				}
+			}
+			for axis, v := range point.Out {
+				if !isFinite(v) {
+					return fieldErr(at(path, "path3d", "points", strconv.Itoa(i), "out", strconv.Itoa(axis)), "sceneformat: %s path3d handles must be finite", where)
+				}
+			}
+			if !isFinite(point.Tilt) {
+				return fieldErr(at(path, "path3d", "points", strconv.Itoa(i), "tilt"), "sceneformat: %s path3d tilt must be finite", where)
+			}
+		}
+	}
+	return nil
+}// The built-in primitives ObjectDoc.Mesh names.
 const (
 	// MeshBox is a 1 by 1 by 1 cube centered on the object's origin.
 	MeshBox = "box"

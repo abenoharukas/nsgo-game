@@ -677,17 +677,18 @@ func TestMergeInvalidInputsReturnError(t *testing.T) {
 // SceneDoc or its sub-structs without updating Merge.
 func TestMergeCoversAllDocumentFields(t *testing.T) {
 	wantCounts := map[reflect.Type]int{
-		reflect.TypeFor[sceneformat.SceneDoc]():           16,
-		reflect.TypeFor[sceneformat.CameraDoc]():          5,
-		reflect.TypeFor[sceneformat.BoundsDoc]():          4,
-		reflect.TypeFor[sceneformat.EnvironmentDoc]():     7,
-		reflect.TypeFor[sceneformat.SkyDoc]():             6,
-		reflect.TypeFor[sceneformat.FogDoc]():             10,
-		reflect.TypeFor[sceneformat.LayerDoc]():           12,
-		reflect.TypeFor[sceneformat.TilemapDoc]():         13,
-		reflect.TypeFor[sceneformat.TileLayerDoc]():       4,
-		reflect.TypeFor[sceneformat.ObjectDoc]():          39,
-		reflect.TypeFor[sceneformat.OccluderDoc]():        4,
+		reflect.TypeFor[sceneformat.SceneDoc]():       16,
+		reflect.TypeFor[sceneformat.CameraDoc]():      5,
+		reflect.TypeFor[sceneformat.BoundsDoc]():      4,
+		reflect.TypeFor[sceneformat.EnvironmentDoc](): 7,
+		reflect.TypeFor[sceneformat.SkyDoc]():         6,
+		reflect.TypeFor[sceneformat.FogDoc]():         10,
+		reflect.TypeFor[sceneformat.LayerDoc]():       12,
+		reflect.TypeFor[sceneformat.TilemapDoc]():     13,
+		reflect.TypeFor[sceneformat.TileLayerDoc]():   4,
+		reflect.TypeFor[sceneformat.ObjectDoc]():      39,
+
+		reflect.TypeFor[sceneformat.ObjectDoc](): 43, reflect.TypeFor[sceneformat.OccluderDoc](): 4,
 		reflect.TypeFor[sceneformat.SpriteRef]():          2,
 		reflect.TypeFor[sceneformat.ParticlesRef]():       2,
 		reflect.TypeFor[sceneformat.LightDoc]():           7,
@@ -696,7 +697,8 @@ func TestMergeCoversAllDocumentFields(t *testing.T) {
 		reflect.TypeFor[sceneformat.LightProbeGridDoc]():  5,
 		reflect.TypeFor[sceneformat.LayerOverride]():      10,
 		reflect.TypeFor[sceneformat.ObjectOverride]():     35,
-		reflect.TypeFor[sceneformat.ConnectionDoc]():      7,
+
+		reflect.TypeFor[sceneformat.ObjectOverride](): 39, reflect.TypeFor[sceneformat.ConnectionDoc](): 7,
 	}
 	for typ, want := range wantCounts {
 		if got := typ.NumField(); got != want {
