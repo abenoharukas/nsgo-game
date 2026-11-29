@@ -47,6 +47,19 @@ type rigState struct {
 	drag               rigDragState
 }
 
+func projectAssetPath(projectPath, relPath string) (string, error) {
+	root, err := filepath.Abs(filepath.Dir(projectPath))
+	if err != nil {
+		return "", err
+	}
+	target := filepath.Join(root, filepath.FromSlash(relPath))
+	rel, err := filepath.Rel(root, target)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("editor: path %q is outside the project", relPath)
+	}
+	return target, nil
+}
+
 func (s *rigState) snapshot() *rigState {
 	if s == nil {
 		return nil
@@ -339,7 +352,11 @@ func (e *Editor) NewRigProjectFile(relPath, name, atlasName string) error {
 	if err := e.NewRig(name, atlasName); err != nil {
 		return err
 	}
-	return e.SaveRigFile(filepath.Join(filepath.Dir(e.ProjectPath), filepath.FromSlash(relPath)))
+	path, err := projectAssetPath(e.ProjectPath, relPath)
+	if err != nil {
+		return err
+	}
+	return e.SaveRigFile(path)
 }
 
 // OpenRigYAML parses data as a .skel.yaml rig named name and opens it in the rig editor as an undoable command.

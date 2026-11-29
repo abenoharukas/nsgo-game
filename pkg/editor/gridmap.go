@@ -498,7 +498,11 @@ func (e *Editor) NewGridMapProjectFile(relPath, meshLibrary string, cellSize mat
 	if err := e.NewGridMap("", meshLibrary, cellSize); err != nil {
 		return err
 	}
-	return e.SaveGridMapFile(filepath.Join(filepath.Dir(e.ProjectPath), filepath.FromSlash(relPath)))
+	path, err := projectAssetPath(e.ProjectPath, relPath)
+	if err != nil {
+		return err
+	}
+	return e.SaveGridMapFile(path)
 }
 
 // CloseGridMap closes the active GridMap editing session.
