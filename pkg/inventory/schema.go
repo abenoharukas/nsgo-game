@@ -5,7 +5,7 @@ import (
 	"reflect"
 )
 
-func reflectItemType() reflect.Type { return reflect.TypeOf([]ItemDef{}) }
+func reflectItemType() reflect.Type { return reflect.TypeOf(ItemDef{}) }
 
 // Schema returns the draft-07 JSON Schema for an item catalog. The schema
 // requires version 1 and rejects unknown top-level and item fields.

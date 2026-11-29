@@ -17,4 +17,8 @@ func TestSchemaCatalogShape(t *testing.T) {
 	if s.AdditionalProperties == nil {
 		t.Fatal("schema allows unknown fields")
 	}
+	items := s.Property("items")
+	if items == nil || items.Items == nil || len(items.Items.Types) == 0 || items.Items.Types[0] != jsonschema.TypeObject {
+		t.Fatalf("items schema = %+v, want array of item objects", items)
+	}
 }
