@@ -225,3 +225,7 @@ w.WatchResources(lib, func(path string, err error) {
 ```
 
 在发布构建（`-tags release`）中 `WatchResources` 不做任何事。
+
+### 着色器材质
+
+将 `shader` 设置为项目相对的 `.wgsl` 或 `.kage` 文件，并使用 `params.float`、`params.vec2`、`params.vec3`、`params.vec4`、`params.color` 与 `params.texture` 提供类型化 uniform 值。着色器材质不能与内置 PBR 字段混用。参数映射的零值有效，编码具有确定性。

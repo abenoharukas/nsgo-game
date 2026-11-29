@@ -2,11 +2,23 @@ package resource
 
 import (
 	"io/fs"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo/core"
 )
+
+// ShaderParams holds typed values passed to a custom material shader. Maps are keyed by the shader uniform name.
+type ShaderParams struct {
+	Scalars  map[string]float32    `yaml:"float,omitempty"`
+	Vec2     map[string][2]float32 `yaml:"vec2,omitempty"`
+	Vec3     map[string][3]float32 `yaml:"vec3,omitempty"`
+	Vec4     map[string][4]float32 `yaml:"vec4,omitempty"`
+	Colors   map[string]string     `yaml:"color,omitempty"`
+	Textures map[string]string     `yaml:"texture,omitempty"`
+}
 
 // Material describes how a surface draws: its color and texture, how opaque it is and how it blends with what is beneath. 2D sprites use Opacity and Blend; 3D renderers also read the PBR fields.
 type Material struct {
@@ -31,6 +43,10 @@ type Material struct {
 	DoubleSided bool `yaml:"doubleSided,omitempty"`
 	// Unlit draws a 3D surface in its base color without lighting.
 	Unlit bool `yaml:"unlit,omitempty"`
+	// Shader names a custom WGSL or Kage shader resource.
+	Shader string `yaml:"shader,omitempty"`
+	// Params contains typed values for Shader uniforms.
+	Params ShaderParams `yaml:"params,omitempty"`
 }
 
 var blendModes = map[string]core.CompositeOp{
@@ -83,6 +99,14 @@ func (m *Material) Validate() error {
 	if err := m.Header.validate(KindMaterial); err != nil {
 		return err
 	}
+	if m.Shader != "" {
+		if !fs.ValidPath(m.Shader) || m.Shader == "." || filepath.Ext(m.Shader) != ".wgsl" && filepath.Ext(m.Shader) != ".kage" {
+			return loaderr.Errorf("shader", "set shader to a project-relative .wgsl or .kage path", "resource: material shader %q is invalid", m.Shader)
+		}
+		if m.Texture != "" || m.Unlit || m.Metallic != 0 || m.Roughness != nil {
+			return loaderr.Errorf("shader", "remove PBR fields when shader is set", "resource: material shader cannot be combined with built-in PBR fields")
+		}
+	}
 	if m.BaseColor != "" {
 		if _, err := core.ParseColor(m.BaseColor); err != nil {
 			return loaderr.Errorf("baseColor", "set baseColor to a valid CSS color such as #ffffff or rgba(255, 255, 255, 1)", "resource: material baseColor %q: %w", m.BaseColor, err)
@@ -112,6 +136,16 @@ func (m *Material) Validate() error {
 	if m.Roughness != nil {
 		if err := checkUnit("roughness", "material roughness", *m.Roughness); err != nil {
 			return err
+		}
+	}
+	for name, path := range m.Params.Textures {
+		if strings.TrimSpace(name) == "" || !fs.ValidPath(path) || path == "." {
+			return loaderr.Errorf("params.texture", "set each texture parameter to a project-relative path", "resource: material shader texture parameter %q has invalid path %q", name, path)
+		}
+	}
+	for name, c := range m.Params.Colors {
+		if _, err := core.ParseColor(c); err != nil {
+			return loaderr.Errorf("params.color."+name, "set a valid CSS color", "resource: material shader color parameter %q: %w", name, err)
 		}
 	}
 	return nil
