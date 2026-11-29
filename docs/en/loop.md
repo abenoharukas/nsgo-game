@@ -314,3 +314,7 @@ func TestLoopSimulation(t *testing.T) {
 	}
 }
 ```
+
+## Guarding unsaved progress on quit
+
+`game.QuitGuard` centralizes the decision used by desktop close and quit adapters. Clean or forced requests can proceed, while an ordinary request with unsaved progress returns `QuitAsk`. Forced shutdown paths may call `SaveForced` for a best-effort save and must continue even when saving fails.
