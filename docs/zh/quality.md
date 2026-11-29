@@ -40,7 +40,9 @@ foliage := world3d.DefaultQualityProfile(world3d.QualityLevelFor(quality.Low))
 | iPad | `iPad13,x` 起为 High，`iPad11,x` 起为 Medium，更早为 Low |
 | macOS、Windows、Linux | 8 个及以上 CPU 为 High，4 到 7 个为 Medium，更少为 Low |
 | 电视与手表 | Low |
-| Web 及未知设备 | Medium |
+| Web 手机 | Low |
+| Web 平板 | Medium |
+| Web 桌面与未知设备 | Medium；已知 GPU 不支持 compute 或压缩纹理格式时从 Low 开始 |
 
 配置中的设备规则优先：第一条型号是设备型号前缀（不区分大小写）、且在写了 OS 时 OS 也相符的规则，决定起始档位。
 

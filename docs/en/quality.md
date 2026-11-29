@@ -40,7 +40,9 @@ foliage := world3d.DefaultQualityProfile(world3d.QualityLevelFor(quality.Low))
 | iPad | High from `iPad13,x`, Medium from `iPad11,x`, Low before |
 | macOS, Windows, Linux | High with 8 or more CPUs, Medium with 4 to 7, Low with fewer |
 | TV and watch | Low |
-| Web and anything unknown | Medium |
+| Web phone | Low |
+| Web tablet | Medium |
+| Web desktop and anything unknown | Medium; a known GPU without compute or compressed texture formats starts at Low |
 
 A configuration's device rules come first: the first rule whose model is a prefix of the device's model, ignoring case, and whose OS matches when it names one, gives the starting level.
 

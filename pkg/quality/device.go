@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/gpu"
 )
 
 // Device describes the hardware a game runs on, as far as Classify needs it.
@@ -20,16 +21,23 @@ type Device struct {
 	OSVersion core.OSVersion
 	// CPUs is how many logical CPUs the process can use; 0 when unknown.
 	CPUs int
+	// GPU describes renderer capabilities when the game has initialized one.
+	GPU *gpu.DeviceCapabilities
 }
 
 // DeviceFromEnv returns the Device env describes, with CPUs from runtime.NumCPU.
+
 func DeviceFromEnv(env *core.Env) Device {
+	cpus := runtime.NumCPU()
+	if runtime.GOARCH == "wasm" {
+		cpus = 0
+	}
 	return Device{
 		OS:        env.OS(),
 		Idiom:     env.Idiom(),
 		Model:     env.DeviceModel(),
 		OSVersion: env.OSVersion(),
-		CPUs:      runtime.NumCPU(),
+		CPUs:      cpus,
 	}
 }
 
@@ -62,6 +70,18 @@ func Classify(d Device) Level {
 			return Low
 		}
 		return Medium
+	case core.OSWeb:
+		if d.GPU != nil && (!d.GPU.Features.Compute || len(d.GPU.CompressedFormats) == 0) {
+			return Low
+		}
+		switch d.Idiom {
+		case core.IdiomPhone:
+			return Low
+		case core.IdiomTablet:
+			return Medium
+		default:
+			return Medium
+		}
 	default:
 		return Medium
 	}
