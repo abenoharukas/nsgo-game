@@ -134,22 +134,23 @@ jobs:
         if: needs.scope.outputs.full == 'true'
         run: go tool nsgo check -target ios,ios_simulator
 
-  # The one check to require in branch protection: it fails unless the classifier succeeded and every lane passed.
+  # The one check to require in branch protection: it fails unless the privacy scan and the classifier succeeded and every lane passed.
   required:
     name: Required CI
     if: always()
-    needs: [scope, check, apple]
+    needs: [secrets, scope, check, apple]
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require every lane to pass
         env:
+          SECRETS: ${{ needs.secrets.result }}
           SCOPE: ${{ needs.scope.result }}
           CHECK: ${{ needs.check.result }}
           APPLE: ${{ needs.apple.result }}
         run: |
           status=0
-          for lane in "scope=$SCOPE" "check=$CHECK" "apple=$APPLE"; do
+          for lane in "secrets=$SECRETS" "scope=$SCOPE" "check=$CHECK" "apple=$APPLE"; do
             echo "$lane"
             [ "${lane#*=}" = success ] || status=1
           done

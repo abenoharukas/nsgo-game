@@ -13,7 +13,7 @@ Every pull request started every heavy lane, including one that edits only prose
 - A documentation change is promoted to full when its copy-paste contract changed against the merge base's copy of the file: a line inside a fenced `sh`, `bash`, `shell` or `console` block, or a line naming `go tool game`, `go tool nsgo`, `game new` or `go run`.
 - A push, a manual run, a missing base and any git error are full. The classifier never fails the run on its own account.
 - The `check` and `apple` jobs keep running, so their names always report, and skip setting up Go and every Go step when the scope is not full. The Depot runner label check always runs.
-- `Required CI` runs with `if: always()`, needs `scope`, `check` and `apple`, and fails unless every one of them succeeded.
+- `Required CI` runs with `if: always()`, needs `secrets`, `scope`, `check` and `apple`, and fails unless every one of them succeeded.
 
 ## Alternatives considered
 
