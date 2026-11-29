@@ -302,3 +302,17 @@ func TestScene3DAttachmentValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestProceduralAndPhysicalSkySettings(t *testing.T) {
+	data := []byte("version: 4\nenvironment: {sky: {kind: physical, rotation: [0, 1, 0], update: incremental, radianceSize: 128, sunDiskScale: 1}}\n")
+	doc, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Environment.Sky.Kind != sceneformat.SkyPhysical || doc.Environment.Sky.RadianceSize != 128 {
+		t.Fatal("sky settings not decoded")
+	}
+	if _, err := sceneformat.Parse([]byte("version: 4\nenvironment: {sky: {kind: procedural, update: never}}\n")); err == nil {
+		t.Fatal("expected invalid sky update mode")
+	}
+}

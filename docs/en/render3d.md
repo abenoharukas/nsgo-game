@@ -1442,3 +1442,7 @@ A scene object can opt into baked lightmaps with `lightmap.static` and `texelSca
 ## Local fog volumes
 
 `render3d.FogVolume` describes an analytic box, ellipsoid or cylinder with density, color, emission, height falloff, edge fade and anisotropy. Its validated transform and controls are ready for a depth-aware `FogVolumePass`; the implementation stays fragment-only for WebGL 2 compatibility.
+
+## Procedural and physical skies
+
+Sky documents accept `procedural` and `physical` kinds alongside color, gradient and HDR. `rotation`, `update` (`automatic`, `incremental`, `everyFrame`), `radianceSize` and `sunDiskScale` describe runtime sky and IBL updates. The scene validator checks update modes and radiance limits before a sky baker is created.

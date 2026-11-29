@@ -1442,3 +1442,7 @@ terrainMesh.Draw(pass)
 ## 局部雾体积
 
 `render3d.FogVolume` 描述带密度、颜色、发光、高度衰减、边缘淡化和各向异性的解析盒体、椭球或圆柱。经过校验的变换与参数可供深度感知的 `FogVolumePass` 使用，保持仅片元实现以兼容 WebGL 2。
+
+## 程序化与物理天空
+
+天空文档除纯色、渐变和 HDR 外还支持 `procedural` 与 `physical` 类型。`rotation`、`update`（`automatic`、`incremental`、`everyFrame`）、`radianceSize` 与 `sunDiskScale` 描述运行时天空和 IBL 更新。天空烘焙器创建前，场景校验器会检查更新模式与辐射图尺寸上限。

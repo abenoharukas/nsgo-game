@@ -163,7 +163,9 @@ const (
 	// SkyGradient draws a procedural three-band gradient sky from Zenith through Horizon to Ground.
 	SkyGradient SkyKind = "gradient"
 	// SkyHDR loads an equirectangular Radiance .hdr panorama from SkyDoc.HDR into an HDR cubemap for both skybox rendering and image-based lighting.
-	SkyHDR SkyKind = "hdr"
+	SkyHDR        SkyKind = "hdr"
+	SkyProcedural SkyKind = "procedural"
+	SkyPhysical   SkyKind = "physical"
 )
 
 // SkyDoc configures the 3D scene sky and IBL source (EnvironmentDoc.Sky). Version 4.
@@ -179,7 +181,13 @@ type SkyDoc struct {
 	// Ground is the lower-hemisphere CSS color of a SkyGradient sky; empty defaults to "#2b2b2e". Refused on other sky kinds.
 	Ground string `yaml:"ground,omitempty"`
 	// HDR is the slash-separated path from the project root to an equirectangular Radiance .hdr or .pic panorama for a SkyHDR sky, such as "env/studio.hdr". Required for SkyHDR and refused on other sky kinds.
-	HDR string `yaml:"hdr,omitempty"`
+	HDR          string     `yaml:"hdr,omitempty"`
+	Top          string     `yaml:"top,omitempty"`
+	HorizonCurve float32    `yaml:"horizonCurve,omitempty"`
+	Rotation     [3]float32 `yaml:"rotation,omitempty"`
+	Update       string     `yaml:"update,omitempty"`
+	RadianceSize uint32     `yaml:"radianceSize,omitempty"`
+	SunDiskScale float32    `yaml:"sunDiskScale,omitempty"`
 }
 
 // EffectiveColor returns s.Color, defaulting to "#141824" when empty.
@@ -440,7 +448,7 @@ func validateEnvironment(version int, env *EnvironmentDoc) error {
 
 func validateSky(p []string, s *SkyDoc) error {
 	switch s.Kind {
-	case SkyColor, SkyGradient, SkyHDR:
+	case SkyColor, SkyGradient, SkyHDR, SkyProcedural, SkyPhysical:
 	default:
 		return fieldErr(at(p, "kind"), "sceneformat: environment sky kind %q is invalid (want color, gradient or hdr)", s.Kind)
 	}
@@ -482,6 +490,15 @@ func validateSky(p []string, s *SkyDoc) error {
 		}
 	} else if s.HDR != "" {
 		return fieldErr(at(p, "hdr"), "sceneformat: environment sky hdr is only valid for kind %q, not %q", SkyHDR, s.Kind)
+	}
+	if s.Update != "" && !slices.Contains([]string{"automatic", "incremental", "everyFrame"}, s.Update) {
+		return fieldErr(p, "sceneformat: sky update mode %q is unknown", s.Update)
+	}
+	if s.RadianceSize != 0 && (s.RadianceSize < 16 || s.RadianceSize > 2048) {
+		return fieldErr(p, "sceneformat: sky radianceSize must be between 16 and 2048")
+	}
+	if s.SunDiskScale < 0 || s.HorizonCurve < 0 {
+		return fieldErr(p, "sceneformat: sky controls must be non-negative")
 	}
 	return nil
 }
