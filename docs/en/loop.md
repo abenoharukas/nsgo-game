@@ -319,3 +319,7 @@ func TestLoopSimulation(t *testing.T) {
 `game.QuitGuard` centralizes the decision used by desktop close and quit adapters. Clean or forced requests can proceed, while an ordinary request with unsaved progress returns `QuitAsk`. Forced shutdown paths may call `SaveForced` for a best-effort save and must continue even when saving fails.
 `Loop.PauseOnLeave` and `HandleLeave` provide a shared leave-policy hook for pausing and save callbacks when a game loses focus or backgrounds.
 `Loop.PauseOnLeave` and `HandleLeave` provide a shared leave-policy hook for pausing and save callbacks when a game loses focus or backgrounds.
+
+### Fixed-step interpolation
+
+Physics bodies and tilemap cameras expose `BeginStep`, `ResetInterpolation`, and interpolation accessors for rendering between fixed updates without changing simulation state.
