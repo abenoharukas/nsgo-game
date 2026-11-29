@@ -85,6 +85,29 @@ const (
 	ProjectionOrthographic ProjectionKind = "orthographic"
 )
 
+// GlowDoc configures bloom/glow extraction and compositing.
+type GlowDoc struct {
+	Intensity float32 `yaml:"intensity,omitempty"`
+	Threshold float32 `yaml:"threshold,omitempty"`
+	SoftKnee  float32 `yaml:"softKnee,omitempty"`
+	Radius    int     `yaml:"radius,omitempty"`
+	HalfRes   bool    `yaml:"halfRes,omitempty"`
+}
+
+// SSAODoc configures screen-space ambient occlusion.
+type SSAODoc struct {
+	Radius    float32 `yaml:"radius,omitempty"`
+	Intensity float32 `yaml:"intensity,omitempty"`
+	Samples   int     `yaml:"samples,omitempty"`
+}
+
+// DOFDoc configures practical depth of field.
+type DOFDoc struct {
+	FocusDistance float32 `yaml:"focusDistance,omitempty"`
+	FocusRange    float32 `yaml:"focusRange,omitempty"`
+	MaxBlur       float32 `yaml:"maxBlur,omitempty"`
+}
+
 // Camera3DDoc configures a 3D camera attached to an object (ObjectDoc.Camera). Its world position and orientation (looking down local -Z with +Y up) come from the object's 3D transform. Version 4.
 type Camera3DDoc struct {
 	// Projection selects ProjectionPerspective ("perspective") or ProjectionOrthographic ("orthographic"); empty defaults to perspective.
@@ -98,7 +121,8 @@ type Camera3DDoc struct {
 	// Far is the far clip plane distance; nil defaults to 1000. Must be finite and greater than near.
 	Far *float32 `yaml:"far,omitempty"`
 	// Current marks this camera as the scene's active 3D camera. At most one camera in a scene may be current; when none is marked, the first 3D camera in document order is used.
-	Current bool `yaml:"current,omitempty"`
+	Current bool    `yaml:"current,omitempty"`
+	DOF     *DOFDoc `yaml:"dof,omitempty"`
 }
 
 // EffectiveProjection returns c.Projection, defaulting to ProjectionPerspective when empty.
@@ -151,6 +175,10 @@ func (c *Camera3DDoc) Clone() *Camera3DDoc {
 	out.OrthoHeight = clonePtr(c.OrthoHeight)
 	out.Near = clonePtr(c.Near)
 	out.Far = clonePtr(c.Far)
+	if c.DOF != nil {
+		dof := *c.DOF
+		out.DOF = &dof
+	}
 	return &out
 }
 
@@ -370,7 +398,11 @@ type EnvironmentDoc struct {
 	Adjustments  *ColorAdjustDoc  `yaml:"adjustments,omitempty"`
 	AutoExposure *AutoExposureDoc `yaml:"autoExposure,omitempty"`
 	SSR          *SSRDoc          `yaml:"ssr,omitempty"`
-}
+
+Exposure     *float32 `yaml:"exposure,omitempty" schema:"minimum=0"`
+	Glow         *GlowDoc `yaml:"glow,omitempty"`
+	SSAO         *SSAODoc `yaml:"ssao,omitempty"`
+	Antialiasing string   `yaml:"antialiasing,omitempty" schema:"enum=none|fxaa|msaa2x|msaa4x"`}
 
 // EffectiveAmbientColor returns e.AmbientColor, defaulting to "#ffffff" when empty.
 func (e *EnvironmentDoc) EffectiveAmbientColor() string {
@@ -441,7 +473,15 @@ func (e *EnvironmentDoc) Clone() *EnvironmentDoc {
 		ssr := *e.SSR
 		out.SSR = &ssr
 	}
-	return &out
+
+if e.Glow != nil {
+		glow := *e.Glow
+		out.Glow = &glow
+	}
+	if e.SSAO != nil {
+		ssao := *e.SSAO
+		out.SSAO = &ssao
+	}	return &out
 }
 
 // validateEnvironment checks doc.Environment at path ["environment"].
@@ -517,7 +557,33 @@ func validateEnvironment(version int, env *EnvironmentDoc) error {
 			}
 		}
 	}
-	return nil
+
+if env.Glow != nil {
+		for name, value := range map[string]float32{"intensity": env.Glow.Intensity, "threshold": env.Glow.Threshold} {
+			if !isFinite(value) || value < 0 {
+				return fieldErr(at(ep, "glow", name), "sceneformat: glow %s %v must be finite and non-negative", name, value)
+			}
+		}
+		if !isFinite(env.Glow.SoftKnee) || env.Glow.SoftKnee < 0 || env.Glow.SoftKnee > 1 {
+			return fieldErr(at(ep, "glow", "softKnee"), "sceneformat: glow softKnee %v must be finite and in [0, 1]", env.Glow.SoftKnee)
+		}
+		if env.Glow.Radius < 0 {
+			return fieldErr(at(ep, "glow", "radius"), "sceneformat: glow radius must be non-negative")
+		}
+	}
+	if env.SSAO != nil {
+		for name, value := range map[string]float32{"radius": env.SSAO.Radius, "intensity": env.SSAO.Intensity} {
+			if !isFinite(value) || value < 0 {
+				return fieldErr(at(ep, "ssao", name), "sceneformat: ssao %s %v must be finite and non-negative", name, value)
+			}
+		}
+		if env.SSAO.Samples < 0 {
+			return fieldErr(at(ep, "ssao", "samples"), "sceneformat: ssao samples must be non-negative")
+		}
+	}
+	if env.Antialiasing != "" && !slices.Contains([]string{"none", "fxaa", "msaa2x", "msaa4x"}, env.Antialiasing) {
+		return fieldErr([]string{"environment", "antialiasing"}, "sceneformat: unknown antialiasing mode %q", env.Antialiasing)
+	}	return nil
 }
 
 func validateSky(p []string, s *SkyDoc) error {
@@ -706,6 +772,13 @@ func validateCamera3D(version int, p []string, where string, c *Camera3DDoc) err
 	}
 	if c.EffectiveFar() <= c.EffectiveNear() {
 		return fieldErr(at(cp, "far"), "sceneformat: %s camera far %v must be greater than near %v", where, c.EffectiveFar(), c.EffectiveNear())
+	}
+	if c.DOF != nil {
+		for name, value := range map[string]float32{"focusDistance": c.DOF.FocusDistance, "focusRange": c.DOF.FocusRange, "maxBlur": c.DOF.MaxBlur} {
+			if !isFinite(value) || value < 0 {
+				return fieldErr(at(p, "dof", name), "sceneformat: camera depth-of-field %s %v must be finite and non-negative", name, value)
+			}
+		}
 	}
 	return nil
 }

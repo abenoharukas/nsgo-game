@@ -30,7 +30,9 @@ The biggest change is where a game lives. In Godot you assemble scenes in the ed
 | `ProceduralSkyMaterial`, `PhysicalSkyMaterial`, sky rotation | `sceneformat.SkyDoc` procedural/physical kinds and update fields | [3D rendering](render3d.md) |
 
 | Environment color adjustment, LUT, auto exposure and SSR | `EnvironmentDoc.adjustments`, `autoExposure` and `ssr` | [3D rendering](render3d.md) || `Control`, `TextureProgressBar` | [gameui](gameui.md) widgets; `gameui.ImageProgress` fills an under/progress/over image stack directionally or radially | [gameui](gameui.md) |
-| Instantiating a scene as a template | `entities.Prefab`, or a scene object's `prefab` field | [Entities](entities.md) |
+
+| `Environment`, `CameraAttributesPractical`, `Compositor` | Environment glow/SSAO/AA and camera `dof` settings in scene files | [3D rendering](render3d.md) |
+| `Control`, `TextureProgressBar` | [gameui](gameui.md) widgets; `gameui.ImageProgress` fills an under/progress/over image stack directionally or radially | [gameui](gameui.md) || Instantiating a scene as a template | `entities.Prefab`, or a scene object's `prefab` field | [Entities](entities.md) |
 | `Resource`, `.tres`, `ResourceLoader` | YAML resource files in a `resource.Library`; images and sounds under `resources/`; data through `assets.Manager` with `WithFS` | [resource](resources.md), [assets](assets.md) || Signals, `connect`, `emit` | `flow.Bus` with `Subscribe` and `Publish`; `core.Signal` for UI state | [flow](flow.md) |
 | `[connection]` in a `.tscn` | A scene file's `connections`, run by `sceneformat.Connect` and `Signals.Emit`, or deferred, as `CONNECT_DEFERRED` does, with `Signals.Enqueue` and `Flush`; `SpawnConnected` binds them to entities, and `Signals.Listen` subscribes from Go at run time, as `Signal.connect` does | [Editor & Scene Format](editor.md#connections-490) |
 | `Timer` node, `await` on a signal | `flow.Timers`, `flow.Seq` and `flow.Wait` in Go; the built-in `timer` component in a scene, emitting `timeout` into its connections on `Signals.Update` | [flow](flow.md), [Editor & Scene Format](editor.md#built-in-timer-component-1362) |

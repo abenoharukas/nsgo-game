@@ -1450,3 +1450,7 @@ terrainMesh.Draw(pass)
 ## 色彩分级、曝光与 SSR 设置
 
 环境文件可通过 `adjustments` 描述亮度、对比度、饱和度和项目相对 LUT，通过 `autoExposure` 描述曝光范围与适应速度，并通过 `ssr` 描述光线步进上限与淡出参数。场景解析时会校验这些值，使渲染器与编辑器使用同一契约。
+
+## 场景后处理设置
+
+环境文档可设置 `glow`、`ssao` 与 `antialiasing`（`none`、`fxaa`、`msaa2x`、`msaa4x`）。相机文档可设置 `dof.focusDistance`、`focusRange` 与 `maxBlur`。渲染器构建后处理栈前会先校验这些场景数据。

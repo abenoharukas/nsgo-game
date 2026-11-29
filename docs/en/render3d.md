@@ -1450,3 +1450,7 @@ Sky documents accept `procedural` and `physical` kinds alongside color, gradient
 ## Color grading, exposure and SSR settings
 
 Environment files can describe `adjustments` for brightness, contrast, saturation and a project-relative LUT, `autoExposure` limits and adaptation speed, and `ssr` ray-march limits and fades. Values are validated when the scene is parsed so renderer and editor paths share the same contract.
+
+## Scene post-processing settings
+
+Environment documents can select `glow`, `ssao` and `antialiasing` (`none`, `fxaa`, `msaa2x`, `msaa4x`). Camera documents can set `dof.focusDistance`, `focusRange` and `maxBlur`. These values are validated as scene data before a renderer constructs its post stack.
