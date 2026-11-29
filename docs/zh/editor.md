@@ -1032,7 +1032,7 @@ func main() {
 
 ### 智能体设置页：模型与连接、工具、用量与隐私（#1028、#1030）
 
-桌面本地智能体集成共享 `pkg/editor/internal/acp` 提供的 JSON-RPC over stdio 传输层。它支持 ACP 初始化、新建或恢复会话、模型配置、提示、取消、流式通知以及失败关闭的权限选择。只有编辑器自有 MCP 工具的请求可以得到 allow-once 响应。文件、删除、移动和执行请求得到 reject_once，没有安全选项的请求会以错误结束。
+外部智能体请求会将选定的 `AgentRequest.Model` 和 `ReasoningEffort` 传递到 CLI。Claude Code 接收 `--model <id>`，Codex 接收相同的模型参数以及 `-c model_reasoning_effort="<level>"` 覆盖项。值在交给 `os/exec` 前校验，因此 shell 元字符、空格和超长值会被拒绝，同时继续保留启动策略和 `--` 提示分隔符。
 
 全部保存在每台电脑的 `EditorSettings`（`editor.yaml` 的 `agent` 小节，从不写入项目目录），且所有修改方法都会拒绝来自智能体的调用（`ErrAgentSettingsYouOnly`）：
 

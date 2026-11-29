@@ -1032,7 +1032,7 @@ All per-computer agent controls, project-level `game.yaml` settings, and editor 
 
 ### Agent pages: Models and connections, Tools, and Usage and privacy (#1028, #1030)
 
-Desktop local-agent integrations share the JSON-RPC-over-stdio transport in `pkg/editor/internal/acp`. It supports ACP initialization, session creation or resume, model configuration, prompts, cancellation, streamed notifications, and a fail-closed permission choice. An ACP agent may receive an allow-once response only for an editor-owned MCP tool. File, delete, move and execute requests receive `reject_once`, and a request without a safe option ends with an error.
+External agent requests carry the selected `AgentRequest.Model` and `ReasoningEffort` through the CLI boundary. Claude Code receives `--model <id>`. Codex receives the same model flag and a `-c model_reasoning_effort="<level>"` override. Values are validated before `os/exec` receives them, so shell metacharacters, whitespace and overlong values are rejected while the launch policy and `--` prompt delimiter remain in force.
 
 Stored per computer in `EditorSettings` (`editor.yaml` under `agent`, never inside the project) with every mutator refused when invoked by an agent (`ErrAgentSettingsYouOnly`):
 
