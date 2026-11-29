@@ -31,3 +31,5 @@ Add `depot-windows-2025-4` to the existing test jobs, changing no test code:
 ## Current workflow shape
 
 This change was revived on 2026-11-29 from the closed #1471 branch after the examples workflow gained additional release and iOS jobs. The current file keeps those jobs and adds the Windows matrix only for Cave Run and the tutorial, matching the existing macOS playable-example job. The root test matrix and release test matrix retain their Linux, macOS and Windows entries.
+
+The Windows jobs reset the checkout after disabling `core.autocrlf`. Canonical YAML fixtures are embedded as bytes and must retain the repository's LF form, otherwise the platform test reports false fixture drift before exercising the game.
