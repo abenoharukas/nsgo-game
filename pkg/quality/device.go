@@ -28,6 +28,9 @@ type Device struct {
 // DeviceFromEnv returns the Device env describes, with CPUs from runtime.NumCPU.
 
 func DeviceFromEnv(env *core.Env) Device {
+	if env == nil {
+		return Device{CPUs: runtime.NumCPU()}
+	}
 	cpus := runtime.NumCPU()
 	if runtime.GOARCH == "wasm" {
 		cpus = 0
