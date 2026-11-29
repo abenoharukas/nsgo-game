@@ -3,42 +3,67 @@ package refs
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"strconv"
 	"strings"
 )
 
+// LFSPointer is the object ID and byte size recorded by a Git LFS pointer.
 type LFSPointer struct {
-	OID  string
+	// OID is the lowercase SHA-256 object ID.
+	OID string
+	// Size is the object's non-negative byte length.
 	Size int64
 }
 
+// ParseLFSPointer parses a strict Git LFS pointer file. It returns false for
+// ordinary files and malformed pointers.
 func ParseLFSPointer(data []byte) (LFSPointer, bool) {
-	s := string(data)
-	if !strings.HasPrefix(s, "version https://git-lfs.github.com/spec/v1\n") {
+	lines := strings.Split(string(data), "\n")
+	if len(lines) < 4 || lines[0] != "version https://git-lfs.github.com/spec/v1" {
 		return LFSPointer{}, false
 	}
 	var p LFSPointer
-	for _, line := range strings.Split(s, "\n") {
-		f := strings.Fields(line)
-		if len(f) == 2 && f[0] == "oid" && strings.HasPrefix(f[1], "sha256:") {
-			p.OID = strings.TrimPrefix(f[1], "sha256:")
+	var haveOID, haveSize bool
+	for _, line := range lines[1:] {
+		if line == "" {
+			continue
 		}
-		if len(f) == 2 && f[0] == "size" {
-			for _, c := range f[1] {
-				if c < '0' || c > '9' {
-					return LFSPointer{}, false
-				}
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			return LFSPointer{}, false
+		}
+		switch fields[0] {
+		case "oid":
+			if haveOID || !strings.HasPrefix(fields[1], "sha256:") {
+				return LFSPointer{}, false
 			}
-			for _, c := range f[1] {
-				p.Size = p.Size*10 + int64(c-'0')
+			p.OID = strings.TrimPrefix(fields[1], "sha256:")
+			haveOID = true
+		case "size":
+			if haveSize || fields[1] == "" {
+				return LFSPointer{}, false
 			}
+			n, err := strconv.ParseInt(fields[1], 10, 64)
+			if err != nil || n < 0 {
+				return LFSPointer{}, false
+			}
+			p.Size = n
+			haveSize = true
+		default:
+			return LFSPointer{}, false
 		}
 	}
-	if len(p.OID) != 64 {
+	if !haveOID || !haveSize || len(p.OID) != sha256.Size*2 {
 		return LFSPointer{}, false
 	}
-	if _, e := hex.DecodeString(p.OID); e != nil {
+	if _, err := hex.DecodeString(p.OID); err != nil || p.OID != strings.ToLower(p.OID) {
 		return LFSPointer{}, false
 	}
 	return p, true
 }
-func ContentSHA256(data []byte) string { h := sha256.Sum256(data); return hex.EncodeToString(h[:]) }
+
+// ContentSHA256 returns the lowercase SHA-256 digest of data.
+func ContentSHA256(data []byte) string {
+	h := sha256.Sum256(data)
+	return hex.EncodeToString(h[:])
+}
