@@ -1438,3 +1438,7 @@ terrainMesh.Draw(pass)
 ## 深度测试广告牌批次契约
 
 `BillboardBatch` 将带尺寸、枢轴、UV 矩形、颜色、透明模式和深度标志的摄像机朝向 `BillboardInstance` 分组。`AppendBillboardData` 提供确定性的 64 字节 GPU 批次记录，现有画布广告牌路径仍可用于覆盖层。
+
+## 局部雾体积
+
+`render3d.FogVolume` 描述带密度、颜色、发光、高度衰减、边缘淡化和各向异性的解析盒体、椭球或圆柱。经过校验的变换与参数可供深度感知的 `FogVolumePass` 使用，保持仅片元实现以兼容 WebGL 2。

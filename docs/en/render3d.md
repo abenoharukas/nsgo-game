@@ -1438,3 +1438,7 @@ A scene object can opt into baked lightmaps with `lightmap.static` and `texelSca
 ## Depth-tested billboard batch contract
 
 `BillboardBatch` groups camera-facing `BillboardInstance` values with size, pivot, UV rectangle, color, alpha mode and depth flags. `AppendBillboardData` provides deterministic 64-byte records for a GPU batch, while the existing canvas billboard path remains available for overlays.
+
+## Local fog volumes
+
+`render3d.FogVolume` describes an analytic box, ellipsoid or cylinder with density, color, emission, height falloff, edge fade and anisotropy. Its validated transform and controls are ready for a depth-aware `FogVolumePass`; the implementation stays fragment-only for WebGL 2 compatibility.
