@@ -530,9 +530,23 @@ jobs:
             cp -- "$file" "$out/"
           done
           ls -lh "$out"
-      # Scans the packages this runner built before they leave the runner, so a build step that picked up a local credential fails here rather than shipping.
+      # Scans the packages this runner built before they leave the runner, so a build step that picked up a local credential fails here rather than shipping. The scanner cannot unpack a .dmg, a -setup.exe or an .AppImage, so it also scans the directory nsgo build made each of them from, <output>/<name>-<version>-<target> (packageDir in nsgo's cmd/nsgo/build.go), which holds the .app or the Windows program the installer carries.
       - name: Scan the packages for private data
-        run: go run ./internal/pkgscan "$RUNNER_TEMP"/out/*
+        env:
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          staging=()
+          for target in ${TARGETS//,/ }; do
+            found=("$RUNNER_TEMP"/packages/*-"$target")
+            if [ "${#found[@]}" -ne 1 ] || [ ! -d "${found[0]}" ]; then
+              echo "::error::nsgo build left ${#found[@]} directories matching *-$target, not one"
+              exit 1
+            fi
+            staging+=("${found[0]}")
+          done
+          go run ./internal/pkgscan "$RUNNER_TEMP"/out/* "${staging[@]}"
       - name: Upload editor packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -572,10 +586,22 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The scanner's rules are the release tag's, so a manual upload onto an older tag scans with the rules that tag shipped with, not the dispatching branch's.
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: refs/tags/${{ needs.meta.outputs.tag }}
           persist-credentials: false
+      - name: Verify the checkout is the release commit
+        env:
+          EXPECTED: ${{ needs.meta.outputs.sha }}
+        run: |
+          actual=$(git rev-parse HEAD)
+          if [ "$actual" != "$EXPECTED" ]; then
+            echo "::error::Checked out $actual, expected $EXPECTED."
+            exit 1
+          fi
+          echo "Checked out $actual"
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
