@@ -202,3 +202,14 @@ For coding agents that support Agent Skills, install the game-layer skill with `
 
 
 For setup, build and runtime first-run failures, see [Troubleshooting](troubleshooting.md).
+| `debug` | `github.com/nsgo-dev/game/pkg/debug` | | Runtime debug hooks and diagnostics helpers |
+| `effects` | `github.com/nsgo-dev/game/pkg/effects` | | Reusable gameplay and visual effect primitives |
+| `online/antiaddiction` | `github.com/nsgo-dev/game/pkg/online/antiaddiction` | | Play-time and session compliance policies |
+| `online/compliance` | `github.com/nsgo-dev/game/pkg/online/compliance` | | Platform compliance and consent records |
+| `online/economy` | `github.com/nsgo-dev/game/pkg/online/economy` | | Deterministic economy and purchase records |
+| `online/lan` | `github.com/nsgo-dev/game/pkg/online/lan` | | LAN advertisement and discovery metadata |
+| `online/portmap` | `github.com/nsgo-dev/game/pkg/online/portmap` | | Player-host port mapping metadata |
+| `online/realtime` | `github.com/nsgo-dev/game/pkg/online/realtime` | | Realtime service contracts |
+| `online/records` | `github.com/nsgo-dev/game/pkg/online/records` | | Deterministic online records |
+| `online/social` | `github.com/nsgo-dev/game/pkg/online/social` | | Social profile and relationship contracts |
+| `perf/session` | `github.com/nsgo-dev/game/pkg/perf/session` | | Session performance measurements |
