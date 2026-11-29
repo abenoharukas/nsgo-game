@@ -1338,7 +1338,7 @@ func (e *Editor) resumeTurnFromFirstNotDone(turn *AgentTurn) error {
 			e.notify()
 			return nil
 		}
-		runner = defaultCLIAgentRunner()
+		runner = defaultCLIAgentRunner(e.childLogWriter(ChildLogAgent))
 	}
 
 	e.resolvePendingLiveAskLocked(PermissionOutcomeStopped)
@@ -1404,7 +1404,7 @@ func (e *Editor) continueExistingTurn(turn *AgentTurn, prompt, stepTitle string,
 	}
 	runner := e.AgentRunner
 	if runner == nil {
-		runner = defaultCLIAgentRunner()
+		runner = defaultCLIAgentRunner(e.childLogWriter(ChildLogAgent))
 	}
 	turn.Done = false
 	turn.Stopped = false

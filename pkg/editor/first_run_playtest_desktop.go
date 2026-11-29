@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/tooling/playtest"
 )
 
-func runFirstRunPlaytestCommand(ctx context.Context, projectDir string) (*playtest.Report, error) {
+func runFirstRunPlaytestCommand(ctx context.Context, projectDir string, log io.Writer) (*playtest.Report, error) {
 	outPath := filepath.Join(projectDir, playtest.ReportFileName)
 	cmd := exec.CommandContext(ctx, "go", "tool", "game", "playtest",
 		"-config", playtest.FileName,
@@ -23,8 +24,8 @@ func runFirstRunPlaytestCommand(ctx context.Context, projectDir string) (*playte
 	cmd.Dir = projectDir
 	cmd.Env = enrichedAgentEnv(os.Environ(), "")
 	var out bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &out
+	cmd.Stdout = teeWriter(&out, log)
+	cmd.Stderr = teeWriter(&out, log)
 	runErr := cmd.Run()
 	if ctx.Err() != nil {
 		return nil, ctx.Err()

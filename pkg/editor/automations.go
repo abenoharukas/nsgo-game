@@ -1856,7 +1856,7 @@ func (e *Editor) automationRunner() AgentRunner {
 	}
 	// Only fall back to the default external CLI runner when an agent is actually connected or configured locally.
 	if len(e.agent.clients) > 0 || e.agent.mode == AgentModeLocal {
-		return defaultCLIAgentRunner()
+		return defaultCLIAgentRunner(e.childLogWriter(ChildLogAgent))
 	}
 	return nil
 }

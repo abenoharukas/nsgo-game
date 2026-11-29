@@ -20,6 +20,7 @@ import (
 	"unicode"
 
 	"github.com/nsgo-dev/game/internal/releaseplan"
+	"github.com/nsgo-dev/game/pkg/editor/diaglog"
 	"github.com/nsgo-dev/game/pkg/editor/keychain"
 	"github.com/nsgo-dev/game/pkg/tooling/sizecheck"
 	"github.com/nsgo-dev/nsgo/core"
@@ -1528,7 +1529,9 @@ func (e *Editor) ConfirmReleaseUploads(sessionID uint64) error {
 	notesAbs, _ := e.ReleaseNotesAbsPath()
 	uploader := e.ReleaseUploader
 	if uploader == nil {
-		uploader = defaultReleaseUploader{}
+		uploader = loggingReleaseUploader{inner: defaultReleaseUploader{}, log: e.childLogWriter(ChildLogReleaseBuild)}
+	} else if _, ok := uploader.(defaultReleaseUploader); ok {
+		uploader = loggingReleaseUploader{inner: uploader, log: e.childLogWriter(ChildLogReleaseBuild)}
 	}
 	kc := e.activeKeychain()
 	scope := e.scope
@@ -2207,13 +2210,9 @@ func parseAppStoreConnectCredential(account, secret string) (key, keyID, issuer 
 	return key, keyID, issuer
 }
 
+// redactSecrets replaces exact secrets through the shared diagnostics redactor's secret list, keeping URLs intact for the uploader's progress parsing.
 func redactSecrets(text string, secrets []string) string {
-	for _, sec := range secrets {
-		if sec != "" {
-			text = strings.ReplaceAll(text, sec, "[redacted]")
-		}
-	}
-	return text
+	return diaglog.Redactor{Secrets: secrets}.RedactSecrets(text)
 }
 
 func stripANSI(s string) string {

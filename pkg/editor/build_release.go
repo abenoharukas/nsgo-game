@@ -1884,7 +1884,9 @@ func (e *Editor) startReleaseBuildInternal(platforms []string, opt BuildReleaseO
 	}
 	cmdRunner := e.ExportCommandRunner
 	if cmdRunner == nil {
-		cmdRunner = defaultExportCommandRunner
+		cmdRunner = func(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+			return defaultExportCommandRunner(ctx, args, e.childTee(ChildLogDeviceBuild, stdout), e.childTee(ChildLogDeviceBuild, stderr))
+		}
 	}
 	runners := releaseBuildRunners{
 		step:         e.ReleaseStepRunner,

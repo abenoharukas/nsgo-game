@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -21,6 +22,8 @@ type ACPAgentRunner struct {
 	Definitions []AgentDefinition
 	// Command starts an agent. Nil uses exec.CommandContext.
 	Command func(context.Context, string, ...string) *exec.Cmd
+	// stderrLog, when set, tees the agent process's stderr into a diagnostics stream.
+	stderrLog io.Writer
 }
 
 type acpBootstrapError struct{ err error }
@@ -78,7 +81,7 @@ func (r *ACPAgentRunner) runDefinition(ctx context.Context, def AgentDefinition,
 		return &acpBootstrapError{fmt.Errorf("acp: stdin pipe: %w", err)}
 	}
 	stderr := &cappedBuffer{limit: maxCLISstderrBytes}
-	cmd.Stderr = stderr
+	cmd.Stderr = teeWriter(stderr, r.stderrLog)
 	if err := cmd.Start(); err != nil {
 		return &acpBootstrapError{fmt.Errorf("acp: start %s: %w", def.Binary, err)}
 	}

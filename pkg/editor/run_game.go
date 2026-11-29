@@ -359,6 +359,7 @@ func (e *Editor) Close() error {
 	e.stopAutomationRunsAndScheduler()
 	e.cancelCreateProject()
 	e.cancelFirstRunOps()
+	e.closeChildLogs()
 	var playErr error
 	if e.Playing() {
 		playErr = e.Stop()

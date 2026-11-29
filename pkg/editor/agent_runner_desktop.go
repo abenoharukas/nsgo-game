@@ -63,10 +63,20 @@ type CLIAgentRunner struct {
 	ClaudeBinary string
 	// CodexBinary overrides the "codex" executable path (defaults to PATH lookup).
 	CodexBinary string
+	// stderrLog, when set, tees the agent process's stderr into a diagnostics stream.
+	stderrLog io.Writer
 }
 
-func defaultCLIAgentRunner() AgentRunner {
-	return &CLIAgentRunner{}
+func defaultCLIAgentRunner(stderrLog io.Writer) AgentRunner {
+	return &CLIAgentRunner{stderrLog: stderrLog}
+}
+
+// teeWriter returns w wrapped with log, or w when log is nil.
+func teeWriter(w, log io.Writer) io.Writer {
+	if log == nil {
+		return w
+	}
+	return io.MultiWriter(w, log)
 }
 
 // Run executes req against Claude Code (`claude --print --output-format=stream-json --verbose`) or Codex (`codex exec --json`), streaming parsed AgentEvents to emit.
@@ -109,7 +119,7 @@ func (r *CLIAgentRunner) Run(ctx context.Context, req AgentRequest, emit func(Ag
 		return fmt.Errorf("agent runner: stdout pipe: %w", err)
 	}
 	stderrBuf := &cappedBuffer{limit: maxCLISstderrBytes}
-	cmd.Stderr = stderrBuf
+	cmd.Stderr = teeWriter(stderrBuf, r.stderrLog)
 
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("agent runner: start %s: %w", bin, err)

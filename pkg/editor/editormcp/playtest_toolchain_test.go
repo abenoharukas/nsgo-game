@@ -2,6 +2,7 @@ package editormcp
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -84,7 +85,7 @@ func TestDefaultPlaytestRunnerReceivesResolvedGoEnv(t *testing.T) {
 		OutPath:     outPath,
 		Pattern:     "TestPlaytest",
 		Config:      &playtest.Config{},
-	})
+	}, io.Discard)
 	if err != nil {
 		t.Fatalf("defaultRunPlaytest: %v", err)
 	}

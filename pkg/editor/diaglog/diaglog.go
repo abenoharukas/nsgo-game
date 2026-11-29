@@ -45,6 +45,9 @@ const ManifestName = "manifest.yaml"
 
 const fixManifest = "write manifest.yaml as version: 1 YAML with the fields Export writes"
 
+// redactedMark is what Redact and RedactSecrets replace the Redactor's secrets with.
+const redactedMark = "<redacted>"
+
 // Redaction patterns, applied in this order after the exact paths and secrets of a Redactor.
 var (
 	pemPattern    = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----`)
@@ -62,6 +65,16 @@ type Redactor struct {
 	Home, Project, Data string
 	// Secrets are exact values the editor holds, such as the built-in agent's API key, each replaced by <redacted>.
 	Secrets []string
+}
+
+// RedactSecrets returns s with only the Redactor's exact secrets replaced by <redacted>, leaving the patterns Redact applies untouched. It backs UI paths that must keep URLs and header shapes intact, such as store uploads whose printed URLs are parsed again, while sharing the same secret list.
+func (r Redactor) RedactSecrets(s string) string {
+	for _, secret := range r.Secrets {
+		if secret != "" {
+			s = strings.ReplaceAll(s, secret, redactedMark)
+		}
+	}
+	return s
 }
 
 // Redact returns s with the Redactor's paths and secrets replaced, then PEM private keys, bearer tokens, Authorization and Cookie header values, environment values whose names contain KEY, SECRET, TOKEN or PASSWORD, common API-key prefixes and email addresses masked, and every http, https, ws and wss URL reduced to its scheme and host. Redacting its own output changes nothing.

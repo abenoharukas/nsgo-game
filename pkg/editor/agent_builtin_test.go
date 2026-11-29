@@ -422,8 +422,8 @@ func TestBuiltInAgentHardeningEndpointRedactionAndLimits(t *testing.T) {
 	if strings.Contains(turn.Error, secret) || (turn.ModelError != nil && (strings.Contains(turn.ModelError.Headline, secret) || strings.Contains(turn.ModelError.Message, secret))) {
 		t.Fatalf("API key leaked into turn error state: err=%q modelErr=%+v", turn.Error, turn.ModelError)
 	}
-	if !strings.Contains(turn.Error, "[REDACTED]") {
-		t.Fatalf("expected [REDACTED] in error, got %q", turn.Error)
+	if !strings.Contains(turn.Error, "<redacted>") {
+		t.Fatalf("expected <redacted> in error, got %q", turn.Error)
 	}
 
 	// Oversized response fails cleanly in 1 attempt without burning 4 retries.

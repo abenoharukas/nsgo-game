@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -1203,7 +1204,7 @@ func (e *Editor) ExecuteCodeReviewCheckRun(ctx context.Context, run *CodeReviewC
 		ctx, cancel = context.WithTimeout(context.Background(), defaultCodeReviewChecksTimeout)
 		defer cancel()
 	}
-	return executeCodeReviewChecks(ctx, run.runner, run.projectDir, run.pkgs, run.pendingGo, run.prevTotal, func(prog CodeReviewCheckProgress) {
+	return executeCodeReviewChecks(ctx, run.runner, run.projectDir, run.pkgs, run.pendingGo, run.prevTotal, e.childLogWriter(ChildLogCodeReview), func(prog CodeReviewCheckProgress) {
 		e.postOrRun(func() {
 			if e.codeReview.session == run.sess && run.sess.EditGen == run.editGen {
 				run.sess.Checks.Completed = prog.Completed
@@ -1237,7 +1238,7 @@ func (e *Editor) RunCodeReviewChecks(ctx context.Context) error {
 		ctx, cancel = context.WithTimeout(context.Background(), defaultCodeReviewChecksTimeout)
 		defer cancel()
 	}
-	res, runErr := executeCodeReviewChecks(ctx, run.runner, run.projectDir, run.pkgs, run.pendingGo, run.prevTotal, func(prog CodeReviewCheckProgress) {
+	res, runErr := executeCodeReviewChecks(ctx, run.runner, run.projectDir, run.pkgs, run.pendingGo, run.prevTotal, e.childLogWriter(ChildLogCodeReview), func(prog CodeReviewCheckProgress) {
 		if e.codeReview.session == run.sess && run.sess.EditGen == run.editGen {
 			run.sess.Checks.Completed = prog.Completed
 			if prog.Total > 0 {
@@ -1291,7 +1292,7 @@ func (e *Editor) RunCodeReviewChecksAsync() error {
 	e.notify()
 
 	go func() {
-		res, runErr := executeCodeReviewChecks(ctx, runner, projectDir, pkgs, pendingGo, prevTotal, func(prog CodeReviewCheckProgress) {
+		res, runErr := executeCodeReviewChecks(ctx, runner, projectDir, pkgs, pendingGo, prevTotal, e.childLogWriter(ChildLogCodeReview), func(prog CodeReviewCheckProgress) {
 			e.postOrRun(func() {
 				e.codeReview.checkMu.Lock()
 				stale := e.codeReview.checkGen != checkGen
@@ -1334,6 +1335,7 @@ func executeCodeReviewChecks(
 	pkgs []string,
 	pendingGo map[string]PendingGoOverlayFile,
 	prevTotal int,
+	checkLog io.Writer,
 	onProgress func(CodeReviewCheckProgress),
 ) (CodeReviewCheckResult, error) {
 	var overlayPath string
@@ -1360,7 +1362,7 @@ func executeCodeReviewChecks(
 	if runner != nil {
 		return runner(ctx, req, onProgress)
 	}
-	return runDefaultCodeReviewChecks(ctx, req, onProgress)
+	return runDefaultCodeReviewChecks(ctx, req, checkLog, onProgress)
 }
 
 func (e *Editor) applyCodeReviewChecksResult(sess *CodeReviewSession, editGen uint64, res CodeReviewCheckResult, runErr error) error {
