@@ -135,6 +135,9 @@ func TestDefaultsOfAMinimalFile(t *testing.T) {
 	if f.Appearance() != core.AppearanceSystem || f.WindowConstraints() != (core.WindowConstraints{}) {
 		t.Fatalf("appearance %v, constraints %+v", f.Appearance(), f.WindowConstraints())
 	}
+	if f.Fullscreen() {
+		t.Fatal("minimal project unexpectedly requests fullscreen")
+	}
 	if f.BuildTargets() != nil {
 		t.Fatalf("BuildTargets = %v, want nil", f.BuildTargets())
 	}
@@ -154,6 +157,23 @@ func TestDefaultsOfAMinimalFile(t *testing.T) {
 	want := "version: 1\nname: Starter\nid: dev.example.starter\nappVersion: 1.0.0\nwindow:\n  width: 480\n  height: 640\n"
 	if string(out) != want {
 		t.Fatalf("Encode = %q, want %q", out, want)
+	}
+}
+
+func TestWindowFullscreenRoundTrip(t *testing.T) {
+	f, err := project.Parse([]byte("version: 1\nname: Deck\nid: dev.example.deck\nappVersion: 1.0.0\nwindow: {width: 1280, height: 800, fullscreen: true}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f.Fullscreen() || f.Window.Fullscreen == nil || !*f.Window.Fullscreen {
+		t.Fatalf("Fullscreen = %v, field = %+v", f.Fullscreen(), f.Window.Fullscreen)
+	}
+	out, err := project.Encode(f)
+	if err != nil || !strings.Contains(string(out), "fullscreen: true") {
+		t.Fatalf("Encode = %q, err=%v", out, err)
+	}
+	if !f.Clone().Fullscreen() {
+		t.Fatal("Clone dropped fullscreen")
 	}
 }
 
