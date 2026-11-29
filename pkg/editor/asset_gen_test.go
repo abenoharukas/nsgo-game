@@ -35,6 +35,7 @@ import (
 )
 
 type recordedGenCall struct {
+	args       map[string]any
 	Target     string
 	Prompt     string
 	Count      int
@@ -123,6 +124,7 @@ func startFixtureImageGenerator(t *testing.T, license string, commercial bool, p
 			_ = json.Unmarshal(req.Params.Arguments, &raw)
 		}
 		var rec recordedGenCall
+		rec.args = raw
 		if v, ok := raw["target"].(string); ok {
 			rec.Target = v
 		}

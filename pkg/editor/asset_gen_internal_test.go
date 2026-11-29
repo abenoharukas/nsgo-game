@@ -52,3 +52,18 @@ func TestParseUntrustedMCPGeneratorResultCapsBeforeDecode(t *testing.T) {
 		}
 	}
 }
+
+func TestParseUntrustedMCPGeneratorResultReadsRemoteTask(t *testing.T) {
+	res, err := parseUntrustedMCPGeneratorResult(&sdkmcp.CallToolResult{
+		StructuredContent: map[string]any{
+			"remote_task": "provider-task-7",
+			"candidates":  []map[string]any{{"mimeType": "image/png", "data": "aW1hZ2U="}},
+		},
+	}, AssetGenImages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.RemoteTask != "provider-task-7" {
+		t.Fatalf("remote task = %q", res.RemoteTask)
+	}
+}

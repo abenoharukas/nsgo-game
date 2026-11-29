@@ -40,6 +40,8 @@ const (
 	KeyFrameCount = "frameCount"
 	// KeyFaceLimit is how many faces a 3D model may carry.
 	KeyFaceLimit = "faceLimit"
+	// KeyRequestID is the stable idempotency key for a generation request.
+	KeyRequestID = "requestId"
 )
 
 // ValueKind classifies a canonical parameter's Go value.
