@@ -134,6 +134,21 @@ jobs:
           set -euo pipefail
           go run ./tools/changelog check
           go run ./tools/changelog verify-release "$TAG"
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          MODE: ${{ steps.resolve.outputs.mode }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          if [ "$MODE" = "check" ]; then
+            printf 'Dry-run build check for NSGo Game Editor %s.\n' "$VERSION" > release-notes.md
+            exit 0
+          fi
+
+          # GitHub Releases caps the body at 125,000 characters, and the release job prepends the downloads table, so a section over 120,000 characters keeps only the subsections that fit whole and links to the full section in CHANGELOG.md at the tag.
+          go run ./tools/changelog notes -max 120000 -link "https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md" "$VERSION" > release-notes.md
       - name: Compare exported API with the previous release
         if: steps.resolve.outputs.mode == 'release'
         env:
@@ -157,21 +172,6 @@ jobs:
             cat "$report"
           } >> release-notes.md
           git worktree remove --force "$base"
-      - name: Extract release notes from CHANGELOG.md
-        env:
-          MODE: ${{ steps.resolve.outputs.mode }}
-          TAG: ${{ steps.resolve.outputs.tag }}
-          VERSION: ${{ steps.resolve.outputs.version }}
-        run: |
-          set -euo pipefail
-
-          if [ "$MODE" = "check" ]; then
-            printf 'Dry-run build check for NSGo Game Editor %s.\n' "$VERSION" > release-notes.md
-            exit 0
-          fi
-
-          # GitHub Releases caps the body at 125,000 characters, and the release job prepends the downloads table, so a section over 120,000 characters keeps only the subsections that fit whole and links to the full section in CHANGELOG.md at the tag.
-          go run ./tools/changelog notes -max 120000 -link "https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md" "$VERSION" > release-notes.md
       - name: Upload release notes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
