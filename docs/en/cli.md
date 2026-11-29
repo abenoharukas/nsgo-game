@@ -55,6 +55,10 @@ Running the command as `nsgo game` through NSGo's generic extension mechanism (a
 
 `go tool game help` lists the commands, and `go tool game help <command>` or `go tool game <command> -h` shows a command's usage line, what it does and its flags. [Command Reference](cli-reference.md) lists every command's flags and their defaults on one page, generated from the commands' definitions.
 
+### Project CLI extensions
+
+The CLI also discovers extensions named `game-<name>`. A tool declared in the current module's `go.mod` takes precedence and runs as `go tool <path> <args>`; when none is declared, an executable named `game-<name>` on `PATH` runs. Built-in commands always take precedence. `game help` and shell completion list discovered extensions, and `game help <name>` runs the extension with `-h`. The child receives `GAME_EXTENSION=1`, `GAME_VERSION` when build information is available and `GAME_PROJECT` when the command runs inside a project. Plugin installation wiring and command declarations in `plugin.yaml` are separate follow-ups.
+
 A command exits with 0 when it succeeds or shows help, 1 when it fails (a file it cannot read, an encoder it cannot find, a manifest or asset that is out of date, a build that fails, a replay whose end state does not match, a benchmark that regressed, a package over its size budget, a broken reference `check` found, a file `generate` would overwrite, an asset without a credit) and 2 when it is called wrongly (an unknown flag, a missing required flag, flags that conflict, an argument it does not take), in which case it also prints its usage. Its errors start with its name, such as `game pack: -in directory is required`, except an unknown or malformed flag, which Go's flag package reports in its own words, such as `flag provided but not defined: -nope`. An unknown command also exits with 2, and points to `game help` instead of printing a usage.
 
 ### pack
