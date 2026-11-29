@@ -70,6 +70,36 @@ feel:
       max: 4
 ```
 
+<!-- format: tooling/templatemeta -->
+### 模板清单
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| 项目模板目录中的 `template.yaml`，由 `game new` 与编辑器读取 | `version: 1` | `templatemeta.Parse`、`templatemeta.Encode` | [模板](templates.md#模板清单)；Schema 为 `https://game.nsgo.dev/schemas/template.v1.json` |
+
+```yaml
+# yaml-language-server: $schema=https://game.nsgo.dev/schemas/template.v1.json
+version: 1
+id: puzzle2d
+title:
+  en: Puzzle
+  zh: 解谜
+summary:
+  en: 'A 2D grid puzzle: slide a spark to light every lamp'
+genre: puzzle
+dimension: 2d
+orientation: portrait
+players:
+  min: 1
+  max: 1
+  local: true
+inputs: [keyboard, touch]
+platforms: [desktop, web, mobile]
+controls:
+  en: Arrow keys or swipes.
+tags: [puzzle, grid]
+```
+
 <!-- format: editor#settings -->
 ### 编辑器设置
 
