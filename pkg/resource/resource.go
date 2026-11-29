@@ -34,11 +34,12 @@ const (
 	// KindPhysicsMaterial is a PhysicsMaterial: friction, bounce and damping for rigid bodies.
 	KindPhysicsMaterial Kind = "physicsMaterial"
 	KindAnimGraph       Kind = "animgraph"
+	KindSound           Kind = "sound"
 )
 
 // Kinds returns every resource type this package reads, in a fixed order.
 func Kinds() []Kind {
-	return []Kind{KindMaterial, KindCurve, KindGradient, KindAnimation, KindTheme, KindBusLayout, KindPhysicsMaterial, KindAnimGraph}
+	return []Kind{KindMaterial, KindCurve, KindGradient, KindAnimation, KindTheme, KindBusLayout, KindPhysicsMaterial, KindAnimGraph, KindSound}
 }
 
 // Header is the common start of every resource file: its type, schema version and stable ID. Every resource type embeds it, so Type, Version and UID are the first fields of each file.
@@ -69,7 +70,7 @@ func (h *Header) validate(want Kind) error {
 	return nil
 }
 
-// Resource is one parsed resource file: a *Material, *Curve, *Gradient, *Animation, *Theme, *BusLayout or *PhysicsMaterial.
+// Resource is one parsed resource file: a *Material, *Curve, *Gradient, *Animation, *Theme, *BusLayout, *PhysicsMaterial or *Sound.
 type Resource interface {
 	// Kind returns the resource's type.
 	Kind() Kind
@@ -98,6 +99,8 @@ func New(kind Kind) (Resource, error) {
 		return &PhysicsMaterial{Header: h}, nil
 	case KindAnimGraph:
 		return &AnimGraph{Header: h}, nil
+	case KindSound:
+		return &Sound{Header: h}, nil
 	}
 	return nil, fmt.Errorf("resource: unknown type %q", kind)
 }
@@ -112,11 +115,11 @@ func Parse(data []byte) (Resource, error) {
 		return nil, loaderr.Locate(fmt.Errorf("resource: decode header: %w", err), "", data, "check the YAML syntax and header fields (type, version) in the resource file")
 	}
 	if h.Type == "" {
-		return nil, loaderr.Locate(loaderr.Errorf("type", "set type to material, curve, gradient, animation, theme, busLayout, or physicsMaterial", "resource: missing type"), "", data, "")
+		return nil, loaderr.Locate(loaderr.Errorf("type", "set type to material, curve, gradient, animation, theme, busLayout, physicsMaterial or sound", "resource: missing type"), "", data, "")
 	}
 	r, err := New(h.Type)
 	if err != nil {
-		return nil, loaderr.Locate(loaderr.Errorf("type", "set type to material, curve, gradient, animation, theme, busLayout, or physicsMaterial", "%s", err.Error()), "", data, "")
+		return nil, loaderr.Locate(loaderr.Errorf("type", "set type to material, curve, gradient, animation, theme, busLayout, physicsMaterial or sound", "%s", err.Error()), "", data, "")
 	}
 	if h.Version != CurrentVersion {
 		return nil, loaderr.Locate(loaderr.Errorf("version", fmt.Sprintf("set version: %d at the top of the resource file", CurrentVersion), "resource: %s: unsupported version %d (want %d)", h.Type, h.Version, CurrentVersion), "", data, "")
@@ -176,6 +179,8 @@ func kindOf[T Resource]() Kind {
 		return KindPhysicsMaterial
 	case *AnimGraph:
 		return KindAnimGraph
+	case *Sound:
+		return KindSound
 	}
 	return ""
 }

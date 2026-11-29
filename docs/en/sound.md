@@ -365,3 +365,7 @@ Animation resources can now carry timed `sounds` and nested `clips` keys, while 
 ### Scene emitters and zones
 
 Scene objects can reference a `sound` resource with autoplay, looping, distance culling, far-cutoff filtering and Doppler intent. A `soundZone` record names the bus and fade/reverb-send values for listener transitions.
+
+### Sound resources
+
+`resource.Sound` files define bus, voice limit, deterministic variant mode, pitch and volume ranges, weighted source clips and optional 3D attenuation.
