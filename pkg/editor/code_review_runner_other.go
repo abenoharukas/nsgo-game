@@ -5,6 +5,7 @@ package editor
 import (
 	"context"
 	"errors"
+	"io"
 )
 
 // BuildGoOverlay is unavailable on mobile/web platforms without a local Go toolchain.
@@ -12,7 +13,7 @@ func BuildGoOverlay(projectDir string, pending map[string]PendingGoOverlayFile) 
 	return "", nil, errors.New("editor: Go build overlay is only supported on desktop platforms")
 }
 
-func runDefaultCodeReviewChecks(ctx context.Context, req CodeReviewCheckRequest, onProgress func(CodeReviewCheckProgress)) (CodeReviewCheckResult, error) {
+func runDefaultCodeReviewChecks(ctx context.Context, req CodeReviewCheckRequest, _ io.Writer, onProgress func(CodeReviewCheckProgress)) (CodeReviewCheckResult, error) {
 	err := errors.New("editor: running nsgo check and nsgo test is only supported on desktop platforms")
 	return CodeReviewCheckResult{
 		Phase:      CodeReviewChecksFailed,
