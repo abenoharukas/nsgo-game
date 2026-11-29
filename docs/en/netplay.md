@@ -425,3 +425,5 @@ Netplay exposes capped deflate payload helpers for opt-in transport compression.
 `EntitySpawn` is a transport-neutral contract for spawning a registered prefab kind with initial component payloads on replicated clients.
 
 LAN discovery integrations can use `lan.Game` advertisements with deterministic TXT metadata for name, version, player count and password presence.
+
+`netplay.Authority` provides a small server-or-peer ownership contract for validating client-owned updates before they enter replication state.
