@@ -8,7 +8,7 @@ The editor's MCP server showed an agent the viewport (`viewport_image`) and, thr
 
 ## Decision
 
-`asset_read` in `pkg/editor/editormcp/assets.go` is a `read` tool that takes 1 to 12 paths from the project root and an optional `maxEdge` from 128 to 1024 (default 512), and returns one PNG contact sheet as native MCP image content.
+`asset_read` in `pkg/editor/editormcp/assets.go` is a `read` tool that takes 1 to 12 paths from the project root and an optional `maxEdge` from 128 to 1024 (default 512), returning one PNG contact sheet as native MCP image content. When given one WAV path it instead returns a snapshot-hashed mono 16 kHz WAV preview, capped at 15 seconds and optionally offset by `start`.
 
 - Layout: row-major square cells in a grid of `ceil(sqrt(n))` columns, the cell size chosen so that neither side of the sheet exceeds `maxEdge`. Each cell has a dark frame, a label (`<number> <file name>`, cut to the characters that fit) drawn with `basicfont.Face7x13` from `golang.org/x/image`, which the module already requires, and the image on a neutral gray matte, so transparent pixels and cutout edges stand out. Images are scaled down with Catmull-Rom to fit and never scaled up; an image that already fits is copied pixel for pixel.
 - Snapshot: each file is read once, bounded to 32 MiB, and its SHA-256 and pixels both come from that one buffer, so the hash in the result always describes the pixels shown. `image.DecodeConfig` runs before decoding, so a small file declaring a huge image is refused before it allocates.

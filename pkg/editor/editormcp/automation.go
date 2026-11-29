@@ -18,6 +18,8 @@ type AutomationResult struct {
 	Structured any `json:"structured,omitempty"`
 	// PNGBase64 is the tool's PNG in base64, or empty.
 	PNGBase64 string `json:"pngBase64,omitempty"`
+	// AudioBase64 is the tool's audio in base64, or empty.
+	AudioBase64 string `json:"audioBase64,omitempty"`
 	// SaveWarning is set while the editor's automatic saving is failing, so the agent does not build on edits not on disk.
 	SaveWarning *SaveWarning `json:"saveWarning,omitempty"`
 }
@@ -46,6 +48,9 @@ func (s *Server) RegisterAutomation(cx *core.Scope) error {
 				out := AutomationResult{Text: res.Text, Structured: res.Structured, SaveWarning: res.SaveWarning}
 				if res.PNG != nil {
 					out.PNGBase64 = base64.StdEncoding.EncodeToString(res.PNG)
+				}
+				if res.Audio != nil {
+					out.AudioBase64 = base64.StdEncoding.EncodeToString(res.Audio)
 				}
 				return out, nil
 			},

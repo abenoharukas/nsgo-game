@@ -19,6 +19,8 @@ import (
 	"path"
 	"path/filepath"
 	"strconv"
+	"strings"
+	"time"
 
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/font"
@@ -26,6 +28,7 @@ import (
 	"golang.org/x/image/math/fixed"
 
 	"github.com/nsgo-dev/game/pkg/editor"
+	"github.com/nsgo-dev/game/pkg/tooling/audioconv"
 )
 
 // ToolAssetRead is the tool that shows an agent up to assetReadMaxItems project images as one labeled contact sheet.
@@ -38,6 +41,7 @@ const (
 	assetReadDefaultEdge    = 512
 	assetReadMaxFileBytes   = 32 << 20
 	assetReadMaxSourcePixel = 64 << 20
+	assetReadMaxAudio       = 15 * time.Second
 	assetReadPad            = 2
 )
 
@@ -48,8 +52,8 @@ func assetTools() []Tool {
 	return []Tool{{
 		Name:        ToolAssetRead,
 		Title:       "Read project images",
-		Description: "Read 1 to 12 project images, named by their paths from the project root, as one PNG contact sheet: row-major cells, each labeled with its number and file name and drawn on a neutral gray matte, never upscaled, no side longer than maxEdge (128 to 1024, default 512). The structured result lists each cell's label, path, source sha256 and size, and the sheet's size. Refused while art and audio files may not leave this computer.",
-		InputSchema: []byte(`{"type":"object","additionalProperties":false,"required":["paths"],"properties":{"paths":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"string"},"description":"Image files by their paths from the project root, such as art/hero.png."},"maxEdge":{"type":"integer","minimum":128,"maximum":1024,"description":"The longest side of the sheet in pixels; default 512."}}}`),
+		Description: "Read 1 to 12 project images as one PNG contact sheet, or one WAV file as a mono 16 kHz preview of at most 15 seconds. Paths are project-relative and each source is hashed from one snapshot. Refused while art and audio files may not leave this computer.",
+		InputSchema: []byte(`{"type":"object","additionalProperties":false,"required":["paths"],"properties":{"paths":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"string"},"description":"Image files, or one WAV file, by paths from the project root."},"maxEdge":{"type":"integer","minimum":128,"maximum":1024,"description":"The longest side of an image sheet; default 512."},"start":{"type":"number","minimum":0,"description":"Audio preview start offset in seconds; default 0."}}}`),
 		Action:      ActionRead,
 		Handler:     assetRead,
 	}}
@@ -75,6 +79,7 @@ func assetRead(ctx context.Context, c *Call) (*Result, error) {
 	var a struct {
 		Paths   []string `json:"paths"`
 		MaxEdge *int     `json:"maxEdge"`
+		Start   float64  `json:"start"`
 	}
 	if err := c.Decode(&a); err != nil {
 		return nil, err
@@ -98,6 +103,12 @@ func assetRead(ctx context.Context, c *Call) (*Result, error) {
 	}
 	if root == "" {
 		return nil, errors.New("asset_read: no project is open")
+	}
+	if len(a.Paths) == 1 && strings.EqualFold(path.Ext(a.Paths[0]), ".wav") {
+		return assetReadAudio(ctx, root, a.Paths[0], a.Start)
+	}
+	if a.Start != 0 {
+		return nil, errors.New("asset_read: start is only valid for one WAV file")
 	}
 	imgs := make([]image.Image, 0, len(a.Paths))
 	items := make([]assetReadItem, 0, len(a.Paths))
@@ -143,6 +154,50 @@ func assetRead(ctx context.Context, c *Call) (*Result, error) {
 		Structured: res,
 		PNG:        buf.Bytes(),
 	}, nil
+}
+
+type assetReadAudioResult struct {
+	Path       string  `json:"path"`
+	SHA256     string  `json:"sha256"`
+	SampleRate int     `json:"sampleRate"`
+	Frames     int     `json:"frames"`
+	Duration   float64 `json:"durationSeconds"`
+}
+
+func assetReadAudio(ctx context.Context, root, raw string, start float64) (*Result, error) {
+	if start < 0 || math.IsNaN(start) || math.IsInf(start, 0) {
+		return nil, errors.New("asset_read: start must be finite and non-negative")
+	}
+	rel, err := cleanProjectPath(raw)
+	if err != nil {
+		return nil, fmt.Errorf("asset_read: %w", err)
+	}
+	data, err := readAssetSnapshot(root, rel)
+	if err != nil {
+		return nil, fmt.Errorf("asset_read: %s: %w", rel, err)
+	}
+	buf, err := audioconv.DecodeWAV(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("asset_read: %s: decode WAV: %w", rel, err)
+	}
+	processed, err := audioconv.Process(buf, audioconv.Options{SampleRate: 16000, Channels: 1})
+	if err != nil {
+		return nil, fmt.Errorf("asset_read: %s: process audio: %w", rel, err)
+	}
+	startFrame := int(start * float64(processed.SampleRate))
+	if startFrame > processed.Frames() {
+		return nil, fmt.Errorf("asset_read: %s: start %.3f is beyond the %.3f-second audio", rel, start, processed.Duration().Seconds())
+	}
+	maxFrames := int(assetReadMaxAudio.Seconds() * float64(processed.SampleRate))
+	endFrame := min(processed.Frames(), startFrame+maxFrames)
+	processed.Samples = processed.Samples[startFrame*processed.Channels : endFrame*processed.Channels]
+	var out bytes.Buffer
+	if err := audioconv.EncodeWAV(&out, processed); err != nil {
+		return nil, fmt.Errorf("asset_read: %s: encode preview: %w", rel, err)
+	}
+	sum := sha256.Sum256(data)
+	meta := assetReadAudioResult{Path: rel, SHA256: hex.EncodeToString(sum[:]), SampleRate: processed.SampleRate, Frames: processed.Frames(), Duration: processed.Duration().Seconds()}
+	return &Result{Text: fmt.Sprintf("A %.3f-second mono 16 kHz WAV preview of %s.", meta.Duration, rel), Structured: meta, Audio: out.Bytes(), AudioMIME: "audio/wav"}, nil
 }
 
 // readAssetSnapshot reads the regular file rel inside root, refusing one reached through a symlink or larger than assetReadMaxFileBytes.
