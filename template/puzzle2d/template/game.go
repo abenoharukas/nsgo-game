@@ -6,6 +6,7 @@ import (
 
 	"github.com/nsgo-dev/game"
 	"github.com/nsgo-dev/game/pkg/input"
+	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/game/pkg/tween"
 	"github.com/nsgo-dev/game/pkg/undo"
 	"github.com/nsgo-dev/nsgo/core"
@@ -98,6 +99,9 @@ type sparkGame struct {
 
 // Root is the game's root NSGo component: the level select, or a level on a full-screen Canvas driven by a fixed-step game.Loop with native controls above it.
 func Root(cx *core.Scope) core.Node {
+	if _, err := mcp.Attach(cx, mcp.Config{}); err != nil {
+		panic(err)
+	}
 	g := newSparkGame(cx)
 	return g.view()
 }

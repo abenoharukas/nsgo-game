@@ -6,6 +6,7 @@ import (
 
 	"github.com/nsgo-dev/game"
 	"github.com/nsgo-dev/game/pkg/input"
+	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
@@ -16,6 +17,9 @@ func Root(cx *core.Scope) core.Node { return rootWith(cx, nil) }
 
 // rootWith is Root, handing the skirmish it starts to started when that is set, as the tests do.
 func rootWith(cx *core.Scope, started func(*rootSkirmish)) core.Node {
+	if _, err := mcp.Attach(cx, mcp.Config{}); err != nil {
+		panic(err)
+	}
 	desktop.SetTitle(cx, Project.Title())
 	// The 480x264 battlefield is wide: a phone turns sideways while the game runs.
 	cx.RequestOrientation(core.OrientationLandscape)

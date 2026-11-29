@@ -29,11 +29,10 @@ bunx skills add nsgo-dev/game
 bunx skills add nsgo-dev/nsgo
 ```
 
-在项目中运行 `go tool game mcp install`，让 Claude Code 和 Codex 连接到编辑器；如需让智能体实时检查并驱动运行中的游戏，还需注册 NSGo 的 MCP 服务器：
+如需让智能体实时检查并驱动运行中的游戏，请注册项目的两个 MCP 服务器：
 
 ```sh
-claude mcp add nsgo-game -- go tool nsgo mcp
-codex mcp add nsgo-game -- go tool nsgo mcp
+go tool game mcp install
 ```
 
 ## 技能内容
@@ -49,7 +48,6 @@ codex mcp add nsgo-game -- go tool nsgo mcp
 2. 在游戏的 `*core.Scope` 上挂载 `mcp.Bridge`，并运行 `go tool nsgo dev -automation`（或在测试中使用 `nsgotest.Start`）。
 3. 通过 MCP 执行可复现验证：调用 `game_loop_pause` 暂停、`game_loop_seed` 设定随机种子、注入输入或生成实体、调用 `game_loop_step` 同步推进步数、通过 `game_entities_list` / `game_entity_inspect` / `game_component_get` 检查实体状态，并用 `game_screenshot` 截取叠加层画面。
 
-处理商店媒体时，让 `store/capture.yaml`（[商店截图计划](shipping.md#商店截图计划)）始终记录每张截图的场景、录像和帧，用 `game_screenshot` 按计划写明的尺寸截取每张图片，并运行 `go tool game capture`，直到它不再报告缺失或尺寸不对的文件。起草商店文案时只使用 `game.yaml`、输入绑定和 `changelog.d` 片段中的事实。
+## 新项目中的智能体文件
 
-编辑器的 MCP 服务器和 `go tool game mcp` 代理还会以 `skill://nsgo-game/SKILL.md` 与 `skill://nsgo-game/references/<file>` 资源提供项目固定版本的 `go tool game` 内置的技能，无法读取资源的客户端可通过 `skill_get` 工具一次获取一节（[有版本的智能体技能资源](mcp.md#有版本的智能体技能资源)）。该副本描述的是响应调用的那个版本的工具，因此优先于通过 `bunx skills add` 安装的较旧副本。
-
+每个 starter 模板都包含写明项目规则与命令的 `AGENTS.md`，以及供 Claude Code 导入它的 `CLAUDE.md`。创建项目后运行 `go tool game mcp install` 配置编辑器和游戏 MCP 连接，然后在修改代码前运行对应的 `go tool nsgo check` 与 `go tool nsgo test`。

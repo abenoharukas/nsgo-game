@@ -6,6 +6,7 @@ import (
 
 	"github.com/nsgo-dev/game"
 	"github.com/nsgo-dev/game/pkg/input"
+	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/game/pkg/save"
 	"github.com/nsgo-dev/game/pkg/screen"
 	"github.com/nsgo-dev/nsgo/base"
@@ -72,6 +73,9 @@ func Root(cx *core.Scope) core.Node {
 
 // newRoot builds the root component with opts.
 func newRoot(cx *core.Scope, opts options) core.Node {
+	if _, err := mcp.Attach(cx, mcp.Config{}); err != nil {
+		panic(err)
+	}
 	desktop.SetTitle(cx, Project.Title())
 	// The 320x180 viewport is wide: a phone turns sideways while the game runs.
 	cx.RequestOrientation(core.OrientationLandscape)

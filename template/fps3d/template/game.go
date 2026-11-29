@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/game"
 	"github.com/nsgo-dev/game/pkg/input"
+	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
@@ -45,6 +46,9 @@ type hudState struct {
 
 // Root is the game's root component: the 3D arena on a GPU view, the touch controls and crosshair drawn over it, and a native HUD on top.
 func Root(cx *core.Scope) core.Node {
+	if _, err := mcp.Attach(cx, mcp.Config{}); err != nil {
+		panic(err)
+	}
 	return newSession(cx).view(cx)
 }
 

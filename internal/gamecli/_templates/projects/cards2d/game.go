@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/cards"
 	"github.com/nsgo-dev/game/pkg/input"
 	"github.com/nsgo-dev/game/pkg/math2d"
+	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/game/pkg/save"
 	"github.com/nsgo-dev/game/pkg/screen"
 	"github.com/nsgo-dev/nsgo/core"
@@ -29,6 +30,9 @@ func Root(cx *core.Scope) core.Node { return root(cx, nil) }
 
 // root builds the game for Root, handing it to started when that is set, as the tests do to look at the table.
 func root(cx *core.Scope, started func(*cardGame)) core.Node {
+	if _, err := mcp.Attach(cx, mcp.Config{}); err != nil {
+		panic(err)
+	}
 	desktop.SetTitle(cx, Project.Title())
 	// The 360x640 table is tall: a phone stays upright while the game runs.
 	cx.RequestOrientation(core.OrientationPortrait)

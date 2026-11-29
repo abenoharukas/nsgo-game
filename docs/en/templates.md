@@ -2,9 +2,8 @@
 
 A new project starts from a template: a small, complete game that builds, runs and passes its tests before you change a line. `game new` writes one into a new directory, and NSGo's `nsgo init -template` writes the same files from the template's Go module. For a class or jam, see the [Teaching and game jams](teaching-and-jams.md) checklist. When growing a template into a shippable game, follow the [Accessibility Guide](accessibility-guide.md) to wire `gameui.SettingsMenu`, `a11y.Assist`, captions, and effects end to end (shipping a ready Accessibility settings screen in every template is tracked in [#1783](https://github.com/nsgo-dev/game/issues/1783)).
 
-Choose a starting point by genre in the [genre guide](genres.md), which maps each template to the packages and examples it uses.
+Every generated project includes [`AGENTS.md`](../../template/AGENTS.md) with the project rules and [`CLAUDE.md`](../../template/CLAUDE.md), which imports it for Claude Code. Read those files before editing. Run `go tool game mcp install` once to register the editor and running-game MCP servers in the project-level Claude Code and Codex configuration files, then use `go tool nsgo dev -automation` to expose the bridge while the game runs.
 
-A new project starts from a template: a small, complete game that builds, runs and passes its tests before you change a line. `game new` writes one into a new directory, and NSGo's `nsgo init -template` writes the same files from the template's Go module. When growing a template into a shippable game, follow the [Accessibility Guide](accessibility-guide.md) to wire `gameui.SettingsMenu`, `a11y.Assist`, captions, and effects end to end (shipping a ready Accessibility settings screen in every template is tracked in [#1783](https://github.com/nsgo-dev/game/issues/1783)). See [Testing games](testing.md) for the test layers used by the templates.
 ## The templates
 
 | Template | What it is | `nsgo init -template` module |
