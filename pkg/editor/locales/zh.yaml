@@ -533,6 +533,7 @@ strings:
   assetGen.undoPick: 撤销选用
   assetGen.untrustedNotice: 生成输出不受信任：仅作像素预览，选用前不会写入磁盘
   assetGen.varyThis: 生成变体
+  assetGenExtra.advancedParameters: 高级
   assetGenExtra.assetsCount: '{count} 个资源'
   assetGenExtra.breadcrumbAssets: 资源
   assetGenExtra.breadcrumbGenerated: 已生成
@@ -545,6 +546,7 @@ strings:
   assetGenExtra.kindSound: 音频
   assetGenExtra.licenseCommercialSuffix: '{license} · 允许商业使用'
   assetGenExtra.licenseUnknownBlocksExport: 许可证未知 · 会阻止导出
+  assetGenExtra.parameters: 参数
   assetGenExtra.pickWritesNote: 每次选用都会写入该文件及其 .source.yaml。
   assetGenExtra.pillConnectServer: 在“设置 › 工具”中连接 MCP 生成服务器以生成候选
   assetGenExtra.pillPicked: 已选用 {id} · 已写入 {file} 及其来源文件 · ⌘Z 可撤销

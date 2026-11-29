@@ -533,6 +533,7 @@ strings:
   assetGen.undoPick: Undo pick
   assetGen.untrustedNotice: 'Generator output is untrusted: shown as pixels only, nothing is written before a pick'
   assetGen.varyThis: Vary this
+  assetGenExtra.advancedParameters: Advanced
   assetGenExtra.assetsCount: '{count} assets'
   assetGenExtra.breadcrumbAssets: Assets
   assetGenExtra.breadcrumbGenerated: Generated
@@ -545,6 +546,7 @@ strings:
   assetGenExtra.kindSound: sound
   assetGenExtra.licenseCommercialSuffix: '{license} · commercial use allowed'
   assetGenExtra.licenseUnknownBlocksExport: License unknown · blocks export
+  assetGenExtra.parameters: Parameters
   assetGenExtra.pickWritesNote: Each pick writes the file and its .source.yaml.
   assetGenExtra.pillConnectServer: Connect an MCP generator server in Settings › Tools to generate candidates
   assetGenExtra.pillPicked: Picked {id} · {file} and its source file written · ⌘Z undoes

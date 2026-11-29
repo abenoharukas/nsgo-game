@@ -36,6 +36,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/importsettings"
 	"github.com/nsgo-dev/game/pkg/tooling/audioconv"
 	"github.com/nsgo-dev/game/pkg/tooling/credits"
+	"github.com/nsgo-dev/game/pkg/tooling/genparams"
 	"github.com/nsgo-dev/nsgo/audio"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -96,7 +97,7 @@ type GeneratorServerConfig struct {
 	Args []string `yaml:"args,omitempty"`
 	// Tool optionally names the specific MCP tool to invoke; empty selects the first matching generate tool advertised by the server.
 	Tool string `yaml:"tool,omitempty"`
-	// Params maps canonical generation parameter names to provider wire keys.
+	// Params names the generator's wire keys the canonical vocabulary does not cover, as canonical key to wire key (for example aspectRatio to aspect_ratio); a dotted wire key targets a property nested one object deep. A wire key the tool's schema does not declare, and a canonical key outside the vocabulary, are refused when the server connects.
 	Params map[string]string `yaml:"params,omitempty"`
 }
 
@@ -289,8 +290,8 @@ type GenerateAssetParams struct {
 	// Refine optionally adds refinement words while keeping the same references.
 	Refine      string
 	DerivedFrom *importsettings.AssetSourceParent
-	// Params contains optional canonical generation parameters validated against the connected tool schema.
-	Params map[string]any
+	// ExtraParams holds the schema-declared generation parameters the fixed fields above do not carry, keyed by canonical key (for example "aspectRatio", "background", "duration"); a key the connected tool's schema does not declare is refused before any call.
+	ExtraParams map[string]any
 }
 
 type assetGenServerConn struct {
@@ -298,7 +299,10 @@ type assetGenServerConn struct {
 	session *sdkmcp.ClientSession
 	tool    string
 	errMsg  string
-	schema  GeneratorParameterSchema
+	// params is the tool's schema resolved onto canonical keys; nil when the
+	// tool advertises no argument schema, which leaves the legacy private
+	// argument set unvalidated.
+	params *genparams.Map
 }
 
 type assetGenState struct {
@@ -329,7 +333,9 @@ type assetGenState struct {
 	licenseDraft     string
 	licenseEditPath  string
 	licenseEditComm  bool
-	nextSeq          int
+	// paramValues holds the generation parameter values chosen in the Generated Assets UI, per generator, as canonical key to value. They travel as ExtraParams on the request's vary, refine and regenerate calls.
+	paramValues map[string]map[string]any
+	nextSeq     int
 }
 
 func (e *Editor) ensureAssetGenLocked() {
@@ -338,6 +344,9 @@ func (e *Editor) ensureAssetGenLocked() {
 	}
 	if e.assetGen.lastPickByReq == nil {
 		e.assetGen.lastPickByReq = make(map[string]*pickGeneratedAssetCmd)
+	}
+	if e.assetGen.paramValues == nil {
+		e.assetGen.paramValues = make(map[string]map[string]any)
 	}
 	if !e.assetGen.briefLoaded {
 		e.assetGen.brief = DefaultAssetStyleBrief()
@@ -806,6 +815,15 @@ func (e *Editor) ConnectAssetGenerator(ctx context.Context, cfg GeneratorServerC
 		break
 	}
 
+	// Resolve the tool's schema onto the canonical vocabulary, so requests
+	// are validated before any paid call. A schema that is absent or empty
+	// maps nothing, which keeps the legacy private argument set unvalidated.
+	params, err := generatorSchemaMap(cs, ctx, toolName, cfg.Params, cfg.Name)
+	if err != nil {
+		_ = cs.Close()
+		return err
+	}
+
 	e.assetGen.mu.Lock()
 	e.ensureAssetGenLocked()
 	var prev *sdkmcp.ClientSession
@@ -816,7 +834,7 @@ func (e *Editor) ConnectAssetGenerator(ctx context.Context, cfg GeneratorServerC
 		config:  cfg,
 		session: cs,
 		tool:    toolName,
-		schema:  toolSchema,
+		params:  params,
 	})
 	e.assetGen.rev++
 	e.assetGen.mu.Unlock()
@@ -842,6 +860,29 @@ func (e *Editor) ConnectAssetGeneratorCommand(ctx context.Context, cfg Generator
 		return err
 	}
 	return e.ConnectAssetGenerator(ctx, cfg, transport)
+}
+
+// generatorSchemaMap lists the server's tools, picks the named tool's schema and resolves it onto the canonical vocabulary. A server that refuses ListTools, or a tool with no argument schema, maps nothing: the legacy private argument set goes unvalidated.
+func generatorSchemaMap(cs *sdkmcp.ClientSession, ctx context.Context, toolName string, overrides map[string]string, serverName string) (*genparams.Map, error) {
+	res, err := cs.ListTools(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("editor: list tools on MCP generator %q: %w", serverName, err)
+	}
+	var schema json.RawMessage
+	for _, t := range res.Tools {
+		if t != nil && strings.EqualFold(t.Name, toolName) {
+			schema, err = json.Marshal(t.InputSchema)
+			if err != nil {
+				return nil, fmt.Errorf("editor: encode generator %q schema: %w", serverName, err)
+			}
+			break
+		}
+	}
+	m, err := genparams.MapSchema(schema, overrides)
+	if err != nil {
+		return nil, fmt.Errorf("editor: resolve generator %q schema: %w", serverName, err)
+	}
+	return m, nil
 }
 
 func (e *Editor) upsertServerLocked(conn *assetGenServerConn) {
@@ -971,12 +1012,9 @@ func (e *Editor) SetGeneratorServerConfigs(servers []GeneratorServerConfig) erro
 		if !g.Kind.Valid() {
 			return fmt.Errorf("editor: generator server %q has invalid kind %q (want images or sound)", g.Name, g.Kind)
 		}
-		for canonical, wire := range g.Params {
-			if !isCanonicalKey(canonical) {
-				return fmt.Errorf("editor: generator server %q has unknown canonical parameter %q", g.Name, canonical)
-			}
-			if strings.TrimSpace(wire) == "" {
-				return fmt.Errorf("editor: generator server %q has empty wire key for %q", g.Name, canonical)
+		for canonical := range g.Params {
+			if err := genparams.ValidateOverrideKey(canonical); err != nil {
+				return fmt.Errorf("editor: generator server %q: %w", g.Name, err)
 			}
 		}
 	}
@@ -995,8 +1033,115 @@ func cloneGeneratorConfigs(in []GeneratorServerConfig) []GeneratorServerConfig {
 	out := make([]GeneratorServerConfig, len(in))
 	for i, c := range in {
 		c.Args = slices.Clone(c.Args)
-		c.Params = maps.Clone(c.Params)
+		c.Params = cloneParamsOverride(c.Params)
 		out[i] = c
+	}
+	return out
+}
+
+// AssetGenParameterSpecs lists the canonical parameters the named generator's tool schema declares, sorted by canonical key; nil when the server is unknown or its schema maps nothing. The Generated Assets screen renders one control per parameter, and no control for a parameter the schema does not declare.
+func (e *Editor) AssetGenParameterSpecs(generator string) []*genparams.Param {
+	if e == nil {
+		return nil
+	}
+	e.assetGen.mu.Lock()
+	defer e.assetGen.mu.Unlock()
+	conn := e.assetGen.servers[generator]
+	if conn == nil || conn.params == nil {
+		return nil
+	}
+	keys := conn.params.CanonicalKeys()
+	if len(keys) == 0 {
+		return nil
+	}
+	specs := make([]*genparams.Param, 0, len(keys))
+	for _, key := range keys {
+		if p, ok := conn.params.Param(key); ok {
+			specs = append(specs, p)
+		}
+	}
+	return specs
+}
+
+// AssetGenParamValue returns the value chosen in the Generated Assets UI for the generator's canonical parameter, nil when nothing is chosen.
+func (e *Editor) AssetGenParamValue(generator, key string) any {
+	if e == nil {
+		return nil
+	}
+	e.assetGen.mu.Lock()
+	defer e.assetGen.mu.Unlock()
+	return e.assetGen.paramValues[generator][key]
+}
+
+// SetAssetGenParamValue stores the value chosen in the Generated Assets UI for the generator's canonical parameter; nil clears it.
+func (e *Editor) SetAssetGenParamValue(generator, key string, value any) {
+	if e == nil || generator == "" || key == "" {
+		return
+	}
+	e.assetGen.mu.Lock()
+	if e.assetGen.paramValues == nil {
+		e.assetGen.paramValues = make(map[string]map[string]any)
+	}
+	if value == nil {
+		delete(e.assetGen.paramValues[generator], key)
+	} else {
+		if e.assetGen.paramValues[generator] == nil {
+			e.assetGen.paramValues[generator] = make(map[string]any)
+		}
+		e.assetGen.paramValues[generator][key] = value
+	}
+	e.assetGen.rev++
+	e.assetGen.mu.Unlock()
+	e.notify()
+}
+
+// assetGenStoredParams clones the parameter values chosen in the UI for the generator, dropping nil entries.
+func (e *Editor) assetGenStoredParams(generator string) map[string]any {
+	if e == nil {
+		return nil
+	}
+	e.assetGen.mu.Lock()
+	defer e.assetGen.mu.Unlock()
+	vals := e.assetGen.paramValues[generator]
+	if len(vals) == 0 {
+		return nil
+	}
+	out := make(map[string]any, len(vals))
+	for key, value := range vals {
+		if value != nil {
+			out[key] = value
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// applyAssetGenStoredParams merges the UI's chosen parameter values into the request as ExtraParams; values the request itself sets win.
+func applyAssetGenStoredParams(e *Editor, generator string, params *GenerateAssetParams) {
+	stored := e.assetGenStoredParams(generator)
+	if len(stored) == 0 {
+		return
+	}
+	if params.ExtraParams == nil {
+		params.ExtraParams = stored
+		return
+	}
+	for key, value := range stored {
+		if _, set := params.ExtraParams[key]; !set {
+			params.ExtraParams[key] = value
+		}
+	}
+}
+
+func cloneParamsOverride(in map[string]string) map[string]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[k] = v
 	}
 	return out
 }
@@ -1143,6 +1288,8 @@ type preparedAssetGenCall struct {
 	projectDir string
 	epoch      uint64
 	args       map[string]any
+	// paramRecord holds the request's parameters under their canonical keys for the .source.yaml sidecar; nil when the request went through the legacy private argument set, whose own names are recorded as before.
+	paramRecord map[string]string
 }
 
 func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAssetGenCall, error) {
@@ -1172,6 +1319,7 @@ func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAsset
 	if e.ProjectPath != "" {
 		projectDir = filepath.Dir(e.ProjectPath)
 	}
+	var paramRecord map[string]string
 
 	e.assetGen.mu.Lock()
 	e.ensureAssetGenLocked()
@@ -1260,32 +1408,88 @@ func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAsset
 		return nil, err
 	}
 
+	// A schema-declaring tool is called through the canonical vocabulary:
+	// the request is validated against the tool's own schema before any
+	// paid call, and the tool receives its own wire spelling. A tool whose
+	// schema is absent keeps the private argument set above, unchanged.
+	if mapped := conn.params; mapped != nil && len(mapped.CanonicalKeys()) > 0 {
+		wire, record, err := emitGeneratorRequest(mapped, prompt, count, params)
+		if err != nil {
+			return nil, err
+		}
+		// The private arguments above are not part of the canonical
+		// vocabulary; pass each one only when the schema declares it.
+		for key, value := range args {
+			if mapped.Declares(key) && wire[key] == nil {
+				wire[key] = value
+				switch key {
+				case "target", "prompt", "references":
+				default:
+					record[key] = fmt.Sprint(value)
+				}
+			}
+		}
+		args = wire
+		paramRecord = record
+	} else if len(params.ExtraParams) > 0 {
+		// The tool advertises no argument schema, so there is nothing to
+		// validate an extra parameter against; refuse rather than drop it.
+		return nil, fmt.Errorf("editor: generator %q does not advertise a generation parameter schema, so ExtraParams are not available", genName)
+	}
+
 	return &preparedAssetGenCall{
-		params:     params,
-		target:     target,
-		prompt:     prompt,
-		composed:   composedPrompt,
-		kind:       kind,
-		session:    session,
-		toolName:   toolName,
-		genName:    genName,
-		brief:      brief,
-		bg:         bg,
-		projectDir: projectDir,
-		epoch:      epoch,
-		args:       args,
+		params:      params,
+		target:      target,
+		prompt:      prompt,
+		kind:        kind,
+		session:     session,
+		toolName:    toolName,
+		genName:     genName,
+		brief:       brief,
+		bg:          bg,
+		projectDir:  projectDir,
+		epoch:       epoch,
+		args:        args,
+		paramRecord: paramRecord,
 	}, nil
 }
 
-func mergeAnyMaps(base, extra map[string]any) map[string]any {
-	out := make(map[string]any, len(base)+len(extra))
-	for key, value := range base {
-		out[key] = value
+// emitGeneratorRequest builds the wire arguments for a schema-declaring generator: the request's ExtraParams joined with the fixed canonical values (prompt, count, seed, references), validated against the tool's schema and emitted under its wire keys. It also returns the request's canonical parameter record: every value sent, under its canonical key, prompt and references aside, so a .source.yaml parameter means one thing whichever server produced the file. A fixed field the tool's schema does not declare stays out of both: the tool is called in its own terms, and the generator entry's params override can map a canonical key onto the property it does declare.
+func emitGeneratorRequest(mapped *genparams.Map, prompt string, count int, params GenerateAssetParams) (map[string]any, map[string]string, error) {
+	values := make(map[string]any, 4+len(params.ExtraParams))
+	record := make(map[string]string)
+	for key, value := range params.ExtraParams {
+		if _, exists := values[key]; exists {
+			return nil, nil, fmt.Errorf("editor: generation parameter %q is set twice", key)
+		}
+		values[key] = value
+		record[key] = fmt.Sprint(value)
 	}
-	for key, value := range extra {
-		out[key] = value
+	// The fixed fields keep their canonical names; an ExtraParams entry
+	// pretending to be one of them is refused above.
+	if _, ok := mapped.Param(genparams.KeyPrompt); ok {
+		values[genparams.KeyPrompt] = prompt
 	}
-	return out
+	if _, ok := mapped.Param(genparams.KeyCount); ok {
+		values[genparams.KeyCount] = count
+		record[genparams.KeyCount] = strconv.Itoa(count)
+	}
+	if params.BaseSeed != nil {
+		if _, ok := mapped.Param(genparams.KeySeed); ok {
+			values[genparams.KeySeed] = *params.BaseSeed
+			record[genparams.KeySeed] = strconv.FormatInt(*params.BaseSeed, 10)
+		}
+	}
+	if len(params.References) > 0 {
+		if _, ok := mapped.Param(genparams.KeyReferenceImages); ok {
+			values[genparams.KeyReferenceImages] = slices.Clone(params.References)
+		}
+	}
+	wire, err := mapped.Emit(values)
+	if err != nil {
+		return nil, nil, fmt.Errorf("editor: %w", err)
+	}
+	return wire, record, nil
 }
 
 // executeAssetGenCall performs the MCP RPC and untrusted in-memory decoding without accessing any non-thread-safe Editor fields.
@@ -1322,21 +1526,20 @@ func executeAssetGenCall(ctx context.Context, prep *preparedAssetGenCall) (*Asse
 
 	// Keep the user's requested prompt authoritative so an untrusted server cannot rewrite .source.yaml prompts.
 	req := &AssetGenerationRequest{
-		TargetPath:     prep.target,
-		Kind:           prep.kind,
-		Generator:      prep.genName,
-		Model:          firstNonEmpty(sanitizeSingleLineMeta(payload.Model), sanitizeSingleLineMeta(prep.params.Model)),
-		Prompt:         prep.prompt,
-		ComposedPrompt: prep.composed,
-		UserPrompt:     firstNonEmpty(strings.TrimSpace(prep.params.UserPrompt), prep.prompt),
-		References:     slices.Clone(prep.params.References),
-		Count:          len(payload.Candidates),
-		Elapsed:        elapsed,
-		License:        sanitizeSingleLineMeta(payload.License),
-		CommercialUse:  payload.CommercialUse,
-		Status:         AssetGenPending,
-		Parameters:     assetGenParameters(prep.args),
-		DerivedFrom:    cloneAssetSourceParent(prep.params.DerivedFrom),
+		TargetPath:    prep.target,
+		Kind:          prep.kind,
+		Generator:     prep.genName,
+		Model:         firstNonEmpty(sanitizeSingleLineMeta(payload.Model), sanitizeSingleLineMeta(prep.params.Model)),
+		Prompt:        prep.prompt,
+		UserPrompt:    firstNonEmpty(strings.TrimSpace(prep.params.UserPrompt), prep.prompt),
+		References:    slices.Clone(prep.params.References),
+		Count:         len(payload.Candidates),
+		Elapsed:       elapsed,
+		License:       sanitizeSingleLineMeta(payload.License),
+		CommercialUse: payload.CommercialUse,
+		Status:        AssetGenPending,
+		Parameters:    assetGenParameterRecord(prep),
+		DerivedFrom:   cloneAssetSourceParent(prep.params.DerivedFrom),
 	}
 	loadRequestReferenceFromDir(prep.projectDir, req)
 	req.ReferenceHashes = hashRequestReferences(prep.projectDir, req.Kind, req.References)
@@ -1566,6 +1769,7 @@ func (e *Editor) startVaryGeneratedCandidateAsync(requestID, candidateID string)
 		VaryFromSeed: cloneInt64Ptr(cand.Seed),
 		DerivedFrom:  generatedCandidateParent(req.TargetPath, cand),
 	}
+	applyAssetGenStoredParams(e, req.Generator, &params)
 	return e.startAsyncAssetGen("Varying "+candidateID+"…", params, func(updated *AssetGenerationRequest) string {
 		return fmt.Sprintf("Asked %s for %d variations of %s%s", req.Generator, len(updated.Candidates), candidateID, seedNote)
 	})
@@ -1592,6 +1796,7 @@ func (e *Editor) startRefineGeneratedAssetAsync(requestID, words string) error {
 		Refine:      words,
 		DerivedFrom: refineParent(req),
 	}
+	applyAssetGenStoredParams(e, req.Generator, &params)
 	return e.startAsyncAssetGen("Refining "+path.Base(req.TargetPath)+"…", params, func(*AssetGenerationRequest) string {
 		return fmt.Sprintf("Refined %s with %q · references unchanged", path.Base(req.TargetPath), words)
 	})
@@ -1618,6 +1823,7 @@ func (e *Editor) startRegenerateAssetAsync(requestID string) error {
 		Count:      max(req.Count, len(req.Candidates)),
 		BaseSeed:   nextSeed,
 	}
+	applyAssetGenStoredParams(e, req.Generator, &params)
 	return e.startAsyncAssetGen("Regenerating "+path.Base(req.TargetPath)+"…", params, func(updated *AssetGenerationRequest) string {
 		return fmt.Sprintf("Asked %s for %d new candidates · same prompt and references", req.Generator, len(updated.Candidates))
 	})
@@ -1629,18 +1835,22 @@ func (e *Editor) VaryGeneratedCandidate(ctx context.Context, requestID, candidat
 	if err != nil {
 		return nil, err
 	}
-	updated, err := e.GenerateAsset(ctx, GenerateAssetParams{
-		TargetPath:   req.TargetPath,
-		Generator:    req.Generator,
-		Kind:         req.Kind,
-		Model:        req.Model,
-		Prompt:       req.Prompt,
-		UserPrompt:   req.UserPrompt,
-		References:   req.References,
-		Count:        max(req.Count, len(req.Candidates)),
-		VaryFromSeed: cloneInt64Ptr(cand.Seed),
-		DerivedFrom:  generatedCandidateParent(req.TargetPath, cand),
-	})
+	updated, err := e.GenerateAsset(ctx, func() GenerateAssetParams {
+		params := GenerateAssetParams{
+			TargetPath:   req.TargetPath,
+			Generator:    req.Generator,
+			Kind:         req.Kind,
+			Model:        req.Model,
+			Prompt:       req.Prompt,
+			UserPrompt:   req.UserPrompt,
+			References:   req.References,
+			Count:        max(req.Count, len(req.Candidates)),
+			VaryFromSeed: cloneInt64Ptr(cand.Seed),
+			DerivedFrom:  generatedCandidateParent(req.TargetPath, cand),
+		}
+		applyAssetGenStoredParams(e, req.Generator, &params)
+		return params
+	}())
 	if err != nil {
 		return nil, err
 	}
@@ -1665,18 +1875,22 @@ func (e *Editor) RefineGeneratedAsset(ctx context.Context, requestID, words stri
 		return nil, err
 	}
 	refinedPrompt := req.Prompt + ", " + words
-	updated, err := e.GenerateAsset(ctx, GenerateAssetParams{
-		TargetPath:  req.TargetPath,
-		Generator:   req.Generator,
-		Kind:        req.Kind,
-		Model:       req.Model,
-		Prompt:      refinedPrompt,
-		UserPrompt:  req.UserPrompt,
-		References:  req.References,
-		Count:       max(req.Count, len(req.Candidates)),
-		Refine:      words,
-		DerivedFrom: refineParent(req),
-	})
+	updated, err := e.GenerateAsset(ctx, func() GenerateAssetParams {
+		params := GenerateAssetParams{
+			TargetPath:  req.TargetPath,
+			Generator:   req.Generator,
+			Kind:        req.Kind,
+			Model:       req.Model,
+			Prompt:      refinedPrompt,
+			UserPrompt:  req.UserPrompt,
+			References:  req.References,
+			Count:       max(req.Count, len(req.Candidates)),
+			Refine:      words,
+			DerivedFrom: refineParent(req),
+		}
+		applyAssetGenStoredParams(e, req.Generator, &params)
+		return params
+	}())
 	if err != nil {
 		return nil, err
 	}
@@ -1697,7 +1911,7 @@ func (e *Editor) RegenerateAsset(ctx context.Context, requestID string) (*AssetG
 		v := *req.Candidates[len(req.Candidates)-1].Seed + 1
 		nextSeed = &v
 	}
-	updated, err := e.GenerateAsset(ctx, GenerateAssetParams{
+	params := GenerateAssetParams{
 		TargetPath: req.TargetPath,
 		Generator:  req.Generator,
 		Kind:       req.Kind,
@@ -1707,7 +1921,9 @@ func (e *Editor) RegenerateAsset(ctx context.Context, requestID string) (*AssetG
 		References: req.References,
 		Count:      max(req.Count, len(req.Candidates)),
 		BaseSeed:   nextSeed,
-	})
+	}
+	applyAssetGenStoredParams(e, req.Generator, &params)
+	updated, err := e.GenerateAsset(ctx, params)
 	if err != nil {
 		return nil, err
 	}
@@ -2603,6 +2819,21 @@ func refineParent(req AssetGenerationRequest) *importsettings.AssetSourceParent 
 		}
 	}
 	return nil
+}
+
+// assetGenParameterRecord formats the generation arguments the request sent, other than target, prompt and references (recorded in their own .source.yaml fields), as strings. A mapped-schema request records its canonical keys, so a .source.yaml parameter means one thing whichever server produced the file; the legacy private argument set records its own names as before.
+func assetGenParameterRecord(prep *preparedAssetGenCall) map[string]string {
+	if prep.paramRecord == nil {
+		return assetGenParameters(prep.args)
+	}
+	if len(prep.paramRecord) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(prep.paramRecord))
+	for key, value := range prep.paramRecord {
+		out[key] = sanitizeSingleLineMeta(value)
+	}
+	return out
 }
 
 // assetGenParameters formats the generator arguments other than target, prompt and references (recorded in their own .source.yaml fields) as strings.
