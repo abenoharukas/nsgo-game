@@ -436,3 +436,7 @@ For server-owned balances, see [Economy](economy.md). The wallet core is concurr
 `liveops.CrashReport.Fingerprint()` returns a stable SHA-256 grouping key derived from the top application stack frames. It omits file paths, line numbers, goroutine IDs and runtime frames, so moving a line or recovering the same panic on another goroutine keeps the same grouping key. Include the fingerprint with an uploaded report, while retaining the full stack for diagnosis.
 
 The WeChat delivery payload contract is also published as [`delivery.v1.json`](../pkg/online/storeverify/wechatpay/schema/delivery.v1.json). `Handler.Handle` validates the required identity, order number, product, quantity, and non-negative prices before invoking `Deliver`; platform extension fields remain forward-compatible.
+
+### Ads
+
+`liveops.Ads` wraps a platform's mini-game ad bridge through `AdHost`. Declare unit IDs and the interstitial interval/cap in versioned [`ads.yaml`](../pkg/online/liveops/schema/ads.v1.json) data, load it with `ParseAds`, and pass it to `NewAds`. Rewarded callbacks report `AdRewarded` only when the host confirms completion, while skips, no-fill, failures, overlap, and capped interstitials produce their corresponding results. `Pause`, `Mute`, and `ResetInput` run around every show, and `Disabled` suppresses interstitials and banners while leaving opt-in rewarded ads available. Native ad SDKs remain outside this package.

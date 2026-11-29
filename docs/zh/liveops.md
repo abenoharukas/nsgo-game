@@ -436,3 +436,7 @@ ads.ShowRewarded("revive", func(r liveops.AdResult) {
 `liveops.CrashReport.Fingerprint()` 返回稳定的 SHA-256 分组键，来自堆栈顶部的应用帧。它忽略文件路径、行号、goroutine ID 和 runtime 帧，因此移动代码行或在另一个 goroutine 中恢复同一个 panic 时仍使用相同的分组键。上传报告时应一并发送指纹，同时保留完整堆栈用于诊断。
 
 微信发货 Payload 契约同时发布为 [`delivery.v1.json`](../pkg/online/storeverify/wechatpay/schema/delivery.v1.json)。`Handler.Handle` 在调用 `Deliver` 前验证身份、订单号、商品、数量和非负价格；平台扩展字段保持向前兼容。
+
+### 广告
+
+`liveops.Ads` 通过 `AdHost` 包装小游戏平台的广告桥接。把广告单元 ID、插屏间隔和次数上限写入版本化的 [`ads.yaml`](../pkg/online/liveops/schema/ads.v1.json)，用 `ParseAds` 加载后传给 `NewAds`。只有宿主确认视频播放完成时，激励广告回调才会报告 `AdRewarded`；跳过、无填充、失败、重叠和插屏受限会报告对应结果。每次展示前后都会调用 `Pause`、`Mute` 和 `ResetInput`，`Disabled` 会抑制插屏和横幅，同时保留玩家主动请求的激励广告。原生广告 SDK 不属于本包。
