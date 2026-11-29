@@ -89,3 +89,7 @@ The site is [TanStack Start](https://tanstack.com/start) and React, every page p
 ## Engine-level issues
 
 Bugs or missing primitives in NSGo itself (such as display frame times, input primitives, audio backends, or the GPU view) belong in [nsgo-dev/nsgo](https://github.com/nsgo-dev/nsgo/issues).
+
+## Documentation Go samples
+
+Use `<!-- go: excerpt -->` immediately before intentionally incomplete Go snippets in `docs/en` and `docs/zh`. Complete runnable samples should remain unmarked so documentation checks can type-check them against the current APIs.
