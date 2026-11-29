@@ -19,7 +19,11 @@ func (b Board) At(x, y int) int {
 	if x < 0 || y < 0 || x >= b.Width || y >= b.Height {
 		return 0
 	}
-	return b.Cells[y*b.Width+x]
+	i := y*b.Width + x
+	if i < 0 || i >= len(b.Cells) {
+		return 0
+	}
+	return b.Cells[i]
 }
 
 // Matches returns all cells belonging to horizontal or vertical runs of three
@@ -75,7 +79,7 @@ func (b Board) Matches() []Point {
 
 // Swap exchanges adjacent cells and reports whether the resulting board has a match.
 func (b *Board) Swap(a, c Point) bool {
-	if b == nil || abs(a.X-c.X)+abs(a.Y-c.Y) != 1 {
+	if b == nil || !b.inBounds(a) || !b.inBounds(c) || abs(a.X-c.X)+abs(a.Y-c.Y) != 1 {
 		return false
 	}
 	if a.X < 0 || a.Y < 0 || a.X >= b.Width || a.Y >= b.Height ||
@@ -92,6 +96,10 @@ func (b *Board) Swap(a, c Point) bool {
 		return false
 	}
 	return true
+}
+
+func (b Board) inBounds(p Point) bool {
+	return p.X >= 0 && p.Y >= 0 && p.X < b.Width && p.Y < b.Height
 }
 func abs(v int) int {
 	if v < 0 {
