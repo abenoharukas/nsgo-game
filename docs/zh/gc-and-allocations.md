@@ -81,3 +81,5 @@ func TestPhysicsStepZeroAllocs(t *testing.T) {
 > **真机性能数据说明：** 桌面端、iOS、Android 与 WebAssembly 的真机 GC 停顿与延迟基线尚未在实体硬件上采集记录。本文中的配置建议基于 Go 运行时机制总结，后续完成真机基准测试后将进一步校准具体参数。
 
 如需发布版本中的会话数据，请使用 [`sessionstats`](sessionstats.md)。它无需挂载调试覆盖层即可记录帧百分位、两倍间隔卡顿、堆峰值、运行时内存和 GC 计数。设备基线应由各游戏在其支持的发布目标上记录。
+
+项目可以在 `game.yaml` 中设置 `runtime.memory.limitMB` 和 `gcPercent`，并在启动时、创建大型运行时资源之前调用 `project.File.ApplyRuntime()`，为游戏所运行的平台应用这些设置（[project](project.md#运行时内存)）。
