@@ -1,22 +1,22 @@
 name: Conflict label
 
-# Labels pull requests that conflict with their target branch "conflict", and removes the label once the conflict is resolved. Every push to main can make an open pull request conflict, so a push to main checks every open pull request; a pull request's own new commits check only that pull request, so its label comes off promptly.
+# Labels pull requests that conflict with their target branch "conflict", and removes the label once the conflict is resolved. A push to main can make any open pull request conflict, so an hourly sweep checks every open pull request; a pull request's own new commits check only that pull request, so its label comes off promptly.
 #
 # Whether a pull request conflicts comes straight from the mergeable field GitHub computes. It may be null while GitHub computes it in the background, so a read that returns null is retried later; a pull request still unknown after that is left for the next run.
 #
-# The job runs on the repository's GITHUB_TOKEN, whose hourly request quota every workflow in the repository shares (CodeQL's upload included). A pull request run used to sweep every open pull request with up to four reads each; with a few hundred open pull requests and dozens of pushes an hour that spent the whole quota and failed CodeQL on main and on every pull request. So a pull request run reads one pull request, and the sweep on main reads each pull request at most twice.
+# The job runs on the repository's GITHUB_TOKEN, whose hourly request quota every workflow in the repository shares (CodeQL's upload included). A pull request run used to sweep every open pull request with up to four reads each; with a few hundred open pull requests and dozens of pushes an hour that spent the whole quota and failed CodeQL on main and on every pull request. So a pull request run reads one pull request. Sweeping on every push to main still cost up to twice the open pull requests per push, and a burst of pushes to main spent the quota again, failing Configure Pages in the Website workflow; the sweep therefore runs on a schedule, once an hour, and reads each pull request once, so its cost no longer grows with the number of pushes. A pull request that a push to main makes conflicting is labelled within the hour.
 #
 # pull_request_target is used so that the label can be written on pull requests from forks too; the job never checks out or runs the pull request's code, it only calls the GitHub API.
 
 on:
-  push:
-    branches:
-      - main
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
   pull_request_target:
     types: [opened, synchronize, reopened]
 
 concurrency:
-  # Every run checks all open pull requests, so only the latest run from one source matters: pushes group by branch, pull requests by number. One shared group for every trigger would let two pull requests pushed at the same time cancel each other, leaving a cancelled run on one of them as a failure. With separate groups the only runs cancelled are those for commits that are no longer any pull request's head. Two groups occasionally sweep in parallel; both read the current labels before adding or removing one, so running twice is harmless.
+  # Only the latest run from one source matters: pull requests group by number, and the sweep (scheduled or dispatched) by its event. One shared group for every trigger would let two pull requests pushed at the same time cancel each other, leaving a cancelled run on one of them as a failure. With separate groups the only runs cancelled are those for commits that are no longer any pull request's head. A pull request run and the sweep occasionally read the same pull request in parallel; both read the current labels before adding or removing one, so running twice is harmless.
   group: conflict-label-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
@@ -81,18 +81,7 @@ jobs:
             [ "$attempt" = 4 ] && exit 1
             sleep 10
           done
-          # The first pass asks GitHub to compute every pull request it has not computed yet; the second pass, a minute later, reads only those that were still null.
-          : > pending.txt
-          while read -r number labelled; do
-            mergeable=$(read_mergeable "$number")
-            if [ "$mergeable" = null ]; then
-              echo "$number $labelled" >> pending.txt
-            else
-              label "$number" "$labelled" "$mergeable"
-            fi
-          done < prs.txt
-          [ -s pending.txt ] || exit 0
-          sleep 60
+          # One read each: a null means GitHub is still computing it, which the read itself started, so the next hourly sweep or the pull request's own next push finds it computed.
           while read -r number labelled; do
             mergeable=$(read_mergeable "$number")
             if [ "$mergeable" = null ]; then
@@ -100,4 +89,4 @@ jobs:
             else
               label "$number" "$labelled" "$mergeable"
             fi
-          done < pending.txt
+          done < prs.txt

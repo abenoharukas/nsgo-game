@@ -1,4 +1,4 @@
-# Agent Note: The conflict label job reads one pull request per pull request run
+# Agent Note: The conflict label job reads one pull request per pull request run and sweeps hourly
 
 Status: implemented
 
@@ -9,9 +9,11 @@ Status: implemented
 ## Decision
 
 - A pull request run (`pull_request_target`) reads only that pull request: one label lookup and at most four reads of `mergeable`.
-- A push to main still sweeps every open pull request, because a new commit on main can make any of them conflict, but reads each at most twice: a first pass that asks GitHub to compute `mergeable` and labels those it already knows, then, a minute later, a second pass over those that were still null. Anything still null is left for the next run.
+- The sweep over every open pull request, needed because a new commit on main can make any of them conflict, runs on a schedule once an hour (and by hand through `workflow_dispatch`), not on each push to main, and reads each pull request once. A read that returns null starts GitHub's computation, so the next sweep, or the pull request's own next push, finds it computed.
 
 ## Alternatives considered
+
+- **Sweep on every push to main, reading each pull request at most twice**: what the job did first after the pull request runs were narrowed. Its cost still grew with the number of pushes, and a burst of direct pushes to main on 2026-11-29 spent the quota again within the hour and failed `Configure Pages` in the Website workflow on main. An hourly schedule bounds the sweep to one read per open pull request an hour.
 
 - **Keep the full sweep on pull request runs**: it only re-labels other pull requests, which the next push to main does anyway, at a cost that grows with the number of open pull requests times the number of pushes.
 - **Read `mergeable` from a bulk GraphQL listing**: one request per hundred pull requests, but bulk listings never make GitHub compute `mergeable`, so it stays UNKNOWN there right after a push.
@@ -19,5 +21,5 @@ Status: implemented
 
 ## Consequences
 
-- A sweep on main costs at most twice the number of open pull requests; consecutive pushes to main cancel the older sweep through the concurrency group.
-- After a push to main, a pull request that becomes conflicting is labelled by that sweep, or by its own next push if GitHub had not computed it within the minute.
+- The sweep costs at most one request per open pull request an hour, however often main moves.
+- A pull request that a push to main makes conflicting is labelled within an hour, or by its own next push; one that GitHub had not computed by then waits one more sweep.
