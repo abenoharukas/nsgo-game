@@ -291,3 +291,7 @@ screen, err := gameui.BuildScreen(doc, gameui.ScreenBuildOptions{
 主题资源可定义命名 `styleBoxes`、按控件划分的 `types` 和可复用的 `variations`，以确定性的 YAML 保存各状态值。
 
 文本控件可以携带共享的 `text.TextEffects` 样式，供后端逐步加入描边和阴影绘制。
+
+### 富文本标签与链接
+
+`RichLabel` 解析 `[link=id]...[/link]` 区间并提供激活回调，同时复用现有富文本标记解析器。
