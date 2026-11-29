@@ -64,3 +64,26 @@ func flattenObjects(doc *SceneDoc) (map[string]ObjectDoc, []string) {
 	}
 	return out, order
 }
+
+// SceneDiff groups scene changes by kind for callers that prefer categorized results.
+type SceneDiff struct {
+	Added   []ObjectChange
+	Removed []ObjectChange
+	Changed []ObjectChange
+}
+
+// DiffScenes compares scenes and groups the stable object-level changes.
+func DiffScenes(oldDoc, newDoc *SceneDoc) SceneDiff {
+	var diff SceneDiff
+	for _, change := range DiffObjects(oldDoc, newDoc) {
+		switch change.Kind {
+		case ObjectAdded:
+			diff.Added = append(diff.Added, change)
+		case ObjectRemoved:
+			diff.Removed = append(diff.Removed, change)
+		case ObjectChanged:
+			diff.Changed = append(diff.Changed, change)
+		}
+	}
+	return diff
+}

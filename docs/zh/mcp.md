@@ -529,3 +529,5 @@ NSGo 的 `automation` 只在 `nsgo dev -automation` 和测试构建中注册应�
 `go tool game mcp prompt -host claude|codex|other` 会为智能体输出保留现有 MCP 配置的引导说明，并要求先执行一次真实的只读 `selection_get` 调用，之后才能声称编辑器已连接；[插件](agent-skill.md#安装)附带的 `nsgo-game-onboarding` 技能给出相同的步骤。
 
 远程拾取集成可以按距离排序 `PickHit` 结果并稳定处理平局，再连接脱离的调试摄像机。
+
+热重载集成可以使用 `sceneformat.DiffScenes` 在应用前检查已保存的场景变更。

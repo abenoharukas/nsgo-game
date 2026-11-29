@@ -1779,3 +1779,4 @@ Every color, type size, spacing step, corner radius, height, and motion duration
 
 New project asset helpers create and save skeletal rigs and GridMaps with canonical extensions beneath the open project.
 
+`sceneformat.DiffScenes` compares live and saved scene documents by stable object ID, reporting added, removed and changed objects for hot-reload integrations.

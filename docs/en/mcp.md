@@ -529,3 +529,5 @@ The editor's server and the `go tool game mcp` proxy also serve the `nsgo-game` 
 `go tool game mcp prompt -host claude|codex|other` prints onboarding instructions for an agent that preserve existing MCP settings and require a real read-only `selection_get` call before claiming the editor is connected; the `nsgo-game-onboarding` skill that the [plugins](agent-skill.md#install) bundle gives the same steps.
 
 Remote picking integrations can sort `PickHit` results by distance with stable ties before attaching a detached debug camera.
+
+Hot-reload integrations can use `sceneformat.DiffScenes` to inspect saved scene changes before applying them.
