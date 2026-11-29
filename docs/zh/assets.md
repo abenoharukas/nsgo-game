@@ -218,6 +218,10 @@ mgr := assets.NewManager(cx, assets.WithRemote(assets.RemoteOptions{
 - `RemoteOptions.Fetch`（`func(ctx context.Context, url string) (io.ReadCloser, int64, error)`）是传输扩展点，默认使用 `net/http`，小游戏等不使用 `net/http` 的目标可直接接入宿主请求接口。
 - `DirRemoteCache` 按 `Quota`（默认 200 MiB，对齐小游戏本地文件系统上限）执行最近最少使用（LRU）淘汰，且绝不移除正在加载或已加载的 `Group` 所固定的文件；它通过临时文件原子写入，将访问时间持久化在紧凑的 `index.yaml` 文本索引中，并提供 `Usage()`（`Bytes`、`Quota`、`Files`、`PinnedBytes`）与 `Clear()` 供设置界面展示与清理。在没有本地磁盘的目标（如 Web）上可使用 `MemoryRemoteCache`。
 
+### 内存预算
+
+`Manager.SetBudget(totalBytes, perGroupBytes)` 在所有构建中于加载时限制解码后的资源内存。超过任一限制的加载会返回 `*assets.MemoryBudgetError`。调用 `Manager.Over()` 查看当前用量，用 `group.SetEvictable(true)` 标记可回收组，再调用 `Manager.MemoryPressure()` 在模拟或平台内存压力下释放已加载的可回收组。
+
 ## 按导出预设交付
 
 `game.yaml` 中的导出预设可以声明每个资源组放在哪里：`delivery.main` 列出主包中的资源组，`delivery.subpackages` 把每个分包名映射到它的资源组，`delivery.remote` 列出从远程源获取的资源组。`delivery.caps` 以字节为单位设置主包（`main`）和全部包合计（`total`）的大小上限。每个资源组只能出现在其中一个位置，分包名不能包含空白；格式见[资源交付](project.md#资源交付)。`game.yaml` 目前只记录并校验这份布局：`game release` 尚不会按包摆放文件或检查上限，`Manager.LoadGroup` 也尚不会通过宿主加载分包。
