@@ -24,7 +24,9 @@ Built-in defaults in `tooling/sizecheck` target typical 2D NSGo games and can be
 
 For this repository's minimal `./internal/sizeprobe` CI probe, tighter baseline files live in [`benchmarks/`](../../benchmarks/):
 
-- [`benchmarks/web-budget.json`](../../benchmarks/web-budget.json): 8 MiB raw / 2.25 MiB gzipped `.wasm`
+- [`benchmarks/web-budget.json`](../../benchmarks/web-budget.json): 8.01 MiB raw / 2.16 MiB gzipped `.wasm` for the four-package probe
+- [`benchmarks/caverun-web-budget.json`](../../benchmarks/caverun-web-budget.json): 27.67 MiB raw / 6.72 MiB gzipped Cave Run `.wasm`
+- [`benchmarks/caverun-android-aab-budget.json`](../../benchmarks/caverun-android-aab-budget.json): 20 MiB total / 12 MiB per ABI Cave Run `.aab`
 - [`benchmarks/android-aab-budget.json`](../../benchmarks/android-aab-budget.json): 6 MiB total `.aab` / 4 MiB per ABI
 - [`benchmarks/ios-ipa-budget.json`](../../benchmarks/ios-ipa-budget.json): 6 MiB total `.ipa` / 4 MiB executable
 
@@ -111,11 +113,13 @@ Any omitted or `<= 0` field is left unbounded.
 
 ## CI enforcement
 
-[`.github/workflows/quality.yml`](../../.github/workflows/quality.yml) runs three dedicated size budget jobs on every push to `main` and every pull request:
+[`.github/workflows/quality.yml`](../../.github/workflows/quality.yml) runs five dedicated size budget jobs on every push to `main` and every pull request:
 
 1. **`web-size-budget`** (`depot-ubuntu-24.04-4`): builds `./internal/sizeprobe` for `GOOS=js GOARCH=wasm` and checks `benchmarks/web-budget.json`.
-2. **`android-size-budget`** (`depot-ubuntu-24.04-4`): runs `go tool nsgo build -target android -channel store ./internal/sizeprobe`, inspects the generated `.aab` against `benchmarks/android-aab-budget.json`, and appends the Markdown report to `$GITHUB_STEP_SUMMARY`.
-3. **`ios-size-budget`** (`depot-macos-15`): runs `go tool nsgo build -target ios ./internal/sizeprobe`, inspects the generated `.ipa` against `benchmarks/ios-ipa-budget.json`, and appends the Markdown report to `$GITHUB_STEP_SUMMARY`.
+2. **`caverun-web-size-budget`** (`depot-ubuntu-24.04-4`): runs `game release -target web` for `examples/caverun`, then checks its generated `.wasm` against `benchmarks/caverun-web-budget.json`.
+3. **`caverun-android-size-budget`** (`depot-ubuntu-24.04-4`): builds Cave Run's store AAB and checks it against `benchmarks/caverun-android-aab-budget.json`.
+4. **`android-size-budget`** (`depot-ubuntu-24.04-4`): runs `go tool nsgo build -target android -channel store ./internal/sizeprobe`, inspects the generated `.aab` against `benchmarks/android-aab-budget.json`, and appends the Markdown report to `$GITHUB_STEP_SUMMARY`.
+5. **`ios-size-budget`** (`depot-macos-15`): runs `go tool nsgo build -target ios ./internal/sizeprobe`, inspects the generated `.ipa` against `benchmarks/ios-ipa-budget.json`, and appends the Markdown report to `$GITHUB_STEP_SUMMARY`.
 
 When a budget fails, `game size` still renders the full violation list, category table, per-ABI table, and top-10 largest files into the job summary before exiting with code `1`.
 
