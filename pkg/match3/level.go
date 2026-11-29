@@ -8,15 +8,23 @@ import (
 	"io"
 )
 
+// Level is a validated version-one match-3 level definition.
 type Level struct {
-	Version int   `yaml:"version"`
-	Width   int   `yaml:"width"`
-	Height  int   `yaml:"height"`
-	Moves   int   `yaml:"moves"`
-	Goal    int   `yaml:"goal"`
-	Cells   []int `yaml:"cells"`
+	// Version is the level format version and must be 1.
+	Version int `yaml:"version"`
+	// Width is the number of columns and must be at least 3.
+	Width int `yaml:"width"`
+	// Height is the number of rows and must be at least 3.
+	Height int `yaml:"height"`
+	// Moves is the maximum number of moves and must be positive.
+	Moves int `yaml:"moves"`
+	// Goal is the target score or progress count and must be positive.
+	Goal int `yaml:"goal"`
+	// Cells contains one tile value for every cell in row-major order.
+	Cells []int `yaml:"cells"`
 }
 
+// ParseLevel decodes and validates a version-one level YAML document.
 func ParseLevel(data []byte) (Level, error) {
 	var l Level
 	dec := yaml.NewDecoder(bytes.NewReader(data))
@@ -33,6 +41,8 @@ func ParseLevel(data []byte) (Level, error) {
 	}
 	return l, nil
 }
+
+// Validate checks the level version, dimensions, limits, and cell count.
 func (l Level) Validate() error {
 	if l.Version != 1 {
 		return fmt.Errorf("match3: unsupported level version %d", l.Version)
