@@ -40,7 +40,7 @@ Unreal 把每个关卡存成二进制 `.umap` 文件，通过 World Partition �
 
 Unreal 围绕拥有 `USceneComponent` 变换和 `UActorComponent` 逻辑的 `AActor` 子类组织游戏对象。这里把数据、变换树和更新逻辑分开：
 
-- **游戏对象（`entities`）**：`entities.Entity` 是 64 位带代数句柄，已销毁的句柄不会误指新实体。组件是普通 Go 结构体，通过 `entities.Set`、`Get`、`Has` 和 `Remove` 操作；系统用 `Each1`/`Each2`/`Each3` 零分配遍历，通过 `Scheduler.AddSystem`（`Before`、`After`）声明执行顺序，对应 Unreal 的 Tick Group 和 Tick 依赖。`entities.Prefab`（`With`、`WithFunc`、`Clone`、`Spawn`）对应蓝图 Actor 模板。见[实体](entities.md)。
+- **游戏对象（`entities`）**：`entities.Entity` 是 64 位带代数句柄，已销毁的句柄不会误指新实体。组件是普通 Go 结构体，通过 `entities.Set`、`Get`、`Has` 和 `Remove` 操作；系统用 `Each1` 到 `Each4` 零分配遍历，通过 `Scheduler.AddSystem`（`Before`、`After`）声明执行顺序，对应 Unreal 的 Tick Group 和 Tick 依赖。`entities.Prefab`（`With`、`WithFunc`、`Clone`、`Spawn`）对应蓝图 Actor 模板。见[实体](entities.md)。
 - **3D 层级（`scene3d`）**：`scene3d.Node` 管理父子局部变换、用于把武器或道具挂到骨骼上的命名插槽（`DefineSocket`、`Attach`）、标签查询（`FindByTag`）、类型化附件（`SetAttachment`），以及用于视锥裁剪与拾取的动态 `BVH`。见 [scene3d](scene3d.md)。
 - **3D 骨骼动画（`anim3d`）**：用 Go 驱动的 `StateMachine`、带步态相位同步的 `BlendSpace1D`/`BlendSpace2D`、带 `BoneMask` 覆盖与叠加姿态的 `LayerStack`、定时 `ClipEvent`（对应 Anim Notifies）、双骨骼与 FABRIK IK 以及根骨骼运动提取替代 Animation Blueprints。见 [anim3d](anim3d.md)；YAML 动画图文件在 [#1405](https://github.com/nsgo-dev/game/issues/1405) 中跟踪。
 
