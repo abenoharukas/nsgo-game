@@ -1074,6 +1074,8 @@ sword.Draw(d, basis, cam.ViewProj(), viewportBounds)
 | Preset | MaxDrawCalls | MaxTriangles | MaxVertices | MaxMaterialSwitches | MaxPipelineSwitches | MaxTextureBytes | MaxBufferBytes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `MobileBudget()` | 150 | 150,000 | 300,000 | 60 | 32 | 128 MiB | 64 MiB |
+These budgets are estimates rather than measurements from one fixed device. Validate a target phone with `RenderStats` and `FrameProfiler` using the scene and workload you ship.
+
 | `DesktopBudget()` | 2,000 | 2,000,000 | 4,000,000 | 500 | 200 | 1 GiB | 512 MiB |
 
 ```go
