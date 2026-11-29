@@ -161,6 +161,64 @@ func TestNotesPrintsTheWholeSection(t *testing.T) {
 	}
 }
 
+func TestBumpRewritesEveryReleaseFileGroup(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"README.md":                             "| `v0.1.0` | `1.27+` | `v0.4.0+` |\n",
+		"docs/en/index.md":                      "NSGo Game `v0.1.0` requires Go 1.27+.\n",
+		"docs/zh/index.md":                      "NSGo Game `v0.1.0` 需要 Go 1.27+.\n",
+		"cmd/editor/nsgo.yaml":                  "version: 0.1.0\n",
+		".github/readme/README.fr.md":           "| `v0.1.0` | `1.27+` | `v0.4.0+` |\n",
+		"website/src/copy/pages/en.ts":          "  \"eyebrow\": \"v0.1.0 · Pure Go\",\n  \"finalTitle\": \"v0.1.0 is here\",\n",
+		"template/starter/template/go.mod.tmpl": "require github.com/nsgo-dev/game v0.1.0\n",
+		"internal/gamecli/_templates/projects/starter/go.mod.tmpl": "require github.com/nsgo-dev/game v0.1.0\n",
+	}
+	for name, text := range files {
+		write(t, root, name, text)
+	}
+	if err := run(root, []string{"bump", "0.2.0"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range files {
+		got := read(t, filepath.Join(root, name))
+		if !strings.Contains(got, "0.2.0") {
+			t.Errorf("%s was not bumped: %q", name, got)
+		}
+		if strings.Contains(got, "0.1.0") {
+			t.Errorf("%s still contains the old version: %q", name, got)
+		}
+		_ = text
+	}
+}
+
+func TestBumpRejectsInvalidAndAlreadyCurrentVersions(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"README.md":                             "| `v0.1.0` | `1.27+` | `v0.4.0+` |\n",
+		"docs/en/index.md":                      "NSGo Game `v0.1.0` requires Go 1.27+.\n",
+		"docs/zh/index.md":                      "NSGo Game `v0.1.0` 需要 Go 1.27+.\n",
+		"cmd/editor/nsgo.yaml":                  "version: 0.1.0\n",
+		".github/readme/README.fr.md":           "| `v0.1.0` | `1.27+` | `v0.4.0+` |\n",
+		"website/src/copy/pages/en.ts":          "  \"eyebrow\": \"v0.1.0 · Pure Go\",\n",
+		"template/starter/template/go.mod.tmpl": "require github.com/nsgo-dev/game v0.1.0\n",
+		"internal/gamecli/_templates/projects/starter/go.mod.tmpl": "require github.com/nsgo-dev/game v0.1.0\n",
+	}
+	for name, text := range files {
+		write(t, root, name, text)
+	}
+	for _, version := range []string{"0", "v0.2.0", "0.2"} {
+		if err := run(root, []string{"bump", version}, time.Now()); err == nil {
+			t.Errorf("bump %q succeeded", version)
+		}
+	}
+	if err := run(root, []string{"bump", "0.2.0"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(root, []string{"bump", "0.2.0"}, time.Now()); err == nil {
+		t.Fatal("bump of an already current version succeeded")
+	}
+}
+
 // TestNotesShortensToWholeSubsections checks that a section over the limit keeps Changed and Removed whole, drops the long Added list as a whole rather than partway through, and links to the section's anchor.
 func TestNotesShortensToWholeSubsections(t *testing.T) {
 	var added strings.Builder

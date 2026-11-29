@@ -1,4 +1,5 @@
-// Package templatemeta reads and writes template.yaml, the versioned manifest every project template ships beside its files. game new, the editor Start Screen and the editor's templates_list MCP tool read a template's title, summary, genre, dimension, orientation, players and inputs from it instead of keeping their own copies.
+// Package templatemeta is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// reads and writes template.yaml, the versioned manifest every project template ships beside its files. game new, the editor Start Screen and the editor's templates_list MCP tool read a template's title, summary, genre, dimension, orientation, players and inputs from it instead of keeping their own copies.
 package templatemeta
 
 import (

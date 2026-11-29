@@ -1,4 +1,5 @@
-// Package spriteframes turns a run of raster frames from a renderer, a video model or a capture into atlas-ready frames: chroma key with despill, loop seam selection, a shared anchor and nearest-neighbor scaling. Every function is pure and deterministic and returns new images, leaving its input untouched.
+// Package spriteframes is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// turns a run of raster frames from a renderer, a video model or a capture into atlas-ready frames: chroma key with despill, loop seam selection, a shared anchor and nearest-neighbor scaling. Every function is pure and deterministic and returns new images, leaving its input untouched.
 package spriteframes
 
 import (

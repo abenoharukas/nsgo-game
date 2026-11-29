@@ -1,4 +1,5 @@
-// Package worldmap keeps track of which rooms of a game world the player has discovered and draws them as a minimap of the current area and a world map, with markers.
+// Package worldmap is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// keeps track of which rooms of a game world the player has discovered and draws them as a minimap of the current area and a world map, with markers.
 //
 // # Map Definitions
 //

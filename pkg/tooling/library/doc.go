@@ -1,4 +1,5 @@
-// Package library finds shared asset packs, editor plugin packs and templates in a library and installs them into a game project.
+// Package library is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// finds shared asset packs, editor plugin packs and templates in a library and installs them into a game project.
 //
 // # The Index
 //

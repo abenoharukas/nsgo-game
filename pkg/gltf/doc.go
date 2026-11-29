@@ -1,4 +1,5 @@
-// Package gltf implements a pure-Go glTF 2.0 (.gltf) and binary GLB (.glb) asset loader using only the Go standard library and pkg/math3d.
+// Package gltf is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// implements a pure-Go glTF 2.0 (.gltf) and binary GLB (.glb) asset loader using only the Go standard library and pkg/math3d.
 //
 // Supported features:
 //   - Auto-detection of JSON .gltf and binary .glb containers via Load and LoadFS

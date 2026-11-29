@@ -1,4 +1,5 @@
-// Package texseam checks and repairs image seams and derives tangent-space maps
+// Package texseam is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// checks and repairs image seams and derives tangent-space maps
 // for textures used by the game renderer.
 package texseam
 

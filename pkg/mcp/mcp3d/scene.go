@@ -1,4 +1,5 @@
-// Package mcp3d defines optional serializable records and a provider contract for inspecting a running 3D scene over MCP: nodes, the active camera and raycast hits. It imports no renderer, scene3d or physics3d package, so pkg/mcp stays free of 3D code and the game keeps ownership of rendering and physics. Registering MCP tools on top of it is not part of this package yet.
+// Package mcp3d is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// defines optional serializable records and a provider contract for inspecting a running 3D scene over MCP: nodes, the active camera and raycast hits. It imports no renderer, scene3d or physics3d package, so pkg/mcp stays free of 3D code and the game keeps ownership of rendering and physics. Registering MCP tools on top of it is not part of this package yet.
 package mcp3d
 
 import "errors"

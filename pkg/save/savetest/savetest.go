@@ -1,4 +1,5 @@
-// Package savetest provides test helpers that verify save.Game registries round-trip every
+// Package savetest is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// provides test helpers that verify save.Game registries round-trip every
 // registered part through a save.Store without losing or altering state.
 package savetest
 

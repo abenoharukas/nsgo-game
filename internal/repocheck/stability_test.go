@@ -25,6 +25,44 @@ type stabilityRow struct {
 	guide  string // the linked page, such as sprite.md, or empty
 }
 
+func packageDocs(t *testing.T) map[string]string {
+	t.Helper()
+	docs := map[string]string{}
+	fset := token.NewFileSet()
+	err := filepath.WalkDir(".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if p != "." && (d.Name() == "testdata" || d.Name() == "internal" || strings.HasPrefix(d.Name(), ".") || strings.HasPrefix(d.Name(), "_")) {
+				return filepath.SkipDir
+			}
+			if p != "." {
+				if _, err := os.Stat(filepath.Join(p, "go.mod")); err == nil {
+					return filepath.SkipDir
+				}
+			}
+			return nil
+		}
+		if !strings.HasSuffix(d.Name(), ".go") || strings.HasSuffix(d.Name(), "_test.go") {
+			return nil
+		}
+		f, err := parser.ParseFile(fset, p, nil, parser.ParseComments)
+		if err != nil {
+			return err
+		}
+		if f.Doc != nil {
+			pkg := path.Join("game", filepath.ToSlash(filepath.Dir(p)))
+			docs[pkg] += "\n" + f.Doc.Text()
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return docs
+}
+
 // statusWords maps each language's status word to the status it names.
 var statusWords = map[string]map[string]string{
 	"en": {"Stable": "stable", "Experimental": "experimental"},
@@ -152,8 +190,14 @@ func TestStabilityTable(t *testing.T) {
 	}
 
 	pkgs := modulePackages(t)
+	docs := packageDocs(t)
 	status := map[string]string{}
 	for _, row := range en {
+		if row.status == "experimental" {
+			if doc := docs[row.pkg]; doc != "" && !strings.Contains(strings.ToLower(doc), "is experimental:") {
+				t.Errorf("package %s is experimental but its package comment does not say so", row.pkg)
+			}
+		}
 		status[row.pkg] = row.status
 		if _, ok := pkgs[row.pkg]; !ok {
 			t.Errorf("docs/en/stability.md lists %s, which is not a package of the module", row.pkg)

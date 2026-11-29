@@ -1,4 +1,5 @@
-// Package particles provides a deterministic 2D particle emitter stepped by game.Loop and drawn through sprite.Batch.
+// Package particles is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// provides a deterministic 2D particle emitter stepped by game.Loop and drawn through sprite.Batch.
 package particles
 
 import (

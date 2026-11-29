@@ -1,4 +1,5 @@
-// Package sceneformat reads, validates, encodes and builds versioned YAML scene documents for NSGo games.
+// Package sceneformat is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// reads, validates, encodes and builds versioned YAML scene documents for NSGo games.
 //
 // # Editor Scope Decision
 //

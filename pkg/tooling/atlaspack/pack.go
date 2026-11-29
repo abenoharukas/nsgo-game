@@ -1,4 +1,5 @@
-// Package atlaspack packs a folder of PNG images into sprite atlas pages and TexturePacker JSON-hash metadata that sprite.LoadAtlas reads directly.
+// Package atlaspack is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// packs a folder of PNG images into sprite atlas pages and TexturePacker JSON-hash metadata that sprite.LoadAtlas reads directly.
 package atlaspack
 
 import (

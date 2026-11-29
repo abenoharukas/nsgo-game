@@ -1,4 +1,5 @@
-// Package resource reads, validates and writes shared resource files: reusable data that scenes and code reference by path instead of repeating it.
+// Package resource is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// reads, validates and writes shared resource files: reusable data that scenes and code reference by path instead of repeating it.
 //
 // # Files
 //

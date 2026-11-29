@@ -1,4 +1,5 @@
-// Package datatablewatch adds hot reload to datatable.Table through a
+// Package datatablewatch is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// adds hot reload to datatable.Table through a
 // tooling/hotreload.Watcher.
 //
 // It lives outside datatable so a headless build, such as a dedicated server,

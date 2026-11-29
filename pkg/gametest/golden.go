@@ -1,4 +1,5 @@
-// Package gametest provides deterministic software rendering of nsgo Canvas
+// Package gametest is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// provides deterministic software rendering of nsgo Canvas
 // draw operations, golden PNG comparison, and visual diff generation for tests.
 package gametest
 

@@ -1,4 +1,5 @@
-// Package audit writes an append-only JSON Lines log of a server's
+// Package audit is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// writes an append-only JSON Lines log of a server's
 // administrative and security-relevant events — kicks, replaced sessions,
 // operator commands and destructive calls — with the actor and the subject
 // of each, so support questions, anti-cheat review and accountability for

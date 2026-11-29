@@ -7,6 +7,8 @@
 //	leaderboardd serve  -config leaderboards.yaml -keyset keys.yaml -data scores -addr :8081
 //
 // init writes a configuration with one all-time high-score board to edit. genkey writes a new game server signing key for score proofs and prints the serverKeys entry to add to the configuration; the game server reads the key with authtoken.ParsePrivateKey and signs with selfhost.NewProofSigner. serve runs the service until SIGINT or SIGTERM, verifying player tokens with the account service's key set file (accountsd genkey writes it). It accepts only tokens for the configuration's audience ("leaderboard" by default), which devices get from the account service's refresh, and refuses to start when that audience is the key set's, which names the game's servers.
+// Package leaderboardd is experimental: its command-line interface may change in a minor release. See the API stability policy.
+
 package main
 
 import (

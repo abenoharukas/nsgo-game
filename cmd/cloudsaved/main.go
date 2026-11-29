@@ -9,6 +9,8 @@
 // init writes a configuration with the default settings. serve runs the service until SIGINT or SIGTERM. It verifies players' tokens with the key set file of the account service (the one accountsd genkey keeps), which it reads once at start, so restart it after adding a key to that file. It accepts only tokens for the configuration's audience ("cloudsave" by default), which devices get from the account service's refresh, and refuses to start when that audience is the key set's, which names the game's servers.
 //
 // Put the server behind TLS and a rate limiter, as for accountsd.
+// Package cloudsaved is experimental: its command-line interface may change in a minor release. See the API stability policy.
+
 package main
 
 import (

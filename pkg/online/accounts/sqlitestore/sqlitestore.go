@@ -1,6 +1,7 @@
 //go:build !js && !wasip1
 
-// Package sqlitestore opens an accounts.Store in a SQLite database file, with the pure-Go modernc.org/sqlite driver (no cgo). It suits a single account service process; several processes sharing one database should use Postgres (package pgstore).
+// Package sqlitestore is experimental: its API and documented formats may change in a minor release. See the API stability policy.
+// opens an accounts.Store in a SQLite database file, with the pure-Go modernc.org/sqlite driver (no cgo). It suits a single account service process; several processes sharing one database should use Postgres (package pgstore).
 //
 // The package builds for every target but the web: a browser has no file system to keep the database in, and the account service runs on a server.
 package sqlitestore
