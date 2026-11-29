@@ -197,3 +197,6 @@ streamer.Update(origin.LocalToWorld(playerLocalPos))
 ### 手工放置的植被实例
 
 植被层可以包含 `instances`，每项写入 `position: [x, z]`，以及可选的 `yaw` 和 `scale`。`FoliageLayer.ExplicitInstances` 根据地形高度解析这些标志性实例，与程序化种子的散布相互独立，因此调整密度或种子不会移动手工放置的树。
+## 障碍物瓦片查询
+
+`TiledNavMesh.ObstacleTiles` 返回动态障碍物影响瓦片的稳定副本（按序排列）。人群和走廊系统可在障碍物更新后只将这些瓦片加入队列，无需检查网格内部状态。
