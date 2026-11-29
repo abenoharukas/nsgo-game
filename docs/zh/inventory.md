@@ -136,3 +136,7 @@ if err := gear.Restore(p.Gear); err != nil {
 | `ErrNotEquippable` | 道具类别与装备格不符。 |
 
 容器与装备是确定性的，不持有全局状态，同样的代码可以在无头[服务器](gameserver.md)上运行。它们不支持并发使用。
+
+## 迁移内容 ID
+
+版本更新重命名或停用内容时，`Container.RestoreMigrated` 可以通过重命名映射转换旧物品 ID，并丢弃停用 ID，同时返回 `RestoreReport` 供游戏显示提示或发放退款。没有迁移策略的游戏仍可使用严格的 `Restore`。
