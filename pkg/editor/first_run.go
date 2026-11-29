@@ -1323,7 +1323,8 @@ func (e *Editor) connectStatusForAPIKey(key string) FirstRunConnectStatus {
 // defaultValidateAPIKey verifies key by sending one minimal request (max_tokens: 1 on the fast model)
 // to the built-in agent's configured endpoint.
 func (e *Editor) defaultValidateAPIKey(ctx context.Context, key string) FirstRunAPIKeyStatus {
-	endpoint, err := validateAndResolveBuiltInEndpoint(e.AgentBuiltInEndpointForSettings())
+	format := e.AgentBuiltInFormatForSettings()
+	endpoint, err := validateAndResolveBuiltInEndpointForFormat(e.AgentBuiltInEndpointForSettings(), format)
 	if err != nil {
 		return FirstRunAPIKeyNotAccepted
 	}
@@ -1334,14 +1335,12 @@ func (e *Editor) defaultValidateAPIKey(ctx context.Context, key string) FirstRun
 			CheckRedirect: builtInCheckRedirect,
 		}
 	}
-	payload := anthropicRequest{
-		Model:     e.AgentBuiltInModelForRoute(AgentRouteBuiltInFast),
-		MaxTokens: 1,
-		Messages: []anthropicMessage{
-			{Role: "user", Content: "ping"},
-		},
+	var body []byte
+	if format == BuiltInFormatOpenAI {
+		body, err = json.Marshal(openAIRequest{Model: e.AgentBuiltInModelForRoute(AgentRouteBuiltInFast), MaxTokens: 1, Messages: []openAIMessage{{Role: "user", Content: "ping"}}})
+	} else {
+		body, err = json.Marshal(anthropicRequest{Model: e.AgentBuiltInModelForRoute(AgentRouteBuiltInFast), MaxTokens: 1, Messages: []anthropicMessage{{Role: "user", Content: "ping"}}})
 	}
-	body, err := json.Marshal(payload)
 	if err != nil {
 		return FirstRunAPIKeyNotAccepted
 	}
@@ -1350,8 +1349,12 @@ func (e *Editor) defaultValidateAPIKey(ctx context.Context, key string) FirstRun
 		return FirstRunAPIKeyNotAccepted
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("x-api-key", key)
-	req.Header.Set("anthropic-version", anthropicAPIVersion)
+	if format == BuiltInFormatOpenAI {
+		req.Header.Set("Authorization", "Bearer "+key)
+	} else {
+		req.Header.Set("x-api-key", key)
+		req.Header.Set("anthropic-version", anthropicAPIVersion)
+	}
 
 	resp, err := client.Do(req)
 	if err != nil {
