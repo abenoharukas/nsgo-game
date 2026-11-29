@@ -1,3 +1,3 @@
-# Realtime notifications
+# Social parties
 
-`online/realtime.Store` models persistent and online-only notifications. Persistent notifications remain in history while offline, and online subscribers receive live events.
+`social.Parties` manages open parties, member limits, deterministic leader handover and pending queue state before matchmaking.
