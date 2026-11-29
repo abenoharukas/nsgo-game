@@ -110,7 +110,7 @@ function ApiLayout({ children, toc, page }: { children: ReactNode; toc?: { id: s
         <script dangerouslySetInnerHTML={{ __html: FOLD_SCRIPT }} />
       </aside>
 
-      <article className="docs__main api">{children}</article>
+      <article className="docs__main api" data-pagefind-body data-pagefind-meta="kind:api" data-pagefind-filter="kind:api">{children}</article>
 
       {toc && toc.length > 0 && (
         <nav className="docs__toc" aria-label={copy.docs.onThisPage}>

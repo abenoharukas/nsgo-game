@@ -32,7 +32,11 @@ for (const pkg of ref.packages) {
       problems.push(`${pkg.importPath}: no page ${path.relative(dist, page)}`)
       continue
     }
-    const ids = new Set([...(await readFile(page, 'utf8')).matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]))
+    const html = await readFile(page, 'utf8')
+    if (!html.includes('data-pagefind-body') || !html.includes('data-pagefind-meta="kind:api"')) {
+      problems.push(`${pkg.importPath}: ${path.relative(dist, page)} is not marked as a Pagefind API body`)
+    }
+    const ids = new Set([...html.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]))
     for (const anchor of anchors) {
       checked++
       if (!ids.has(anchor)) problems.push(`${pkg.importPath}: ${path.relative(dist, page)} has no #${anchor}`)
