@@ -110,11 +110,19 @@ func (d *Database) Validate() error {
 		if err := validID(c.ID, ids); err != nil {
 			return loaderr.Errorf(loaderr.Join("classes", i, "id"), fmt.Sprintf("give the class a unique id such as %q", "hero"), "class: %w", err)
 		}
-		if c.MaxLevel < 0 || c.LevelXP < 0 {
-			return loaderr.Errorf(loaderr.Join("classes", i, "levelXP"), "set levelXP and maxLevel to non-negative numbers", "class %q has invalid progression", c.ID)
+		if c.MaxLevel < 0 {
+			return loaderr.Errorf(loaderr.Join("classes", i, "maxLevel"), "set maxLevel to a non-negative number", "class %q has invalid maxLevel", c.ID)
 		}
-		for name, curve := range c.Stats {
-			if len(curve) == 0 {
+		if c.LevelXP < 0 {
+			return loaderr.Errorf(loaderr.Join("classes", i, "levelXP"), "set levelXP to a non-negative number", "class %q has invalid levelXP", c.ID)
+		}
+		names := make([]string, 0, len(c.Stats))
+		for name := range c.Stats {
+			names = append(names, name)
+		}
+		slices.Sort(names)
+		for _, name := range names {
+			if len(c.Stats[name]) == 0 {
 				return loaderr.Errorf(loaderr.Join("classes", i, "stats", name), fmt.Sprintf("give the %s curve at least one value", name), "class %q has an empty %s curve", c.ID, name)
 			}
 		}
@@ -131,9 +139,8 @@ func (d *Database) Validate() error {
 		}
 	}
 	classes := map[string]bool{}
-	for i, c := range d.Classes {
+	for _, c := range d.Classes {
 		classes[c.ID] = true
-		_ = i
 	}
 	for i, a := range d.Actors {
 		if err := validID(a.ID, ids); err != nil {
@@ -159,8 +166,11 @@ func (d *Database) Validate() error {
 		if e.HP < 1 {
 			return loaderr.Errorf(loaderr.Join("enemies", i, "hp"), "set hp to at least 1", "enemy %q has non-positive hp", e.ID)
 		}
-		if e.Attack < 0 || e.Defense < 0 {
-			return loaderr.Errorf(loaderr.Join("enemies", i, "attack"), "set attack and defense to non-negative numbers", "enemy %q has a negative attack or defense", e.ID)
+		if e.Attack < 0 {
+			return loaderr.Errorf(loaderr.Join("enemies", i, "attack"), "set attack to a non-negative number", "enemy %q has a negative attack", e.ID)
+		}
+		if e.Defense < 0 {
+			return loaderr.Errorf(loaderr.Join("enemies", i, "defense"), "set defense to a non-negative number", "enemy %q has a negative defense", e.ID)
 		}
 		enemies[e.ID] = true
 	}
@@ -182,6 +192,9 @@ func (d *Database) Validate() error {
 
 // Class returns the class with the id, or nil when the database has none.
 func (d *Database) Class(id string) *Class {
+	if d == nil {
+		return nil
+	}
 	for i := range d.Classes {
 		if d.Classes[i].ID == id {
 			return &d.Classes[i]
@@ -192,6 +205,9 @@ func (d *Database) Class(id string) *Class {
 
 // Enemy returns the enemy with the id, or nil when the database has none.
 func (d *Database) Enemy(id string) *Enemy {
+	if d == nil {
+		return nil
+	}
 	for i := range d.Enemies {
 		if d.Enemies[i].ID == id {
 			return &d.Enemies[i]
