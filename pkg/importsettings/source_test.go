@@ -149,3 +149,15 @@ referenceHashes:
 		}
 	}
 }
+
+func TestAssetSourceRejectsDuplicateCoveredFiles(t *testing.T) {
+	src := &importsettings.AssetSource{
+		Version:   importsettings.AssetSourceVersion,
+		Generator: "pixel-gen",
+		Prompt:    "two files",
+		Files:     []string{"art/a.png", "art/a.png"},
+	}
+	if _, err := importsettings.EncodeAssetSource(src); err == nil || !strings.Contains(err.Error(), "duplicate covered file") {
+		t.Fatalf("EncodeAssetSource duplicate files error = %v", err)
+	}
+}

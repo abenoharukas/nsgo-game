@@ -330,7 +330,14 @@ references:
 license: pixellab-commercial-1.2
 commercialUse: true
 approvedBy: kim
+sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+files: [slime_frost.png, slime_frost.json]
+derivedFrom:
+  asset: art/characters/slime.png
+  sha256: fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
 ```
+
+`files` names each generated output once. `sha256` identifies the picked primary asset, while `derivedFrom` identifies the parent candidate bytes when a variation or refinement was made.
 
 <!-- format: tooling/refs -->
 ### Project index

@@ -264,6 +264,15 @@ func ValidateAssetSource(s *AssetSource) error {
 			return loaderr.Errorf(fmt.Sprintf("files[%d]", idx), "set each covered file to a project-relative path", "importsettings: asset source: %w", err)
 		}
 	}
+	if len(s.Files) > 1 {
+		seen := make(map[string]struct{}, len(s.Files))
+		for idx, file := range s.Files {
+			if _, ok := seen[file]; ok {
+				return loaderr.Errorf(fmt.Sprintf("files[%d]", idx), "list each generated file once", "importsettings: asset source: duplicate covered file %q", file)
+			}
+			seen[file] = struct{}{}
+		}
+	}
 	if err := checkLine("license", s.License, false); err != nil {
 		return loaderr.Errorf("license", "set license to a single-line license identifier without surrounding spaces", "importsettings: asset source: %w", err)
 	}
