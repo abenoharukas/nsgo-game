@@ -292,6 +292,11 @@ func TestSceneEditRefusesStaleBaseVersion(t *testing.T) {
 	var selection editormcp.Selection
 	structured(t, call(t, cs, editormcp.ToolSelectionGet, map[string]any{}), &selection)
 	base := selection.SceneVersion
+	read := func() string {
+		var current editormcp.Selection
+		structured(t, call(t, cs, editormcp.ToolSelectionGet, map[string]any{}), &current)
+		return current.SceneVersion
+	}
 	res := call(t, cs, editormcp.ToolSceneEdit, map[string]any{
 		"baseVersion": fmt.Sprint(base), "requestId": "scene-write-1",
 		"edits": []any{map[string]any{"op": "move", "id": "hero", "x": 110, "y": 20}},
@@ -325,7 +330,7 @@ func TestSceneEditRefusesStaleBaseVersion(t *testing.T) {
 		map[string]any{"op": "move", "id": "hero", "x": 110, "y": 20},
 		map[string]any{"op": "add", "layer": "props", "object": map[string]any{"id": "crate", "x": 1, "y": 2}},
 	}}
-	res := call(t, cs, editormcp.ToolSceneEdit, edit)
+	res = call(t, cs, editormcp.ToolSceneEdit, edit)
 	if !res.IsError || !strings.Contains(text(res), "changed since you read it") {
 		t.Fatalf("stale scene_edit = error:%v text:%q", res.IsError, text(res))
 	}
