@@ -40,6 +40,7 @@ Running the command as `nsgo game` through NSGo's generic extension mechanism (a
 | `project` | Checks a project's `game.yaml` and its autoloads, rewrites it in canonical form, writes the fields it owns into `nsgo.yaml`, or prints its export presets' build targets |
 | `dev` | Runs the game with `nsgo dev`, reloading its assets in the running game when they are saved |
 | `check` | Checks the scenes, Tiled and LDtk maps and sprite atlases under a directory, and the files they refer to, reporting each problem with its file and line |
+| `doctor` | Checks a project module, pinned tools, `game.yaml`/`nsgo.yaml`, release targets and platform readiness before building or releasing |
 | `assets` | Packs atlases, encodes textures, converts audio, bakes fonts, packs models and generates the manifest from `game.yaml`, rebuilding only what changed |
 | `generate` | Writes a new component, system, scene or prefab into a game project: its Go code and a test, the scene file of a scene or prefab, and its registration |
 | `mv` | Moves or renames a file or directory of a project and rewrites every reference to it, keeping the project index up to date |
@@ -56,9 +57,9 @@ Running the command as `nsgo game` through NSGo's generic extension mechanism (a
 
 `go tool game help` lists the commands, and `go tool game help <command>` or `go tool game <command> -h` shows a command's usage line, what it does and its flags. [Command Reference](cli-reference.md) lists every command's flags and their defaults on one page, generated from the commands' definitions.
 
-### Project CLI extensions
+### doctor
 
-The CLI also discovers extensions named `game-<name>`. A tool declared in the current module's `go.mod` takes precedence and runs as `go tool <path> <args>`; when none is declared, an executable named `game-<name>` on `PATH` runs. Built-in commands always take precedence. `game help` and shell completion list discovered extensions, and `game help <name>` runs the extension with `-h`. The child receives `GAME_EXTENSION=1`, `GAME_VERSION` when build information is available and `GAME_PROJECT` when the command runs inside a project. Plugin installation wiring and command declarations in `plugin.yaml` are separate follow-ups.
+Run `go tool game doctor` from a project root, or pass its directory. It checks that `go.mod` declares the pinned `game` and `nsgo` tools and that both modules resolve, validates `game.yaml`, checks its agreement with `nsgo.yaml`, flags default `dev.nsgo.*` IDs, and reports release targets that need another host. With Apple presets it also runs the same release-readiness checks used by the editor. Human output is one `file: severity: message; fix: ...` finding per line. `-json` writes stable finding objects for agents and editor integrations. Errors exit 1, warnings and notes exit 0.
 
 A command exits with 0 when it succeeds or shows help, 1 when it fails (a file it cannot read, an encoder it cannot find, a manifest or asset that is out of date, a build that fails, a replay whose end state does not match, a benchmark that regressed, a package over its size budget, a broken reference `check` found, a file `generate` would overwrite, an asset without a credit) and 2 when it is called wrongly (an unknown flag, a missing required flag, flags that conflict, an argument it does not take), in which case it also prints its usage. Its errors start with its name, such as `game pack: -in directory is required`, except an unknown or malformed flag, which Go's flag package reports in its own words, such as `flag provided but not defined: -nope`. An unknown command also exits with 2, and points to `game help` instead of printing a usage.
 
