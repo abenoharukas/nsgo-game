@@ -1,6 +1,9 @@
 package l10n
 
-import "testing"
+import (
+	"bytes"
+	"testing"
+)
 
 func FuzzParseYAML(f *testing.F) {
 	f.Add([]byte("version: 1\nlocale: en\nstrings:\n  hello: Hello\n"))
@@ -14,8 +17,16 @@ func FuzzParseYAML(f *testing.F) {
 		if err != nil {
 			t.Fatalf("encode: %v", err)
 		}
-		if _, err := ParseYAML(out); err != nil {
+		parsed, err := ParseYAML(out)
+		if err != nil {
 			t.Fatalf("roundtrip: %v", err)
+		}
+		again, err := EncodeYAML(parsed)
+		if err != nil {
+			t.Fatalf("re-encode: %v", err)
+		}
+		if !bytes.Equal(again, out) {
+			t.Fatalf("non-deterministic canonical output:\nfirst:\n%s\nsecond:\n%s", out, again)
 		}
 	})
 }
