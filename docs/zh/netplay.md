@@ -436,3 +436,7 @@ go tool game net stats session.capture.jsonl
 ### 持久化 WebSocket 恢复令牌
 
 收到首个 welcome 后，`WebSocketTransport.ResumeToken` 返回一个不透明的 base64url 凭据，在此之前返回空字符串。每次握手都会替换其中的密钥，所以每次 welcome 后都要把它保存到 `core.Storage`，而不是只存第一次。浏览器刷新或应用重启后，用 `DialWebSocketResume(url, token, stored)` 代替 `DialWebSocket` 创建客户端：在服务器的 `Auth.GracePeriod` 内会沿用原来的 peer ID，`Resumed` 返回 true。超过宽限期，或令牌已被服务器替换时，握手是一次新加入，照常由 `Auth.Verify` 校验，`LocalID` 会变化。格式错误的令牌不会发起连接，直接返回 `ErrInvalidResumeToken`。请像对待密码一样对待令牌，主动 `Close` 后删除它，因为 `Close` 会立即结束会话。UDP 恢复令牌和按 peer 延长宽限期暂不支持。
+
+## 房间状态增量
+
+`pkg/online/netplay/roomstate` 计算确定性的 JSON 字段增量，并在客户端应用增量；视图谓词可控制每个玩家可见的字段。变更会复制，删除路径排序后输出，保证线格式稳定。

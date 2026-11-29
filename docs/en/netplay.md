@@ -436,3 +436,7 @@ Rates are bytes per second. `Acked(bytes)` raises the rate by an eighth of the a
 ### Persisted WebSocket resume tokens
 
 `WebSocketTransport.ResumeToken` returns an opaque base64url credential once the first welcome arrives, and an empty string before it. Every handshake replaces the secret inside it, so save it to `core.Storage` after each welcome, not only the first. After a browser reload or an app restart, create the client with `DialWebSocketResume(url, token, stored)` instead of `DialWebSocket`: within the server's `Auth.GracePeriod` it keeps the old peer ID and `Resumed` reports true. Past the grace period, or with a token the server has already replaced, the handshake is a fresh join that `Auth.Verify` checks as usual, so `LocalID` changes. A malformed token returns `ErrInvalidResumeToken` without dialing. Treat the token like a password and delete it after a deliberate `Close`, which ends the session at once. UDP resume tokens and per-peer grace extension are not available yet.
+
+## Room state deltas
+
+`pkg/online/netplay/roomstate` computes deterministic JSON field deltas, applies them on clients, and accepts a view predicate for per-player field visibility. Changes are copied and deleted paths are sorted for stable wire output.
