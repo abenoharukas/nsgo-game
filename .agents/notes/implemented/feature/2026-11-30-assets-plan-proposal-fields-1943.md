@@ -13,3 +13,7 @@ Items now optionally record lifecycle status, generator, retry and reuse counts,
 ## Consequences
 
 The file can carry planning metadata ahead of editor approvals. Submission, approval UI, Pick updates, and retry enforcement remain coordinated with #1939 and #1748.
+
+## Alternatives considered
+
+Keeping proposal metadata outside the plan file would prevent deterministic review and round trips. Encoding it in the existing versioned item format keeps planning state with the asset declaration.

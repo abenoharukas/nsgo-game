@@ -52,7 +52,7 @@ func StepEightDirection(state *EightDirectionState, axisX, axisY float32, dt tim
 	if dt <= 0 {
 		return EightDirectionResult{VelocityX: state.VelocityX, VelocityY: state.VelocityY, Moving: state.VelocityX != 0 || state.VelocityY != 0}, nil
 	}
-	if !finite(axisX) || !finite(axisY) {
+	if !finiteFloat32(axisX) || !finiteFloat32(axisY) {
 		return EightDirectionResult{}, fmt.Errorf("sceneformat: eight_direction input must be finite")
 	}
 	dx, dy := quantizeEightDirection(axisX, axisY, cfg.Directions)
@@ -100,4 +100,4 @@ func approach(current, target, delta float32) float32 {
 	return current - delta
 }
 
-func finite(v float32) bool { return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) }
+func finiteFloat32(v float32) bool { return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) }

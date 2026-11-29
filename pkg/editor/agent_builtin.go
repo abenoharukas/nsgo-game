@@ -1791,7 +1791,6 @@ func (r *builtInAgentRunner) callOpenAIWithRetries(ctx context.Context, apiKey s
 		case <-timerCh:
 		}
 	}
-	return nil, errors.New("openai retry loop ended")
 }
 
 func (r *builtInAgentRunner) doOpenAIModelRequest(ctx context.Context, apiKey string, payload openAIRequest) (*openAIResponse, error) {
