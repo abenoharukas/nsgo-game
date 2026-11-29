@@ -3,13 +3,13 @@ package rpgdata
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"io"
 	"math"
 	"slices"
 	"sort"
 
+	"github.com/nsgo-dev/game/pkg/loaderr"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -52,6 +52,8 @@ type Enemy struct {
 	ID         string `yaml:"id"`
 	Name       string `yaml:"name"`
 	HP         int    `yaml:"hp"`
+	Attack     int    `yaml:"attack,omitempty"`
+	Defense    int    `yaml:"defense,omitempty"`
 	Experience int    `yaml:"experience,omitempty"`
 	Gold       int    `yaml:"gold,omitempty"`
 }
@@ -70,16 +72,16 @@ func Parse(data []byte) (*Database, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&d); err != nil {
-		return nil, err
+		return nil, loaderr.Locate(err, "", data, "remove or rename the fields the format does not define")
 	}
 	var extra any
 	if err := dec.Decode(&extra); err == nil {
-		return nil, errors.New("rpgdata: trailing YAML document")
+		return nil, loaderr.Locate(loaderr.Errorf("", "remove the second document", "rpgdata: trailing YAML document"), "", data, "")
 	} else if err != io.EOF {
-		return nil, fmt.Errorf("rpgdata: decode trailing YAML: %w", err)
+		return nil, loaderr.Locate(err, "", data, "write one version: 1 document per file")
 	}
 	if err := d.Validate(); err != nil {
-		return nil, err
+		return nil, loaderr.Locate(err, "", data, "")
 	}
 	return &d, nil
 }
@@ -97,65 +99,117 @@ func Encode(d *Database) ([]byte, error) {
 	return b.Bytes(), nil
 }
 func (d *Database) Validate() error {
-	if d == nil || d.Version != CurrentVersion {
-		return errors.New("rpgdata: unsupported version")
+	if d == nil {
+		return loaderr.Errorf("", "start the document with version: 1", "rpgdata: no document")
+	}
+	if d.Version != CurrentVersion {
+		return loaderr.Errorf("version", fmt.Sprintf("set version to %d", CurrentVersion), "rpgdata: unsupported version %d (want %d)", d.Version, CurrentVersion)
 	}
 	ids := map[string]bool{}
-	for _, c := range d.Classes {
+	for i, c := range d.Classes {
 		if err := validID(c.ID, ids); err != nil {
-			return fmt.Errorf("class: %w", err)
+			return loaderr.Errorf(loaderr.Join("classes", i, "id"), fmt.Sprintf("give the class a unique id such as %q", "hero"), "class: %w", err)
 		}
 		if c.MaxLevel < 0 || c.LevelXP < 0 {
-			return fmt.Errorf("class %q has invalid progression", c.ID)
+			return loaderr.Errorf(loaderr.Join("classes", i, "levelXP"), "set levelXP and maxLevel to non-negative numbers", "class %q has invalid progression", c.ID)
 		}
-		for _, s := range c.Skills {
+		for name, curve := range c.Stats {
+			if len(curve) == 0 {
+				return loaderr.Errorf(loaderr.Join("classes", i, "stats", name), fmt.Sprintf("give the %s curve at least one value", name), "class %q has an empty %s curve", c.ID, name)
+			}
+		}
+		for j, s := range c.Skills {
 			if s.Level < 1 {
-				return fmt.Errorf("class %q skill %q has invalid level", c.ID, s.ID)
+				return loaderr.Errorf(loaderr.Join("classes", i, "skills", j, "level"), "learn the skill at level 1 or later", "class %q skill %q has invalid level", c.ID, s.ID)
+			}
+			if c.MaxLevel > 0 && s.Level > c.MaxLevel {
+				return loaderr.Errorf(loaderr.Join("classes", i, "skills", j, "level"), fmt.Sprintf("learn it at level %d or lower", c.MaxLevel), "class %q skill %q is learned past its level cap", c.ID, s.ID)
+			}
+			if !d.skillDefined(s.ID) {
+				return loaderr.Errorf(loaderr.Join("classes", i, "skills", j, "id"), "learn a skill the skills list defines", "class %q learns unknown skill %q", c.ID, s.ID)
 			}
 		}
 	}
 	classes := map[string]bool{}
-	for _, c := range d.Classes {
+	for i, c := range d.Classes {
 		classes[c.ID] = true
+		_ = i
 	}
-	for _, a := range d.Actors {
+	for i, a := range d.Actors {
 		if err := validID(a.ID, ids); err != nil {
-			return fmt.Errorf("actor: %w", err)
+			return loaderr.Errorf(loaderr.Join("actors", i, "id"), "give the actor a unique id", "actor: %w", err)
 		}
 		if !classes[a.Class] {
-			return fmt.Errorf("actor %q references unknown class %q", a.ID, a.Class)
+			return loaderr.Errorf(loaderr.Join("actors", i, "class"), "name a class the database defines", "actor %q references unknown class %q", a.ID, a.Class)
 		}
 	}
-	for _, s := range d.Skills {
+	for i, s := range d.Skills {
 		if err := validID(s.ID, ids); err != nil {
-			return fmt.Errorf("skill: %w", err)
+			return loaderr.Errorf(loaderr.Join("skills", i, "id"), "give the skill a unique id", "skill: %w", err)
 		}
 		if s.Scope == "" {
-			return fmt.Errorf("skill %q has no scope", s.ID)
+			return loaderr.Errorf(loaderr.Join("skills", i, "scope"), "set scope to one of self, one_enemy, all_enemies, one_ally, all_allies or random_enemies", "skill %q has no scope", s.ID)
 		}
 	}
 	enemies := map[string]bool{}
-	for _, e := range d.Enemies {
+	for i, e := range d.Enemies {
 		if err := validID(e.ID, ids); err != nil {
-			return fmt.Errorf("enemy: %w", err)
+			return loaderr.Errorf(loaderr.Join("enemies", i, "id"), "give the enemy a unique id", "enemy: %w", err)
 		}
 		if e.HP < 1 {
-			return fmt.Errorf("enemy %q has non-positive hp", e.ID)
+			return loaderr.Errorf(loaderr.Join("enemies", i, "hp"), "set hp to at least 1", "enemy %q has non-positive hp", e.ID)
+		}
+		if e.Attack < 0 || e.Defense < 0 {
+			return loaderr.Errorf(loaderr.Join("enemies", i, "attack"), "set attack and defense to non-negative numbers", "enemy %q has a negative attack or defense", e.ID)
 		}
 		enemies[e.ID] = true
 	}
-	for _, t := range d.Troops {
+	for i, t := range d.Troops {
 		if err := validID(t.ID, ids); err != nil {
-			return fmt.Errorf("troop: %w", err)
+			return loaderr.Errorf(loaderr.Join("troops", i, "id"), "give the troop a unique id", "troop: %w", err)
 		}
-		for _, m := range t.Members {
+		if len(t.Members) == 0 {
+			return loaderr.Errorf(loaderr.Join("troops", i, "members"), "give the troop at least one member", "troop %q has no members", t.ID)
+		}
+		for j, m := range t.Members {
 			if !enemies[m.Enemy] {
-				return fmt.Errorf("troop %q references unknown enemy %q", t.ID, m.Enemy)
+				return loaderr.Errorf(loaderr.Join("troops", i, "members", j, "enemy"), "place an enemy the database defines", "troop %q references unknown enemy %q", t.ID, m.Enemy)
 			}
 		}
 	}
 	return nil
 }
+
+// Class returns the class with the id, or nil when the database has none.
+func (d *Database) Class(id string) *Class {
+	for i := range d.Classes {
+		if d.Classes[i].ID == id {
+			return &d.Classes[i]
+		}
+	}
+	return nil
+}
+
+// Enemy returns the enemy with the id, or nil when the database has none.
+func (d *Database) Enemy(id string) *Enemy {
+	for i := range d.Enemies {
+		if d.Enemies[i].ID == id {
+			return &d.Enemies[i]
+		}
+	}
+	return nil
+}
+
+// skillDefined reports whether the skills list defines the learned skill id.
+func (d *Database) skillDefined(id string) bool {
+	for _, s := range d.Skills {
+		if s.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 func validID(id string, seen map[string]bool) error {
 	if id == "" || seen[id] {
 		return fmt.Errorf("duplicate or empty id %q", id)
