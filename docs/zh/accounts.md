@@ -68,7 +68,7 @@ steam := identity.Steam(func(ctx context.Context, ticket string) (string, error)
 apple := identity.Apple("com.example.game")
 ```
 
-`accounts/identity` 会通过 JWKS 端点校验 OIDC ID 令牌和 Apple 签名身份令牌，并检查签发方、受众、过期时间、not-before 与签名。`identity.Steam` 和 `identity.MiniProgram` 包装游戏自己的服务端兑换回调，并脱敏提供方错误。Game Center 和 Play Games 仍需等待 NSGo 提供相应凭据 API，之后才能加入内置校验器。游戏可在提供方名称中使用 `a-z`、`0-9`、`.`、`_`、`-`，最长 32 个字符。
+`accounts/identity` 会通过 JWKS 端点校验 OIDC ID 令牌和 Apple 签名身份令牌（RS256、ES256 或 EdDSA），并检查签发方、受众、过期时间、not-before 与签名；被拒绝的令牌返回包装了 `identity.ErrInvalidToken` 的错误。它不校验 nonce：发送了 nonce 的游戏需要自行比对令牌中的 `nonce` 声明。`identity.Steam` 和 `identity.MiniProgram` 包装游戏自己的服务端兑换回调，并脱敏提供方错误。Game Center 和 Play Games 仍需等待 NSGo 提供相应凭据 API，之后才能加入内置校验器。游戏可在提供方名称中使用 `a-z`、`0-9`、`.`、`_`、`-`，最长 32 个字符。
 
 绑定身份后，第二台设备可以用 `SignInIdentity` 登录同一账号。每个账号对每个提供方最多绑定一个身份，一个身份只属于一个账号：绑定已属于其他账号的身份会返回 `ErrTaken`。两台设备同时用一个新身份登录，只会得到同一个账号。
 
@@ -155,6 +155,7 @@ allowedOrigins:
 
 - 密码只以 PHC 格式的 argon2id 哈希保存（`$argon2id$v=19$m=19456,t=2,p=1$salt$hash`），默认使用 OWASP 推荐的成本。用旧成本哈希的密码在登录时会按当前配置重新哈希。`Options.MaxConcurrentHashes` 限制同时运行的哈希数量，避免一波登录耗尽服务器内存。
 - 拒绝一个不存在的邮箱所花的时间与拒绝错误密码相同，所以登录不会暴露某个邮箱是否有账号。`Register` 和 `LinkEmail` 则会暴露：邮箱已属于某个账号时它们返回 `ErrTaken`（`409 taken`），任何人不需要密码就能在这里试探一个邮箱。请按客户端对这些请求限流。
+- `Register`、`LinkEmail` 与 `ChangePassword` 拒绝字符数少于 `password.minLength` 或字节数超过 `MaxPasswordBytes` 的密码，返回 `ErrWeakPassword`。`accounts.ValidatePassword` 不做哈希、按同一规则检查，客户端表单可以在提交前先校验密码。
 - 会话密钥是 256 位随机数，存储里只保存其 SHA-256。
 - `Credentials.Session` 与 `Credentials.Token` 是 `Secret` 值，打印、写日志和序列化时都显示为 `[redacted]`；只有真正要发送它的地方才调用 `Reveal` 取值。服务只记录账号事件（创建、登录、绑定）及账号 ID 和提供方名称，从不记录密码、会话密钥、令牌或身份凭据。
 - 签名密钥是以 `0600` 权限写入的 PKCS #8 PEM 文件；Postgres DSN 从环境变量读取，不放在命令行上。
@@ -195,9 +196,13 @@ func TestContract(t *testing.T) {
 | `POST /v1/password` | `{"oldPassword", "newPassword"}`，带 `accounts` bearer 令牌 | 204 |
 | `POST /v1/unlink/identity` | `{"provider"}`，带 `accounts` bearer 令牌 | 204 |
 | `GET /v1/me` | `accounts` bearer 令牌 | 账号资料 |
+| `GET /v1/me/export` | `accounts` bearer 令牌 | 账号数据导出 |
+| `DELETE /v1/me` | `accounts` bearer 令牌 | 204 |
 | `GET /v1/keys` | | YAML 格式的密钥集 |
 
 凭据为 `{"account", "session", "token", "expires", "created"}`，新建账号时状态码为 201。登录返回的令牌给游戏服务器用；带 `audience` 的 `refresh` 则返回该受众的令牌。需要 bearer 令牌的接口只接受 `accounts` 令牌，其他令牌一律返回 `invalid_token`。错误为 `{"error": code}`：`invalid_credentials` 和 `invalid_token` 为 401，`guests_disabled` 为 403，`not_found` 为 404，`taken`、`already_linked` 和 `last_credential` 为 409，`request_too_large` 为 413，`bad_request`、`invalid_email`、`weak_password`、`unknown_provider` 和 `unknown_audience` 为 400，请求被取消或超时（例如高负载下等待密码哈希槽位）时 `unavailable` 为 503，`internal` 为 500。请求体限制为 32 KiB，未知字段会被拒绝。对 `allowedOrigins` 中的 origin，处理器会应答 CORS 预检请求并允许 `Authorization` 和 `Content-Type`；其他 origin 不会收到 CORS 响应头。处理器本身不限制请求速率：请放在 TLS 和限流器之后运行。
+
+`GET /v1/me/export` 以 `{"account": {"id", "email", "created"}, "identities": [{"provider", "subject"}]}`（`accounts.Export`）返回账号数据，不含密码、密码哈希、会话密钥或令牌。`DELETE /v1/me` 永久删除账号及其邮箱、身份和全部会话，此后任何设备都无法再刷新或登录该账号；已签发的令牌在过期前仍然有效。删除账号不会擦除玩家的云存档和排行榜成绩：部署方必须先在其他服务中删除这些数据，才能对外提供完整的账号删除。
 
 ## accountsd
 
@@ -212,6 +217,14 @@ ACCOUNTS_POSTGRES_DSN=postgres://... accountsd serve -config accounts.yaml -key 
 
 `init` 从不覆盖已有配置，且不写入 `allowedOrigins`；如果网页构建需要从其他 origin 调用该服务，请在 `serve` 之前把游戏页面的 origin 加入 `accounts.yaml` 的 `allowedOrigins`。`genkey` 从不覆盖已有密钥，并把新公钥加进密钥集文件，这是轮换的第一步；它先写临时文件再改名替换，游戏服务器读取时不会读到写了一半的文件，密钥集写入失败时还会删掉刚生成的密钥。`serve -keyset` 接受并提供密钥集中的所有公钥，所以轮换后用旧密钥签名的令牌在服务上依然有效。`serve` 把 JSON 日志写到 stderr，收到 SIGINT 或 SIGTERM 时停止。需要绑定平台身份的游戏，用自己的校验器围绕 `accounts.New` 构建自己的命令。
 
+## 会话生命周期核心
+
+`accounts.SessionDirectory` 在内存中按 `SessionPolicy` 管理设备会话：空闲过期（`IdleTTL`）与绝对过期（`AbsoluteTTL`），设置 `Rotate` 时每次 `Refresh` 都换发新密钥。旧密钥在 `Overlap` 内仍然有效，丢失刷新响应后重试的客户端仍能进入；其他任何密钥都会撤销会话并返回 `ErrSessionReuse`。`List` 按最近使用时间倒序返回账号的会话，`RevokeAll` 注销除一个之外的全部会话，`Sweep` 清除已过期的会话。服务的 `Store`、配置与 HTTP 路由尚未使用该目录：它们的会话仍然永不过期。
+
 ## 公开资料
 
-`accounts.PublicDirectory` 保存显示在账号 ID 旁的公开字段。`Set` 使用 NFKC 与大小写折叠规范化用户名，执行 3–20 个字符的规则并原子占用名称。`Users` 可按账号 ID 或用户名批量查询，不返回邮箱或已绑定身份。可设置 `UsernameCooldown` 与 `NameFilter` 实现游戏策略，并用 `Now` 驱动确定性测试。该目录不依赖具体服务，可接入账号服务或数据库适配器。
+`accounts.PublicDirectory` 保存显示在账号 ID 旁的公开字段。`Set` 使用 NFKC 与大小写折叠规范化用户名，执行 3–20 个字符的规则并原子占用名称。`Users` 可按账号 ID 或用户名批量查询，每个资料只返回一次并按账号 ID 排序，不返回邮箱或已绑定身份。可设置 `UsernameCooldown` 与 `NameFilter` 实现游戏策略，并用 `Now` 驱动确定性测试。该目录不依赖具体服务，可接入账号服务或数据库适配器。
+
+## 中国防沉迷规则
+
+无核心依赖的 `online/antiaddiction` 包使用服务器提供的时钟和节假日日期集合，判断中国大陆未成年人的游戏时间窗口，并提供 8 岁以下、8–15 岁和 16–17 岁的单笔及月度消费上限。时钟和节假日日历必须由服务器维护，客户端时钟和年龄标记不能作为依据。其余发布要求见[在中国大陆发布](shipping-china.md)。

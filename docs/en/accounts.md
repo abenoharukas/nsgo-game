@@ -68,7 +68,7 @@ steam := identity.Steam(func(ctx context.Context, ticket string) (string, error)
 apple := identity.Apple("com.example.game")
 ```
 
-`accounts/identity` verifies OIDC ID tokens and Apple's signed identity tokens against a JWKS endpoint, checking issuer, audience, expiry, not-before and the signature. `identity.Steam` and `identity.MiniProgram` wrap a game's server-side exchange callback and redact provider errors. Game Center and Play Games credentials still need the corresponding NSGo APIs before a built-in verifier can be added. The game supplies verifiers under provider names of its choosing (`a-z`, `0-9`, `.`, `_`, `-`, up to 32 characters).
+`accounts/identity` verifies OIDC ID tokens and Apple's signed identity tokens (RS256, ES256 or EdDSA) against a JWKS endpoint, checking issuer, audience, expiry, not-before and the signature; a token it refuses is an error wrapping `identity.ErrInvalidToken`. It does not check a nonce: a game that sends one must compare the token's `nonce` claim itself. `identity.Steam` and `identity.MiniProgram` wrap a game's server-side exchange callback and redact provider errors. Game Center and Play Games credentials still need the corresponding NSGo APIs before a built-in verifier can be added. The game supplies verifiers under provider names of its choosing (`a-z`, `0-9`, `.`, `_`, `-`, up to 32 characters).
 
 Linking an identity lets a second device sign in to the same account with `SignInIdentity`. An account has at most one identity per provider, and an identity belongs to one account: linking one that another account has returns `ErrTaken`. Two devices signing in with a new identity at the same time get one account between them.
 
@@ -155,6 +155,7 @@ allowedOrigins:
 
 - Passwords are stored only as argon2id hashes in the PHC format (`$argon2id$v=19$m=19456,t=2,p=1$salt$hash`), OWASP's recommended cost by default. A sign-in with a password hashed at an older cost rehashes it at the configured one. `Options.MaxConcurrentHashes` bounds how many hashes run at once, so a burst of sign-ins cannot take all the server's memory.
 - An unknown email address takes as long to refuse as a wrong password, so sign-in does not reveal whether an address has an account. `Register` and `LinkEmail` do: they answer `ErrTaken` (`409 taken`) for an address that belongs to an account, so anyone can test an address there without its password. Rate-limit those requests per client.
+- `Register`, `LinkEmail` and `ChangePassword` refuse a password with fewer characters than `password.minLength` or more than `MaxPasswordBytes` bytes with `ErrWeakPassword`. `accounts.ValidatePassword` applies the same rule without hashing, so a client form can check a password before it submits it.
 - Session secrets are 256 random bits; the store keeps only their SHA-256.
 - `Credentials.Session` and `Credentials.Token` are `Secret` values, which print, log and marshal as `[redacted]`; `Reveal` returns the value for the one place that sends it. The service logs account events (created, signed in, linked) with account IDs and provider names, never a password, session secret, token or identity credential.
 - Signing keys are PKCS #8 PEM files written with mode `0600`; a Postgres DSN is read from the environment, not the command line.
@@ -195,9 +196,13 @@ func TestContract(t *testing.T) {
 | `POST /v1/password` | `{"oldPassword", "newPassword"}`, with an `accounts` bearer token | 204 |
 | `POST /v1/unlink/identity` | `{"provider"}`, with an `accounts` bearer token | 204 |
 | `GET /v1/me` | `accounts` bearer token | profile |
+| `GET /v1/me/export` | `accounts` bearer token | the account's data export |
+| `DELETE /v1/me` | `accounts` bearer token | 204 |
 | `GET /v1/keys` | | the key set as YAML |
 
 Credentials are `{"account", "session", "token", "expires", "created"}`, with status 201 when the account is new. A sign-in's token is for game servers; `refresh` with `audience` returns one for that audience instead. The bearer endpoints accept only a token for `accounts` and answer `invalid_token` to any other. Errors are `{"error": code}`: `invalid_credentials` and `invalid_token` 401, `guests_disabled` 403, `not_found` 404, `taken`, `already_linked` and `last_credential` 409, `request_too_large` 413, `bad_request`, `invalid_email`, `weak_password`, `unknown_provider` and `unknown_audience` 400, `unavailable` 503 when the request was cancelled or timed out (for example while waiting for a password hash slot under load), and `internal` 500. Request bodies are limited to 32 KiB and unknown fields are refused. For `allowedOrigins` the handler answers CORS preflight requests and allows `Authorization` and `Content-Type`; other origins receive no CORS headers. The handler does not limit request rates: run it behind TLS and a rate limiter.
+
+`GET /v1/me/export` returns the account's data as `{"account": {"id", "email", "created"}, "identities": [{"provider", "subject"}]}` (`accounts.Export`), without passwords, password hashes, session secrets or tokens. `DELETE /v1/me` permanently deletes the account with its email address, identities and sessions, so no device can refresh or sign in to it again; tokens already issued stay valid until they expire. Deleting the account does not erase the player's cloud saves or leaderboard scores: the deployment has to remove those from its other services before it offers full account erasure.
 
 ## accountsd
 
@@ -212,6 +217,14 @@ ACCOUNTS_POSTGRES_DSN=postgres://... accountsd serve -config accounts.yaml -key 
 
 `init` never overwrites a configuration and writes no `allowedOrigins`; if a web build calls the service from another origin, add the game page's origin to `allowedOrigins` in `accounts.yaml` before `serve`. `genkey` never overwrites a key and adds the new public key to the key set file, the first step of a rotation; it replaces the file through a temporary file and a rename, so a game server reading it never sees half of it, and it removes the new key again when the key set cannot be written. `serve -keyset` accepts and serves every key in the key set, so tokens signed with an old key keep working on the service after a rotation. `serve` logs JSON to stderr and stops on SIGINT or SIGTERM. A game that links platform identities builds its own command around `accounts.New` with its verifiers.
 
+## Session lifecycle core
+
+`accounts.SessionDirectory` keeps device sessions in memory under a `SessionPolicy`: idle (`IdleTTL`) and absolute (`AbsoluteTTL`) expiry, and, with `Rotate`, a new secret on every `Refresh`. The previous secret stays valid for `Overlap`, so a client that retries a refresh whose reply it lost still gets in; any other secret revokes the session and returns `ErrSessionReuse`. `List` returns an account's sessions, most recently used first, `RevokeAll` signs out every session but one, and `Sweep` removes the expired ones. The service's `Store`, configuration and HTTP routes do not use the directory yet: their sessions still never expire.
+
 ## Public profiles
 
-`accounts.PublicDirectory` stores the public fields shown beside an account ID. `Set` normalizes usernames with NFKC and case folding, enforces the 3–20 character username policy and atomically claims names. `Users` batches lookups by IDs or usernames and returns no email or linked identities. Set `UsernameCooldown` and `NameFilter` for game policy, and use `Now` for deterministic tests. The directory is provider-agnostic and can be backed by the account service or a database adapter.
+`accounts.PublicDirectory` stores the public fields shown beside an account ID. `Set` normalizes usernames with NFKC and case folding, enforces the 3–20 character username policy and atomically claims names. `Users` batches lookups by IDs or usernames, returns each profile once in account ID order, and returns no email or linked identities. Set `UsernameCooldown` and `NameFilter` for game policy, and use `Now` for deterministic tests. The directory is provider-agnostic and can be backed by the account service or a database adapter.
+
+## China anti-addiction rules
+
+The core-free `online/antiaddiction` package evaluates the mainland China minor play window using a server-supplied clock and holiday date set. It also exposes the under-8, 8–15 and 16–17 per-payment and monthly spending caps. Keep the clock and holiday calendar on the server. Client clocks and age flags are not authoritative. [Releasing in Mainland China](shipping-china.md) covers the rest of the publishing requirements.

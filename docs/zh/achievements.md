@@ -149,6 +149,6 @@ got := app.GameServicesAchievements() // [{ID: "com.example.mygame.first_match",
 
 `App.SetGameServicesError` 和 `App.SetGameServicesAuthError` 可以模拟服务故障和取消登录。[SlideGem 示例](https://github.com/nsgo-dev/game/tree/main/examples/slidegem)就是这样在 Game Center 和 Play Games 上各解锁它的第一个成就。
 
-## Epic Online Services
+## Steam 成就 ID
 
-`pkg/online/eos` 为 Epic 成就、统计分数、排行榜和状态提供异步 EOS 边界。将启动器传入的 `-AUTH_PASSWORD` exchange code 交给 `Service.Login`，并在每个引擎帧调用驱动的 `Tick`。驱动回调会投递到引擎 Scope。
+可在 `platforms` 下添加可选的 `steam` ID，填写该成就在 Steamworks 中的 API 名称。它与 Game Center、Play Games 的 ID 一样会被校验、检查重复并原样写回，不含该字段的文件照常加载。`Tracker` 目前还不会向 Steam 上报：`ServiceFor` 从不选择 `Steam`，请自行把 `Platforms.ID(achievements.Steam)` 传给 `online/steam` 的 `Platform.Unlock`。

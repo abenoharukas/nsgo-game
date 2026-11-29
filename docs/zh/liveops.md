@@ -234,6 +234,10 @@ showNoAds := !shop.Owned("com.example.noads")
 
 要在 StoreKit Testing 下手动验证恢复购买：在 iOS 应用的 Xcode scheme 中加入包含一个非消耗型商品的 StoreKit 配置文件，以 `apple.purchases: true` 构建，在模拟器中购买该商品，删除并重新安装应用，然后按下游戏的“恢复购买”按钮，`Owned` 会再次报告拥有该商品。NSGo v0.3.0 在 Android 上没有商店（Google Play Billing 等待 [nsgo#1369](https://github.com/nsgo-dev/nsgo/issues/1369)）。
 
+### App Store 账户令牌与促销优惠
+
+把 `PurchasesOptions.AccountToken` 设为 `accounts.AppAccountToken(accountID)`，每笔 App Store 交易就会以 StoreKit 的 UUID `appAccountToken` 把玩家账号带给游戏服务器。它由账号 ID 经 SHA-256 派生，同一账号在每台设备上都相同，且不暴露账号 ID；传入的字符串不是账号 ID（32 个十六进制字符）时返回空字符串。`Purchases.BuyOffer(product, offer, done)` 使用游戏服务器以 In-App Purchase 密钥签名的促销优惠购买订阅，回答方式与 `Buy` 相同。校验 App Store 的 JWS 交易与服务器通知仍由游戏服务器负责。
+
 ### 微信小游戏支付
 
 微信小游戏通过虚拟支付（`wx.requestMidasPaymentGameItem`）出售道具，`Purchases` 目前还不驱动它：平台要求订单由游戏的 AppKey 签名，而 AppKey 绝不能交给客户端；发货也由平台调用游戏的服务器完成，而不是客户端。`github.com/nsgo-dev/game/pkg/online/storeverify/wechatpay` 就是这部分服务端，不依赖 NSGo：
@@ -408,6 +412,8 @@ ads.ShowRewarded("revive", func(r liveops.AdResult) {
 - 广告展示前调用 `Pause(true)` 与 `ResetInput`，报告结果前调用 `Pause(false)`，因此广告遮住游戏期间循环与混音器保持暂停，也不会有按键一直处于按下状态。
 
 尚未提供：声明广告单元 ID 与广告位的 `ads.yaml`、横幅广告，以及小游戏 `AdHost`（等待 NSGo 的小游戏广告 API，[nsgo#2672](https://github.com/nsgo-dev/nsgo/issues/2672)）。发放货币类奖励请在服务端进行，并以你自己的展示 ID 作为幂等键，避免重复发放。
+
+服务端持有的余额见[经济系统](economy.md)。钱包核心支持并发和幂等，持久化 records、授权与购买通知集成由经济服务负责。
 
 ### 崩溃指纹
 

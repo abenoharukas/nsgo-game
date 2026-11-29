@@ -38,6 +38,11 @@ func TestParseLoadErrors(t *testing.T) {
 
 	t.Run("trailing document", func(t *testing.T) {
 		_, err := rpgdata.Parse([]byte("version: 1\n---\nversion: 1\n"))
-		loaderrtest.Expect(t, err, "", 1)
+		loaderrtest.Expect(t, err, "", 2)
+	})
+
+	t.Run("trailing document after an explicit start", func(t *testing.T) {
+		_, err := rpgdata.Parse([]byte("---\nversion: 1\nclasses:\n  - id: hero\n---\nversion: 1\n"))
+		loaderrtest.Expect(t, err, "", 5)
 	})
 }

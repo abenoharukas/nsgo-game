@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -16,7 +17,7 @@ var (
 	ErrDuplicateTicket = errors.New("gameserver: duplicate matchmaking ticket")
 )
 
-// Ticket is one matchmaking request. A party stays together in a room.
+// TermKind is how a Term affects a match: Must and MustNot filter candidates, Should ranks them.
 type TermKind uint8
 
 const (
@@ -25,7 +26,10 @@ const (
 	Should
 )
 
+// NumericRange is the inclusive range from Min to Max that a ticket's number must fall in.
 type NumericRange struct{ Min, Max float64 }
+
+// Term is one condition of a Query on a ticket's attribute Field: the string attribute is one of In, or the number attribute falls in Range. Kind decides whether the condition must hold, must not hold, or adds Boost (1 when Boost is zero) to the match's score when it holds.
 type Term struct {
 	Kind  TermKind
 	Field string
@@ -33,6 +37,8 @@ type Term struct {
 	Range *NumericRange
 	Boost float64
 }
+
+// Query is the conditions a ticket places on the tickets it matches; every Must term must hold and no MustNot term may, and Should terms rank the candidates.
 type Query []Term
 
 func (q Query) matches(t *Ticket) (bool, float64) {
@@ -387,6 +393,19 @@ func compatible(a, b *Ticket, window func(*Ticket) float64) bool {
 	return true
 }
 
+// acceptsRoom reports whether t and every ticket already in room satisfy each other's Must and MustNot terms, so a match holds no pair where one refuses the other. The rating window stays measured from the room's oldest ticket, as compatible checks it.
+func acceptsRoom(t *Ticket, room []*Ticket) bool {
+	for _, other := range room {
+		if ok, _ := t.Query.matches(other); !ok {
+			return false
+		}
+		if ok, _ := other.Query.matches(t); !ok {
+			return false
+		}
+	}
+	return true
+}
+
 func defaultRule(tickets []*Ticket, roomSize int, window func(*Ticket) float64) []Matchup {
 	if roomSize <= 0 || len(tickets) == 0 {
 		return nil
@@ -430,7 +449,7 @@ func defaultRule(tickets []*Ticket, roomSize int, window func(*Ticket) float64) 
 		sort.SliceStable(candidates, func(a, b int) bool { return candidates[a].score > candidates[b].score })
 		for _, candidate := range candidates {
 			t := remaining[candidate.index]
-			if count+len(t.Party) > maxCount {
+			if count+len(t.Party) > maxCount || !acceptsRoom(t, room[1:]) {
 				continue
 			}
 			chosen = append(chosen, candidate.index)
@@ -442,6 +461,8 @@ func defaultRule(tickets []*Ticket, roomSize int, window func(*Ticket) float64) 
 			continue
 		}
 		matches = append(matches, combineMatchup(room))
+		// Candidates were taken in score order; the removal below walks remaining once and needs the indexes ascending.
+		slices.Sort(chosen)
 		write := i
 		nextChosen := 0
 		for read := i; read < len(remaining); read++ {

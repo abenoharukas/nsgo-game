@@ -32,6 +32,8 @@ The tree scan does not cover the second route a credential can take out of the r
 
 ### Decision
 
+The link refusal, the skipped formats and the binary handling below were revised once the scan met the packages nsgo build really writes: see [Package scan against the packages nsgo build really writes](../bug-fix/2026-11-29-pkgscan-real-packages.md).
+
 - `internal/pkgscan` unpacks a package into a temporary directory and runs `repocheck.ScanPrivacy` — the same exported rule set the repository scan uses — over every file in it. The rules live in `internal/repocheck/privacy.go` next to the test that keeps them honest.
 - It unpacks what `archive/zip` and `archive/tar` can: `.zip`, `.tar` (`.tar.gz`, `.tgz`, and the `.pkg.tar.gz` the Linux packages use), and `.deb` (its ar container is parsed in Go; nsgo build always writes a gzip-compressed `data.tar.gz`, and a non-gzip data member is reported as unscannable rather than silently passed).
 - `.dmg`, `.exe` installers and `.AppImage` are reported as skipped, not failures: the standard library cannot unpack them, and pulling in a disk-image or squashfs reader for a scan is out of scale. The files beside the packages (`.sha256`, `install.sh`, `install.ps1`, the appcast `.xml`) are scanned as loose files.

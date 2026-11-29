@@ -100,26 +100,25 @@ type Profile struct {
 	Identities []Identity
 }
 
-// Export is the portable account data document returned by DataExport. It
-// intentionally excludes session secrets and password hashes.
+// Export is the portable account data document returned by DataExport and GET /v1/me/export: {"account": {"id", "email", "created"}, "identities": [{"provider", "subject"}]}, email omitted for none and identities sorted by provider. It intentionally excludes session secrets and password hashes.
 type Export struct {
 	Account    Account    `json:"account"`
 	Identities []Identity `json:"identities"`
 }
 
-// DataExport returns the account profile and linked provider identities. The
-// document contains no credentials, password hashes or session secrets.
+// DataExport returns the account profile and linked provider identities. The document contains no credentials, password hashes or session secrets.
 func (s *Service) DataExport(ctx context.Context, accountID string) (Export, error) {
 	p, err := s.Profile(ctx, accountID)
 	if err != nil {
 		return Export{}, err
 	}
+	if p.Identities == nil {
+		p.Identities = []Identity{}
+	}
 	return Export{Account: p.Account, Identities: p.Identities}, nil
 }
 
-// DeleteAccount permanently removes the account, its identities and all
-// sessions. Callers must authenticate the request with a service-audience
-// bearer token before invoking it.
+// DeleteAccount permanently removes the account, its identities and all sessions, so its sessions no longer refresh; tokens already issued stay valid until they expire. Callers must authenticate the request with a service-audience bearer token before invoking it.
 func (s *Service) DeleteAccount(ctx context.Context, accountID string) error {
 	if err := s.store.DeleteAccount(ctx, accountID); err != nil {
 		return s.storeError("delete account", err)
@@ -369,8 +368,11 @@ func (s *Service) LinkIdentity(ctx context.Context, accountID, provider, credent
 	return nil
 }
 
-// ChangePassword replaces an account's password after checking the current one. It refuses accounts without an email credential.
+// ChangePassword replaces an account's password after checking the current one. It refuses accounts without an email credential, and a new password outside the configured length with ErrWeakPassword.
 func (s *Service) ChangePassword(ctx context.Context, accountID, oldPassword, newPassword string) error {
+	if err := ValidatePassword(newPassword, s.cfg.Password.MinLength); err != nil {
+		return err
+	}
 	if err := s.acquireHash(ctx); err != nil {
 		return err
 	}
@@ -594,8 +596,8 @@ func validProvider(name string) bool {
 
 // hashPassword checks the password rules and hashes it, waiting for a hash slot.
 func (s *Service) hashPassword(ctx context.Context, password string) (string, error) {
-	if utf8.RuneCountInString(password) < s.cfg.Password.MinLength || len(password) > MaxPasswordBytes {
-		return "", ErrWeakPassword
+	if err := ValidatePassword(password, s.cfg.Password.MinLength); err != nil {
+		return "", err
 	}
 	if err := s.acquireHash(ctx); err != nil {
 		return "", err
