@@ -208,12 +208,4 @@ ACCOUNTS_POSTGRES_DSN=postgres://... accountsd serve -config accounts.yaml -key 
 
 `init` 从不覆盖已有配置，且不写入 `allowedOrigins`；如果网页构建需要从其他 origin 调用该服务，请在 `serve` 之前把游戏页面的 origin 加入 `accounts.yaml` 的 `allowedOrigins`。`genkey` 从不覆盖已有密钥，并把新公钥加进密钥集文件，这是轮换的第一步；它先写临时文件再改名替换，游戏服务器读取时不会读到写了一半的文件，密钥集写入失败时还会删掉刚生成的密钥。`serve -keyset` 接受并提供密钥集中的所有公钥，所以轮换后用旧密钥签名的令牌在服务上依然有效。`serve` 把 JSON 日志写到 stderr，收到 SIGINT 或 SIGTERM 时停止。需要绑定平台身份的游戏，用自己的校验器围绕 `accounts.New` 构建自己的命令。
 
-## 游戏端会话客户端
-
-游戏可以使用 `liveops.Account` 将长期会话保存在 `cx.Secrets()` 中，并在 bearer token 即将过期前刷新。将它的 `Token` 方法传给 `liveops.CloudClient`、排行榜或联机客户端。刷新过程会串行化，会话无效时会清除安全存储中的条目。
-
-```go
-account, err := liveops.NewAccount(cx, liveops.AccountOptions{URL: "https://accounts.example.com"})
-if err != nil { return err }
-cloud, err := liveops.NewCloudClient(liveops.CloudClientOptions{Token: account.Token})
-```
+另见[后端部署](backend-deploy.md)，了解生产存储和守护进程拓扑。

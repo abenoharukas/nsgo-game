@@ -162,4 +162,4 @@ CLOUDSAVE_POSTGRES_DSN=postgres://... cloudsaved serve -config cloudsave.yaml -k
 
 `init` never overwrites a configuration. `-keyset` is the key set file `accountsd genkey` keeps; `serve` reads it once at start, so restart it after a key rotation adds a key. `serve` accepts only tokens for the configuration's `audience` and refuses to start when that is the key set's audience, which names the game's servers. `serve` logs JSON to stderr and stops on SIGINT or SIGTERM.
 
-For a game-side bearer token, use [`liveops.Account`](accounts.md#game-side-session-client) and pass `account.Token` as `CloudClientOptions.Token`. The account client keeps the refresh session in the platform secure store.
+See [Backend deployment](backend-deploy.md) for production store and daemon topology.
