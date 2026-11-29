@@ -38,6 +38,15 @@ func TestSkillResourcesReturnTheEmbeddedFiles(t *testing.T) {
 	if _, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: editormcp.SkillURIPrefix + "references/missing.md"}); err == nil {
 		t.Fatal("ReadResource of a file the skill does not have succeeded")
 	}
+	for _, uri := range []string{
+		editormcp.SkillURIPrefix + "../SKILL.md",
+		editormcp.SkillURIPrefix + "references/../SKILL.md",
+		"skill://other/SKILL.md",
+	} {
+		if _, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: uri}); err == nil {
+			t.Fatalf("ReadResource(%s) succeeded, want a refused skill URI", uri)
+		}
+	}
 }
 
 // skill_get returns one section by its exact heading, skips # lines inside fenced code, and refuses an unknown file, an unknown section, an unsafe path and an unknown argument.
