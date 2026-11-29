@@ -15,6 +15,14 @@ go run github.com/nsgo-dev/game/cmd/game project sync
 go run github.com/nsgo-dev/game/cmd/game project check
 ```
 
+Debug the game's Go code with [Delve](https://github.com/go-delve/delve) (`dlv` on `PATH`):
+
+```sh
+go tool nsgo dev -target native -debug
+```
+
+Attach from VS Code with the `Attach to game` configuration in `.vscode/launch.json`, replacing `40000` with the port in Delve's `API server listening at` line, or from GoLand with a **Go Remote** configuration at the same host and port.
+
 Run the tests, which drive the room rules headlessly, with:
 
 ```sh

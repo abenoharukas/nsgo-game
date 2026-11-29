@@ -18,18 +18,18 @@ import (
 // mcpCommand serves the editor's MCP tools on standard input and output for an agent that starts it, forwarding to the editor that has the project open, writes project-level MCP configurations for Claude Code and Codex with `mcp install`, or prints a setup prompt for an agent with `mcp prompt`.
 var mcpCommand = &command{
 	name:    "mcp",
-	args:    "[install|selftest]",
-	summary: "Serve the editor's MCP tools on stdio, install project MCP configuration, or run `mcp selftest` with a YAML evidence report",
+	args:    "[install|prompt|selftest]",
+	summary: "Serve the editor's MCP tools on stdio, run `mcp install` to configure Claude Code and Codex for this project, print an agent setup prompt with `mcp prompt`, or run `mcp selftest` with a YAML evidence report",
 	define:  defineMCP,
 	complete: map[string]completion{
 		"project": filePaths,
-		"":        oneOf("install", "selftest"),
+		"":        oneOf("install", "prompt", "selftest"),
 	},
 }
 
 func defineMCP(a *app, fs *flag.FlagSet) func() error {
 	dir := fs.String("project", ".", "the project: its directory, a directory inside it, or its game.yaml")
-	host := fs.String("host", "", "host name for the setup prompt")
+	host := fs.String("host", "", "with prompt: the agent the setup prompt is for, claude, codex or other (default other)")
 	out := fs.String("output", "release-check.yaml", "selftest evidence YAML path")
 	return func() error {
 		if fs.NArg() > 0 && fs.Arg(0) == "prompt" {
@@ -60,6 +60,9 @@ func defineMCP(a *app, fs *flag.FlagSet) func() error {
 				if fs.NArg() > 0 {
 					return usagef("expected no arguments after selftest, got %d", fs.NArg())
 				}
+				if *host != "" {
+					return usagef("-host is only for mcp prompt")
+				}
 				return runMCPReleaseSelftest(a, *dir, *out)
 			}
 			if fs.Arg(0) == "install" {
@@ -77,7 +80,10 @@ func defineMCP(a *app, fs *flag.FlagSet) func() error {
 				}
 				return runMCPInstall(a, *dir)
 			}
-			return usagef("unknown subcommand %q (expected none, install or selftest)", fs.Arg(0))
+			return usagef("unknown subcommand %q (expected none, install, prompt or selftest)", fs.Arg(0))
+		}
+		if *host != "" {
+			return usagef("-host is only for mcp prompt")
 		}
 		root, err := editormcp.ProjectRoot(*dir)
 		if err != nil {

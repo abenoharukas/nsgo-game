@@ -111,17 +111,17 @@ func newShooter(cx *core.Scope) (*shooter, error) {
 	// Keys count wherever the keyboard focus is, such as on a menu button, and every connected controller plays.
 	g.actions.WatchKeys(cx)
 	g.actions.WatchGamepads(cx)
-	// A run pauses as the app goes to the background, so the player comes back to the pause menu rather than straight into the bullets.
+	g.bombSpr = sprite.NewSprite(data.atlas.Frames["item_"+itemBomb])
+	g.bombSpr.ScaleX, g.bombSpr.ScaleY = 2.5, 2.5
+	g.bombSpr.Alpha = 0.7
+	g.bombIcon = sprite.Batch{Atlas: data.atlas, Sprites: []*sprite.Sprite{&g.bombSpr}}
+
+	// A run pauses as the app goes to the background, so the player comes back to the pause menu rather than straight into the bullets. The run's own pause shows the menu and the menu's Resume lifts it; the loop's sticky PauseOnLeave would never be lifted.
 	cx.Effect(func() {
 		if cx.Env().Lifecycle() == core.LifecycleBackground {
 			g.setPaused(true)
 		}
 	})
-
-	g.bombSpr = sprite.NewSprite(data.atlas.Frames["item_"+itemBomb])
-	g.bombSpr.ScaleX, g.bombSpr.ScaleY = 2.5, 2.5
-	g.bombSpr.Alpha = 0.7
-	g.bombIcon = sprite.Batch{Atlas: data.atlas, Sprites: []*sprite.Sprite{&g.bombSpr}}
 
 	g.loop = game.Loop{
 		Rate:      60,

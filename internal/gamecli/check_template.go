@@ -28,9 +28,12 @@ func originTemplate(o *project.Origin) (projectTemplate, bool) {
 	return projectTemplate{}, false
 }
 
-// residueKind returns the origin.keep category a template file counts toward, "rules" or "data", or "" for a file the comparison leaves out: the files game new renders from the project's name and module, the project and build settings, the game brief, the template manifest, tests, playtest recordings and touch layouts.
+// residueKind returns the origin.keep category a template file counts toward, "rules" or "data", or "" for a file the comparison leaves out: the files game new renders from the project's name and module, the project and build settings, the game brief, the template manifest, the editor's debug configuration under .vscode, tests, playtest recordings and touch layouts.
 func residueKind(name string) string {
 	base := path.Base(name)
+	if strings.HasPrefix(name, ".vscode/") {
+		return ""
+	}
 	switch {
 	case strings.HasSuffix(base, ".tmpl"), base == "main.go", base == project.FileName, base == project.NSGoFileName, base == "game.index.yaml", base == "playtest.yaml", base == project.BriefFileName, base == templatemeta.File, strings.HasSuffix(base, ".touch.yaml"):
 		return ""

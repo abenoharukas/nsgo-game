@@ -17,4 +17,12 @@ Tap2D is a portrait one-touch endless game for phones, browsers and mini-game sh
 - `game.go` binds the run to a fixed-step `game.Loop`, a full-screen touch canvas, a native score HUD and `save.Store`.
 - `game_test.go` tests score and retry behavior, difficulty ramping, obstacle motion and canvas output.
 
+Debug the game's Go code with [Delve](https://github.com/go-delve/delve) (`dlv` on `PATH`):
+
+```sh
+go tool nsgo dev -target native -debug
+```
+
+Attach from VS Code with the `Attach to game` configuration in `.vscode/launch.json`, replacing `40000` with the port in Delve's `API server listening at` line, or from GoLand with a **Go Remote** configuration at the same host and port.
+
 Run the headless tests with `go tool nsgo test ./...`, or launch the template with `go tool nsgo dev`. Replace the procedural rectangles in `game.go` with the game's art and connect an ad or analytics service at the `tapGame` hooks when those platform packages are available.

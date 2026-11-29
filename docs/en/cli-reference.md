@@ -24,6 +24,21 @@ go tool game pack [flags]
 | `-scale int` | `1` | atlas scale written to meta.scale |
 | `-trim` | `true` | trim transparent borders around input images |
 
+## game dlc
+
+Build and verify signed downloadable-content packs.
+
+```sh
+go tool game dlc [flags] build|verify [flags] file
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-key string` |  | Ed25519 public key for verify, as hex or base64 |
+| `-out string` | `dist/packs` | directory for the ZIP and manifest |
+| `-root string` | `resources` | directory of built assets to include |
+| `-url string` |  | base URL written into manifest entries |
+
 ## game sprite
 
 Turn a directory of PNG frames or a GIF into a keyed, looped and anchored sprite atlas with an animation clip.
@@ -120,14 +135,15 @@ go tool game editor [flags] [project-dir | game.yaml | scene.yaml] [clip.animati
 
 ## game mcp
 
-Serve the editor's MCP tools on stdio, install project MCP configuration, or run \`mcp selftest\` with a YAML evidence report.
+Serve the editor's MCP tools on stdio, run \`mcp install\` to configure Claude Code and Codex for this project, print an agent setup prompt with \`mcp prompt\`, or run \`mcp selftest\` with a YAML evidence report.
 
 ```sh
-go tool game mcp [flags] [install|selftest]
+go tool game mcp [flags] [install|prompt|selftest]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-host string` |  | with prompt: the agent the setup prompt is for, claude, codex or other (default other) |
 | `-output string` | `release-check.yaml` | selftest evidence YAML path |
 | `-project string` | `.` | the project: its directory, a directory inside it, or its game.yaml |
 
@@ -210,7 +226,6 @@ go tool game bench [flags] [directory ...]
 | `-in file` |  | read benchmark results from this file of go test -bench output instead of running the benchmarks |
 | `-strict` |  | fail when a measured benchmark has no baseline entry |
 | `-update` |  | write the measured medians to the baseline instead of checking them |
-| `-strict` |  | fail when a measured benchmark has no baseline entry |
 
 ## game size
 
@@ -292,11 +307,15 @@ go tool game check [flags] [dir]
 
 ## game doctor
 
-Check a project module, its pinned `game` and `nsgo` tools, `game.yaml` and `nsgo.yaml` agreement, application ID and export presets. Findings are printed as `file: severity: message; fix: ...`. Use `-json` for agent and editor integrations.
+Check a project module, game.yaml and nsgo.yaml before building or releasing.
 
 ```sh
-go tool game doctor [-json] [dir]
+go tool game doctor [flags] [dir]
 ```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write findings as JSON |
 
 ## game assets
 
@@ -471,6 +490,18 @@ go tool game wire [flags] [schema.wire.yaml ...]
 | `-out directory` |  | output directory (or .go/.ts file for a single input); defaults to the input directory |
 | `-pkg name` |  | override the Go package name (defaults to each schema's package field) |
 | `-self` |  | omit the pkg/online/netplay/wire runtime import (used when generating Go inside pkg/online/netplay/wire) |
+
+## game version
+
+Show the game and Go versions.
+
+```sh
+go tool game version [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write machine-readable JSON |
 
 ## game completion
 

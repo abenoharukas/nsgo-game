@@ -24,6 +24,21 @@ go tool game pack [flags]
 | `-scale int` | `1` | atlas scale written to meta.scale |
 | `-trim` | `true` | trim transparent borders around input images |
 
+## game dlc
+
+Build and verify signed downloadable-content packs.
+
+```sh
+go tool game dlc [flags] build|verify [flags] file
+```
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `-key string` |  | Ed25519 public key for verify, as hex or base64 |
+| `-out string` | `dist/packs` | directory for the ZIP and manifest |
+| `-root string` | `resources` | directory of built assets to include |
+| `-url string` |  | base URL written into manifest entries |
+
 ## game sprite
 
 Turn a directory of PNG frames or a GIF into a keyed, looped and anchored sprite atlas with an animation clip.
@@ -120,14 +135,15 @@ go tool game editor [flags] [project-dir | game.yaml | scene.yaml] [clip.animati
 
 ## game mcp
 
-Serve the editor's MCP tools on stdio, install project MCP configuration, or run \`mcp selftest\` with a YAML evidence report.
+Serve the editor's MCP tools on stdio, run \`mcp install\` to configure Claude Code and Codex for this project, print an agent setup prompt with \`mcp prompt\`, or run \`mcp selftest\` with a YAML evidence report.
 
 ```sh
-go tool game mcp [flags] [install|selftest]
+go tool game mcp [flags] [install|prompt|selftest]
 ```
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
+| `-host string` |  | with prompt: the agent the setup prompt is for, claude, codex or other (default other) |
 | `-output string` | `release-check.yaml` | selftest evidence YAML path |
 | `-project string` | `.` | the project: its directory, a directory inside it, or its game.yaml |
 
@@ -210,7 +226,6 @@ go tool game bench [flags] [directory ...]
 | `-in file` |  | read benchmark results from this file of go test -bench output instead of running the benchmarks |
 | `-strict` |  | fail when a measured benchmark has no baseline entry |
 | `-update` |  | write the measured medians to the baseline instead of checking them |
-| `-strict` |  | 当测得的基准没有基线条目时失败 |
 
 ## game size
 
@@ -292,11 +307,15 @@ go tool game check [flags] [dir]
 
 ## game doctor
 
-检查项目模块、固定版本的 `game` 和 `nsgo` 工具、`game.yaml` 与 `nsgo.yaml` 的一致性、应用 ID 以及导出预设。结果以 `文件：严重级别：消息；修复：...` 输出。与代理和编辑器集成时使用 `-json`。
+Check a project module, game.yaml and nsgo.yaml before building or releasing.
 
 ```sh
-go tool game doctor [-json] [dir]
+go tool game doctor [flags] [dir]
 ```
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `-json` |  | write findings as JSON |
 
 ## game assets
 
@@ -471,6 +490,18 @@ go tool game wire [flags] [schema.wire.yaml ...]
 | `-out directory` |  | output directory (or .go/.ts file for a single input); defaults to the input directory |
 | `-pkg name` |  | override the Go package name (defaults to each schema's package field) |
 | `-self` |  | omit the pkg/online/netplay/wire runtime import (used when generating Go inside pkg/online/netplay/wire) |
+
+## game version
+
+Show the game and Go versions.
+
+```sh
+go tool game version [flags]
+```
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `-json` |  | write machine-readable JSON |
 
 ## game completion
 
