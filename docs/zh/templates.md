@@ -90,7 +90,8 @@ go run github.com/nsgo-dev/game/cmd/game@latest new -template starter mygame
 
 新的 `game.yaml` 在 `origin` 中记录来源（见[项目文件](project.md)）：带有 `pack.yaml` 的目录 `kind` 为 `pack`，`github.com/nsgo-dev/game/examples` 下的模块为 `example`，其他为 `directory`；`source` 是来源的模块路径。用模板创建的项目记录 `kind: template`，以及模板的模块和名称。
 
-NSGo 自带的命令不需要 `game` 工具，也能从模板的模块写出项目，这需要支持 [Go 模块模板](https://nsgo.dev/zh/docs/getting-started/#来自-go-模块的模板)的 NSGo 命令，例如安装好的 v0.3.4 或更新版本的 `nsgo`（[命令行](cli.md#安装)）：
+NSGo 自带的命令不需要 `game` 工具，也能从模板的模块写出项目，这需要支持 [Go 模块模板](https://nsgo.dev/zh/docs/getting-started/#来自-go-模块的模板)的 NSGo 命令，例如安装好的 v0.4.0 或更新版本的 `nsgo`（[命令行](cli.md#安装)）：
+
 
 ```sh
 nsgo init -template github.com/nsgo-dev/game/template -module example.com/mygame mygame

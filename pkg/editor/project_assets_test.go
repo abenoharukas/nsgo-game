@@ -77,7 +77,7 @@ func TestProjectAssetsDrawTheProjectsAtlasesInTheEditor(t *testing.T) {
 	app.Find("id:asset-actors-crate")
 	drawn := func() int {
 		n := 0
-		for _, im := range gametest.ImageDraws(app.Find("id:editor-viewport").Ops) {
+		for _, im := range gametest.ImageDraws(app.Find("id:editor-viewport").Drawing) {
 			if bytes.Equal(im.Image.Data, []byte("the project's actors image")) {
 				n++
 			}

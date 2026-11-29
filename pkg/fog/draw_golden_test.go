@@ -104,7 +104,7 @@ func assertFogAlignmentAndGolden(t *testing.T, name string, m *tilemap.Tilemap, 
 	f.Draw(&d, blue, nil, fog.DefaultStyle())
 	d.Restore()
 
-	img := gametest.RenderOps(w, h, d.Ops, gametest.RenderOptions{Background: bg})
+	img := gametest.RenderOps(w, h, &d, gametest.RenderOptions{Background: bg})
 	gametest.AssertGolden(t, name, img)
 
 	// Verify the rendered pixel at every tile center matches its exact fog state (Visible, Explored, Unseen).

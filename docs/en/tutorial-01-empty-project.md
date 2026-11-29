@@ -12,7 +12,7 @@ A game is an ordinary Go module that requires the game library and NSGo, with th
 mkdir starcatcher && cd starcatcher
 go mod init example.com/starcatcher
 go get github.com/nsgo-dev/game
-go get -tool github.com/nsgo-dev/nsgo/cmd/nsgo@v0.3.4
+go get -tool github.com/nsgo-dev/nsgo/cmd/nsgo@v0.4.0
 ```
 
 `go tool nsgo` now runs the `nsgo` command at the version the module pins, so everyone who builds the game builds it with the same one.

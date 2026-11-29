@@ -519,7 +519,7 @@ func (b *Bridge) handleScreenshot(ctx context.Context, raw json.RawMessage) (any
 			drawScenesInto(&d, frame, drawnScenes)
 		}
 		var skipped rasterSkipped
-		img, skipped = rasterizeOps(width, height, d.Ops, b.cfg.ScreenshotBackground)
+		img, skipped = rasterizeOps(width, height, &d, b.cfg.ScreenshotBackground)
 		skippedOps, skippedImages = skipped.ops, skipped.images
 	}
 
@@ -1807,7 +1807,7 @@ type rasterImage struct {
 	ppx, ppy float64
 }
 
-func rasterizeOps(width, height int, ops []core.DrawOp, bg core.Color) (*image.RGBA, rasterSkipped) {
+func rasterizeOps(width, height int, d *core.Drawing, bg core.Color) (*image.RGBA, rasterSkipped) {
 	var skipped rasterSkipped
 	if width <= 0 || height <= 0 {
 		return image.NewRGBA(image.Rectangle{}), skipped
@@ -1883,7 +1883,8 @@ func rasterizeOps(width, height int, ops []core.DrawOp, bg core.Color) (*image.R
 		return ri, true
 	}
 
-	for _, op := range ops {
+	for i := range d.Ops {
+		op := d.Ops[i]
 		switch op.Kind {
 		case core.DrawSave:
 			stack = append(stack, cur)
@@ -2057,7 +2058,7 @@ func rasterizeOps(width, height int, ops []core.DrawOp, bg core.Color) (*image.R
 			if cur.alpha <= 0 || cur.clip.Empty() {
 				continue
 			}
-			ri, ok := resolveImage(op.Image)
+			ri, ok := resolveImage(d.Image(&op))
 			if !ok {
 				skipped.images++
 				continue
@@ -2075,15 +2076,15 @@ func rasterizeOps(width, height int, ops []core.DrawOp, bg core.Color) (*image.R
 			}
 			drawTransformedImage2D(dst, cur.clip, cur.m, ri.img, sx*ri.ppx, sy*ri.ppy, sw*ri.ppx, sh*ri.ppy, dx, dy, dw, dh, cur.alpha, op.Tinted, op.Color)
 		case core.DrawAtlas:
-			if cur.alpha <= 0 || op.Atlas == nil || cur.clip.Empty() {
+			if cur.alpha <= 0 || cur.clip.Empty() {
 				continue
 			}
-			ri, ok := resolveImage(op.Image)
+			ri, ok := resolveImage(d.Image(&op))
 			if !ok {
 				skipped.images++
 				continue
 			}
-			for _, s := range *op.Atlas {
+			for _, s := range d.AtlasSprites(&op) {
 				alpha := cur.alpha * float64(s.Alpha)
 				if alpha <= 0 {
 					continue

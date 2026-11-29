@@ -97,7 +97,7 @@ export const zhTwPages: PagesCopy = {
       "在本機執行，存檔即熱重載",
       "換一個目標平台"
     ],
-    "requirements": "需要 Go 1.27+ 與 NSGo v0.3.4+；建置 iOS 需要 macOS 與 Xcode。",
+    "requirements": "需要 Go 1.27+ 與 NSGo v0.4.0+；建置 iOS 需要 macOS 與 Xcode。",
     "migrate": "從其他引擎遷移：",
     "finalTitle": "v0.1.0 現已發布，用純 Go 打造並發布你的遊戲",
     "finalLead": "每個套件都有完整指南，並在 API 穩定性政策中標明穩定或實驗狀態。從範本開始，或瀏覽以 NSGo Game 打造的作品展示。",

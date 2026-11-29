@@ -72,7 +72,7 @@ func TestEditorViewportPreviewsParallaxAtHalfSpeed(t *testing.T) {
 		t.Helper()
 		d := &core.Drawing{}
 		ed.DrawViewport(d, size)
-		imgs := gametest.ImageDraws(d.Ops)
+		imgs := gametest.ImageDraws(d)
 		if len(imgs) != 2 {
 			t.Fatalf("drawn images = %d, want 2 (cloud and hero)", len(imgs))
 		}
@@ -123,7 +123,7 @@ func TestEditorViewportPreviewsRepeatingParallaxLayer(t *testing.T) {
 	// Period 100 -> cols -1, 0, 1 -> 3 drawn copies.
 	d := &core.Drawing{}
 	ed.DrawViewport(d, core.Size{Width: 200, Height: 100})
-	imgs := gametest.ImageDraws(d.Ops)
+	imgs := gametest.ImageDraws(d)
 	if len(imgs) != 3 {
 		t.Fatalf("repeating parallax preview drew %d copies, want 3", len(imgs))
 	}

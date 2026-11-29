@@ -32,9 +32,9 @@ func rgba(c uint32) color.RGBA {
 	return color.RGBA{R: uint8(c >> 16), G: uint8(c >> 8), B: uint8(c), A: 0xff}
 }
 
-func pixel(t *testing.T, ops []core.DrawOp, w, h, x, y int) color.RGBA {
+func pixel(t *testing.T, d *core.Drawing, w, h, x, y int) color.RGBA {
 	t.Helper()
-	img := gametest.RenderOps(w, h, ops)
+	img := gametest.RenderOps(w, h, d)
 	return img.RGBAAt(x, y)
 }
 
@@ -77,17 +77,17 @@ func TestWorldMapDrawsOnlyDiscoveredRooms(t *testing.T) {
 	m := loadCastle(t)
 	// The default area spans x 0..800 and y -180..180, so a 400x180 map draws it at scale 0.5 with y offset 90.
 	dst := core.Bounds{Size: core.Size{Width: 400, Height: 180}}
-	draw := func() []core.DrawOp {
+	draw := func() *core.Drawing {
 		var d core.Drawing
 		m.DrawWorldMap(&d, dst, "", nil, testStyle())
-		return d.Ops
+		return &d
 	}
 
-	ops := draw()
-	if got := fills(ops); len(got) != 0 {
+	d0 := draw()
+	if got := fills(d0.Ops); len(got) != 0 {
 		t.Fatalf("an undiscovered map filled %v", got)
 	}
-	if c := pixel(t, ops, 400, 180, 80, 90); c.A != 0 {
+	if c := pixel(t, d0, 400, 180, 80, 90); c.A != 0 {
 		t.Fatalf("undiscovered entrance painted %v", c)
 	}
 
@@ -98,7 +98,7 @@ func TestWorldMapDrawsOnlyDiscoveredRooms(t *testing.T) {
 	if err := m.Reveal("tower"); err != nil {
 		t.Fatal(err)
 	}
-	ops = draw()
+	ops := draw()
 	img := gametest.RenderOps(400, 180, ops)
 	for _, tc := range []struct {
 		name string
@@ -119,7 +119,7 @@ func TestWorldMapDrawsOnlyDiscoveredRooms(t *testing.T) {
 		t.Errorf("outside every room painted %v", c)
 	}
 
-	if !reflect.DeepEqual(ops, draw()) {
+	if !reflect.DeepEqual(ops.Ops, draw().Ops) {
 		t.Fatal("drawing the same map twice recorded different ops")
 	}
 }
@@ -162,7 +162,7 @@ func TestWorldMapPlayerOnlyInTheCurrentArea(t *testing.T) {
 
 	var d core.Drawing
 	m.DrawWorldMap(&d, dst, "", &player, testStyle())
-	if c := pixel(t, d.Ops, 400, 180, 50, 135); c != rgba(0xff0000) {
+	if c := pixel(t, &d, 400, 180, 50, 135); c != rgba(0xff0000) {
 		t.Fatalf("player pixel = %v", c)
 	}
 	if err := m.Reveal("cellar"); err != nil {
@@ -202,10 +202,10 @@ func TestMinimapCentersOnThePlayerAndClips(t *testing.T) {
 	if got := filledWith(d.Ops, core.RGB(0x00ff00)); len(got) != 0 {
 		t.Fatalf("revealed rooms on the minimap = %v, want none in view", got)
 	}
-	if d.Ops[0].Kind != core.DrawSave || d.Ops[2] != (core.DrawOp{Kind: core.DrawRect, X: 10, Y: 10, W: 100, H: 100}) || d.Ops[3].Kind != core.DrawClip {
+	if op2 := d.Ops[2]; d.Ops[0].Kind != core.DrawSave || op2.Kind != core.DrawRect || op2.X != 10 || op2.Y != 10 || op2.W != 100 || op2.H != 100 || d.Ops[3].Kind != core.DrawClip {
 		t.Fatalf("minimap does not start by clipping to dst: %+v", d.Ops[:4])
 	}
-	img := gametest.RenderOps(120, 120, d.Ops)
+	img := gametest.RenderOps(120, 120, &d)
 	if c := img.RGBAAt(60, 60); c != rgba(0xff0000) {
 		t.Fatalf("center pixel = %v, want the player", c)
 	}

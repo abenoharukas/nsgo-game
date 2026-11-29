@@ -215,10 +215,11 @@ func TestTrailDrawDeterministicAndRGBA(t *testing.T) {
 	}
 
 	// Textured trail emits image draw ops.
-	texOps := app.Find("tex").Ops
+	texView := app.Find("tex")
+	texOps := texView.Ops
 	imgOps := 0
-	for _, op := range texOps {
-		if op.Image != nil && op.Image.URI == "asset:ribbon.png" {
+	for i := range texOps {
+		if img := texView.Drawing.Image(&texOps[i]); img != nil && img.URI == "asset:ribbon.png" {
 			imgOps++
 		}
 	}
@@ -310,14 +311,15 @@ func TestEmitterAttachTrail(t *testing.T) {
 			e.Draw(d)
 		}}
 	})
-	ops := app.Find("trailed").Ops
+	view := app.Find("trailed")
+	ops := view.Ops
 	hasTrailColor := false
 	hasSprite := false
-	for _, op := range ops {
+	for i, op := range ops {
 		if op.Color == core.Color(0xffaa00ff) {
 			hasTrailColor = true
 		}
-		if op.Image != nil && op.Image.URI == "asset:particles.png" {
+		if img := view.Drawing.Image(&ops[i]); img != nil && img.URI == "asset:particles.png" {
 			hasSprite = true
 		}
 	}

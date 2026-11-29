@@ -39,7 +39,7 @@ func TestNineSliceDrawsNineSubRectanglesStretched(t *testing.T) {
 			}},
 		}}
 	})
-	sameOps(t, app.Find("slice").Ops, app.Find("hand").Ops)
+	sameOps(t, app.Find("slice").Drawing, app.Find("hand").Drawing)
 }
 
 func TestNineSliceHandlesZeroInsetsAndThreeSlice(t *testing.T) {
@@ -63,7 +63,7 @@ func TestNineSliceHandlesZeroInsetsAndThreeSlice(t *testing.T) {
 			}},
 		}}
 	})
-	sameOps(t, app.Find("slice").Ops, app.Find("hand").Ops)
+	sameOps(t, app.Find("slice").Drawing, app.Find("hand").Drawing)
 }
 
 func TestNineSliceShrinksCornersProportionallyWhenSmallerThanMargins(t *testing.T) {
@@ -102,7 +102,7 @@ func TestNineSliceShrinksCornersProportionallyWhenSmallerThanMargins(t *testing.
 			}},
 		}}
 	})
-	sameOps(t, app.Find("slice").Ops, app.Find("hand").Ops)
+	sameOps(t, app.Find("slice").Drawing, app.Find("hand").Drawing)
 }
 
 func TestNineSliceTilesCenterWithCroppedTrailingTiles(t *testing.T) {
@@ -140,5 +140,5 @@ func TestNineSliceTilesCenterWithCroppedTrailingTiles(t *testing.T) {
 			}},
 		}}
 	})
-	sameOps(t, app.Find("slice").Ops, app.Find("hand").Ops)
+	sameOps(t, app.Find("slice").Drawing, app.Find("hand").Drawing)
 }

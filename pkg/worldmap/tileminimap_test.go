@@ -418,7 +418,7 @@ func TestTileMinimapDrawMarkersCameraAndFogHiding(t *testing.T) {
 		Markers: markers,
 	}, style)
 
-	img := gametest.RenderOps(128, 96, d.Ops)
+	img := gametest.RenderOps(128, 96, &d)
 	// Ally marker at (16, 16) is green.
 	if got := img.RGBAAt(16, 16); got != rgba(0x00ff00) {
 		t.Errorf("ally marker pixel (16,16) = %v, want green", got)

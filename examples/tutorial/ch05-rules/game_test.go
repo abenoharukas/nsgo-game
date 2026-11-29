@@ -41,7 +41,7 @@ func TestCanvasDrawsEveryItem(t *testing.T) {
 	s.world.drop(kindRock, 4, 80)
 	app.Advance(step)
 
-	if images := len(gametest.ImageDraws(app.Find("game-canvas").Ops)); images != 3 {
+	if images := len(gametest.ImageDraws(app.Find("game-canvas").Drawing)); images != 3 {
 		t.Fatalf("canvas drew %d sprites, want the basket, a star and a rock", images)
 	}
 }

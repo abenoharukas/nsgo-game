@@ -39,10 +39,13 @@ type ClipStep struct {
 	Transform [6]float32
 }
 
-// ImageDraws replays the state that ops set (Save, Restore, Translate, Scale, Rotate, Transform, SetTransform, SetAlpha, SetComposite and clipping paths) and returns every image rectangle they draw, in order. It reads only images: fills, strokes, texts and meshes are left out.
+// ImageDraws replays the state that d's operations set (Save, Restore, Translate, Scale, Rotate, Transform, SetTransform, SetAlpha, SetComposite and clipping paths) and returns every image rectangle they draw, in order. It reads only images: fills, strokes, texts and meshes are left out.
 //
-// It lets a test check where sprites land and what they show however they were recorded: one DrawImageFrom per sprite, or many sprites in one DrawAtlas, as sprite.Batch draws them.
-func ImageDraws(ops []core.DrawOp) []ImageDraw {
+// It lets a test check where sprites land and what they show however they were recorded: one DrawImageFrom per sprite, or many sprites in one DrawAtlas, as sprite.Batch draws them. Images and atlas sprites resolve against the drawing's own buffers, as the DrawOp.ImageIndex and DrawOp.SpriteStart indexes require.
+func ImageDraws(d *core.Drawing) []ImageDraw {
+	if d == nil {
+		d = &core.Drawing{}
+	}
 	type state struct {
 		m         affine
 		alpha     float64
@@ -53,13 +56,13 @@ func ImageDraws(ops []core.DrawOp) []ImageDraw {
 	var stack []state
 	var path []ClipStep
 	var out []ImageDraw
-	add := func(op core.DrawOp, m affine, sx, sy, sw, sh, w, h, alpha float64) {
+	add := func(op core.DrawOp, src core.ImageSource, m affine, sx, sy, sw, sh, w, h, alpha float64) {
 		corner := func(x, y float64) core.Point {
 			px, py := m.apply(x, y)
 			return core.Point{X: core.Points(px), Y: core.Points(py)}
 		}
 		out = append(out, ImageDraw{
-			Image: *op.Image,
+			Image: src,
 			SX:    float32(sx), SY: float32(sy), SW: float32(sw), SH: float32(sh),
 			Corners:   [4]core.Point{corner(0, 0), corner(w, 0), corner(w, h), corner(0, h)},
 			Alpha:     float32(alpha),
@@ -74,7 +77,8 @@ func ImageDraws(ops []core.DrawOp) []ImageDraw {
 		m := cur.m
 		return ClipStep{Op: op, Transform: [6]float32{float32(m.a), float32(m.b), float32(m.c), float32(m.d), float32(m.e), float32(m.f)}}
 	}
-	for _, op := range ops {
+	for i := range d.Ops {
+		op := d.Ops[i]
 		switch op.Kind {
 		case core.DrawSave:
 			stack = append(stack, cur)
@@ -105,7 +109,8 @@ func ImageDraws(ops []core.DrawOp) []ImageDraw {
 			// A new slice, so that the clip saved on the stack and the clips of earlier draws keep theirs.
 			cur.clip = append(append(slices.Clip(cur.clip), path...), step(op))
 		case core.DrawImage:
-			if op.Image == nil {
+			src := d.Image(&op)
+			if src == nil {
 				continue
 			}
 			w, h := float64(op.W), float64(op.H)
@@ -113,21 +118,22 @@ func ImageDraws(ops []core.DrawOp) []ImageDraw {
 				// Drawn at its natural size, as RenderOps draws it.
 				w, h = float64(op.X2), float64(op.Y2)
 				if w == 0 && h == 0 {
-					w, h = naturalSize(*op.Image)
+					w, h = naturalSize(*src)
 				}
 			}
 			// The destination rectangle, in the drawing's coordinates, is the drawn rectangle's local space.
-			add(op, cur.m.mul(affine{a: 1, d: 1, e: float64(op.X), f: float64(op.Y)}),
+			add(op, *src, cur.m.mul(affine{a: 1, d: 1, e: float64(op.X), f: float64(op.Y)}),
 				float64(op.X1), float64(op.Y1), float64(op.X2), float64(op.Y2), w, h, cur.alpha)
 		case core.DrawAtlas:
-			if op.Image == nil || op.Atlas == nil {
+			src := d.Image(&op)
+			if src == nil {
 				continue
 			}
-			for _, s := range *op.Atlas {
+			for _, s := range d.AtlasSprites(&op) {
 				t := s.Transform
 				m := cur.m.mul(affine{a: float64(t.SCos), b: float64(t.SSin), c: -float64(t.SSin), d: float64(t.SCos), e: float64(t.TX), f: float64(t.TY)})
 				r := s.Rect
-				add(op, m, float64(r.Origin.X), float64(r.Origin.Y), float64(r.Size.Width), float64(r.Size.Height),
+				add(op, *src, m, float64(r.Origin.X), float64(r.Origin.Y), float64(r.Size.Width), float64(r.Size.Height),
 					float64(r.Size.Width), float64(r.Size.Height), cur.alpha*float64(s.Alpha))
 			}
 		}
@@ -158,7 +164,7 @@ func naturalSize(img core.ImageSource) (w, h float64) {
 // AssertSameImages fails t unless got and want draw the same image rectangles, in the same order, to the same places with the same alpha, composite, tint, sampling and clip, their numbers within 1e-3.
 //
 // Unlike comparing the operations themselves, it holds however the images were recorded, such as one DrawImageFrom per sprite against one DrawAtlas. It compares only images, as ImageDraws reads them: a test whose recordings also fill, stroke or write text checks those on its own.
-func AssertSameImages(t testing.TB, got, want []core.DrawOp) {
+func AssertSameImages(t testing.TB, got, want *core.Drawing) {
 	t.Helper()
 	g, w := ImageDraws(got), ImageDraws(want)
 	if len(g) != len(w) {

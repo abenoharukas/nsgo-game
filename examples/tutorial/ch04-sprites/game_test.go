@@ -138,7 +138,7 @@ func TestLoopMovesTheStarSprite(t *testing.T) {
 		s = newStarCatcher(cx)
 		return s.view()
 	}, nsgotest.Size(240, 320))
-	before := gametest.ImageDraws(app.Find("game-canvas").Ops)
+	before := gametest.ImageDraws(app.Find("game-canvas").Drawing)
 	if len(before) != 2 {
 		t.Fatalf("canvas drew %d sprites, want the basket and the star", len(before))
 	}
@@ -146,7 +146,7 @@ func TestLoopMovesTheStarSprite(t *testing.T) {
 
 	app.Advance(time.Second)
 
-	after := gametest.ImageDraws(app.Find("game-canvas").Ops)
+	after := gametest.ImageDraws(app.Find("game-canvas").Drawing)
 	if len(after) != 2 {
 		t.Fatalf("canvas drew %d sprites after a second, want 2", len(after))
 	}

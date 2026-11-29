@@ -483,11 +483,14 @@ func TestLoadTiledInfiniteImageAndNestedGroupLayers(t *testing.T) {
 	})
 	var uris []string
 	var tileDst [][2]float32
-	for _, op := range app.Find("inf").Ops {
-		if op.Kind == core.DrawImage && op.Image != nil {
-			uris = append(uris, op.Image.URI)
-			if op.Image.URI == "asset:tiles.png" {
-				tileDst = append(tileDst, [2]float32{op.X, op.Y})
+	infView := app.Find("inf")
+	for i := range infView.Ops {
+		if op := &infView.Ops[i]; op.Kind == core.DrawImage {
+			if img := infView.Drawing.Image(op); img != nil {
+				uris = append(uris, img.URI)
+				if img.URI == "asset:tiles.png" {
+					tileDst = append(tileDst, [2]float32{op.X, op.Y})
+				}
 			}
 		}
 	}
@@ -590,9 +593,14 @@ func TestCacheStaticLayerSingleOpFlipsAndInvalidation(t *testing.T) {
 			m.Draw(d, nil)
 		}}
 	})
-	ops := app.Find("cached").Ops
-	if len(ops) != 1 || ops[0].Kind != core.DrawImage || ops[0].Image == nil || ops[0].Image.Pixels == nil ||
-		ops[0].Image.Pixels.Bounds() != rgba.Bounds() || ops[0].Image.Pixels.RGBAAt(1, 1) != red || ops[0].Image.Version != 1 {
+	cachedView := app.Find("cached")
+	ops := cachedView.Ops
+	var cachedSrc *core.ImageSource
+	if len(ops) == 1 && ops[0].Kind == core.DrawImage {
+		cachedSrc = cachedView.Drawing.Image(&ops[0])
+	}
+	if len(ops) != 1 || cachedSrc == nil || cachedSrc.Pixels == nil ||
+		cachedSrc.Pixels.Bounds() != rgba.Bounds() || cachedSrc.Pixels.RGBAAt(1, 1) != red || cachedSrc.Version != 1 {
 		t.Fatalf("cached draw ops = %+v, want 1 single DrawImageFrom using cached Pixels v1", ops)
 	}
 
@@ -624,8 +632,13 @@ func TestCacheStaticLayerSingleOpFlipsAndInvalidation(t *testing.T) {
 	}
 	app.Post(func() { tick.Set(2) })
 	app.Settle()
-	recachedOps := app.Find("cached").Ops
-	if len(recachedOps) != 1 || recachedOps[0].Image.Version != 2 {
+	recachedView := app.Find("cached")
+	recachedOps := recachedView.Ops
+	var recachedSrc *core.ImageSource
+	if len(recachedOps) == 1 {
+		recachedSrc = recachedView.Drawing.Image(&recachedOps[0])
+	}
+	if len(recachedOps) != 1 || recachedSrc == nil || recachedSrc.Version != 2 {
 		t.Fatalf("re-cached draw ops = %+v, want 1 op at Version 2", recachedOps)
 	}
 

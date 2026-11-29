@@ -89,7 +89,7 @@ func solidSpriteAtlas(name string, w, h int, c color.RGBA) *sprite.Atlas {
 // compositeCanvasOpsOver3D software-composites the 2D core.DrawOp stream recorded
 // by an overlay core.Canvas onto a copy of the 3D GPUReadPixels snapshot using
 // Porter-Duff SourceOver alpha blending, verifying end-to-end 2D-over-3D pixels.
-func compositeCanvasOpsOver3D(base *image.RGBA, ops []core.DrawOp) *image.RGBA {
+func compositeCanvasOpsOver3D(base *image.RGBA, d *core.Drawing) *image.RGBA {
 	out := image.NewRGBA(base.Bounds())
 	copy(out.Pix, base.Pix)
 
@@ -173,7 +173,8 @@ func compositeCanvasOpsOver3D(base *image.RGBA, ops []core.DrawOp) *image.RGBA {
 		}
 	}
 
-	for _, op := range ops {
+	for i := range d.Ops {
+		op := d.Ops[i]
 		switch op.Kind {
 		case core.DrawSave:
 			stack = append(stack, cur)
@@ -212,15 +213,15 @@ func compositeCanvasOpsOver3D(base *image.RGBA, ops []core.DrawOp) *image.RGBA {
 				fillTransformedRect(pathRect[0], pathRect[1], pathRect[2], pathRect[3], unpackColor(cur.fill), 1)
 			}
 		case core.DrawImage:
-			if op.Image != nil && op.Image.Pixels != nil {
-				drawTransformedPixels(op.Image.Pixels, op.X1, op.Y1, op.X2, op.Y2, op.X, op.Y, op.W, op.H, 1)
+			if img := d.Image(&op); img != nil && img.Pixels != nil {
+				drawTransformedPixels(img.Pixels, op.X1, op.Y1, op.X2, op.Y2, op.X, op.Y, op.W, op.H, 1)
 			}
 		case core.DrawAtlas:
-			if op.Image != nil && op.Image.Pixels != nil && op.Atlas != nil {
-				for _, sp := range *op.Atlas {
+			if img := d.Image(&op); img != nil && img.Pixels != nil {
+				for _, sp := range d.AtlasSprites(&op) {
 					w := float32(sp.Rect.Size.Width) * sp.Transform.SCos
 					h := float32(sp.Rect.Size.Height) * sp.Transform.SCos
-					drawTransformedPixels(op.Image.Pixels,
+					drawTransformedPixels(img.Pixels,
 						float32(sp.Rect.Origin.X), float32(sp.Rect.Origin.Y), float32(sp.Rect.Size.Width), float32(sp.Rect.Size.Height),
 						sp.Transform.TX, sp.Transform.TY, w, h, sp.Alpha)
 				}
@@ -406,7 +407,7 @@ func TestOverlay3DRenders2DSpritesAndScreenLayersOver3DMesh(t *testing.T) {
 			wantOverlayPixel(t, gpuImg, 32, 32, color.RGBA{R: 255, G: 0, B: 255, A: 255})
 
 			// 2. Composite 2D overlay canvas ops over the 3D surface and verify exact pixels.
-			composited := compositeCanvasOpsOver3D(gpuImg, overlayCanvas.Ops)
+			composited := compositeCanvasOpsOver3D(gpuImg, overlayCanvas.Drawing)
 
 			// Transparent region (2, 2) preserves 3D background clear color (SpaceWorld was skipped).
 			wantOverlayPixel(t, composited, 2, 2, overlay3DClearColor)
@@ -471,8 +472,8 @@ func TestOverlay3DLayerVisibilityAndHiddenToggle(t *testing.T) {
 		}}
 	})
 
-	sameOps(t, app.Find("screen-only").Ops, app.Find("expected-screen").Ops)
-	sameOps(t, app.Find("ov").Ops, app.Find("expected-screen").Ops)
+	sameOps(t, app.Find("screen-only").Drawing, app.Find("expected-screen").Drawing)
+	sameOps(t, app.Find("ov").Drawing, app.Find("expected-screen").Drawing)
 
 	// Toggle hudA hidden and invalidate: only hudB draws.
 	app.Post(func() {
@@ -624,7 +625,7 @@ func TestOverlay3DProjectToOverlayAndMarkerTracking(t *testing.T) {
 	wantOverlayPixel(t, gpuImg, int(math.Round(float64(px))), int(math.Round(float64(py))), color.RGBA{R: 255, G: 0, B: 255, A: 255})
 
 	// And compositing the 2D marker sprite places cyan directly over (px, py)!
-	composited := compositeCanvasOpsOver3D(gpuImg, app.Find("id:marker-ov").Ops)
+	composited := compositeCanvasOpsOver3D(gpuImg, app.Find("id:marker-ov").Drawing)
 	wantOverlayPixel(t, composited, int(math.Round(float64(px))), int(math.Round(float64(py))), color.RGBA{R: 0, G: 255, B: 255, A: 255})
 
 	// Verify standalone gpu.NewSoftwareRenderer matches the exact same projection!

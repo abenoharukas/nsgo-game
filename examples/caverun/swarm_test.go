@@ -54,11 +54,13 @@ func TestFireflySwarmDraws1000MovingSpritesInOneAtlasCall(t *testing.T) {
 	}
 
 	// The whole swarm goes to the drawing as one DrawAtlas, and every firefly lands inside the virtual canvas.
-	ops := app.Find("id:game-canvas").Ops
+	swarmView := app.Find("id:game-canvas")
 	largest := 0
-	for _, op := range ops {
-		if op.Kind == core.DrawAtlas && op.Atlas != nil && len(*op.Atlas) > largest {
-			largest = len(*op.Atlas)
+	for i := range swarmView.Ops {
+		if op := &swarmView.Ops[i]; op.Kind == core.DrawAtlas {
+			if n := len(swarmView.Drawing.AtlasSprites(op)); n > largest {
+				largest = n
+			}
 		}
 	}
 	if largest < swarmSize {
@@ -202,7 +204,7 @@ func TestScreenshot(t *testing.T) {
 
 	canvas := app.Find("id:game-canvas")
 	w, h := int(canvas.Frame.Size.Width), int(canvas.Frame.Size.Height)
-	img := gametest.RenderOps(w, h, canvas.Ops, gametest.RenderOptions{
+	img := gametest.RenderOps(w, h, canvas.Drawing, gametest.RenderOptions{
 		Background: color.RGBA{R: 0x0b, G: 0x0d, B: 0x17, A: 0xff},
 		Images:     loadResourceImages(t),
 	})

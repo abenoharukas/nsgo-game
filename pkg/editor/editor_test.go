@@ -245,10 +245,10 @@ func TestTilePaintEraseFloodFillAndDrawOps(t *testing.T) {
 		}
 	})
 
-	ops := app.Find("tile-scene").Ops
+	tileScene := app.Find("tile-scene")
 	// Count tiles drawn from tiles.png (15 non-zero tiles: 10 of tile 1, 4 of tile 2, 1 of tile 3).
 	var tiles []gametest.ImageDraw
-	for _, im := range gametest.ImageDraws(ops) {
+	for _, im := range gametest.ImageDraws(tileScene.Drawing) {
 		if im.Image.URI == "asset:tiles.png" {
 			tiles = append(tiles, im)
 		}
@@ -600,9 +600,8 @@ func TestAssetBrowserListsFramesAndDropDrawsInViewport(t *testing.T) {
 	}
 
 	// Verify the dropped slime sprite actually draws in the viewport's recorded DrawOps!
-	ops := app.Find("id:editor-viewport").Ops
 	foundSlimeDraw := false
-	for _, im := range gametest.ImageDraws(ops) {
+	for _, im := range gametest.ImageDraws(app.Find("id:editor-viewport").Drawing) {
 		if im.Image.URI == "asset:actors.png" &&
 			im.SX == 16 && im.SY == 0 &&
 			math.Abs(float64(float32(im.Corners[0].X)-px)) < 1e-3 &&
@@ -612,7 +611,7 @@ func TestAssetBrowserListsFramesAndDropDrawsInViewport(t *testing.T) {
 		}
 	}
 	if !foundSlimeDraw {
-		t.Fatalf("expected dropped slime drawn at (%v,%v) in viewport ops: %+v", px, py, ops)
+		t.Fatalf("expected dropped slime drawn at (%v,%v) in viewport ops: %+v", px, py, app.Find("id:editor-viewport").Ops)
 	}
 
 	// Also verify direct DropAtlasFrame + Undo/Redo.

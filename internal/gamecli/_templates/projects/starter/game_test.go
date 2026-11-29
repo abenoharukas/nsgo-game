@@ -15,18 +15,20 @@ func TestGameAdvancesAndDrawsSprite(t *testing.T) {
 	app := nsgotest.Start(t, Root)
 	app.Find("text:Score: 0")
 
-	first, ok := spriteDrawOp(app.Find("game-canvas").Ops)
+	firstView := app.Find("game-canvas")
+	first, ok := spriteDrawOp(firstView.Drawing)
 	if !ok {
 		t.Fatal("expected initial canvas drawing to include a sprite DrawImageFrom op")
 	}
 
 	app.Advance(500 * time.Millisecond)
 
-	later, ok := spriteDrawOp(app.Find("game-canvas").Ops)
+	laterView := app.Find("game-canvas")
+	later, ok := spriteDrawOp(laterView.Drawing)
 	if !ok {
 		t.Fatal("expected updated canvas drawing to include a sprite DrawImageFrom op")
 	}
-	if first == later {
+	if first.X == later.X && first.Y == later.Y && first.ImageIndex == later.ImageIndex {
 		t.Fatalf("expected sprite draw op to change after advancing time, still %+v", later)
 	}
 }
@@ -65,10 +67,12 @@ func TestSpriteStaysInsideArenaAndReversesOnTap(t *testing.T) {
 	}
 }
 
-func spriteDrawOp(ops []core.DrawOp) (core.DrawOp, bool) {
-	for _, op := range ops {
-		if op.Image != nil {
-			return op, true
+func spriteDrawOp(d *core.Drawing) (core.DrawOp, bool) {
+	for i := range d.Ops {
+		if op := d.Ops[i]; op.Kind == core.DrawImage {
+			if img := d.Image(&op); img != nil {
+				return op, true
+			}
 		}
 	}
 	return core.DrawOp{}, false

@@ -77,7 +77,7 @@ func TestImageImportCollisionAndPointDragOverlay(t *testing.T) {
 	const cw, ch float32 = 240, 180
 	var beforeDraw core.Drawing
 	ed.DrawImageImportPreview(&beforeDraw, core.Size{Width: core.Points(cw), Height: core.Points(ch)}, rel)
-	beforeImg := gametest.RenderOps(int(cw), int(ch), beforeDraw.Ops)
+	beforeImg := gametest.RenderOps(int(cw), int(ch), &beforeDraw)
 
 	// Enable alpha collision tracing and add named points.
 	if err := ed.SetImageImportDefaultCollision(rel, "alpha", 0, 8, nil); err != nil {
@@ -103,7 +103,7 @@ func TestImageImportCollisionAndPointDragOverlay(t *testing.T) {
 	// Render AFTER overlay and verify visible pixels changed (green traced outline + point markers).
 	var afterDraw core.Drawing
 	ed.DrawImageImportPreview(&afterDraw, core.Size{Width: core.Points(cw), Height: core.Points(ch)}, rel)
-	afterImg := gametest.RenderOps(int(cw), int(ch), afterDraw.Ops)
+	afterImg := gametest.RenderOps(int(cw), int(ch), &afterDraw)
 	diffPixels := 0
 	for i := range beforeImg.Pix {
 		if beforeImg.Pix[i] != afterImg.Pix[i] {

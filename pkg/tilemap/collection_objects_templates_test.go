@@ -176,13 +176,14 @@ func TestImageCollectionTilesetTMJAndTMXEquivalence(t *testing.T) {
 		t.Fatalf("got %d draw ops, want 3", len(d.Ops))
 	}
 	wantTint := core.RGB(0x80ff80)
+	src0, src1 := d.Image(&d.Ops[0]), d.Image(&d.Ops[1])
 	// Tile 0 at col=0, row=0: 24x32, dstX=0+2=2, dstY=16-32-4=-20
-	if !d.Ops[0].Tinted || d.Ops[0].Color != wantTint || d.Ops[0].Image.URI != "asset:tilesets/img/tree.png" ||
+	if !d.Ops[0].Tinted || d.Ops[0].Color != wantTint || src0 == nil || src0.URI != "asset:tilesets/img/tree.png" ||
 		d.Ops[0].X != 2 || d.Ops[0].Y != -20 || d.Ops[0].W != 24 || d.Ops[0].H != 32 {
 		t.Fatalf("op[0] = %+v", d.Ops[0])
 	}
 	// Tile 2 at col=1, row=0: sub-rect (16,4,12,20), dstX=16+2=18, dstY=16-20-4=-8
-	if d.Ops[1].Image.URI != "asset:tilesets/img/sheet.png" ||
+	if src1 == nil || src1.URI != "asset:tilesets/img/sheet.png" ||
 		d.Ops[1].X1 != 16 || d.Ops[1].Y1 != 4 || d.Ops[1].X2 != 12 || d.Ops[1].Y2 != 20 ||
 		d.Ops[1].X != 18 || d.Ops[1].Y != -8 {
 		t.Fatalf("op[1] = %+v", d.Ops[1])
@@ -192,7 +193,7 @@ func TestImageCollectionTilesetTMJAndTMXEquivalence(t *testing.T) {
 	mTMJ.Update(100 * time.Millisecond)
 	d.Ops = d.Ops[:0]
 	mTMJ.Draw(&d, nil)
-	if d.Ops[1].Image.URI != "asset:tilesets/img/rock.png" || d.Ops[1].W != 16 || d.Ops[1].H != 12 {
+	if src := d.Image(&d.Ops[1]); src == nil || src.URI != "asset:tilesets/img/rock.png" || d.Ops[1].W != 16 || d.Ops[1].H != 12 {
 		t.Fatalf("animated collection op[1] = %+v, want rock.png 16x12", d.Ops[1])
 	}
 
@@ -200,7 +201,7 @@ func TestImageCollectionTilesetTMJAndTMXEquivalence(t *testing.T) {
 	mTMJ.Layers[0].YSort = true
 	d.Ops = d.Ops[:0]
 	mTMJ.Draw(&d, nil)
-	if len(d.Ops) != 3 || d.Ops[0].Image.URI != "asset:tilesets/img/tree.png" || !d.Ops[0].Tinted || d.Ops[0].Color != wantTint {
+	if src0 := d.Image(&d.Ops[0]); len(d.Ops) != 3 || src0 == nil || src0.URI != "asset:tilesets/img/tree.png" || !d.Ops[0].Tinted || d.Ops[0].Color != wantTint {
 		t.Fatalf("ysort collection ops = %+v", d.Ops)
 	}
 }
@@ -601,7 +602,7 @@ func TestTileObjectsLayerOrderTintParallaxAlignmentAndCulling(t *testing.T) {
 	if !imgs[1].Tinted || imgs[1].Color != wantCombinedTint || imgs[1].X != 24 || imgs[1].Y != 12 {
 		t.Fatalf("props op = %+v, want tint %#08x at (24,12)", imgs[1], uint32(wantCombinedTint))
 	}
-	if imgs[2].Image.URI != "fog.png" || !imgs[2].Tinted || imgs[2].Color != core.RGB(0x4080ff) {
+	if fog := d.Image(&imgs[2]); fog == nil || fog.URI != "fog.png" || !imgs[2].Tinted || imgs[2].Color != core.RGB(0x4080ff) {
 		t.Fatalf("fog op = %+v", imgs[2])
 	}
 	if imgs[3].X != 16 || imgs[3].Y != 0 {
@@ -906,7 +907,7 @@ func TestCollectionTileObjectsAndTemplatesGolden(t *testing.T) {
 	mTMX.Draw(&dTMX, nil)
 	sameOps(t, dTMX.Ops, dTMJ.Ops)
 
-	img := gametest.RenderOps(128, 96, dTMJ.Ops, gametest.RenderOptions{
+	img := gametest.RenderOps(128, 96, &dTMJ, gametest.RenderOptions{
 		Background: color.RGBA{R: 20, G: 24, B: 32, A: 255},
 		Images:     buildGoldenCollectionAssets(),
 	})

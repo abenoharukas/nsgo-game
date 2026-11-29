@@ -97,7 +97,7 @@ export const enPages = {
       "Run it here, hot reload on save",
       "Switch to another target"
     ],
-    "requirements": "Needs Go 1.27+ and NSGo v0.3.4+. iOS builds need macOS and Xcode.",
+    "requirements": "Needs Go 1.27+ and NSGo v0.4.0+. iOS builds need macOS and Xcode.",
     "migrate": "Coming from another engine:",
     "finalTitle": "v0.1.0 is here. Build and ship your game in pure Go.",
     "finalLead": "Every package is documented and marked stable or experimental in the API stability policy. Start from a template or explore games built with NSGo Game.",

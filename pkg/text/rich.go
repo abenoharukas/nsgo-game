@@ -1453,7 +1453,7 @@ func LayoutRichPlatform(d *core.Drawing, rt RichText, style PlatformStyle, opts 
 			switch tok.Kind {
 			case TokenGlyph:
 				pf := resolveRichPlatformFont(baseFont, tok.Style, baseScale)
-				if inRun && pf == runFont {
+				if inRun && pf.Equal(runFont) {
 					runBuf.WriteRune(tok.Rune)
 				} else {
 					flushRun()
@@ -1902,7 +1902,7 @@ func drawPlatformRichLayout(d *core.Drawing, layout RichLayout, pos core.Point, 
 			if next.Kind != TokenGlyph || next.Style.Effect.Kind != EffectNone {
 				break
 			}
-			if next.Line != p.Line || next.PlatformFont != p.PlatformFont {
+			if next.Line != p.Line || !next.PlatformFont.Equal(p.PlatformFont) {
 				break
 			}
 			if resolvePlacementColor(next, defColor, nil) != spanColor {

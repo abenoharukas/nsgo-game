@@ -195,14 +195,26 @@ func TestLoadSDFFontRefusesWhatItCannotDraw(t *testing.T) {
 }
 
 // glyphImages returns the images d draws, in order.
-func glyphImages(d *core.Drawing) []core.DrawOp {
-	var ops []core.DrawOp
-	for _, op := range d.Ops {
-		if op.Kind == core.DrawImage {
-			ops = append(ops, op)
+func glyphImages(d *core.Drawing) []*core.ImageSource {
+	var ops []*core.ImageSource
+	for i := range d.Ops {
+		if op := &d.Ops[i]; op.Kind == core.DrawImage {
+			if img := d.Image(op); img != nil {
+				ops = append(ops, img)
+			}
 		}
 	}
 	return ops
+}
+
+// glyphOp returns the drawing's first DrawImage operation.
+func glyphOp(d *core.Drawing) core.DrawOp {
+	for i := range d.Ops {
+		if d.Ops[i].Kind == core.DrawImage {
+			return d.Ops[i]
+		}
+	}
+	return core.DrawOp{}
 }
 
 // coverage returns the alpha of img's pixel (x, y) from 0 to 1.
@@ -240,7 +252,7 @@ func TestSDFGlyphEdgesStaySharpAcrossScales(t *testing.T) {
 			if len(ops) != 1 {
 				t.Fatalf("size %v: %d images drawn, want 1", size, len(ops))
 			}
-			img := ops[0].Image.Pixels
+			img := ops[0].Pixels
 			// s is the device pixels an atlas pixel covers.
 			s := float64(size/testFontSize) * float64(pixelScale)
 			// The image is resolved at a scale within 2^(1/32) of s and spans the glyph's 12x24 rectangle in points.
@@ -250,7 +262,7 @@ func TestSDFGlyphEdgesStaySharpAcrossScales(t *testing.T) {
 			}
 			// The image is whole pixels, so it may reach up to a pixel past the glyph's rectangle.
 			em := float64(size) / testFontSize
-			if w := float64(ops[0].W); w < 12*em-1e-3 || w > 12*em+1.05/float64(pixelScale) {
+			if w := float64(glyphOp(d).W); w < 12*em-1e-3 || w > 12*em+1.05/float64(pixelScale) {
 				t.Fatalf("size %v: drawn %v points wide, want %v", size, w, 12*em)
 			}
 			mid := img.Rect.Dy() / 2
@@ -260,7 +272,7 @@ func TestSDFGlyphEdgesStaySharpAcrossScales(t *testing.T) {
 				t.Fatalf("size %v scale %v: %d soft pixels across the bar, want at most 4 (2 per edge)", size, pixelScale, partial)
 			}
 			// q is the scale the image was resolved at: its pixels over the points it is drawn across, in atlas pixels.
-			q = float64(img.Rect.Dx()) * em / float64(ops[0].W)
+			q = float64(img.Rect.Dx()) * em / float64(glyphOp(d).W)
 			if math.Abs(total-barWidth*q) > 0.6 {
 				t.Fatalf("size %v scale %v: bar covers %.2f pixels, want %.2f", size, pixelScale, total, barWidth*q)
 			}
@@ -275,7 +287,7 @@ func TestSDFDiskStaysRoundWhenEnlarged(t *testing.T) {
 	f := loadTestSDF(t)
 	d := &core.Drawing{}
 	f.Draw(d, "O", 0, 0, text.SDFOptions{Size: 256})
-	img := glyphImages(d)[0].Image.Pixels
+	img := glyphImages(d)[0].Pixels
 	q := float64(img.Rect.Dx()) / 20
 	// Every pixel's coverage is within a pixel's width of the true disk's: inside by more than a pixel full, outside by more than a pixel empty.
 	for y := range img.Rect.Dy() {
@@ -302,7 +314,11 @@ func TestSDFDrawColorsOutlinesAndFades(t *testing.T) {
 	if op.X != 2 || op.Y != 20 || op.W != 24 || op.H != 48 {
 		t.Fatalf("drawn at (%v, %v) %vx%v, want (2, 20) 24x48", op.X, op.Y, op.W, op.H)
 	}
-	img := op.Image.Pixels
+	src := d.Image(&op)
+	if src == nil || src.Pixels == nil {
+		t.Fatalf("glyph op has no pixel image: %+v", op)
+	}
+	img := src.Pixels
 	mid := img.Rect.Dy() / 2
 	// The bar spans pixels 8 to 16 at scale 2; its outline, 0.1 em = 3.2 pixels, reaches to about 4.8.
 	if c := img.RGBAAt(12, mid); c != (color.RGBA{G: 0xff, A: 0xff}) {
@@ -321,7 +337,7 @@ func TestSDFFontCachesResolvedGlyphs(t *testing.T) {
 	draw := func(size, alpha float32) *image.RGBA {
 		d := &core.Drawing{}
 		f.Draw(d, "I", 0, 0, text.SDFOptions{Size: size, Alpha: alpha})
-		return glyphImages(d)[0].Image.Pixels
+		return glyphImages(d)[0].Pixels
 	}
 	a := draw(32, 1)
 	if b := draw(32.2, 0.3); b != a {
@@ -381,7 +397,7 @@ func TestSDFFontReadsOneChannelAtlases(t *testing.T) {
 	draw := func(f *text.SDFFont) *image.RGBA {
 		d := &core.Drawing{}
 		f.Draw(d, "O", 0, 0, text.SDFOptions{Size: 40})
-		return glyphImages(d)[0].Image.Pixels
+		return glyphImages(d)[0].Pixels
 	}
 	if a, b := draw(gray), draw(msdf); !reflect.DeepEqual(a.Pix, b.Pix) {
 		t.Fatal("a gray sdf atlas and an msdf atlas of equal channels resolve differently")
@@ -424,7 +440,7 @@ func TestSDFMultiChannelFieldsTakeTheMedian(t *testing.T) {
 			}
 			d := &core.Drawing{}
 			f.Draw(d, "A", 0, 0, text.SDFOptions{Outline: 0.5, OutlineColor: core.RGB(0xff0000)})
-			if got := glyphImages(d)[0].Image.Pixels.RGBAAt(1, 1); got != tc.want {
+			if got := glyphImages(d)[0].Pixels.RGBAAt(1, 1); got != tc.want {
 				t.Fatalf("pixel = %v, want %v", got, tc.want)
 			}
 		})
@@ -444,7 +460,7 @@ func TestSDFFontReadsTopOriginAtlases(t *testing.T) {
 		a, b := &core.Drawing{}, &core.Drawing{}
 		top.Draw(a, r, 0, 0, text.SDFOptions{Size: 40})
 		bottom.Draw(b, r, 0, 0, text.SDFOptions{Size: 40})
-		if !reflect.DeepEqual(glyphImages(a)[0].Image.Pixels.Pix, glyphImages(b)[0].Image.Pixels.Pix) {
+		if !reflect.DeepEqual(glyphImages(a)[0].Pixels.Pix, glyphImages(b)[0].Pixels.Pix) {
 			t.Fatalf("%s resolves differently from a top-origin atlas", r)
 		}
 	}
@@ -477,7 +493,7 @@ func TestSDFFontThresholdsAnAsymmetricRangeAtItsOutline(t *testing.T) {
 	draw := func(f *text.SDFFont) *image.RGBA {
 		d := &core.Drawing{}
 		f.Draw(d, "O", 0, 0, text.SDFOptions{Size: 40})
-		return glyphImages(d)[0].Image.Pixels
+		return glyphImages(d)[0].Pixels
 	}
 	want := draw(loadTestSDF(t))
 	// The fields differ only in how their values round to bytes, a few hundredths of a pixel.
@@ -505,7 +521,7 @@ func TestSDFFontReadsItsFieldsOnEveryCall(t *testing.T) {
 	draw := func() *image.RGBA {
 		d := &core.Drawing{}
 		f.Draw(d, "I", 0, 0, text.SDFOptions{Size: 32})
-		return glyphImages(d)[0].Image.Pixels
+		return glyphImages(d)[0].Pixels
 	}
 	sharp := draw()
 	f.DistanceRange *= 4
@@ -548,7 +564,7 @@ distanceField fieldType=msdf distanceRange=4
 	draw := func(f *text.SDFFont, s string) *image.RGBA {
 		d := &core.Drawing{}
 		f.Draw(d, s, 0, 0, text.SDFOptions{Size: 40})
-		return glyphImages(d)[0].Image.Pixels
+		return glyphImages(d)[0].Pixels
 	}
 	if !reflect.DeepEqual(draw(f, "O").Pix, draw(loadTestSDF(t), "O").Pix) {
 		t.Fatal("O on page 1 does not resolve from page 1's field")

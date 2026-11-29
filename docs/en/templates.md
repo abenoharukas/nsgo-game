@@ -90,7 +90,8 @@ Files that belong to the source's machine are left out: `.git`, `.nsgo`, `.DS_St
 
 The new `game.yaml` records the source in `origin` ([Project File](project.md)): `kind` is `pack` for a directory with a `pack.yaml`, `example` for a module under `github.com/nsgo-dev/game/examples`, and `directory` otherwise, and `source` is the source's module path. A project made from a template records `kind: template` with the template's module and name.
 
-NSGo's own command writes a template from its module without the `game` tool, with an NSGo command that supports [Go module templates](https://nsgo.dev/docs/getting-started/#templates-from-go-modules), such as the installed `nsgo` of v0.3.4 or later ([Command Line](cli.md#install)):
+NSGo's own command writes a template from its module without the `game` tool, with an NSGo command that supports [Go module templates](https://nsgo.dev/docs/getting-started/#templates-from-go-modules), such as the installed `nsgo` of v0.4.0 or later ([Command Line](cli.md#install)):
+
 
 ```sh
 nsgo init -template github.com/nsgo-dev/game/template -module example.com/mygame mygame

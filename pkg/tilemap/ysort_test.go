@@ -62,7 +62,7 @@ func TestYSortOrthogonalDefaultAndSortOriginY(t *testing.T) {
 	// Tile 2 (localID 1, sx=16) is at row=2 (dstY = 3*16 - 32 = 16); tile 1 (localID 0, sx=0) is at row=1 (dstY = 2*16 - 32 = 0).
 	want.DrawImageFrom(ts.Image, 16, 0, 16, 32, 16, 16, 16, 32)
 	want.DrawImageFrom(ts.Image, 0, 0, 16, 32, 16, 0, 16, 32)
-	gametest.AssertSameImages(t, d.Ops, want.Ops)
+	gametest.AssertSameImages(t, &d, &want)
 
 	// Even if a static cache exists on the layer, YSort bypasses the cache so tiles draw in SortY order.
 	srcImg := image.NewRGBA(image.Rect(0, 0, 64, 32))
@@ -71,12 +71,12 @@ func TestYSortOrthogonalDefaultAndSortOriginY(t *testing.T) {
 	if _, _, err := m.CacheStaticLayer(0, nil); err != nil {
 		t.Fatalf("CacheStaticLayer: %v", err)
 	}
-	d.Ops = d.Ops[:0]
-	want.Ops = want.Ops[:0]
+	d.Reset()
+	want.Reset()
 	want.DrawImageFrom(ts.Image, 16, 0, 16, 32, 16, 16, 16, 32)
 	want.DrawImageFrom(ts.Image, 0, 0, 16, 32, 16, 0, 16, 32)
 	m.DrawLayer(&d, &m.Layers[0], nil)
-	gametest.AssertSameImages(t, d.Ops, want.Ops)
+	gametest.AssertSameImages(t, &d, &want)
 
 	// Disabling YSort restores normal cached single-op drawing.
 	m.SetLayerYSort(0, false)
@@ -401,7 +401,7 @@ func TestYSortZeroAllocs100x100(t *testing.T) {
 	// 2. Full DrawLayer / Draw emits a single DrawAtlas op for the run; NSGo v0.3.0's Drawing.DrawAtlas
 	// itself allocates 3 objects per op (the copied AtlasSprites slice, &sprites, and &img). tilemap must add 0.
 	m.DrawLayer(&d, layer, nil)
-	if len(d.Ops) != 1 || d.Ops[0].Kind != core.DrawAtlas || d.Ops[0].Atlas == nil || len(*d.Ops[0].Atlas) != 100*100 {
+	if len(d.Ops) != 1 || d.Ops[0].Kind != core.DrawAtlas || len(d.AtlasSprites(&d.Ops[0])) != 100*100 {
 		t.Fatalf("full 100x100 Y-sorted DrawLayer ops = %d (kind=%v), want 1 DrawAtlas with 10000 tiles", len(d.Ops), d.Ops[0].Kind)
 	}
 	fullDrawAllocs := testing.AllocsPerRun(20, func() {

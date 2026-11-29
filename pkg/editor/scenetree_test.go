@@ -225,10 +225,11 @@ func TestHiddenObjectsAreNotDrawnInEitherViewport(t *testing.T) {
 			}
 			return core.View{Children: []core.Node{canvas("shown", shown), canvas("hidden", hidden), canvas("deleted", deleted)}}
 		})
-		shownOps, hiddenOps, deletedOps := app.Find("shown").Ops, app.Find("hidden").Ops, app.Find("deleted").Ops
+		shownView, hiddenView, deletedView := app.Find("shown"), app.Find("hidden"), app.Find("deleted")
+		shownOps, hiddenOps, deletedOps := shownView.Ops, hiddenView.Ops, deletedView.Ops
 		if mode == editor.ViewMode2D {
-			gametest.AssertSameImages(t, hiddenOps, deletedOps)
-			if len(gametest.ImageDraws(shownOps)) == len(gametest.ImageDraws(hiddenOps)) {
+			gametest.AssertSameImages(t, hiddenView.Drawing, deletedView.Drawing)
+			if len(gametest.ImageDraws(shownView.Drawing)) == len(gametest.ImageDraws(hiddenView.Drawing)) {
 				t.Fatal("2D: hiding the ship left its barrel drawn")
 			}
 			continue

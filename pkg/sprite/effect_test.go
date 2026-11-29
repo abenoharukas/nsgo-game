@@ -92,14 +92,14 @@ func diffOutside(a, b *image.RGBA, excl image.Rectangle) int {
 	return n
 }
 
-func renderBatchScene(atlas *sprite.Atlas, sprites []*sprite.Sprite, w, h int, bg core.Color) (*image.RGBA, []core.DrawOp) {
+func renderBatchScene(atlas *sprite.Atlas, sprites []*sprite.Sprite, w, h int, bg core.Color) *image.RGBA {
 	batch := &sprite.Batch{Atlas: atlas, Sprites: sprites}
 	var d core.Drawing
 	if bg != 0 {
 		d.SetFillColor(bg).FillRect(0, 0, float32(w), float32(h))
 	}
 	batch.Draw(&d)
-	return gametest.RenderOps(w, h, d.Ops), d.Ops
+	return gametest.RenderOps(w, h, &d)
 }
 
 func TestPerSpriteEffectsLeaveNeighborsAndBackgroundUnchanged(t *testing.T) {
@@ -122,7 +122,7 @@ func TestPerSpriteEffectsLeaveNeighborsAndBackgroundUnchanged(t *testing.T) {
 		right := sprite.NewSprite(atlas.Frames["gem"])
 		right.X, right.Y = 76, 12
 
-		img, _ := renderBatchScene(atlas, []*sprite.Sprite{&left, &mid, &right}, canvasW, canvasH, bg)
+		img := renderBatchScene(atlas, []*sprite.Sprite{&left, &mid, &right}, canvasW, canvasH, bg)
 		leftRect := image.Rect(4, 12, 20, 28)
 		midRect := image.Rect(40, 12, 56, 28)
 		rightRect := image.Rect(76, 12, 92, 28)
@@ -220,14 +220,14 @@ func TestPerSpriteEffectsLeaveNeighborsAndBackgroundUnchanged(t *testing.T) {
 		right := sprite.NewSprite(atlas.Frames["gem"])
 		right.X, right.Y = 76, 12
 
-		baseTight, _ := renderBatchScene(atlas, []*sprite.Sprite{&left, &mid, &right}, canvasW, canvasH, bg)
+		baseTight := renderBatchScene(atlas, []*sprite.Sprite{&left, &mid, &right}, canvasW, canvasH, bg)
 
 		outlineColor := core.RGB(0xff00aa)
 		wantOutline := color.RGBA{R: 0xff, G: 0x00, B: 0xaa, A: 0xff}
 		mid.Effect = &sprite.Effect{
 			Outline: sprite.Outline{Color: outlineColor, Thickness: 2},
 		}
-		gotTight, _ := renderBatchScene(atlas, []*sprite.Sprite{&left, &mid, &right}, canvasW, canvasH, bg)
+		gotTight := renderBatchScene(atlas, []*sprite.Sprite{&left, &mid, &right}, canvasW, canvasH, bg)
 
 		// "tight" occupies [44, 52) x [15, 25); with 2px pad -> [42, 54) x [13, 27).
 		padded := image.Rect(42, 13, 54, 27)
@@ -418,10 +418,10 @@ func TestEffectParametersChangeEveryFrameWithoutLeaks(t *testing.T) {
 			Threshold: float32(frame) / 21.0,
 			Seed:      99,
 		}
-		d.Ops = d.Ops[:0]
+		d.Reset()
 		batch.Draw(&d)
 
-		draws := gametest.ImageDraws(d.Ops)
+		draws := gametest.ImageDraws(&d)
 		if len(draws) != 2 {
 			t.Fatalf("frame %d: got %d image draws, want 2", frame, len(draws))
 		}
@@ -431,7 +431,7 @@ func TestEffectParametersChangeEveryFrameWithoutLeaks(t *testing.T) {
 		}
 		prevVersion = v
 
-		rendered := gametest.RenderOps(64, 32, d.Ops)
+		rendered := gametest.RenderOps(64, 32, &d)
 		opaque := 0
 		for y := 8; y < 24; y++ {
 			for x := 8; x < 24; x++ {
@@ -450,9 +450,9 @@ func TestEffectParametersChangeEveryFrameWithoutLeaks(t *testing.T) {
 	}
 
 	// Unchanged parameters across consecutive frames must reuse the exact same Version (no re-render / upload).
-	d.Ops = d.Ops[:0]
+	d.Reset()
 	batch.Draw(&d)
-	vSame := gametest.ImageDraws(d.Ops)[0].Image.Version
+	vSame := gametest.ImageDraws(&d)[0].Image.Version
 	if vSame != prevVersion {
 		t.Fatalf("unchanged effect bumped Version from %d to %d", prevVersion, vSame)
 	}
@@ -460,19 +460,19 @@ func TestEffectParametersChangeEveryFrameWithoutLeaks(t *testing.T) {
 	// Animate Flash.Strength every frame and verify steady-state buffer reuse (0 pixel-buffer allocs).
 	fx.Dissolve = sprite.Dissolve{}
 	fx.Flash = sprite.Flash{Color: core.RGB(0xffffff), Strength: 0.5}
-	d.Ops = d.Ops[:0]
+	d.Reset()
 	batch.Draw(&d)
-	firstBuf := gametest.ImageDraws(d.Ops)[0].Image.Pixels
+	firstBuf := gametest.ImageDraws(&d)[0].Image.Pixels
 	var prevBrightness uint8
 	for i := 1; i <= 10; i++ {
 		fx.Flash.Strength = float32(i) / 10.0
-		d.Ops = d.Ops[:0]
+		d.Reset()
 		batch.Draw(&d)
-		draws := gametest.ImageDraws(d.Ops)
+		draws := gametest.ImageDraws(&d)
 		if draws[0].Image.Pixels != firstBuf {
 			t.Fatalf("frame %d allocated a new *image.RGBA instead of reusing the slot buffer", i)
 		}
-		rendered := gametest.RenderOps(64, 32, d.Ops)
+		rendered := gametest.RenderOps(64, 32, &d)
 		// Black pixel at local (5, 11) -> canvas (13, 19) grows brighter every frame.
 		b := rendered.RGBAAt(13, 19).R
 		if b < prevBrightness {
@@ -486,7 +486,7 @@ func TestEffectParametersChangeEveryFrameWithoutLeaks(t *testing.T) {
 
 	// Clearing the effect returns the batch to DrawAtlas.
 	*fx = sprite.Effect{}
-	d.Ops = d.Ops[:0]
+	d.Reset()
 	batch.Draw(&d)
 	if len(d.Ops) != 1 || d.Ops[0].Kind != core.DrawAtlas {
 		t.Fatalf("clearing Effect did not restore DrawAtlas batching: %+v", d.Ops)
@@ -506,7 +506,7 @@ func TestMultipleEffectedSpritesInSameBatchDoNotClobberBuffers(t *testing.T) {
 	plain := sprite.NewSprite(atlas.Frames["hero"])
 	plain.X, plain.Y = 52, 4
 
-	got, _ := renderBatchScene(atlas, []*sprite.Sprite{&redFlash, &greenFlash, &plain}, 76, 24, 0)
+	got := renderBatchScene(atlas, []*sprite.Sprite{&redFlash, &greenFlash, &plain}, 76, 24, 0)
 
 	if p := got.RGBAAt(9, 15); p != (color.RGBA{R: 0xff, G: 0x20, B: 0x20, A: 0xff}) {
 		t.Fatalf("first effected sprite pixel = %v, want red silhouette", p)
@@ -583,7 +583,7 @@ func TestEffectFromEncodedPNGData(t *testing.T) {
 	sp.X, sp.Y = 4, 4
 	sp.Effect = &sprite.Effect{Flash: sprite.Silhouette(core.RGB(0x4080ff))}
 
-	got, _ := renderBatchScene(atlas, []*sprite.Sprite{&sp}, 24, 24, 0)
+	got := renderBatchScene(atlas, []*sprite.Sprite{&sp}, 24, 24, 0)
 	want := color.RGBA{R: 0x40, G: 0x80, B: 0xff, A: 0xff}
 	if p := got.RGBAAt(9, 15); p != want {
 		t.Fatalf("encoded PNG silhouette pixel = %v, want %v", p, want)
@@ -618,7 +618,7 @@ func TestEffectURIOnlyFallback(t *testing.T) {
 	var d core.Drawing
 	batch.Draw(&d)
 
-	draws := gametest.ImageDraws(d.Ops)
+	draws := gametest.ImageDraws(&d)
 	if len(draws) != 3 {
 		t.Fatalf("got %d image draws, want 3 (fully dissolved skipped)", len(draws))
 	}
@@ -838,7 +838,7 @@ func BenchmarkSpriteEffects(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := range b.N {
-				d.Ops = d.Ops[:0]
+				d.Reset()
 				tc.step(fx, i+1)
 				batch.Draw(&d)
 			}

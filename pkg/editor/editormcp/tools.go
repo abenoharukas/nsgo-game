@@ -762,8 +762,8 @@ func viewportImage(ctx context.Context, c *Call) (*Result, error) {
 		return nil, fmt.Errorf("viewport_image: scale %v must be between 0.25 and 4", args.Scale)
 	}
 	var (
-		ops  []core.DrawOp
-		w, h float32
+		drawing *core.Drawing
+		w, h    float32
 		info ViewportImage
 	)
 	if err := c.Editor(ctx, func(ed *editor.Editor) error {
@@ -800,7 +800,7 @@ func viewportImage(ctx context.Context, c *Call) (*Result, error) {
 				slices.Sort(info.ViewportOverlays)
 			}
 		}
-		ops = d.Ops
+		drawing = &d
 		info.View = ed.View2D()
 		info.ViewMode = ed.ViewMode.String()
 		return nil
@@ -808,14 +808,14 @@ func viewportImage(ctx context.Context, c *Call) (*Result, error) {
 		return nil, err
 	}
 	pw, ph := int(math.Round(float64(w)*scale)), int(math.Round(float64(h)*scale))
-	r, err := gamemcp.RenderPNG(ops, pw, ph, 0)
+	r, err := gamemcp.RenderPNG(drawing, pw, ph, 0)
 	if err != nil {
 		return nil, fmt.Errorf("viewport_image: %w", err)
 	}
 	pngBytes := r.PNG
 	skippedOps := r.SkippedOps
 	if skippedOps["DrawFillText"] > 0 {
-		if rendered, ok := renderOverlayTextPNG(pngBytes, ops); ok {
+		if rendered, ok := renderOverlayTextPNG(pngBytes, drawing.Ops); ok {
 			pngBytes = rendered
 			delete(skippedOps, "DrawFillText")
 			if len(skippedOps) == 0 {
