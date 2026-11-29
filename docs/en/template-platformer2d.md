@@ -86,3 +86,4 @@ The editor opens `scenes/level1.scene.yaml` as the `level1` autoloaded main scen
 - **Controls**: the `input` section of `game.yaml` for keyboard and controller, and `controls.touch.yaml` for the on-screen touch controls.
 - **Art**: load an atlas with `sprite.LoadAtlas` in `newPlayerAtlas` and a tileset image in `newTilemap`, or load the whole level from a Tiled map with `tilemap.LoadTiled`.
 - **Sound**: a `sound.Mixer` configured from an `audio` section in `game.yaml`.
+The runtime loads `scenes/level1.scene.yaml` alongside the grid and uses its `kind: player`, `kind: checkpoint`, and `kind: goal` markers for the corresponding positions. The grid remains the source for collision tiles and collectible placement while the scene gives the editor-visible entry markers a runtime path.
