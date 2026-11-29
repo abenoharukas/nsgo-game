@@ -3,6 +3,7 @@ package quality_test
 import (
 	"os"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/quality"
 	"github.com/nsgo-dev/game/pkg/save"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/gpu"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
@@ -215,11 +217,25 @@ func TestClassify(t *testing.T) {
 		{"Mac", quality.Device{OS: core.OSMacOS, Idiom: core.IdiomMac, Model: "Mac15,7", CPUs: 12}, quality.High},
 		{"desktop without CPU count", quality.Device{OS: core.OSLinux, Idiom: core.IdiomDesktop}, quality.Medium},
 		{"web", quality.Device{OS: core.OSWeb, Idiom: core.IdiomDesktop, CPUs: 16}, quality.Medium},
+		{"web phone", quality.Device{OS: core.OSWeb, Idiom: core.IdiomPhone}, quality.Low},
+		{"web tablet", quality.Device{OS: core.OSWeb, Idiom: core.IdiomTablet}, quality.Medium},
+		{"web without compute", quality.Device{OS: core.OSWeb, Idiom: core.IdiomDesktop, GPU: &gpu.DeviceCapabilities{CompressedFormats: []gpu.TextureFormat{gpu.TextureFormat(1)}}}, quality.Low},
+		{"web without compressed textures", quality.Device{OS: core.OSWeb, Idiom: core.IdiomDesktop, GPU: &gpu.DeviceCapabilities{Features: gpu.Features{Compute: true}}}, quality.Low},
 		{"unknown", quality.Device{}, quality.Medium},
 	}
 	for _, tc := range cases {
 		if got := quality.Classify(tc.d); got != tc.want {
 			t.Errorf("%s: Classify = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestDeviceFromEnvDoesNotUseWasmCPUPlaceholder(t *testing.T) {
+	if runtime.GOARCH == "wasm" {
+		var d quality.Device
+		nsgotest.Start(t, func(cx *core.Scope) core.Node { d = quality.DeviceFromEnv(cx.Env()); return core.View{} })
+		if d.CPUs != 0 {
+			t.Fatalf("wasm CPUs = %d, want 0", d.CPUs)
 		}
 	}
 }
