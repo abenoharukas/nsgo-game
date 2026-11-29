@@ -90,6 +90,7 @@ type Ticket struct {
 	// EnqueuedAt is when the ticket started waiting; zero uses the time it was
 	// enqueued.
 	EnqueuedAt                        time.Time
+	Deadline                          time.Time
 	Strings                           map[string]string
 	Numbers                           map[string]float64
 	Query                             Query

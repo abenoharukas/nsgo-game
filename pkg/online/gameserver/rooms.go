@@ -3,6 +3,7 @@ package gameserver
 import (
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"slices"
 	"sort"
 	"sync"
@@ -94,6 +95,8 @@ type Room struct {
 	refused  uint64
 	warnings uint64
 	backlog  bool
+	handler  MatchHandler
+	label    map[string]string
 }
 
 // Reservation is an opaque seat claim for one account until Expires.
@@ -414,6 +417,7 @@ func (rs *Rooms) join(r *Room, peer netplay.PeerID, details ...any) (Join, error
 	}
 	// The busy callback runs before r.mu is taken so it can call back into Rooms; it only refuses new members below.
 	overloaded := rs.overloaded()
+	_ = overloaded
 	r.mu.Lock()
 	if r.closed {
 		r.mu.Unlock()

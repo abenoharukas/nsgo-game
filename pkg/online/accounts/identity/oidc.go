@@ -21,9 +21,11 @@ import (
 
 type OIDC struct {
 	Issuer    string
+	JWKSURL   string
 	ClientIDs []string
 	Client    *http.Client
 	Clock     func() time.Time
+	Now       func() time.Time
 	mu        sync.Mutex
 	keys      map[string]any
 	fetched   time.Time
@@ -83,6 +85,9 @@ func (o *OIDC) VerifyIdentity(ctx context.Context, credential string) (string, e
 	return c.Sub, nil
 }
 func (o *OIDC) now() time.Time {
+	if o.Now != nil {
+		return o.Now()
+	}
 	if o.Clock != nil {
 		return o.Clock()
 	}
@@ -120,7 +125,11 @@ func (o *OIDC) key(ctx context.Context, kid string) (any, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.keys == nil || o.now().Sub(o.fetched) > time.Hour {
-		req, e := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(o.Issuer, "/")+"/.well-known/jwks.json", nil)
+		url := o.JWKSURL
+		if url == "" {
+			url = strings.TrimRight(o.Issuer, "/") + "/.well-known/jwks.json"
+		}
+		req, e := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 		if e != nil {
 			return nil, e
 		}

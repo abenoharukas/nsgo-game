@@ -32,10 +32,23 @@ var (
 	// ErrMissingMigration reports that a store lacks a migration step needed to bring a save up to its current version.
 	ErrMissingMigration = errors.New("save: missing migration")
 	// ErrCorrupt reports that a save's stored payload is not a valid save envelope.
-	ErrCorrupt  = errors.New("save: corrupt data")
+	ErrCorrupt = errors.New("save: corrupt data")
+	// ErrStorageFull reports that the backend could not persist the save because storage is full.
+	ErrStorageFull = errors.New("save: storage full")
 	// ErrTampered reports a configured seal that does not match the envelope. It also wraps ErrCorrupt.
 	ErrTampered = errors.New("save: tampered data")
 )
+
+func normalizeStorageFull(err error) error {
+	if err == nil || errors.Is(err, ErrStorageFull) {
+		return err
+	}
+	var full *core.StorageFullError
+	if errors.As(err, &full) {
+		return fmt.Errorf("%w: %w", ErrStorageFull, err)
+	}
+	return err
+}
 
 // SealPolicy controls what Load does when a configured seal does not match.
 type SealPolicy int

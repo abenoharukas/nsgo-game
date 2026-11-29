@@ -57,7 +57,6 @@ type LightDoc struct {
 	Shadows bool   `yaml:"shadows,omitempty"`
 	Bake    string `yaml:"bake,omitempty" schema:"enum=static|dynamic|off"`
 
-	Shadows bool `yaml:"shadows,omitempty"`
 	// Shadow contains optional bias, softness, cascade and distance settings.
 	Shadow ShadowSettings `yaml:"shadow,omitempty"`
 	// Fade contains optional light and shadow distance fade settings.
@@ -425,7 +424,6 @@ type EnvironmentDoc struct {
 	AutoExposure *AutoExposureDoc `yaml:"autoExposure,omitempty"`
 	SSR          *SSRDoc          `yaml:"ssr,omitempty"`
 
-	Exposure     *float32 `yaml:"exposure,omitempty" schema:"minimum=0"`
 	Glow         *GlowDoc `yaml:"glow,omitempty"`
 	SSAO         *SSAODoc `yaml:"ssao,omitempty"`
 	Antialiasing string   `yaml:"antialiasing,omitempty" schema:"enum=none|fxaa|msaa2x|msaa4x"`

@@ -33,14 +33,6 @@ const MaxKeep = 1000
 
 // Order is the direction a board ranks scores in.
 type Order string
-type Operator string
-
-const (
-	OperatorBest      Operator = "best"
-	OperatorSet       Operator = "set"
-	OperatorIncrement Operator = "increment"
-	OperatorDecrement Operator = "decrement"
-)
 
 // Operator controls how a submission changes the account's score.
 type Operator string

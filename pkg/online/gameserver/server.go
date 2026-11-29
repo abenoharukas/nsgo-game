@@ -27,10 +27,14 @@ type Match struct {
 	OnStop func()
 	// Mailbox bounds the callbacks queued by Post and Call that have not run
 	// yet, 1024 when 0 or negative.
-	Mailbox int
+	Mailbox        int
+	MaxPending     int
+	PendingTimeout time.Duration
 
 	mailboxMu sync.Mutex
+	jobsMu    sync.Mutex
 	mailbox   []func()
+	jobs      *jobManager
 	stopped   bool
 	stopc     chan struct{}
 }
@@ -267,7 +271,7 @@ func (r *Runner) runMatch(ctx context.Context, m *Match, cancel context.CancelFu
 			return
 		}
 		tick++
-		jobs.drain(func(fn func()) {
+		m.ensureJobs().drain(func(fn func()) {
 			defer func() { _ = recover() }()
 			fn()
 		})

@@ -4,7 +4,6 @@ package input
 import (
 	"math"
 	"slices"
-	"sort"
 
 	"github.com/nsgo-dev/game/pkg/sound"
 	"github.com/nsgo-dev/nsgo/core"
@@ -158,37 +157,6 @@ type Actions struct {
 	toggleSet     map[string]bool
 	mashSet       map[string]bool
 	assistState   map[string]actionAssistState
-}
-
-// Pointer returns the latest pointer position, mapped through MapPoint when
-// configured. The position is sampled from view callbacks and is safe to read
-// between fixed steps.
-func (a *Actions) Pointer() (core.Point, bool) {
-	if a == nil || !a.hasMousePos {
-		return core.Point{}, false
-	}
-	p := a.mousePos
-	if a.MapPoint != nil {
-		if mapped, ok := a.MapPoint(p); ok {
-			p = mapped
-		} else {
-			return core.Point{}, false
-		}
-	}
-	return p, true
-}
-
-// Touches returns current touch IDs and positions in deterministic ID order.
-func (a *Actions) Touches(dst []core.Touch) []core.Touch {
-	if a == nil {
-		return dst[:0]
-	}
-	dst = dst[:0]
-	for id, p := range a.touches {
-		dst = append(dst, core.Touch{ID: id, Position: p})
-	}
-	sort.Slice(dst, func(i, j int) bool { return dst[i].ID < dst[j].ID })
-	return dst
 }
 
 // NewActions returns an Actions with no bindings.
