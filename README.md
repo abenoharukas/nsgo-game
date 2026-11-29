@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <strong>A pure-Go 2D &amp; 3D game layer for <a href="https://nsgo.dev">NSGo</a> — one codebase across macOS, iOS, Windows, Linux, Android and Web.</strong>
+  <strong>A pure-Go 2D &amp; 3D game engine for <a href="https://nsgo.dev">NSGo</a> — one codebase across macOS, iOS, Windows, Linux, Android and Web.</strong>
 </p>
 
 <p align="center">
