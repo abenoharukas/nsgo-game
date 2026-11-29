@@ -11,19 +11,23 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// FormatVersion is the current level-pack YAML schema version.
 const FormatVersion = 1
 
+// Pack is a versioned collection of level unlock records.
 type Pack struct {
 	Version int     `yaml:"version"`
 	Levels  []Level `yaml:"levels"`
 }
 
+// Level describes a level's star target and unlock threshold.
 type Level struct {
 	ID       string `yaml:"id"`
 	Stars    int    `yaml:"stars"`
 	UnlockAt int    `yaml:"unlockAt,omitempty"`
 }
 
+// Parse decodes and validates one level-pack YAML document.
 func Parse(data []byte) (Pack, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
@@ -41,6 +45,7 @@ func Parse(data []byte) (Pack, error) {
 	return p, nil
 }
 
+// Validate reports whether the pack has unique IDs and valid star thresholds.
 func (p Pack) Validate() error {
 	if p.Version != FormatVersion {
 		return fmt.Errorf("progression: unsupported version %d", p.Version)
@@ -64,6 +69,7 @@ func (p Pack) Validate() error {
 	return nil
 }
 
+// Encode validates p and writes its deterministic YAML representation.
 func Encode(p Pack) ([]byte, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
