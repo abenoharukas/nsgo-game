@@ -16,37 +16,23 @@
 | `VisibleOnScreenNotifier2D`、`VisibleOnScreenEnabler2D` | 场景对象的内置 `on_screen` 组件（`entered`/`exited` 事件与 `pause` 列表），或 Go 中的 `scene.ScreenNotifier` | [scene](scene.md#场景文件中的在屏通知器) |
 | `Node3D` 树、分组 | `scene3d.Node` 树、`FindByTag` | [scene3d](scene3d.md) |
 | `CSGBox3D`、`CSGCombiner3D`、`CSGPolygon3D` | 用于确定性网格与碰撞烘焙的场景 `csg` 记录 | [3D 世界](world3d.md) |
-
-| `LightmapGI`、`LightmapGIData` | 场景 `lightmap` 参与和光源 `bake` 模式字段 | [3D 渲染](render3d.md) || `Control`、`TextureProgressBar` | [gameui](gameui.md) 控件；`gameui.ImageProgress` 用 under/progress/over 三层图像按方向或径向填充进度 | [gameui](gameui.md) |
-
+| `LightmapGI`、`LightmapGIData` | 场景 `lightmap` 参与和光源 `bake` 模式字段 | [3D 渲染](render3d.md) |
+| `Control`、`TextureProgressBar` | [gameui](gameui.md) 控件；`gameui.ImageProgress` 用 under/progress/over 三层图像按方向或径向填充进度 | [gameui](gameui.md) |
 | `Decal`、`GPUParticles3D`、`Sprite3D`、`Label3D`、`Path3D` | 场景对象的 `decal`、`particles3d`、`sprite3d`、`label3d` 与 `path3d` 记录 | [3D 场景](scene3d.md) |
-| `Control`、`TextureProgressBar` | [gameui](gameui.md) 控件；`gameui.ImageProgress` 用 under/progress/over 三层图像按方向或径向填充进度 | [gameui](gameui.md) || 把场景当模板实例化 | `entities.Prefab`，或场景对象的 `prefab` 字段 | [实体](entities.md) |
-
+| 把场景当模板实例化 | `entities.Prefab`，或场景对象的 `prefab` 字段 | [实体](entities.md) |
 | `Sprite3D`、`AnimatedSprite3D`、`Label3D` | 用于深度测试 GPU 绘制的 `render3d.BillboardBatch` 实例记录 | [3D 渲染](render3d.md) |
-
-| `FogVolume` | 经过校验的解析 `render3d.FogVolume` 体积；froxel 体积雾暂不支持 | [3D 渲染](render3d.md) || `Control`、`TextureProgressBar` | [gameui](gameui.md) 控件；`gameui.ImageProgress` 用 under/progress/over 三层图像按方向或径向填充进度 | [gameui](gameui.md) |
-| 把场景当模板实例化 | `entities.Prefab`，或场景对象的 `prefab` 字段 | [实体](entities.md) || `Resource`、`.tres`、`ResourceLoader` | 放进 `resource.Library` 的 YAML 资源文件；`resources/` 下的图像和声音；数据通过带 `WithFS` 的 `assets.Manager` 读取 | [resource](resources.md)、[assets](assets.md) |
-
+| `FogVolume` | 经过校验的解析 `render3d.FogVolume` 体积；froxel 体积雾暂不支持 | [3D 渲染](render3d.md) |
+| `Resource`、`.tres`、`ResourceLoader` | 放进 `resource.Library` 的 YAML 资源文件；`resources/` 下的图像和声音；数据通过带 `WithFS` 的 `assets.Manager` 读取 | [resource](resources.md)、[assets](assets.md) |
 | `ProceduralSkyMaterial`、`PhysicalSkyMaterial`、天空旋转 | `sceneformat.SkyDoc` 的 procedural/physical 类型与更新字段 | [3D 渲染](render3d.md) |
-
-| 环境色彩调整、LUT、自动曝光与 SSR | `EnvironmentDoc.adjustments`、`autoExposure` 与 `ssr` | [3D 渲染](render3d.md) || `Control`、`TextureProgressBar` | [gameui](gameui.md) 控件；`gameui.ImageProgress` 用 under/progress/over 三层图像按方向或径向填充进度 | [gameui](gameui.md) |
-
+| 环境色彩调整、LUT、自动曝光与 SSR | `EnvironmentDoc.adjustments`、`autoExposure` 与 `ssr` | [3D 渲染](render3d.md) |
 | `Environment`、`CameraAttributesPractical`、`Compositor` | 场景文件中的环境 glow/SSAO/AA 与相机 `dof` 设置 | [3D 渲染](render3d.md) |
-| `Control`、`TextureProgressBar` | [gameui](gameui.md) 控件；`gameui.ImageProgress` 用 under/progress/over 三层图像按方向或径向填充进度 | [gameui](gameui.md) || 把场景当模板实例化 | `entities.Prefab`，或场景对象的 `prefab` 字段 | [实体](entities.md) |
-| `Resource`、`.tres`、`ResourceLoader` | 放进 `resource.Library` 的 YAML 资源文件；`resources/` 下的图像和声音；数据通过带 `WithFS` 的 `assets.Manager` 读取 | [resource](resources.md)、[assets](assets.md) || 信号、`connect`、`emit` | `flow.Bus` 的 `Subscribe` 与 `Publish`；界面状态用 `core.Signal` | [flow](flow.md) |
-
+| 信号、`connect`、`emit` | `flow.Bus` 的 `Subscribe` 与 `Publish`；界面状态用 `core.Signal` | [flow](flow.md) |
 | 光源阴影、级联、柔化、淡出与投影纹理 | `sceneformat.LightDoc.shadow`、`fade` 与 `projector` 字段 | [3D 渲染](render3d.md) |
-
-| `ShaderMaterial`、`ShaderInclude`、全局 uniform | `resource.Material.shader`、类型化 `params` 与后续全局着色器参数绑定 | [资源](resources.md)、[3D 渲染](render3d.md) || `Control`、`TextureProgressBar` | [gameui](gameui.md) 控件；`gameui.ImageProgress` 用 under/progress/over 三层图像按方向或径向填充进度 | [gameui](gameui.md) |
-
+| `ShaderMaterial`、`ShaderInclude`、全局 uniform | `resource.Material.shader`、类型化 `params` 与后续全局着色器参数绑定 | [资源](resources.md)、[3D 渲染](render3d.md) |
 | `BaseMaterial3D` 高级效果（`rim`、各向异性、细节、高度、淡出、stencil） | 经过校验的 `render3d.Material.Features` 可选特性块 | [3D 渲染](render3d.md) |
-| `Control`、`TextureProgressBar` | [gameui](gameui.md) 控件；`gameui.ImageProgress` 用 under/progress/over 三层图像按方向或径向填充进度 | [gameui](gameui.md) || 把场景当模板实例化 | `entities.Prefab`，或场景对象的 `prefab` 字段 | [实体](entities.md) |
-
 | `StandardMaterial3D` 贴图、透明度/剔除/深度模式 | `resource.Material` 的贴图、`alpha`、`cull`、`depth`、`uv` 与 `shading` 字段 | [资源](resources.md) |
-
-| `MultiMesh`、`MultiMeshInstance3D` | `render3d.MultiMesh`、`InstanceBuffer` 与 `GPUMesh.DrawInstanced` | [3D 渲染](render3d.md) || `Control`、`TextureProgressBar` | [gameui](gameui.md) 控件；`gameui.ImageProgress` 用 under/progress/over 三层图像按方向或径向填充进度 | [gameui](gameui.md) |
-| 把场景当模板实例化 | `entities.Prefab`，或场景对象的 `prefab` 字段 | [实体](entities.md) || `Resource`、`.tres`、`ResourceLoader` | 放进 `resource.Library` 的 YAML 资源文件；`resources/` 下的图像和声音；数据通过带 `WithFS` 的 `assets.Manager` 读取 | [resource](resources.md)、[assets](assets.md) |
-| 信号、`connect`、`emit` | `flow.Bus` 的 `Subscribe` 与 `Publish`；界面状态用 `core.Signal` | [flow](flow.md) || `.tscn` 里的 `[connection]` | 场景文件的 `connections`，由 `sceneformat.Connect` 与 `Signals.Emit` 运行，或者像 `CONNECT_DEFERRED` 那样用 `Signals.Enqueue` 与 `Flush` 延后运行；`SpawnConnected` 把它们绑定到实体，`Signals.Listen` 则像 `Signal.connect` 那样在运行时从 Go 订阅 | [编辑器与场景格式](editor.md#连接490) |
+| `MultiMesh`、`MultiMeshInstance3D` | `render3d.MultiMesh`、`InstanceBuffer` 与 `GPUMesh.DrawInstanced` | [3D 渲染](render3d.md) |
+| `.tscn` 里的 `[connection]` | 场景文件的 `connections`，由 `sceneformat.Connect` 与 `Signals.Emit` 运行，或者像 `CONNECT_DEFERRED` 那样用 `Signals.Enqueue` 与 `Flush` 延后运行；`SpawnConnected` 把它们绑定到实体，`Signals.Listen` 则像 `Signal.connect` 那样在运行时从 Go 订阅 | [编辑器与场景格式](editor.md#连接490) |
 | `Timer` 节点、`await` 信号 | Go 里的 `flow.Timers`、`flow.Seq` 与 `flow.Wait`；场景中内置的 `timer` 组件，在 `Signals.Update` 上把 `timeout` 发给场景的连接 | [flow](flow.md)、[编辑器与场景格式](editor.md#内置计时器组件1362) |
 | `Tween` | `tween.Tween`、`tween.Timeline` | [tween](tween.md) |
 | `RandomNumberGenerator`（`randf`、`randi_range`、`randfn`、`rand_weighted`） | 按用途播种和派生的 `random.Stream`（`Float64`、`IntRange`、`Normal`、`WeightedIndex`） | [确定性](determinism.md) |

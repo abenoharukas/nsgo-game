@@ -3,6 +3,7 @@ package resource
 import (
 	"fmt"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -11,40 +12,56 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-// ShaderParams holds typed values passed to a custom material shader. Maps are keyed by the shader uniform name.
+// ShaderParams holds typed values passed to a custom material shader. Maps are keyed by the shader uniform name, and a name is used by one map only.
 type ShaderParams struct {
-	Scalars  map[string]float32    `yaml:"float,omitempty"`
-	Vec2     map[string][2]float32 `yaml:"vec2,omitempty"`
-	Vec3     map[string][3]float32 `yaml:"vec3,omitempty"`
-	Vec4     map[string][4]float32 `yaml:"vec4,omitempty"`
-	Colors   map[string]string     `yaml:"color,omitempty"`
-	Textures map[string]string     `yaml:"texture,omitempty"`
+	// Scalars holds float uniforms.
+	Scalars map[string]float32 `yaml:"float,omitempty"`
+	// Vec2 holds vec2 uniforms.
+	Vec2 map[string][2]float32 `yaml:"vec2,omitempty"`
+	// Vec3 holds vec3 uniforms.
+	Vec3 map[string][3]float32 `yaml:"vec3,omitempty"`
+	// Vec4 holds vec4 uniforms.
+	Vec4 map[string][4]float32 `yaml:"vec4,omitempty"`
+	// Colors holds color uniforms as CSS colors parsed with core.ParseColor.
+	Colors map[string]string `yaml:"color,omitempty"`
+	// Textures holds texture uniforms as slash-separated image paths relative to the project root.
+	Textures map[string]string `yaml:"texture,omitempty"`
 }
 
 // TextureMap names an optional image map and its scalar control.
 type TextureMap struct {
-	Texture  string   `yaml:"texture"`
-	Scale    *float32 `yaml:"scale,omitempty"`
+	// Texture is the slash-separated path to the map's image, relative to the project root.
+	Texture string `yaml:"texture"`
+	// Scale scales a normal map's effect, 0 or more; nil is 1.
+	Scale *float32 `yaml:"scale,omitempty"`
+	// Strength scales an emission map's output, 0 or more; nil is 1.
 	Strength *float32 `yaml:"strength,omitempty"`
 }
 
 // AlphaSettings controls alpha interpretation for a 3D material.
 type AlphaSettings struct {
-	Mode   string   `yaml:"mode,omitempty"`
+	// Mode is opaque, cutout, hash or blend; empty is opaque.
+	Mode string `yaml:"mode,omitempty"`
+	// Cutoff is the alpha below which a cutout surface is discarded, from 0 to 1.
 	Cutoff *float32 `yaml:"cutoff,omitempty"`
 }
 
 // DepthSettings controls depth testing and writes.
 type DepthSettings struct {
+	// Write is auto, on or off; empty is auto.
 	Write string `yaml:"write,omitempty"`
-	Test  *bool  `yaml:"test,omitempty"`
+	// Test turns depth testing on or off; nil is on.
+	Test *bool `yaml:"test,omitempty"`
 }
 
 // UVSettings controls texture coordinate scale, offset and triplanar sampling.
 type UVSettings struct {
-	Scale     [2]float32 `yaml:"scale,omitempty"`
-	Offset    [2]float32 `yaml:"offset,omitempty"`
-	Triplanar bool       `yaml:"triplanar,omitempty"`
+	// Scale multiplies texture coordinates; [0, 0] is unset.
+	Scale [2]float32 `yaml:"scale,omitempty"`
+	// Offset is added to texture coordinates after Scale.
+	Offset [2]float32 `yaml:"offset,omitempty"`
+	// Triplanar projects textures along the three world axes instead of reading texture coordinates.
+	Triplanar bool `yaml:"triplanar,omitempty"`
 }
 
 // IsZero reports whether u sets nothing, so a material without UV settings writes no uv block. yaml.v3's omitempty never omits arrays such as Scale and Offset by itself.
@@ -52,8 +69,10 @@ func (u UVSettings) IsZero() bool { return u == UVSettings{} }
 
 // ToonSettings contains the optional toon shading controls.
 type ToonSettings struct {
+	// Bands is the number of lighting bands, 0 or more; 0 is unset.
 	Bands float32 `yaml:"bands,omitempty"`
-	Rim   float32 `yaml:"rim,omitempty"`
+	// Rim is the rim light amount from 0 to 1.
+	Rim float32 `yaml:"rim,omitempty"`
 }
 
 // Material describes how a surface draws: its color and texture, how opaque it is and how it blends with what is beneath. 2D sprites use Opacity and Blend; 3D renderers also read the PBR fields.
@@ -79,16 +98,17 @@ type Material struct {
 	DoubleSided bool `yaml:"doubleSided,omitempty"`
 	// Unlit draws a 3D surface in its base color without lighting.
 	Unlit bool `yaml:"unlit,omitempty"`
-	// Shader names a custom WGSL or Kage shader resource.
+	// Shader is an optional slash-separated path, relative to the project root, to a custom .wgsl or .kage shader; a material that sets it may not set the built-in PBR fields (texture, metallic, roughness, emissive, unlit, the maps, shading, toon and vertexColors).
 	Shader string `yaml:"shader,omitempty"`
-	// Params contains typed values for Shader uniforms.
+	// Params contains typed values for Shader uniforms; it requires Shader.
 	Params ShaderParams `yaml:"params,omitempty"`
 	// NormalMap is an optional tangent-space normal map.
 	NormalMap *TextureMap `yaml:"normalMap,omitempty"`
 	// ORMMap is an optional occlusion-roughness-metallic map.
 	ORMMap string `yaml:"ormMap,omitempty"`
-	// MetallicMap and RoughnessMap are optional separate scalar maps.
-	MetallicMap  string `yaml:"metallicMap,omitempty"`
+	// MetallicMap is an optional separate metallic map.
+	MetallicMap string `yaml:"metallicMap,omitempty"`
+	// RoughnessMap is an optional separate roughness map.
 	RoughnessMap string `yaml:"roughnessMap,omitempty"`
 	// EmissiveMap is an optional emission map and strength.
 	EmissiveMap *TextureMap `yaml:"emissiveMap,omitempty"`
@@ -100,14 +120,16 @@ type Material struct {
 	Depth DepthSettings `yaml:"depth,omitempty"`
 	// UV controls scale, offset and triplanar projection.
 	UV UVSettings `yaml:"uv,omitempty"`
-	// Filter and Repeat control texture sampling.
+	// Filter is the texture filter: nearest, linear, nearestMipmap or linearMipmap.
 	Filter string `yaml:"filter,omitempty"`
-	Repeat *bool  `yaml:"repeat,omitempty"`
+	// Repeat wraps texture coordinates outside [0, 1] when true and clamps them when false; nil keeps the renderer's default.
+	Repeat *bool `yaml:"repeat,omitempty"`
 	// VertexColors multiplies vertex colors into the base color.
 	VertexColors bool `yaml:"vertexColors,omitempty"`
 	// Shading selects pbr, unlit or toon shading.
-	Shading string       `yaml:"shading,omitempty"`
-	Toon    ToonSettings `yaml:"toon,omitempty"`
+	Shading string `yaml:"shading,omitempty"`
+	// Toon holds the toon shading controls.
+	Toon ToonSettings `yaml:"toon,omitempty"`
 }
 
 var blendModes = map[string]core.CompositeOp{
@@ -164,9 +186,20 @@ func (m *Material) Validate() error {
 		if !fs.ValidPath(m.Shader) || m.Shader == "." || filepath.Ext(m.Shader) != ".wgsl" && filepath.Ext(m.Shader) != ".kage" {
 			return loaderr.Errorf("shader", "set shader to a project-relative .wgsl or .kage path", "resource: material shader %q is invalid", m.Shader)
 		}
-		if m.Texture != "" || m.Unlit || m.Metallic != 0 || m.Roughness != nil {
-			return loaderr.Errorf("shader", "remove PBR fields when shader is set", "resource: material shader cannot be combined with built-in PBR fields")
+		for _, f := range []struct {
+			name string
+			set  bool
+		}{
+			{"texture", m.Texture != ""}, {"metallic", m.Metallic != 0}, {"roughness", m.Roughness != nil}, {"emissive", m.Emissive != ""}, {"unlit", m.Unlit},
+			{"normalMap", m.NormalMap != nil}, {"ormMap", m.ORMMap != ""}, {"metallicMap", m.MetallicMap != ""}, {"roughnessMap", m.RoughnessMap != ""}, {"emissiveMap", m.EmissiveMap != nil},
+			{"vertexColors", m.VertexColors}, {"shading", m.Shading != ""}, {"toon", m.Toon != ToonSettings{}},
+		} {
+			if f.set {
+				return loaderr.Errorf(f.name, "remove "+f.name+" or shader: a shader material passes its values through params", "resource: material shader cannot be combined with the built-in field %s", f.name)
+			}
 		}
+	} else if !m.Params.isZero() {
+		return loaderr.Errorf("params", "set shader to the shader the params are for, or remove params", "resource: material params require shader")
 	}
 	if m.BaseColor != "" {
 		if _, err := core.ParseColor(m.BaseColor); err != nil {
@@ -199,19 +232,12 @@ func (m *Material) Validate() error {
 			return err
 		}
 	}
-	for name, path := range m.Params.Textures {
-		if strings.TrimSpace(name) == "" || !fs.ValidPath(path) || path == "." {
-			return loaderr.Errorf("params.texture", "set each texture parameter to a project-relative path", "resource: material shader texture parameter %q has invalid path %q", name, path)
-		}
+	if err := m.Params.validate(); err != nil {
+		return err
 	}
-	for name, c := range m.Params.Colors {
-		if _, err := core.ParseColor(c); err != nil {
-			return loaderr.Errorf("params.color."+name, "set a valid CSS color", "resource: material shader color parameter %q: %w", name, err)
-		}
-	}
-	for field, path := range map[string]string{"ormMap": m.ORMMap, "metallicMap": m.MetallicMap, "roughnessMap": m.RoughnessMap} {
-		if path != "" && (!fs.ValidPath(path) || path == ".") {
-			return loaderr.Errorf(field, "set a slash-separated texture path relative to the project root", "resource: material %s %q must be a slash-separated path", field, path)
+	for _, f := range []struct{ field, path string }{{"ormMap", m.ORMMap}, {"metallicMap", m.MetallicMap}, {"roughnessMap", m.RoughnessMap}} {
+		if f.path != "" && (!fs.ValidPath(f.path) || f.path == ".") {
+			return loaderr.Errorf(f.field, "set a slash-separated texture path relative to the project root", "resource: material %s %q must be a slash-separated path", f.field, f.path)
 		}
 	}
 	if m.NormalMap != nil {
@@ -244,10 +270,81 @@ func (m *Material) Validate() error {
 	if m.Shading != "" && !contains([]string{"pbr", "unlit", "toon"}, m.Shading) {
 		return loaderr.Errorf("shading", "set shading to pbr, unlit or toon", "resource: material shading %q is unknown", m.Shading)
 	}
-	if m.Toon.Bands < 0 || m.Toon.Rim < 0 || m.Toon.Rim > 1 {
-		return fmt.Errorf("resource: material toon controls are out of range")
+	if err := checkNonNegative("toon.bands", "material toon bands", m.Toon.Bands); err != nil {
+		return err
+	}
+	if err := checkUnit("toon.rim", "material toon rim", m.Toon.Rim); err != nil {
+		return err
+	}
+	for i, v := range append(m.UV.Scale[:], m.UV.Offset[:]...) {
+		if !isFinite(v) {
+			field := fmt.Sprintf("uv.scale[%d]", i)
+			if i >= 2 {
+				field = fmt.Sprintf("uv.offset[%d]", i-2)
+			}
+			return loaderr.Errorf(field, "set "+field+" to a finite number", "resource: material %s %v must be finite", field, v)
+		}
 	}
 	return nil
+}
+
+func (p *ShaderParams) isZero() bool {
+	return len(p.Scalars) == 0 && len(p.Vec2) == 0 && len(p.Vec3) == 0 && len(p.Vec4) == 0 && len(p.Colors) == 0 && len(p.Textures) == 0
+}
+
+// validate checks that every parameter has a name used by one map only, numbers are finite, colors parse and texture paths stay inside the project. Names are checked in sorted order so the error is the same on every run.
+func (p *ShaderParams) validate() error {
+	owner := map[string]string{}
+	check := func(kind string, names []string, value func(string) error) error {
+		for _, name := range names {
+			field := "params." + kind + "." + name
+			if strings.TrimSpace(name) == "" || strings.ContainsAny(name, ". \t\n") {
+				return loaderr.Errorf("params."+kind, "name each shader parameter after its uniform, without spaces or dots", "resource: material shader %s parameter %q has an invalid name", kind, name)
+			}
+			if prior, dup := owner[name]; dup {
+				return loaderr.Errorf(field, "give each shader parameter one type", "resource: material shader parameter %q is set in both params.%s and params.%s", name, prior, kind)
+			}
+			owner[name] = kind
+			if err := value(name); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	finite := func(kind, name string, vs ...float32) error {
+		for _, v := range vs {
+			if !isFinite(v) {
+				return loaderr.Errorf("params."+kind+"."+name, "set the parameter to finite numbers", "resource: material shader %s parameter %q has a value that is not finite", kind, name)
+			}
+		}
+		return nil
+	}
+	if err := check("float", slices.Sorted(maps.Keys(p.Scalars)), func(n string) error { return finite("float", n, p.Scalars[n]) }); err != nil {
+		return err
+	}
+	if err := check("vec2", slices.Sorted(maps.Keys(p.Vec2)), func(n string) error { v := p.Vec2[n]; return finite("vec2", n, v[:]...) }); err != nil {
+		return err
+	}
+	if err := check("vec3", slices.Sorted(maps.Keys(p.Vec3)), func(n string) error { v := p.Vec3[n]; return finite("vec3", n, v[:]...) }); err != nil {
+		return err
+	}
+	if err := check("vec4", slices.Sorted(maps.Keys(p.Vec4)), func(n string) error { v := p.Vec4[n]; return finite("vec4", n, v[:]...) }); err != nil {
+		return err
+	}
+	if err := check("color", slices.Sorted(maps.Keys(p.Colors)), func(n string) error {
+		if _, err := core.ParseColor(p.Colors[n]); err != nil {
+			return loaderr.Errorf("params.color."+n, "set a valid CSS color", "resource: material shader color parameter %q: %w", n, err)
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	return check("texture", slices.Sorted(maps.Keys(p.Textures)), func(n string) error {
+		if path := p.Textures[n]; !fs.ValidPath(path) || path == "." {
+			return loaderr.Errorf("params.texture."+n, "set each texture parameter to a slash-separated path relative to the project root", "resource: material shader texture parameter %q has invalid path %q", n, path)
+		}
+		return nil
+	})
 }
 
 // Color returns the parsed base color, opaque white when BaseColor is empty or invalid.
@@ -307,11 +404,15 @@ func validateTextureMap(field string, m *TextureMap) error {
 	if m.Texture == "" || !fs.ValidPath(m.Texture) || m.Texture == "." {
 		return loaderr.Errorf(field+".texture", "set a slash-separated texture path relative to the project root", "resource: material %s texture %q is invalid", field, m.Texture)
 	}
-	if m.Scale != nil && *m.Scale < 0 {
-		return fmt.Errorf("resource: material %s scale must be non-negative", field)
+	if m.Scale != nil {
+		if err := checkNonNegative(field+".scale", "material "+field+" scale", *m.Scale); err != nil {
+			return err
+		}
 	}
-	if m.Strength != nil && *m.Strength < 0 {
-		return fmt.Errorf("resource: material %s strength must be non-negative", field)
+	if m.Strength != nil {
+		if err := checkNonNegative(field+".strength", "material "+field+" strength", *m.Strength); err != nil {
+			return err
+		}
 	}
 	return nil
 }
