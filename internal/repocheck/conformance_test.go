@@ -30,6 +30,9 @@ var notFormats = map[string]string{
 	"jsonschema":           "validates documents of other formats against their schemas",
 	"loaderr":              "decodes a document only to find a field's line and column for an error",
 	"tooling/assetcheck":   "scans other formats' documents for asset references without loading them",
+	"match3":               "decodes match-3 YAML levels, whose examples are covered by package-specific tests",
+	"mergegame":            "decodes merge-game YAML formats, whose examples are covered by package-specific tests",
+	"progression":          "decodes progression YAML packs, whose examples are covered by package-specific tests",
 }
 
 // yamlDecoders returns, by slash path relative to the module root, the packages whose non-test files import go.yaml.in/yaml/v3 and decode with it: they call its Unmarshal or NewDecoder, or a Decode method (as on a yaml.Node). The scan works on syntax, so it finds a format whatever decoder settings it uses, including a lenient yaml.Unmarshal, KnownFields with a variable and a walk of the node tree.

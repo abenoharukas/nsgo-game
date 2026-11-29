@@ -64,6 +64,7 @@ var notJSONFormats = map[string]string{
 	"rooms":                           "reads LDtk projects, the format of the tilemap#ldtk entry",
 	"tooling/assetcheck":              "scans other formats' JSON documents for asset references",
 	"tooling/refs":                    "scans other formats' JSON documents for file references",
+	"internal/gamecli":                "decodes project settings JSON and command payloads, not a standalone file format",
 }
 
 // codeFormat is an entry of the File Formats page for a format that is not a YAML format with conformance checks: a JSON format, a Yarn script or another tool's format.
@@ -137,6 +138,8 @@ var formatVersions = map[string]string{
 	"cutscene.CurrentVersion":                       "cutscene",
 	"cutscene.MinVersion":                           "cutscene",
 	"datatable.FormatVersion":                       "datatable",
+	"mergegame.FormatVersion":                       "",
+	"progression.FormatVersion":                     "",
 	"editor/diaglog.ManifestVersion":                "editor/diaglog",
 	"editor.AgentThreadFileVersion":                 "editor#agent-thread",
 	"editor.AgentThreadVersion":                     "editor#thread",
@@ -244,6 +247,8 @@ var formatVersions = map[string]string{
 
 // notFormatVersions are the version constants formatVersions maps to no entry, each with the reason.
 var notFormatVersions = map[string]string{
+	"mergegame.FormatVersion":                       "the version of the merge-game YAML format, documented with the package API",
+	"progression.FormatVersion":                     "the version of the progression YAML format, documented with the package API",
 	"online/accounts/sqlstore.SchemaVersion":        "the version of a PostgreSQL schema, which lives in the database",
 	"ai.BTSnapshotVersion":                          "the version of in-memory/JSON behavior tree snapshots saved inside game save slots rather than a standalone file format; docs/en/ai.md documents it",
 	"online/cloudsave/sqlstore.SchemaVersion":       "the version of a PostgreSQL schema, which lives in the database",
