@@ -204,6 +204,7 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/sprite` | Stable | [sprite](sprite.md) |
 | `game/pkg/statedump` | Experimental | [statedump](statedump.md) |
 | `game/pkg/stats` | Experimental | [stats](stats.md) |
+| `game/pkg/tags` | Experimental | [tags](tags.md) |
 | `game/pkg/text` | Experimental | [text](text.md) |
 | `game/pkg/tilemap` | Stable | [tilemap](tilemap.md) |
 | `game/pkg/tilemap/tileshape` | Experimental | [tileshape](tileshape.md) |

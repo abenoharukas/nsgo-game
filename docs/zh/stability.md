@@ -204,6 +204,7 @@
 | `game/pkg/sprite` | 稳定 | [sprite](sprite.md) |
 | `game/pkg/statedump` | 实验性 | [statedump](statedump.md) |
 | `game/pkg/stats` | 实验性 | [stats](stats.md) |
+| `game/pkg/tags` | 实验性 | [tags](tags.md) |
 | `game/pkg/text` | 实验性 | [text](text.md) |
 | `game/pkg/tilemap` | 稳定 | [tilemap](tilemap.md) |
 | `game/pkg/tilemap/tileshape` | 实验性 | [tileshape](tileshape.md) |

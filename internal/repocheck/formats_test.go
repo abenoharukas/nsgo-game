@@ -222,6 +222,7 @@ var formatVersions = map[string]string{
 	"skeletal.FormatVersion":                        "skeletal",
 	"statedump.FormatVersion":                       "statedump",
 	"stats.CurrentVersion":                          "stats",
+	"tags.CurrentVersion":                           "tags",
 	"tilemap.ChunkFormatVersion":                    "tilemap#chunk",
 	"tilemap.TilesetFormatVersion":                  "tilemap#tileset",
 	"internal/apiref.Version":                       "internal/apiref",

@@ -16,14 +16,19 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// CurrentVersion is the version of the tag registry format that Parse reads and Encode writes.
 const CurrentVersion = 1
+
 const maxTags = 16384
+
+const fixRegistry = "write tags as version: 1 YAML with unique dotted names"
 
 var namePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)*$`)
 
 // Tag is an interned identifier allocated by a Registry. The zero value is invalid.
 type Tag uint32
 
+// Valid reports whether t was allocated by a Registry.
 func (t Tag) Valid() bool { return t != 0 }
 
 // Def declares one tag. Parent tags are implied by dotted names.
@@ -120,13 +125,13 @@ func (r *Registry) parent(t Tag) Tag {
 func Parse(data []byte) (*Set, error) {
 	s, err := parse(data)
 	if err != nil {
-		return nil, loaderr.Locate(err, "", data, "write tags as version: 1 YAML with unique dotted names")
+		return nil, loaderr.Locate(err, "", data, fixRegistry)
 	}
 	return s, nil
 }
 func parse(data []byte) (*Set, error) {
 	if len(bytes.TrimSpace(data)) == 0 {
-		return nil, errors.New("tags: empty registry")
+		return nil, loaderr.Errorf("", fixRegistry, "tags: empty registry")
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
@@ -137,7 +142,7 @@ func parse(data []byte) (*Set, error) {
 	var extra any
 	if err := dec.Decode(&extra); err != io.EOF {
 		if err == nil {
-			return nil, errors.New("tags: unexpected trailing YAML document")
+			return nil, loaderr.Errorf("", "keep one YAML document in the registry file; remove the trailing --- document", "tags: unexpected trailing YAML document")
 		}
 		return nil, fmt.Errorf("tags: decode: %w", err)
 	}
@@ -179,18 +184,18 @@ func Validate(s *Set) error {
 		return errors.New("tags: nil registry")
 	}
 	if s.Version != CurrentVersion {
-		return fmt.Errorf("tags: unsupported version %d (want %d)", s.Version, CurrentVersion)
+		return loaderr.Errorf("version", fmt.Sprintf("set version to %d", CurrentVersion), "tags: unsupported version %d (want %d)", s.Version, CurrentVersion)
 	}
 	if len(s.Tags) > maxTags {
-		return fmt.Errorf("tags: %d entries, more than %d", len(s.Tags), maxTags)
+		return loaderr.Errorf("tags", fmt.Sprintf("declare at most %d tags", maxTags), "tags: %d entries, more than %d", len(s.Tags), maxTags)
 	}
 	seen := make(map[string]bool, len(s.Tags))
 	for i, d := range s.Tags {
 		if !namePattern.MatchString(d.Name) {
-			return fmt.Errorf("tags: tags[%d].name %q is not a dotted tag", i, d.Name)
+			return loaderr.Errorf(loaderr.Path("tags", i, "name"), "use dot-separated segments that start with a letter and hold only letters, digits, _ and -", "tags: tags[%d].name %q is not a dotted tag", i, d.Name)
 		}
 		if seen[d.Name] {
-			return fmt.Errorf("tags: duplicate tag %q", d.Name)
+			return loaderr.Errorf(loaderr.Path("tags", i, "name"), "declare each tag once", "tags: duplicate tag %q", d.Name)
 		}
 		seen[d.Name] = true
 	}
@@ -203,9 +208,12 @@ type Container struct {
 	counts   map[Tag]uint16
 }
 
+// NewContainer returns an empty container whose parent matching uses r.
 func NewContainer(r *Registry) *Container {
 	return &Container{registry: r, counts: make(map[Tag]uint16)}
 }
+
+// Add records one grant of t. Grants saturate at 65535 per tag.
 func (c *Container) Add(t Tag) {
 	if c == nil || !t.Valid() {
 		return
@@ -217,6 +225,8 @@ func (c *Container) Add(t Tag) {
 		c.counts[t]++
 	}
 }
+
+// Remove drops one grant of t; t stays held while other grants remain.
 func (c *Container) Remove(t Tag) {
 	if c == nil {
 		return
@@ -227,12 +237,16 @@ func (c *Container) Remove(t Tag) {
 		delete(c.counts, t)
 	}
 }
+
+// Count returns how many grants of exactly t the container holds.
 func (c *Container) Count(t Tag) int {
 	if c == nil {
 		return 0
 	}
 	return int(c.counts[t])
 }
+
+// HasExact reports whether t itself is granted, ignoring descendants.
 func (c *Container) HasExact(t Tag) bool { return c != nil && c.counts[t] > 0 }
 
 // Has reports true for t or any descendant of t.
@@ -263,6 +277,7 @@ type Query struct {
 	NoneOf []Query
 }
 
+// Match reports whether c satisfies every part of q: all of All and AllOf, none of None and NoneOf, and at least one of Any and of AnyOf when they are set. It does not allocate.
 func (q Query) Match(c *Container) bool {
 	for _, t := range q.All {
 		if !c.Has(t) {
@@ -321,24 +336,27 @@ type QueryNames struct {
 	NoneOf []QueryNames `yaml:"noneOf,omitempty"`
 }
 
+const fixQuery = "write the query as a YAML mapping of all, any, none, allOf, anyOf and noneOf"
+
 // ParseQueryNames decodes a strict, nestable YAML query of declared tag names.
 func ParseQueryNames(data []byte) (QueryNames, error) {
 	var q QueryNames
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&q); err != nil {
-		return q, fmt.Errorf("tags: decode query: %w", err)
+		return q, loaderr.Locate(fmt.Errorf("tags: decode query: %w", err), "", data, fixQuery)
 	}
 	var extra any
 	if err := dec.Decode(&extra); err != io.EOF {
 		if err == nil {
-			return q, errors.New("tags: query has trailing YAML document")
+			return q, loaderr.Errorf("", "keep one YAML document in the query; remove the trailing --- document", "tags: query has trailing YAML document")
 		}
-		return q, fmt.Errorf("tags: decode query: %w", err)
+		return q, loaderr.Locate(fmt.Errorf("tags: decode query: %w", err), "", data, fixQuery)
 	}
 	return q, nil
 }
 
+// QueryNames resolves every name in q, including nested queries, into a Query. It fails on a name r does not declare.
 func (r *Registry) QueryNames(q QueryNames) (Query, error) {
 	out := Query{}
 	for _, part := range []struct {

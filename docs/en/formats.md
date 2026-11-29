@@ -1466,6 +1466,22 @@ effects:
         value: 1.5
 ```
 
+<!-- format: tags -->
+### Gameplay tags
+
+| Files | Version | Read and written by | Fields |
+| --- | --- | --- | --- |
+| `tags.yaml` at the project root, or any `.yaml` file the game loads | `version: 1` | `tags.Parse`, `tags.Encode` | [tags](tags.md) |
+
+```yaml
+version: 1
+tags:
+  - name: status
+    description: broad state
+  - name: status.debuff.stun
+  - name: weapon.fire
+```
+
 <!-- format: ability -->
 ### Ability set
 

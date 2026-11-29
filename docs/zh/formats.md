@@ -1466,6 +1466,22 @@ effects:
         value: 1.5
 ```
 
+<!-- format: tags -->
+### 游戏标签
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| 项目根目录的 `tags.yaml`，或游戏加载的任意 `.yaml` 文件 | `version: 1` | `tags.Parse`、`tags.Encode` | [tags](tags.md) |
+
+```yaml
+version: 1
+tags:
+  - name: status
+    description: broad state
+  - name: status.debuff.stun
+  - name: weapon.fire
+```
+
 <!-- format: ability -->
 ### 技能集
 

@@ -16,4 +16,4 @@ Keeping strings avoids a registry but cannot catch typos or share hierarchy sema
 
 ## Consequences
 
-Systems can adopt a shared vocabulary incrementally while existing string fields remain compatible. Query names must be resolved once before runtime matching. Tests cover registry/query fuzzing and a zero-allocation benchmark for `Has` and `Query.Match`. `game check` integration and `game mv -tag` remain outside this package slice.
+Systems can adopt a shared vocabulary incrementally while existing string fields remain compatible. Query names must be resolved once before runtime matching. Registry and query parse errors are `loaderr` errors with a line and field, the registry runs the shared `formattest` conformance checks and has an entry on the File Formats page, and tests cover registry/query fuzzing and assert zero allocations in `Has` and `Query.Match`. `game check` integration and `game mv -tag` remain outside this package slice.
