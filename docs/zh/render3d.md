@@ -1458,3 +1458,7 @@ terrainMesh.Draw(pass)
 ## 场景光源阴影设置
 
 场景光源文件支持 `shadow.bias`、`normalBias`、`opacity`、`softness`、`cascades`、`maxDistance`，以及 `fade.begin`、`fade.length`、`fade.shadow` 和项目相对的 `projector` cookie 纹理。场景校验器会在渲染器分配阴影资源前检查有限的非负值、级联数量上限与有效路径。
+
+## 高级 PBR 特性契约
+
+`render3d.Material.Features` 保存可选的边缘光、背光、各向异性、细节层、高度/视差、距离淡出、邻近淡出、alpha hash 以及 stencil 描边/x-ray 设置。`MaterialFeatures.Validate` 会拒绝越界值和失效的 GPU 句柄，零值会关闭全部特性。着色器与管线变体可使用 `Enabled`，保持默认材质路径不变。

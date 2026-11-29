@@ -1458,3 +1458,7 @@ Environment documents can select `glow`, `ssao` and `antialiasing` (`none`, `fxa
 ## Scene light shadow settings
 
 Scene light files can carry `shadow.bias`, `normalBias`, `opacity`, `softness`, `cascades` and `maxDistance`, plus `fade.begin`, `fade.length`, `fade.shadow` and a project-relative `projector` cookie texture. The scene validator enforces finite non-negative values, cascade limits and valid paths before a renderer allocates shadow resources.
+
+## Advanced PBR feature contract
+
+`render3d.Material.Features` carries optional rim, backlight, anisotropy, detail, height/parallax, distance fade, proximity fade, alpha hash and stencil outline/x-ray settings. `MaterialFeatures.Validate` rejects invalid ranges and stale GPU handles, while the zero value keeps every feature disabled. Shader and pipeline variants can use `Enabled` to keep the default material path unchanged.
