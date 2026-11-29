@@ -38,6 +38,14 @@
         }
       ]
     },
+    "runtime": {
+      "description": "Runtime holds process-wide runtime settings applied at startup.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/Runtime"
+        }
+      ]
+    },
     "display": {
       "description": "Display is the virtual resolution the game draws at; nil draws at the window's own size.",
       "allOf": [
@@ -1498,6 +1506,33 @@
       "description": "Preset is the export preset of one platform.",
       "type": "object",
       "properties": {
+        "name": {
+          "type": "string"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "platform": {
           "description": "Platform is one of Platforms, such as \"web\" or \"macos\".",
           "type": "string",
@@ -1623,6 +1658,41 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "Runtime": {
+      "description": "Runtime holds process-wide runtime settings applied at startup.",
+      "type": "object",
+      "properties": {
+        "memory": {
+          "description": "Memory configures the Go soft memory limit and GC target.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RuntimeMemory"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "RuntimeMemory": {
+      "description": "RuntimeMemory configures memory per target platform. LimitMB keys use the platform names accepted by project export presets.",
+      "type": "object",
+      "properties": {
+        "limitMB": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": -9223372036854776000,
+            "maximum": 9223372036854776000
+          }
+        },
+        "gcPercent": {
+          "type": "integer",
+          "minimum": -9223372036854776000,
+          "maximum": 9223372036854776000
         }
       },
       "additionalProperties": false

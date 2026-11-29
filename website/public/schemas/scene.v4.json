@@ -83,6 +83,13 @@
         "$ref": "#/definitions/ObjectOverride"
       }
     },
+    "parameters": {
+      "description": "Parameters declares the typed values exposed by this reusable scene.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/SceneParameter"
+      }
+    },
     "layers": {
       "description": "Layers are the scene's layers, drawn lowest Order first and in slice order for equal Order. In a scene that inherits another, a layer named like one of the base's adds its objects to that layer and may set nothing else (LayerOverrides changes the layer itself), and any other layer is added after the base's layers.",
       "type": "array",
@@ -103,6 +110,33 @@
   ],
   "additionalProperties": false,
   "definitions": {
+    "AutoExposureDoc": {
+      "description": "AutoExposureDoc configures adapted exposure limits and response speed.",
+      "type": "object",
+      "properties": {
+        "minEV": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "maxEV": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "speed": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "scale": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        }
+      },
+      "additionalProperties": false
+    },
     "BoundComponent": {
       "description": "Keeps the object clamped inside the scene bounds by its edge box or origin.",
       "type": "object",
@@ -217,6 +251,43 @@
       },
       "additionalProperties": false
     },
+    "CSGDoc": {
+      "description": "ObjectDoc is one entity or visual object placed on a layer. CSGDoc describes one constructive-solid-geometry node or primitive.",
+      "type": "object",
+      "properties": {
+        "op": {
+          "type": "string"
+        },
+        "shape": {
+          "type": "string"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "radius": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "height": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "collision": {
+          "type": "boolean"
+        },
+        "useCollision": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
     "Camera3DDoc": {
       "description": "Camera3DDoc configures a 3D camera attached to an object (ObjectDoc.Camera). Its world position and orientation (looking down local -Z with +Y up) come from the object's 3D transform. Version 4.",
       "type": "object",
@@ -259,6 +330,9 @@
         "current": {
           "description": "Current marks this camera as the scene's active 3D camera. At most one camera in a scene may be current; when none is marked, the first 3D camera in document order is used.",
           "type": "boolean"
+        },
+        "dof": {
+          "$ref": "#/definitions/DOFDoc"
         }
       },
       "additionalProperties": false
@@ -299,6 +373,31 @@
               "$ref": "#/definitions/BoundsDoc"
             }
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ColorAdjustDoc": {
+      "description": "ColorAdjustDoc configures post-tone-map brightness, contrast, saturation and an optional LUT path.",
+      "type": "object",
+      "properties": {
+        "brightness": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "contrast": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "saturation": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "lut": {
+          "type": "string"
         }
       },
       "additionalProperties": false
@@ -355,8 +454,30 @@
       ],
       "additionalProperties": false
     },
+    "DOFDoc": {
+      "description": "DOFDoc configures practical depth of field.",
+      "type": "object",
+      "properties": {
+        "focusDistance": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "focusRange": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "maxBlur": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        }
+      },
+      "additionalProperties": false
+    },
     "DecalDoc": {
-      "description": "ObjectDoc is one entity or visual object placed on a layer. DecalDoc places a projected texture on nearby geometry.",
+      "description": "DecalDoc places a projected texture on nearby geometry.",
       "type": "object",
       "properties": {
         "texture": {
@@ -477,6 +598,30 @@
           "type": "number",
           "minimum": 0,
           "maximum": 3.4028234663852886e+38
+        },
+        "adjustments": {
+          "$ref": "#/definitions/ColorAdjustDoc"
+        },
+        "autoExposure": {
+          "$ref": "#/definitions/AutoExposureDoc"
+        },
+        "ssr": {
+          "$ref": "#/definitions/SSRDoc"
+        },
+        "glow": {
+          "$ref": "#/definitions/GlowDoc"
+        },
+        "ssao": {
+          "$ref": "#/definitions/SSAODoc"
+        },
+        "antialiasing": {
+          "type": "string",
+          "enum": [
+            "none",
+            "fxaa",
+            "msaa2x",
+            "msaa4x"
+          ]
         }
       },
       "additionalProperties": false
@@ -524,6 +669,28 @@
           "description": "When false, BuiltScene.Step pauses this behavior.",
           "type": "boolean",
           "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "FadeSettings": {
+      "description": "FadeSettings controls distance-based light and shadow fading.",
+      "type": "object",
+      "properties": {
+        "begin": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "length": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "shadow": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
         }
       },
       "additionalProperties": false
@@ -629,6 +796,36 @@
           "type": "number",
           "minimum": 0,
           "maximum": 3.4028234663852886e+38
+        }
+      },
+      "additionalProperties": false
+    },
+    "GlowDoc": {
+      "description": "GlowDoc configures bloom/glow extraction and compositing.",
+      "type": "object",
+      "properties": {
+        "intensity": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "threshold": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "softKnee": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "radius": {
+          "type": "integer",
+          "minimum": -9223372036854776000,
+          "maximum": 9223372036854776000
+        },
+        "halfRes": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false
@@ -847,6 +1044,34 @@
         "shadows": {
           "description": "Shadows enables shadow casting for this light.",
           "type": "boolean"
+        },
+        "bake": {
+          "type": "string",
+          "enum": [
+            "static",
+            "dynamic",
+            "off"
+          ]
+        },
+        "shadow": {
+          "description": "Shadow contains optional bias, softness, cascade and distance settings.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ShadowSettings"
+            }
+          ]
+        },
+        "fade": {
+          "description": "Fade contains optional light and shadow distance fade settings.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/FadeSettings"
+            }
+          ]
+        },
+        "projector": {
+          "description": "Projector is a project-relative cookie texture path.",
+          "type": "string"
         }
       },
       "required": [
@@ -894,6 +1119,21 @@
         "data": {
           "description": "Data optionally names the baked light probe YAML file by its slash-separated path from the project root, such as \"probes/room.probes.yaml\".",
           "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "LightmapDoc": {
+      "description": "LightmapDoc marks static geometry for baked lightmap sampling.",
+      "type": "object",
+      "properties": {
+        "static": {
+          "type": "boolean"
+        },
+        "texelScale": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
         }
       },
       "additionalProperties": false
@@ -1143,6 +1383,10 @@
           "description": "GridMap optionally names a 3D grid map file (*.gridmap.yaml or *.gridmap.yml) by its slash-separated path from the project root, such as \"levels/dungeon.gridmap.yaml\". Package scenemodel loads it and instances its tiles with world3d.GridMap.BuildInstances. It cannot be combined with Mesh or Model. Version 2.",
           "type": "string"
         },
+        "terrain": {
+          "description": "Terrain optionally names a terrain height and material file (*.terrain.yaml or *.terrain.yml). It cannot be combined with Mesh, Model or GridMap. Version 4.",
+          "type": "string"
+        },
         "occluder": {
           "description": "Occluder optionally marks this 3D object as an occluder for render3d.OcclusionBuffer, using either its own 3D geometry (mode \"model\") or an explicit local-space box (mode \"box\"). Version 2.",
           "allOf": [
@@ -1223,6 +1467,18 @@
             }
           ]
         },
+        "csg": {
+          "$ref": "#/definitions/CSGDoc"
+        },
+        "sound": {
+          "$ref": "#/definitions/SoundEmitterDoc"
+        },
+        "soundZone": {
+          "$ref": "#/definitions/SoundZoneDoc"
+        },
+        "lightmap": {
+          "$ref": "#/definitions/LightmapDoc"
+        },
         "decal": {
           "$ref": "#/definitions/DecalDoc"
         },
@@ -1236,7 +1492,12 @@
           "$ref": "#/definitions/Sprite3DDoc"
         },
         "path3d": {
-          "$ref": "#/definitions/Path3DDoc"
+          "description": "Components holds structured component data keyed by component type name.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Path3DDoc"
+            }
+          ]
         },
         "components": {
           "description": "Components holds structured component data keyed by component type name.",
@@ -1343,6 +1604,11 @@
         },
         "properties": {
           "description": "Properties holds arbitrary custom metadata for gameplay scripts or editors. Encode writes a whole-number float with a decimal point (2.0), so that every value reads back with the kind it was written with.",
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "parameters": {
+          "description": "Parameters supplies values for the reusable scene's declarations.",
           "type": "object",
           "additionalProperties": {}
         },
@@ -1488,6 +1754,10 @@
           "description": "GridMap replaces the 3D grid map file the object draws, a slash-separated path from the project root; \"\" removes it.",
           "type": "string"
         },
+        "terrain": {
+          "description": "Terrain replaces the terrain file the object draws.",
+          "type": "string"
+        },
         "occluder": {
           "description": "Occluder replaces the object's 3D occluder definition.",
           "allOf": [
@@ -1568,6 +1838,18 @@
             }
           ]
         },
+        "csg": {
+          "$ref": "#/definitions/CSGDoc"
+        },
+        "sound": {
+          "$ref": "#/definitions/SoundEmitterDoc"
+        },
+        "soundZone": {
+          "$ref": "#/definitions/SoundZoneDoc"
+        },
+        "lightmap": {
+          "$ref": "#/definitions/LightmapDoc"
+        },
         "decal": {
           "$ref": "#/definitions/DecalDoc"
         },
@@ -1581,7 +1863,12 @@
           "$ref": "#/definitions/Sprite3DDoc"
         },
         "path3d": {
-          "$ref": "#/definitions/Path3DDoc"
+          "description": "Components replaces the object's components key by key, keeping the others.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Path3DDoc"
+            }
+          ]
         },
         "components": {
           "description": "Components replaces the object's components key by key, keeping the others.",
@@ -1590,6 +1877,11 @@
         },
         "properties": {
           "description": "Properties replaces the object's custom properties key by key, keeping the others.",
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "parameters": {
+          "description": "Parameters replaces per-instance values for an object's nested scene.",
           "type": "object",
           "additionalProperties": {}
         }
@@ -1677,6 +1969,25 @@
           "description": "When false, BuiltScene.Step pauses this behavior.",
           "type": "boolean",
           "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "ParameterBinding": {
+      "description": "ParameterBinding identifies a field supplied by a scene parameter.",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string"
+        },
+        "component": {
+          "type": "string"
+        },
+        "property": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
         }
       },
       "additionalProperties": false
@@ -1851,6 +2162,115 @@
       },
       "additionalProperties": false
     },
+    "SSAODoc": {
+      "description": "SSAODoc configures screen-space ambient occlusion.",
+      "type": "object",
+      "properties": {
+        "radius": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "intensity": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": -9223372036854776000,
+          "maximum": 9223372036854776000
+        }
+      },
+      "additionalProperties": false
+    },
+    "SSRDoc": {
+      "description": "SSRDoc configures screen-space reflection ray marching.",
+      "type": "object",
+      "properties": {
+        "maxSteps": {
+          "type": "integer",
+          "minimum": -9223372036854776000,
+          "maximum": 9223372036854776000
+        },
+        "fadeIn": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "fadeOut": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "depthTolerance": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        }
+      },
+      "additionalProperties": false
+    },
+    "SceneParameter": {
+      "description": "SceneParameter declares a value exposed by a reusable scene.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "default": {},
+        "description": {
+          "type": "string"
+        },
+        "bind": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ParameterBinding"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ShadowSettings": {
+      "description": "ShadowSettings configures per-light shadow quality and bias.",
+      "type": "object",
+      "properties": {
+        "bias": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "normalBias": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "softness": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "cascades": {
+          "type": "integer",
+          "minimum": -9223372036854776000,
+          "maximum": 9223372036854776000
+        },
+        "maxDistance": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        }
+      },
+      "additionalProperties": false
+    },
     "SineComponent": {
       "description": "Periodic oscillation of x, y, angle, scale or alpha with configurable wave, period, magnitude and phase.",
       "type": "object",
@@ -1942,11 +2362,89 @@
         "hdr": {
           "description": "HDR is the slash-separated path from the project root to an equirectangular Radiance .hdr or .pic panorama for a SkyHDR sky, such as \"env/studio.hdr\". Required for SkyHDR and refused on other sky kinds.",
           "type": "string"
+        },
+        "top": {
+          "type": "string"
+        },
+        "horizonCurve": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "rotation": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "update": {
+          "type": "string"
+        },
+        "radianceSize": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "sunDiskScale": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
         }
       },
       "required": [
         "kind"
       ],
+      "additionalProperties": false
+    },
+    "SoundEmitterDoc": {
+      "description": "SoundEmitterDoc places a looping or one-shot sound resource in a scene.",
+      "type": "object",
+      "properties": {
+        "sound": {
+          "type": "string"
+        },
+        "autoplay": {
+          "type": "boolean"
+        },
+        "loop": {
+          "type": "boolean"
+        },
+        "far": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "farCutoffHz": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "doppler": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SoundZoneDoc": {
+      "description": "SoundZoneDoc changes the active bus while the listener is inside an object region.",
+      "type": "object",
+      "properties": {
+        "bus": {
+          "type": "string"
+        },
+        "fade": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "reverbSend": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        }
+      },
       "additionalProperties": false
     },
     "Sprite3DDoc": {
