@@ -1434,3 +1434,7 @@ A scene object can opt into baked lightmaps with `lightmap.static` and `texelSca
 ## Code-built mesh attributes
 
 `Mesh` accepts optional per-vertex colors, tangents and a second UV set. `GenerateNormals(smooth, angle)` computes triangle normals and `GenerateTangents()` builds an orthogonal tangent frame from UVs, so procedural geometry can feed normal-mapped materials before GPU upload.
+
+## Depth-tested billboard batch contract
+
+`BillboardBatch` groups camera-facing `BillboardInstance` values with size, pivot, UV rectangle, color, alpha mode and depth flags. `AppendBillboardData` provides deterministic 64-byte records for a GPU batch, while the existing canvas billboard path remains available for overlays.
