@@ -1,6 +1,7 @@
 package gameserver
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/nsgo-dev/game/pkg/online/netplay"
@@ -62,22 +63,24 @@ func (g *Group) Members() []netplay.PeerID {
 	return append([]netplay.PeerID(nil), g.order...)
 }
 
-// Broadcast sends to every member except the optional exclusions and returns
-// peers whose send failed in deterministic member order.
+// Broadcast sends payload to every member except the peers in except and returns the members whose send failed, in join order.
 func (g *Group) Broadcast(tx netplay.Transport, ch netplay.Channel, payload []byte, except ...netplay.PeerID) []netplay.PeerID {
-	peers := g.Members()
+	return broadcastExcept(tx, g.Members(), ch, payload, except)
+}
+
+// broadcastExcept filters except out of peers in place, keeping their order, and sends payload to the rest through netplay.SendMany. peers must be a copy the caller owns.
+func broadcastExcept(tx netplay.Transport, peers []netplay.PeerID, ch netplay.Channel, payload []byte, except []netplay.PeerID) []netplay.PeerID {
 	if len(except) > 0 {
-		blocked := make(map[netplay.PeerID]struct{}, len(except))
-		for _, p := range except {
-			blocked[p] = struct{}{}
-		}
 		out := peers[:0]
 		for _, p := range peers {
-			if _, skip := blocked[p]; !skip {
+			if !slices.Contains(except, p) {
 				out = append(out, p)
 			}
 		}
 		peers = out
+	}
+	if len(peers) == 0 {
+		return nil
 	}
 	failed, _ := netplay.SendMany(tx, peers, ch, payload)
 	return failed

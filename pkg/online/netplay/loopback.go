@@ -263,11 +263,12 @@ func (t *LoopbackTransport) Send(to PeerID, ch Channel, payload []byte) error {
 	return t.hub.sendLocked(t, to, ch, payload)
 }
 
-// SendMany queues one ordered fan-out using the loopback transport's normal
-// deterministic delivery path.
+// SendMany queues one payload for each peer in the given order under a single hub lock, so no other send interleaves with the fan-out. It returns the peers whose send failed and the first error.
 func (t *LoopbackTransport) SendMany(peers []PeerID, ch Channel, payload []byte) (failed []PeerID, err error) {
+	t.hub.mu.Lock()
+	defer t.hub.mu.Unlock()
 	for _, peer := range peers {
-		if e := t.Send(peer, ch, payload); e != nil {
+		if e := t.hub.sendLocked(t, peer, ch, payload); e != nil {
 			failed = append(failed, peer)
 			if err == nil {
 				err = e

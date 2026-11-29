@@ -67,16 +67,12 @@ type Transport interface {
 	Close() error
 }
 
-// Multicaster sends one payload to an ordered peer set. Implementations may
-// resolve sessions and queue frames under one transport lock. Callers should
-// use SendMany for room or team fan-out and inspect failed for peers that were
-// unavailable.
+// Multicaster sends one payload to an ordered peer set. Implementations may resolve sessions and queue frames under one transport lock. Callers should use SendMany for room or team fan-out and inspect failed for peers that were unavailable.
 type Multicaster interface {
 	SendMany(peers []PeerID, ch Channel, payload []byte) (failed []PeerID, err error)
 }
 
-// SendMany uses a transport's batch path when available and otherwise sends to
-// peers in the supplied order. It returns every peer whose send failed.
+// SendMany uses a transport's batch path when available and otherwise sends to peers in the supplied order. It returns every peer whose send failed, in that order, and the first error; a nil transport fails every peer with ErrClosed.
 func SendMany(tx Transport, peers []PeerID, ch Channel, payload []byte) (failed []PeerID, err error) {
 	if tx == nil {
 		return append([]PeerID(nil), peers...), ErrClosed
