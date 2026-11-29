@@ -43,13 +43,17 @@ func (f *LoadFunnel) Finish() bool {
 		return false
 	}
 	f.Mark("playable")
-	f.emitted = true
 	if f.analytics == nil {
+		f.emitted = true
 		return false
 	}
 	props := map[string]any{}
 	for stage, t := range f.marks {
 		props[stage+"Ms"] = t.Sub(f.started).Milliseconds()
 	}
-	return f.analytics.Track("load", props)
+	ok := f.analytics.Track("load", props)
+	if ok {
+		f.emitted = true
+	}
+	return ok
 }
