@@ -1,5 +1,7 @@
 # 构建与发布
 
+关于缩小首屏并控制 Web 与移动端下载大小的加载顺序，见[更小的下载包与更快的首屏](small-downloads.md)。
+
 ## Web 门户上传
 
 构建一个自包含的 Web 目录，并让页面适配器连接 `liveops.Portal`。使用每个门户的本地 SDK 模式测试加载、开始和停止游玩、普通广告间隔、奖励成功与奖励错误。必须一直暂停游戏并静音到 SDK 回调完成，只有成功结果才能发放自选奖励。
@@ -271,6 +273,8 @@ go tool nsgo build -target linux
 - **Flathub / Flatpak**：使用 `-channel store` 会生成包含 `<id>.metainfo.xml` AppStream 元数据的 `.tar.gz` 归档，以及面向 GNOME 运行时的 `flatpak/<id>.yml` 清单（可用 `linux.flatpak_runtime` 覆盖默认运行时版本）。可将清单提交到 Flathub，或本地用 `flatpak-builder` 构建。
 
 ### Web
+
+关于 `web.offline`、首组资源与按需加载 `resources/`，见[更小的下载包与更快的首屏](small-downloads.md)。
 
 构建静态 WebAssembly 发布包：
 

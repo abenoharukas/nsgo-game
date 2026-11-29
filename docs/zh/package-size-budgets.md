@@ -73,6 +73,14 @@ go tool game size -kind ipa -json path/to/app.ipa
 go tool game size -kind wasm -budget benchmarks/web-budget.json -markdown
 ```
 
+除了仓库根目录，也可以从游戏自己的模块运行。直接调用时使用 game 层的命令包：
+
+```sh
+go run github.com/nsgo-dev/game/cmd/game size -kind aab release/MyGame.aab
+```
+
+`-budget` 相对于当前工作目录解析。在 wasm 模式下，`-budget-mb` 只替换预算的原始字节上限。对于 AAB、APK 与 IPA，它只替换归档总大小上限；`-abi-budget-mb` 替换 Android 的每 ABI 原生库上限。
+
 ### 参数说明
 
 | 参数 | 说明 |

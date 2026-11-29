@@ -1,5 +1,7 @@
 # Building and Shipping
 
+For a first-screen loading plan that keeps web and mobile downloads small, see [Small downloads and fast starts](small-downloads.md).
+
 ## Web portal uploads
 
 Build one self-contained web folder and connect its page adapter to `liveops.Portal`. Test loading, gameplay start and stop, commercial breaks, rewarded success and rewarded errors with each portal's local SDK mode. Keep the game paused and muted until the SDK callback, and grant opt-in rewards only after a successful result.
@@ -271,6 +273,8 @@ go tool nsgo build -target linux
 - **Flathub / Flatpak**: build with `-channel store` to emit `.tar.gz` archives containing `<id>.metainfo.xml` AppStream metadata and a `flatpak/<id>.yml` manifest targeting the GNOME runtime (`linux.flatpak_runtime` overrides the default runtime version). Submit the manifest to Flathub or build locally with `flatpak-builder`.
 
 ### The web
+
+For `web.offline`, first groups, and on-demand `resources/` loading, see [Small downloads and fast starts](small-downloads.md).
 
 Build the static WebAssembly bundle:
 
