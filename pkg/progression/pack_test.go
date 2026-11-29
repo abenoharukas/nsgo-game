@@ -26,3 +26,10 @@ func TestPackRejectsInvalidLevel(t *testing.T) {
 		t.Fatal("invalid stars were accepted")
 	}
 }
+
+func TestPackRejectsWhitespaceIDs(t *testing.T) {
+	pack := progression.Pack{Version: 1, Levels: []progression.Level{{ID: " level-1", Stars: 1}}}
+	if err := pack.Validate(); err == nil {
+		t.Fatal("Validate accepted a level ID with surrounding whitespace")
+	}
+}

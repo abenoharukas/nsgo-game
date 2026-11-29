@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"go.yaml.in/yaml/v3"
@@ -55,7 +56,7 @@ func (p Pack) Validate() error {
 	}
 	seen := map[string]bool{}
 	for i, l := range p.Levels {
-		if l.ID == "" || seen[l.ID] {
+		if l.ID == "" || strings.TrimSpace(l.ID) != l.ID || seen[l.ID] {
 			return fmt.Errorf("progression: level %d has duplicate or empty id", i)
 		}
 		seen[l.ID] = true
