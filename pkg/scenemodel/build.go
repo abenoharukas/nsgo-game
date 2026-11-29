@@ -30,7 +30,14 @@ type Material struct {
 	// Emissive is the linear RGB light the surface gives off, its glTF emissive strength included.
 	Emissive math3d.Vec3
 	// BaseColorTexture is the sRGB base color image, or nil for none.
-	BaseColorTexture *Texture
+	BaseColorTexture         *Texture
+	MetallicRoughnessTexture *Texture
+	NormalTexture            *Texture
+	OcclusionTexture         *Texture
+	EmissiveTexture          *Texture
+	NormalScale              float32
+	OcclusionStrength        float32
+	VertexColors             bool
 	// AlphaMode says how the base color's alpha is used: ignored, a cutout at AlphaCutoff, or blended over what is behind.
 	AlphaMode render3d.AlphaMode
 	// AlphaCutoff is the alpha below which a render3d.AlphaMask surface is discarded.
@@ -857,6 +864,32 @@ func (g *gltfObject) gltfMaterial(mi int) (Material, uint32, error) {
 				return Material{}, 0, fmt.Errorf("material %d (%q) base color texture: %w", mi, gm.Name, err)
 			}
 			m.BaseColorTexture = tex
+		}
+		if gm.MetallicRoughnessTexture != nil {
+			m.MetallicRoughnessTexture, err = g.gltfTexture(gm.MetallicRoughnessTexture.TextureIndex)
+			if err != nil {
+				return Material{}, 0, err
+			}
+		}
+		if gm.NormalTexture != nil {
+			m.NormalTexture, err = g.gltfTexture(gm.NormalTexture.TextureIndex)
+			if err != nil {
+				return Material{}, 0, err
+			}
+			m.NormalScale = gm.NormalTexture.Scale
+		}
+		if gm.OcclusionTexture != nil {
+			m.OcclusionTexture, err = g.gltfTexture(gm.OcclusionTexture.TextureIndex)
+			if err != nil {
+				return Material{}, 0, err
+			}
+			m.OcclusionStrength = gm.OcclusionTexture.Strength
+		}
+		if gm.EmissiveTexture != nil {
+			m.EmissiveTexture, err = g.gltfTexture(gm.EmissiveTexture.TextureIndex)
+			if err != nil {
+				return Material{}, 0, err
+			}
 		}
 	}
 	g.gltfMats[key] = m
