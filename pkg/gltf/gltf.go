@@ -180,6 +180,7 @@ type Document struct {
 }
 
 const (
+	extTextureBasisU     = "KHR_texture_basisu"
 	extTextureTransform  = "KHR_texture_transform"
 	extMaterialsVariants = "KHR_materials_variants"
 
@@ -304,7 +305,7 @@ func load(data []byte, resolver BufferResolver) (*Document, []byte, error) {
 	}
 	for i, ext := range doc.ExtensionsRequired {
 		switch ext {
-		case "KHR_materials_unlit", "KHR_materials_emissive_strength", extMaterialsClearcoat, extMaterialsTransmission,
+		case "KHR_materials_unlit", "KHR_materials_emissive_strength", extMaterialsClearcoat, extMaterialsTransmission, extTextureBasisU,
 			extTextureTransform, extMaterialsVariants, "KHR_mesh_quantization",
 			extDraco, extMeshoptEXT, extMeshoptKHR, ExtMOZLightmap, ExtLightmap:
 		default:
@@ -678,15 +679,34 @@ func (d *Document) loadTextures(raws []rawTexture) (err error) {
 				return fmt.Errorf("gltf: texture %d references invalid image %d", i, sourceIdx)
 			}
 		}
+		basisIdx := basisSource(rt.Extensions)
+		if basisIdx >= len(d.Images) {
+			return fmt.Errorf("gltf: texture %d references invalid Basis Universal image %d", i, basisIdx)
+		}
 		d.Textures[i] = Texture{
-			Name:       rt.Name,
-			Sampler:    samplerIdx,
-			Source:     sourceIdx,
-			Extras:     cloneRawMessage(rt.Extras),
-			Extensions: cloneExtensions(rt.Extensions),
+			Name:        rt.Name,
+			Sampler:     samplerIdx,
+			Source:      sourceIdx,
+			BasisSource: basisIdx,
+			Extras:      cloneRawMessage(rt.Extras),
+			Extensions:  cloneExtensions(rt.Extensions),
 		}
 	}
 	return nil
+}
+
+func basisSource(exts map[string]json.RawMessage) int {
+	raw, ok := exts[extTextureBasisU]
+	if !ok {
+		return -1
+	}
+	var ext struct {
+		Source *int `json:"source"`
+	}
+	if json.Unmarshal(raw, &ext) != nil || ext.Source == nil {
+		return -1
+	}
+	return *ext.Source
 }
 
 func isJSONObject(raw json.RawMessage) bool {

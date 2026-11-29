@@ -365,3 +365,7 @@ go tool nsgo test ./pkg/placeholder/internal/samplegltf -update
 | 导出的 glTF 中没有 `extras.events` | 导出时未勾选自定义属性，或属性挂在了 Object 而非 Action 上 | 将事件写入每个 Action 的 `action["events"]`，并在导出时勾选 `Include → Custom Properties` |
 | `gltf.Load` 拒绝加载文件 | 导出器写出了规范禁止的数据：索引超出顶点数、属性或变形目标的元素数不一致、顶点数据含 NaN/Inf、`JOINTS_0` 超出蒙皮关节列表、稀疏索引未递增、GLB 含第二个 JSON 块，或 `asset.minVersion` 高于 2.0 | 修正源网格（或重新导出），并用 Khronos `gltf_validator` 检查；错误信息会指出网格、图元和元素 |
 | 节点的 `Translation`/`Rotation`/`Scale` 与 `LocalMatrix` 不一致 | 节点的 `matrix` 带有切变，TRS 无法表达，此时 `Node.MatrixNotTRS` 为 true | 使用 `LocalMatrix`，或在 Blender 中应用变换，让节点以普通 TRS 导出 |
+
+### Basis Universal 纹理
+
+glTF 读取器会保留 `KHR_texture_basisu` 纹理条目。使用 `Texture.ImageIndex()` 选择扩展中的 KTX2 图像，再通过 `Document.ImageKTX2` 取得字节并传给 `render3d.LoadKTX2`。读取器接受必需的 `KHR_texture_basisu`，格式错误的源索引会被拒绝。
