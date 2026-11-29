@@ -200,8 +200,21 @@ func TestEmitter3DNewAndReloadConfig(t *testing.T) {
 }
 
 func TestSimulationMode3D(t *testing.T) {
-	_, err := particles.LoadConfig3DFS(fstest.MapFS{"x.yaml": &fstest.MapFile{Data: []byte("version: 1\nsimulation: gpu\nfallbackMaxParticles: 100\n")}}, "x.yaml")
+	cfg := sampleConfig3D()
+	cfg.Simulation = "gpu"
+	cfg.FallbackMaxParticles = 123
+	data, err := particles.MarshalConfig3DYAML(cfg)
 	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := particles.UnmarshalConfig3DYAML(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Simulation != cfg.Simulation || got.FallbackMaxParticles != cfg.FallbackMaxParticles {
+		t.Fatalf("simulation metadata = (%q, %d), want (%q, %d)", got.Simulation, got.FallbackMaxParticles, cfg.Simulation, cfg.FallbackMaxParticles)
+	}
+	if _, err := particles.LoadConfig3DFS(fstest.MapFS{"x.yaml": &fstest.MapFile{Data: []byte("version: 1\nsimulation: gpu\nfallbackMaxParticles: 100\n")}}, "x.yaml"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := particles.LoadConfig3DFS(fstest.MapFS{"x.yaml": &fstest.MapFile{Data: []byte("version: 1\nsimulation: nope\n")}}, "x.yaml"); err == nil {
