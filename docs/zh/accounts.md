@@ -12,6 +12,7 @@
 | `accounts/pgstore` | 存于 Postgres 的 `Store`，可供多个服务进程共享 |
 | `accounts/sqlstore` | 两种存储共用的 SQL 表结构与查询 |
 | `accounts/storetest` | `Store` 契约测试，用于自己实现的存储 |
+| `accounts/identity` | OIDC 与 Sign in with Apple JWT 校验，以及对 Steam 和小程序提供方的脱敏兑换适配器 |
 | `cmd/accountsd` | 支持游客与邮箱账号的独立 HTTP 服务器 |
 
 ## 账号、会话与令牌
@@ -58,12 +59,14 @@ saves, _ := svc.RefreshFor(ctx, again.Session, "cloudsave")       // 云存档�
 `IdentityVerifier` 把设备拿到的凭据转换成身份提供方给该玩家的稳定标识（subject）：
 
 ```go
-steam := accounts.IdentityVerifierFunc(func(ctx context.Context, ticket string) (string, error) {
+steam := identity.Steam(func(ctx context.Context, ticket string) (string, error) {
 	return steamWebAPI.AuthenticateUserTicket(ctx, ticket) // SteamID
 })
+
+apple := identity.Apple("com.example.game")
 ```
 
-Game Center 的校验器用 Apple 的证书校验签名身份，Play Games 的校验器兑换服务器授权码，Steam 的校验器通过 Steam Web API 认证会话票据，OAuth 提供方的校验器检查 OpenID Connect ID 令牌。这些都需要各平台的凭据，所以由游戏自己提供校验器，并自选提供方名称（`a-z`、`0-9`、`.`、`_`、`-`，最多 32 个字符）。
+`accounts/identity` 会通过 JWKS 端点校验 OIDC ID 令牌和 Apple 签名身份令牌，并检查签发方、受众、过期时间、not-before 与签名。`identity.Steam` 和 `identity.MiniProgram` 包装游戏自己的服务端兑换回调，并脱敏提供方错误。Game Center 和 Play Games 仍需等待 NSGo 提供相应凭据 API，之后才能加入内置校验器。游戏可在提供方名称中使用 `a-z`、`0-9`、`.`、`_`、`-`，最长 32 个字符。
 
 绑定身份后，第二台设备可以用 `SignInIdentity` 登录同一账号。每个账号对每个提供方最多绑定一个身份，一个身份只属于一个账号：绑定已属于其他账号的身份会返回 `ErrTaken`。两台设备同时用一个新身份登录，只会得到同一个账号。
 
