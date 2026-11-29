@@ -292,6 +292,7 @@ type GenerateAssetParams struct {
 	DerivedFrom *importsettings.AssetSourceParent
 	// ExtraParams holds the schema-declared generation parameters the fixed fields above do not carry, keyed by canonical key (for example "aspectRatio", "background", "duration"); a key the connected tool's schema does not declare is refused before any call.
 	ExtraParams map[string]any
+	Params      map[string]any
 }
 
 type assetGenServerConn struct {
@@ -303,6 +304,7 @@ type assetGenServerConn struct {
 	// tool advertises no argument schema, which leaves the legacy private
 	// argument set unvalidated.
 	params *genparams.Map
+	schema GeneratorParameterSchema
 }
 
 type assetGenState struct {
@@ -834,6 +836,7 @@ func (e *Editor) ConnectAssetGenerator(ctx context.Context, cfg GeneratorServerC
 		config:  cfg,
 		session: cs,
 		tool:    toolName,
+		schema:  toolSchema,
 		params:  params,
 	})
 	e.assetGen.rev++
@@ -3620,4 +3623,15 @@ func relativeLuminance(r, g, b float64) float64 {
 		return math.Pow((c+0.055)/1.055, 2.4)
 	}
 	return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b)
+}
+
+func mergeAnyMaps(a, b map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range a {
+		out[k] = v
+	}
+	for k, v := range b {
+		out[k] = v
+	}
+	return out
 }
