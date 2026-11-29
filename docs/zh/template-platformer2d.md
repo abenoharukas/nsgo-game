@@ -86,3 +86,4 @@ tiles: |
 - **操作**：键盘和手柄在 `game.yaml` 的 `input` 部分，屏幕触控控件在 `controls.touch.yaml`。
 - **美术**：在 `newPlayerAtlas` 里用 `sprite.LoadAtlas` 加载图集，在 `newTilemap` 里加载图块集图片，或者用 `tilemap.LoadTiled` 从 Tiled 地图加载整个关卡。
 - **声音**：用 `game.yaml` 里 `audio` 部分配置的 `sound.Mixer`。
+运行时会同时加载 `scenes/level1.scene.yaml` 与网格，并使用其中 `kind: player`、`kind: checkpoint`、`kind: goal` 标记对应位置。网格仍提供碰撞瓦片和收集物，场景文件则为编辑器可见的入口标记提供运行时路径。
