@@ -59,7 +59,7 @@ go tool game help
 
 ### doctor
 
-在项目根目录运行 `go tool game doctor`，或传入项目目录。它检查 `go.mod` 是否声明固定版本的 `game` 和 `nsgo` 工具且两个模块可以解析，校验 `game.yaml`，检查它与 `nsgo.yaml` 是否一致，提示默认的 `dev.nsgo.*` ID，并报告需要其他主机的发布目标。包含 Apple 预设时，它还运行编辑器使用的同一套发布就绪检查。普通输出每行一个 `file: severity: message; fix: ...` 发现；`-json` 输出供智能体和编辑器集成使用的稳定发现对象。错误返回 1，警告和提示返回 0。
+CLI 还会发现名为 `game-<name>` 的扩展。当前模块 `go.mod` 中声明的工具优先，并以 `go tool <path> <args>` 运行；没有声明时则运行 `PATH` 中名为 `game-<name>` 的可执行文件（在 Windows 上是带 `PATHEXT` 所列扩展名的 `game-<name>`，例如 `game-<name>.exe` 或 `game-<name>.cmd`）。内置命令始终优先。`game help` 与 shell 补全会列出发现的扩展，`game help <name>` 会以 `-h` 调用扩展。子进程会收到 `GAME_EXTENSION=1`，在有构建信息时收到 `GAME_VERSION`，在项目内运行时收到 `GAME_PROJECT`。插件安装接线和 `plugin.yaml` 中的命令声明属于后续工作。
 
 命令成功或显示帮助时退出码为 0；执行失败（读不到文件、找不到编码器、清单或资源已过期、构建失败、回放的结束状态不一致、基准测试退化、包超出体积预算、`check` 发现了失效的引用、`generate` 要写的文件已存在、有资源缺少署名）时为 1；调用方式有误（未知参数、缺少必需参数、互相冲突的参数、多余的位置参数）时为 2，并同时打印该命令的用法。错误信息以命令名开头，例如 `game pack: -in directory is required`；未知或格式错误的参数例外，由 Go 的 flag 包用它自己的措辞报告，例如 `flag provided but not defined: -nope`。未知命令同样以 2 退出，但不打印用法，而是提示运行 `game help`。
 

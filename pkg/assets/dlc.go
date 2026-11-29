@@ -481,7 +481,7 @@ type fileReaderAt struct {
 }
 
 func openFileReaderAt(path string) (io.ReaderAt, int64, error) {
-	f, err := os.Open(path)
+	f, err := openSharedForDelete(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, 0, fs.ErrNotExist

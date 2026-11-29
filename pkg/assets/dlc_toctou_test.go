@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/assets"
@@ -41,7 +42,16 @@ func TestDLCMountServesVerifiedBytesAfterCacheFileIsReplaced(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.Rename(tmp, matches[0]); err != nil {
-		t.Fatal(err)
+		// os.Rename on Windows is MoveFileEx without POSIX rename semantics, which can refuse ("Access is denied") to replace a file another handle has open; deleting the open cache file and moving the evil archive under its name is the same swap done in two steps.
+		if runtime.GOOS != "windows" {
+			t.Fatal(err)
+		}
+		if err := os.Remove(matches[0]); err != nil {
+			t.Fatalf("remove the mounted cache file: %v", err)
+		}
+		if err := os.Rename(tmp, matches[0]); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	got, err := fs.ReadFile(packFS, "story.txt")

@@ -10,6 +10,8 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
+	"io/fs"
 	"math/big"
 	"net"
 	"net/http"
@@ -156,7 +158,7 @@ func TestWebSocketHandshakeRejectsOversizedHeaders(t *testing.T) {
 }
 
 func TestWebSocketTLSFilesRejectsMissingKey(t *testing.T) {
-	if _, err := netplay.ListenWebSocketTLSFiles("127.0.0.1:0", 1, netplay.Auth{}, "missing-cert.pem", "missing-key.pem", nil); err == nil || !strings.Contains(err.Error(), "no such file") {
+	if _, err := netplay.ListenWebSocketTLSFiles("127.0.0.1:0", 1, netplay.Auth{}, "missing-cert.pem", "missing-key.pem", nil); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("missing certificate error = %v", err)
 	}
 }

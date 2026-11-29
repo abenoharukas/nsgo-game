@@ -317,6 +317,8 @@ func TestSearchPanelSpecStatesAndKeyboardActivation(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(ed.WaitForProblems)
+	// The test deletes the project folder below; keep the disk watcher from walking it meanwhile, since Windows refuses to delete a folder that is open.
+	ed.DiskWatchInterval = time.Hour
 
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return editor.EditorView(cx, ed)
@@ -397,7 +399,8 @@ func TestSearchPanelSpecStatesAndKeyboardActivation(t *testing.T) {
 		t.Fatal("expected refs-empty for unreferenced file")
 	}
 
-	// Error state: removing the project directory and refreshing surfaces search-error + retry button.
+	// Error state: removing the project directory and refreshing surfaces search-error + retry button. The project check reads the folder too, so let it finish first.
+	ed.WaitForProblems()
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}

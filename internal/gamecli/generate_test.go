@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -280,7 +281,8 @@ func TestGenerateSceneAutoload(t *testing.T) {
 	if canonical, err := project.Encode(f); err != nil || string(canonical) != data {
 		t.Errorf("game.yaml is not canonical (%v):\n%s", err, data)
 	}
-	if info, err := os.Stat(filepath.Join(dir, project.FileName)); err != nil || info.Mode().Perm() != 0o644 {
+	// Windows has no POSIX permission bits: os.Stat reports 0666, or 0444 for a read-only file, and access is governed by the ACL the file inherits from its folder.
+	if info, err := os.Stat(filepath.Join(dir, project.FileName)); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o644 {
 		t.Errorf("game.yaml mode: %v, %v", info.Mode(), err)
 	}
 	if got := listFiles(t, dir); slices.ContainsFunc(got, func(n string) bool { return strings.HasPrefix(n, ".") }) {
@@ -550,7 +552,8 @@ func TestReplaceFile(t *testing.T) {
 	if got := readFile(t, dir, "game.yaml"); got != "new" {
 		t.Errorf("content %q", got)
 	}
-	if info, err := os.Stat(name); err != nil || info.Mode().Perm() != 0o600 {
+	// Windows has no POSIX permission bits: os.Stat reports 0666, or 0444 for a read-only file, and access is governed by the ACL the file inherits from its folder.
+	if info, err := os.Stat(name); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("mode %v, %v; want 0600 kept", info.Mode(), err)
 	}
 	if got := listFiles(t, dir); !slices.Equal(got, []string{"game.yaml"}) {

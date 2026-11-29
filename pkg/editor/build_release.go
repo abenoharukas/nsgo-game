@@ -3107,8 +3107,21 @@ func runHeadlessMainSceneSmokePlaytest(
 	p95Idx := int(math.Ceil(0.95*float64(len(durations)))) - 1
 	p95Idx = max(0, min(p95Idx, len(durations)-1))
 	p95Dur := durations[p95Idx]
-	if p95Dur == 0 && totalElapsed > 0 {
-		p95Dur = totalElapsed / smokeFrames
+	if p95Dur == 0 {
+		// The clock did not resolve one frame, so fall back to the mean. Windows' monotonic clock advances in timer ticks of up to 15.6 ms, so a light scene can step all its frames inside one tick and read zero in total too: keep stepping until the clock moves, and take the mean over every frame stepped.
+		frames := smokeFrames
+		for totalElapsed == 0 {
+			if ctx.Err() != nil {
+				return BuildSmokePlaytestResult{}, ctx.Err()
+			}
+			built.Update(dt)
+			if phys != nil {
+				phys.Step(dt)
+			}
+			frames++
+			totalElapsed = time.Since(totalStart)
+		}
+		p95Dur = max(totalElapsed/time.Duration(frames), 1)
 	}
 	p95Ms := float64(p95Dur) / float64(time.Millisecond)
 

@@ -69,7 +69,8 @@ func TestCheckDefaultsToTheWorkingDirectory(t *testing.T) {
 	if code := run([]string{"check"}, a); code != 1 {
 		t.Fatalf("exit %d, want 1", code)
 	}
-	if !strings.HasPrefix(stderr.String(), "a/room.scene.yaml:5: ") || !strings.Contains(stderr.String(), "\nb/room.scene.yaml:5: ") || !strings.HasSuffix(stderr.String(), "game check: 2 problems\n") {
+	// The messages name files with the operating system's separator.
+	if !strings.HasPrefix(stderr.String(), filepath.FromSlash("a/room.scene.yaml:5: ")) || !strings.Contains(stderr.String(), filepath.FromSlash("\nb/room.scene.yaml:5: ")) || !strings.HasSuffix(stderr.String(), "game check: 2 problems\n") {
 		t.Fatalf("stderr = %q", stderr)
 	}
 }

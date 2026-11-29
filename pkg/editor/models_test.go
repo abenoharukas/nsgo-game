@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/editor"
@@ -47,8 +48,13 @@ func objectsWith(ed *editor.Editor, m editor.ModelEntry) []string {
 	return ids
 }
 
+// fileURL returns the file: URL a drop from another app gives for the absolute path p. A Windows path such as C:\x\y.glb becomes file:///C:/x/y.glb: without the slash before the drive, url.URL would write file://C:/x/y.glb, which names the host "C:", a UNC share.
 func fileURL(p string) string {
-	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(p)}).String()
+	slashed := filepath.ToSlash(p)
+	if !strings.HasPrefix(slashed, "/") {
+		slashed = "/" + slashed
+	}
+	return (&url.URL{Scheme: "file", Path: slashed}).String()
 }
 
 // The Place tool with a model selected adds it where the press's ray meets the floor, resting on it, as one step that Undo takes back byte for byte and Redo makes again.

@@ -245,13 +245,17 @@ func (f *FileStore) Save(ctx context.Context, rec Record) error {
 			delete(f.torn, path)
 		}
 		var err error
-		if file, err = os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o644); err != nil {
+		// Not O_APPEND: on Windows that opens the file without FILE_WRITE_DATA, so Truncate could never take back a failed Save; the store is the file's only writer, so each Save writes at the end it stats instead.
+		if file, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0o644); err != nil {
 			return fmt.Errorf("selfhost: %w", err)
 		}
 		f.files[path] = file
 	}
 	info, err := file.Stat()
 	if err != nil {
+		return fmt.Errorf("selfhost: %w", err)
+	}
+	if _, err := file.Seek(info.Size(), io.SeekStart); err != nil {
 		return fmt.Errorf("selfhost: %w", err)
 	}
 	_, err = f.writeLine(file, encodeRecord(rec))

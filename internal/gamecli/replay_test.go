@@ -158,7 +158,7 @@ func TestReplayFailsWithoutRecordings(t *testing.T) {
 		want string
 	}{
 		{[]string{"replay", dir}, 1, "no *.replay.yaml recordings under " + dir},
-		{[]string{"replay", filepath.Join(dir, "missing")}, 1, "no such file or directory"},
+		{[]string{"replay", filepath.Join(dir, "missing")}, 1, notExistText(t, filepath.Join(dir, "missing"))},
 		{[]string{"replay", file}, 1, file + " is not a directory"},
 		{[]string{"replay", "-run", "", dir}, 2, "-run must name the tests"},
 	} {

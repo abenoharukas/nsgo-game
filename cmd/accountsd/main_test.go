@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -38,8 +39,9 @@ func TestInitAndKeyRotation(t *testing.T) {
 		if err != nil || len(ks.Keys) != i+1 || ks.Issuer != "https://accounts.example.com" {
 			t.Fatalf("key set after %s: %+v, %v", key, ks, err)
 		}
+		// Windows has no POSIX permission bits: os.Stat reports 0666, or 0444 for a read-only file, and access is governed by the ACL the file inherits from its folder.
 		info, err := os.Stat(filepath.Join(dir, key))
-		if err != nil || info.Mode().Perm() != 0o600 {
+		if err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 			t.Fatalf("%s mode = %v, %v", key, info.Mode(), err)
 		}
 	}

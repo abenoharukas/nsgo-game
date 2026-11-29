@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"strings"
 	"testing"
@@ -40,6 +41,11 @@ func TestFindExtensionFromPathAndRun(t *testing.T) {
 	outPath := filepath.Join(dir, "out")
 	script := filepath.Join(bin, "game-hello")
 	body := "#!/bin/sh\nprintf '%s|%s|%s|%s' \"$1\" \"$GAME_EXTENSION\" \"$GAME_VERSION\" \"$GAME_PROJECT\" > \"" + outPath + "\"\nexit 7\n"
+	if runtime.GOOS == "windows" {
+		// Windows runs a file on PATH by an extension PATHEXT lists, so the extension is a batch file there, named in capitals to check the extension is matched in any case.
+		script += ".CMD"
+		body = "@echo off\r\n<nul set /p =\"%~1|%GAME_EXTENSION%|%GAME_VERSION%|%GAME_PROJECT%\" > \"" + outPath + "\"\r\nexit /b 7\r\n"
+	}
 	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}

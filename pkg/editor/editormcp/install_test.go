@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -249,7 +250,8 @@ func TestInstallPreservesModeRefusesSymlinksAndHandlesMultilineTOML(t *testing.T
 			if err != nil {
 				t.Fatalf("stat %s: %v", path, err)
 			}
-			if info.Mode().Perm()&0o077 != 0 {
+			// Windows has no POSIX permission bits: os.Stat reports 0666 there and access is governed by the folder's ACL.
+			if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
 				t.Errorf("%s mode = %04o, want owner-only (no group/other bits)", path, info.Mode().Perm())
 			}
 		}
@@ -269,7 +271,7 @@ func TestInstallPreservesModeRefusesSymlinksAndHandlesMultilineTOML(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		if info.Mode().Perm() != 0o600 {
+		if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 			t.Fatalf(".mcp.json mode widened to %04o, want 0600", info.Mode().Perm())
 		}
 	})

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -36,8 +37,9 @@ func TestInitGenkeyAndServe(t *testing.T) {
 	if err := run(ctx, []string{"genkey", "-key", keyPath}, io.Discard, io.Discard); err == nil {
 		t.Fatal("genkey overwrote a key")
 	}
+	// Windows has no POSIX permission bits: os.Stat reports 0666, or 0444 for a read-only file, and access is governed by the ACL the file inherits from its folder.
 	info, err := os.Stat(keyPath)
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("key mode = %v, %v", info, err)
 	}
 
