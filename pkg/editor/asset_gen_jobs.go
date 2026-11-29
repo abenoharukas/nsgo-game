@@ -166,7 +166,7 @@ func (e *Editor) assetGenRequestFromJob(root string, job *genjob.Job) (*AssetGen
 	if job == nil {
 		return nil, false
 	}
-	req := &AssetGenerationRequest{ID: job.RequestID, TargetPath: job.Target, Kind: AssetGeneratorKind(job.Kind), Generator: job.Generator, Model: job.Parameters["model"], Prompt: job.Parameters["prompt"], Status: AssetGenPending, ReferenceHashes: map[string]string{}}
+	req := &AssetGenerationRequest{ID: job.RequestID, TargetPath: job.Target, Kind: AssetGeneratorKind(job.Kind), Generator: job.Generator, Model: job.Parameters["model"], Prompt: job.Parameters["prompt"], Status: AssetGenPending, ReferenceHashes: map[string]string{}, fingerprint: job.Fingerprint}
 	if refs := job.Parameters["references"]; refs != "" {
 		req.References = strings.Split(refs, "\n")
 	}
