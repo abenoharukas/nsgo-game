@@ -243,6 +243,7 @@
 | `game/pkg/tooling/bench` | 实验性 | [命令行](cli.md) |
 | `game/pkg/tooling/credits` | 实验性 | [命令行](cli.md) |
 | `game/pkg/tooling/devstate` | 实验性 | [文件格式](formats.md) || `game/pkg/tooling/gamedebug` | 实验性 | [gamedebug](gamedebug.md) |
+| `game/pkg/tooling/genparams` | 实验性 |  |
 | `game/pkg/tooling/hotreload` | 实验性 |  |
 | `game/pkg/tooling/library` | 实验性 | [Asset and Plugin Library](library.md) |
 | `game/pkg/tooling/manifest` | 实验性 |  |

@@ -90,7 +90,8 @@ Every package starts experimental. An experimental row means its exported API, d
 | `game/pkg/datatable/datatablewatch` | Experimental |  |
 
 | `game/pkg/datatable` | Experimental | [datatable](datatable.md) |
-| `game/pkg/datatable/datatablewatch` | Experimental | [datatable](datatable.md) || `game/pkg/dialogue` | Stable | [dialogue](dialogue.md) |
+| `game/pkg/datatable/datatablewatch` | Experimental | [datatable](datatable.md) |
+| `game/pkg/dialogue` | Stable | [dialogue](dialogue.md) |
 | `game/pkg/editor` | Experimental | [editor](editor.md) |
 | `game/pkg/editor/diaglog` | Experimental | [editor](editor.md) |
 | `game/pkg/editor/editorcmd` | Experimental | [editor](editor.md) |
@@ -109,7 +110,8 @@ Every package starts experimental. An experimental row means its exported API, d
 | `game/pkg/gametest` | Experimental | [gametest](gametest.md) |
 | `game/pkg/gametime` | Experimental | [gametime](gametime.md) |
 
-| `game/pkg/gametest` | Experimental | [Testing games](testing.md) || `game/pkg/gameui` | Experimental | [gameui](gameui.md) |
+| `game/pkg/gametest` | Experimental | [Testing games](testing.md) |
+| `game/pkg/gameui` | Experimental | [gameui](gameui.md) |
 | `game/pkg/gltf` | Experimental | [3D Models from Blender](3d-models-blender.md) |
 | `game/pkg/hostbridge` | Experimental | [shipping](shipping.md) |
 | `game/pkg/idle` | Experimental | [idle](idle.md) |
@@ -119,7 +121,8 @@ Every package starts experimental. An experimental row means its exported API, d
 | `game/pkg/jsonschema` | Experimental | [Schemas for YAML files](schemas.md) |
 | `game/pkg/ktx2` | Experimental |  |
 
-| `game/pkg/ktx2` | Experimental | [render3d](render3d.md) || `game/pkg/l10n` | Experimental | [l10n](l10n.md) |
+| `game/pkg/ktx2` | Experimental | [render3d](render3d.md) |
+| `game/pkg/l10n` | Experimental | [l10n](l10n.md) |
 | `game/pkg/lights2d` | Experimental | [lights2d](lights2d.md) |
 | `game/pkg/loaderr` | Stable | [Errors](errors.md) |
 | `game/pkg/loot` | Experimental | [loot](loot.md) |
@@ -230,17 +233,22 @@ Every package starts experimental. An experimental row means its exported API, d
 | `game/pkg/tooling/audioconv` | Experimental |  |
 
 | `game/pkg/tooling/atlaspack` | Experimental | [Command Line](cli.md) |
-| `game/pkg/tooling/audioconv` | Experimental | [Command Line](cli.md) || `game/pkg/tooling/bench` | Experimental | [Command Line](cli.md) |
+| `game/pkg/tooling/audioconv` | Experimental | [Command Line](cli.md) |
+| `game/pkg/tooling/bench` | Experimental | [Command Line](cli.md) |
 | `game/pkg/tooling/credits` | Experimental | [Command Line](cli.md) |
 | `game/pkg/tooling/devstate` | Experimental |  |
 
-| `game/pkg/tooling/devstate` | Experimental | [File Formats](formats.md) || `game/pkg/tooling/gamedebug` | Experimental | [gamedebug](gamedebug.md) |
+| `game/pkg/tooling/devstate` | Experimental | [File Formats](formats.md) |
+| `game/pkg/tooling/gamedebug` | Experimental | [gamedebug](gamedebug.md) |
+| `game/pkg/tooling/genparams` | Experimental |  |
 | `game/pkg/tooling/hotreload` | Experimental |  |
 
-| `game/pkg/tooling/hotreload` | Experimental | [Resources](resources.md) || `game/pkg/tooling/library` | Experimental | [Asset and Plugin Library](library.md) |
+| `game/pkg/tooling/hotreload` | Experimental | [Resources](resources.md) |
+| `game/pkg/tooling/library` | Experimental | [Asset and Plugin Library](library.md) |
 | `game/pkg/tooling/manifest` | Experimental |  |
 
-| `game/pkg/tooling/manifest` | Experimental | [Command Line](cli.md) || `game/pkg/tooling/playtest` | Experimental | [playtest](playtest.md) |
+| `game/pkg/tooling/manifest` | Experimental | [Command Line](cli.md) |
+| `game/pkg/tooling/playtest` | Experimental | [playtest](playtest.md) |
 | `game/pkg/tooling/refs` | Experimental | [Packages](packages.md) |
 | `game/pkg/tooling/sizecheck` | Experimental | [Package Size Budgets](package-size-budgets.md) |
 | `game/pkg/tooling/spriteframes` | Experimental | [assets](assets.md) |

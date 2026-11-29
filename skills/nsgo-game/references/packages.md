@@ -214,6 +214,7 @@ Every non-internal package under `github.com/nsgo-dev` (shown relative to that p
 | `game/pkg/tooling/bench` | Experimental | Headless benchmark runner and baseline regression checker |
 | `game/pkg/tooling/credits` | Experimental | Asset license/author credits generator from `.import.yaml` sidecars |
 | `game/pkg/tooling/devstate` | Experimental | Dev session state snapshots persisted across reloads |
+| `game/pkg/tooling/genparams` | Experimental | Maps generator tool JSON Schemas onto the canonical generation parameters |
 | `game/pkg/tooling/hotreload` | Experimental | Asset, 3D shader (`ShaderReloader`) and material (`MaterialReloader`) hot reload |
 | `game/pkg/tooling/library` | Experimental | Digest-verified asset, plugin and template pack registry |
 | `game/pkg/tooling/manifest` | Experimental | Typed Go asset manifest generator (`asset:` URIs or `//go:embed`) |

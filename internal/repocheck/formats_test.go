@@ -64,6 +64,7 @@ var notJSONFormats = map[string]string{
 	"rooms":                           "reads LDtk projects, the format of the tilemap#ldtk entry",
 	"tooling/assetcheck":              "scans other formats' JSON documents for asset references",
 	"tooling/refs":                    "scans other formats' JSON documents for file references",
+	"tooling/genparams":               "decodes a generator tool's JSON Schema from the MCP tools/list response, which is data on the wire",
 	"internal/gamecli":                "decodes project settings JSON and command payloads, not a standalone file format",
 }
 
