@@ -26,3 +26,27 @@ Every pull request started every heavy lane, including one that edits only prose
 - A prose-only pull request finishes the Check workflow in the time it takes to classify, and `Required CI` is the one Check workflow status to require.
 - This first slice scopes only the Check workflow. `test.yml`, `quality.yml` and `examples.yml` still run in full on every pull request; scoping them needs a light lane that still runs `internal/repocheck` and the docs parity checks, and a way for `Required CI` to cover lanes in other workflows, which `needs:` cannot reach.
 - Adding a code tree at the repository root needs no change: unknown paths are full. Adding a documentation tree that should be light needs an entry in `lightPrefixes`.
+
+## Second slice: every workflow scoped (#1950)
+
+### Problem
+
+The Test, Quality and Examples workflows still ran in full on every pull request, including one that only edits prose, and no aggregate check covered their lanes.
+
+### Decision
+
+- The three workflows each grow the same `scope` job as Check (the same `internal/ciscope` run), so the classification is computed three more times but ruled by one table in Go. Duplicating the job is cheaper than a cross-workflow output plumbing, and each workflow stays self-contained.
+- Every job keeps its name and gains `needs: scope`; every step except the checkout handling and the toolchain setup is guarded with `if: needs.scope.outputs.full == 'true'`, so a job always reports and never disappears from the check list. Toolchain setup stays unguarded because the Test workflow's light lane needs Go, and a cached toolchain download costs seconds.
+- The Test workflow's light lane runs `go tool nsgo test ./internal/repocheck` (the README, catalogs, formats, skills and docs-parity checks) and `git diff --check` against the base commit — fetched on demand, because the checkout is shallow — on Linux when the change is not full. The changelog and notes checks stay in their own workflows, which run unconditionally.
+- Each workflow ends in its own required aggregate job (`Required CI`, `Test Required CI`, `Quality Required CI`, `Examples Required CI`), each with `if: always()`, that walks its `needs` with `jq` and fails unless every lane succeeded — a skip is a failure, because only the classifier decides what skips. Branch protection lists the four names.
+
+### Alternatives considered
+
+- **Merging the three workflows into check.yml** so one `needs:` reaches every lane: one workflow of a thousand lines loses the per-topic concurrency groups, review history and failure isolation, and deleting shared workflow files touches everything at once; four names in branch protection is the smaller cost, set once.
+- **One required job polling the other workflows' runs through the API**: it needs a token with read access and races a run that has not finished; `if: always()` plus per-workflow aggregates is stateless.
+
+### Consequences
+
+- A prose-only pull request runs four classifiers, the repocheck suite once, and nothing else; every check name still reports.
+- A lane skipped by the classifier still counts as a failure in its workflow's required job if the classifier allowed it wrongly — the classifier is the only gate.
+- The `mobile` output of the classifier remains reserved: no job reads it yet, and a size-budget job that should also run on mobile-only changes can read `needs.scope.outputs.mobile` later.
