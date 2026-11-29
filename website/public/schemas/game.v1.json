@@ -1507,31 +1507,8 @@
       "type": "object",
       "properties": {
         "name": {
+          "description": "Name is an optional name for the preset, such as steam-demo, unique among the presets and without spaces or control characters.",
           "type": "string"
-        },
-        "features": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "tags": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "include": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "exclude": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
         },
         "platform": {
           "description": "Platform is one of Platforms, such as \"web\" or \"macos\".",
@@ -1551,6 +1528,34 @@
         },
         "targets": {
           "description": "Targets are the NSGo build targets of the platform to build, such as macos_arm64; empty builds the platform name itself, which NSGo expands to its default targets.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "features": {
+          "description": "Features are the preset's custom feature tags, such as demo or mobile, each listed once and without spaces or control characters. Only recorded and checked so far: nothing reads them at build or run time yet.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "description": "Tags are the Go build tags the preset builds with, each listed once and made of letters, digits, underscores and dots. Only recorded and checked so far: game release does not pass them to the build yet.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "include": {
+          "description": "Include lists slash-separated path.Match patterns, relative to the project root, of the assets the preset ships. Only recorded and checked so far: game release and game assets do not filter by them yet.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclude": {
+          "description": "Exclude lists slash-separated path.Match patterns, relative to the project root, of the assets the preset leaves out. Only recorded and checked so far: game release and game assets do not filter by them yet.",
           "type": "array",
           "items": {
             "type": "string"
@@ -1678,10 +1683,11 @@
       "additionalProperties": false
     },
     "RuntimeMemory": {
-      "description": "RuntimeMemory configures memory per target platform. LimitMB keys use the platform names accepted by project export presets.",
+      "description": "RuntimeMemory configures the Go garbage collector per target platform.",
       "type": "object",
       "properties": {
         "limitMB": {
+          "description": "LimitMB maps a platform name of Platforms, such as macos, ios or web, to the Go soft memory limit in megabytes that ApplyRuntime sets on it.",
           "type": "object",
           "additionalProperties": {
             "type": "integer",
@@ -1690,6 +1696,7 @@
           }
         },
         "gcPercent": {
+          "description": "GCPercent is the Go GC target percentage, from 0 to 1000, that ApplyRuntime sets on every platform; nil leaves the runtime's.",
           "type": "integer",
           "minimum": -9223372036854776000,
           "maximum": 9223372036854776000

@@ -1516,7 +1516,9 @@ func validateExport(e *Export) error {
 		if err := validatePresetWords(prefix+".features", "feature", p.Features, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }); err != nil {
 			return err
 		}
-		if err := validatePresetWords(prefix+".tags", "build tag", p.Tags, func(r rune) bool { return r > 0x7f || !isASCIILetter(byte(r)) && (r < '0' || r > '9') && r != '_' && r != '.' }); err != nil {
+		if err := validatePresetWords(prefix+".tags", "build tag", p.Tags, func(r rune) bool {
+			return r > 0x7f || !isASCIILetter(byte(r)) && (r < '0' || r > '9') && r != '_' && r != '.'
+		}); err != nil {
 			return err
 		}
 		for _, list := range []struct {
