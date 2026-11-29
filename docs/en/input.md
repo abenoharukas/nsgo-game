@@ -555,3 +555,7 @@ A vector longer than 1, such as two digital axes held at once, is scaled back to
 ## Pointer and touch snapshots
 
 `Actions.Pointer` returns the latest pointer position through the same `MapPoint` transform used for region bindings. `Actions.Touches` returns current touch IDs in stable order, so gameplay can read them from one input owner instead of duplicating view callbacks. Wheel accumulation and replay fields remain separate extensions.
+
+## Contexts, vectors and trigger descriptors
+
+`Actions.PushContext` installs prioritized binding layers with physical-input consumption, and `Vector` normalizes paired axes by default. `TriggerSpec` provides a strict, serializable vocabulary for hold, tap, double-tap, chord and repeat adapters; validate it before installing a fixed-step trigger implementation.

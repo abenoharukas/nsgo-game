@@ -555,3 +555,7 @@ v := actions.Vector("move")
 ## 指针与触摸快照
 
 `Actions.Pointer` 通过区域绑定使用的同一个 `MapPoint` 变换返回最新指针位置。`Actions.Touches` 按稳定顺序返回当前触摸 ID，游戏逻辑可以从一个输入所有者读取它们，不必重复视图回调。滚轮累计和回放字段仍是独立扩展。
+
+## 上下文、向量与触发器描述
+
+`Actions.PushContext` 安装带优先级的绑定层，并消费已被高层绑定的物理输入；`Vector` 默认规范化成对轴。`TriggerSpec` 提供 hold、tap、double-tap、chord 和 repeat 适配器的严格可序列化词汇，在安装固定步长触发器实现前先验证它。
