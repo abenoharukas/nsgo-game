@@ -6,10 +6,14 @@ import "time"
 // exceed Max after Add, which pauses refilling until spending brings it down.
 // Callers persist Value and Anchor together and pass the saved time to Value.
 type Meter struct {
-	Max      int
+	// Max is the normal capacity at which refilling stops.
+	Max int
+	// Interval is the elapsed time required for one refill unit.
 	Interval time.Duration
+	// ValueNow is the persisted current value, including any over-cap grant.
 	ValueNow int
-	Anchor   time.Time
+	// Anchor is the last persisted point from which refill time is measured.
+	Anchor time.Time
 }
 
 // Value returns the meter value at now and advances its saved anchor. A clock
