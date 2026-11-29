@@ -48,3 +48,7 @@ The runner is the first part of #1757. It has no time-progress (gauge) mode, sta
 ## States
 
 `battle.State` adds a deterministic status effect to a fighter. An action can carry `AddState`, which applies after a successful hostile hit. A state's `Damage` is applied at the start of each turn, `CannotAct` emits `StateBlocked`, and `Turns` decrements until `StateExpired`. State changes are included in `Fighter` and `Snapshot`, so seeded replays and restored battles retain the same effects.
+
+## Damage formulas
+
+`battle.EvaluateFormula` evaluates the deterministic formula vocabulary used by `Action.Formula`. It accepts numeric literals, `a.attack`, `a.defense`, `b.attack`, `b.defense`, arithmetic operators and parentheses. When a formula is set, its result is the base damage before the minimum-one rule. Invalid formulas return an error from the standalone evaluator and leave an action's ordinary `Power` behavior available.

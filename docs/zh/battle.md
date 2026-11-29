@@ -48,3 +48,7 @@ events := r.Resolve([]battle.Command{
 ## 状态
 
 `battle.State` 为战斗者增加确定性的状态效果。动作可以通过 `AddState` 在敌对命中成功后附加状态。每回合开始时施加 `Damage`，`CannotAct` 会产生 `StateBlocked`，`Turns` 递减到零时产生 `StateExpired`。状态包含在 `Fighter` 与 `Snapshot` 中，因此带种子的回放和恢复的战斗会保留相同效果。
+
+## 伤害公式
+
+`battle.EvaluateFormula` 求值 `Action.Formula` 使用的确定性公式语法。它支持数字字面量、`a.attack`、`a.defense`、`b.attack`、`b.defense`、算术运算符和括号。设置公式时，公式结果是应用至少为 1 的规则前的基础伤害。独立求值器会对非法公式返回错误，未设置公式的行动仍使用普通 `Power` 逻辑。

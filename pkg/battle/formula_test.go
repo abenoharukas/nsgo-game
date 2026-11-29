@@ -1,0 +1,26 @@
+package battle
+
+import "testing"
+
+func TestEvaluateFormula(t *testing.T) {
+	a, b := Fighter{Attack: 8, Defense: 3}, Fighter{Attack: 2, Defense: 5}
+	for formula, want := range map[string]int{"a.attack * 2 - b.defense": 11, "(a.attack + b.attack) / 2": 5, "-b.defense + 10": 5} {
+		got, err := EvaluateFormula(formula, a, b)
+		if err != nil || got != want {
+			t.Errorf("EvaluateFormula(%q) = %d, %v, want %d", formula, got, err, want)
+		}
+	}
+	for _, formula := range []string{"a.speed + 1", "a.attack / 0", "a.attack +"} {
+		if _, err := EvaluateFormula(formula, a, b); err == nil {
+			t.Errorf("EvaluateFormula(%q) accepted invalid formula", formula)
+		}
+	}
+}
+
+func TestFormulaDrivesDamage(t *testing.T) {
+	r := New([]Fighter{{HP: 20, Attack: 8}}, []Fighter{{HP: 20, Defense: 3}}, Rules{}, nil)
+	r.Resolve([]Command{{Actor: Ref{PartySide, 0}, Action: Action{Scope: OneEnemy, Formula: "a.attack * 2 - b.defense"}, Target: 0}})
+	if r.Troop[0].HP != 7 {
+		t.Fatalf("formula damage left HP %d, want 7", r.Troop[0].HP)
+	}
+}
