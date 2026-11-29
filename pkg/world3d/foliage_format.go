@@ -73,6 +73,15 @@ type FoliageLayerDoc struct {
 	BoundingRadius float32 `yaml:"boundingRadius,omitempty" schema:"minimum=0"`
 	// Seed is the deterministic PRNG seed for repeatable scattering.
 	Seed uint64 `yaml:"seed,omitempty"`
+	// Instances lists explicit landmark placements in terrain XZ coordinates.
+	Instances []FoliageInstanceDoc `yaml:"instances,omitempty"`
+}
+
+// FoliageInstanceDoc is one deterministic hand-placed foliage transform.
+type FoliageInstanceDoc struct {
+	Position [2]float32 `yaml:"position" schema:"required"`
+	Yaw      float32    `yaml:"yaw,omitempty"`
+	Scale    float32    `yaml:"scale,omitempty" schema:"exclusiveMinimum=0"`
 }
 
 // EffectiveDensity returns the candidate density in instances per square meter:
@@ -163,6 +172,7 @@ func (l FoliageLayerDoc) ToLayer(opts FoliageBuildOptions) (FoliageLayer, error)
 		BaseMaxDistance: l.BaseMaxDistance,
 		Seed:            l.Seed,
 		BoundingRadius:  l.BoundingRadius,
+		Instances:       append([]FoliageInstanceDoc(nil), l.Instances...),
 	}, nil
 }
 

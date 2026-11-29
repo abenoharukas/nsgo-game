@@ -193,3 +193,7 @@ streamer.Update(origin.LocalToWorld(playerLocalPos))
 ## 为实例化渲染提供数据
 
 `FoliageField.CollectVisible` 和 `GridMap.BuildInstances` 返回分组变换。将每组数据写入 `render3d.InstanceBuffer`，再为对应的 `GPUMesh` 绘制一次。植被的 `Fade` 可写入实例自定义 `vec4`，材质无需逐对象更新 uniform 就能淡出远处实例。
+
+### 手工放置的植被实例
+
+植被层可以包含 `instances`，每项写入 `position: [x, z]`，以及可选的 `yaw` 和 `scale`。`FoliageLayer.ExplicitInstances` 根据地形高度解析这些标志性实例，与程序化种子的散布相互独立，因此调整密度或种子不会移动手工放置的树。

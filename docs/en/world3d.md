@@ -193,3 +193,7 @@ Scene objects accept a typed `csg` record with union, intersection or subtractio
 ## Feeding instanced rendering
 
 `FoliageField.CollectVisible` and `GridMap.BuildInstances` return grouped transforms. Pass each group to a `render3d.InstanceBuffer` and draw the matching `GPUMesh` once. Foliage's `Fade` belongs in the instance custom `vec4`, so a material can fade distant copies without a per-object uniform update.
+
+### Hand-placed foliage instances
+
+A foliage layer may include `instances`, each with `position: [x, z]`, optional `yaw` and `scale`. `FoliageLayer.ExplicitInstances` resolves those landmarks against the terrain height independently of the procedural seed, so changing density or seed does not move a placed tree.
