@@ -1,3 +1,3 @@
-# Social friends and blocks
+### Added
 
-Added an in-memory social graph with friend invites, mutual acceptance and blocking.
+- Added an in-memory social graph with friend invites, mutual acceptance and blocking.

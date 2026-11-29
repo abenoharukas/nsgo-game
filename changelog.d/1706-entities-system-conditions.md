@@ -1,3 +1,3 @@
-# Entity system conditions
+### Added
 
-Schedulers can gate systems with deterministic `RunIf` conditions while preserving their resolved order.
+- Schedulers can gate systems with deterministic `RunIf` conditions while preserving their resolved order.
