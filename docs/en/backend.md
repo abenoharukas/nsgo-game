@@ -30,7 +30,7 @@ log.Fatal(http.ListenAndServe(":8080", b))
 
 ## RPCs
 
-`RPC` serves `POST /v1/rpc/{name}`. A name is letters, digits, `-`, `_` and `.`, and each name is registered once. Every call runs the authentication function given to `New`, which returns the `Caller` passed to the handler together with the raw JSON body; without an authentication function every RPC answers 401.
+`RPC` serves `POST /v1/rpc/{name}`. A name is letters, digits, `-`, `_` and `.`, and each name is registered once. Every call runs the authentication function given to `New`, which returns the `Caller` passed to the handler together with the raw JSON body; without an authentication function every RPC answers 401. `AddBeforeHook` callbacks run in registration order after authentication and may rewrite the JSON body or return a client-visible `StatusError`. `AddAfterHook` callbacks run in registration order after a successful RPC, observe the authenticated caller, final request body and result, and cannot change the response.
 
 | Case | Status |
 | --- | --- |
@@ -44,4 +44,4 @@ Return `backend.StatusError{Code: http.StatusConflict, Err: err}` for errors the
 
 ## Limits
 
-Register mounts and RPCs before serving: registration is not safe to run concurrently with `ServeHTTP`. The mux has no goroutines or service stores of its own. Token verification, rate limiting, before and after service hooks and a combined YAML configuration are still the application's job until the individual services expose typed hook points.
+Register mounts, hooks and RPCs before serving: registration is not safe to run concurrently with `ServeHTTP`. Hooks are process-local and apply to game RPCs, while mounted services retain their own request lifecycle. The mux has no goroutines or service stores of its own.

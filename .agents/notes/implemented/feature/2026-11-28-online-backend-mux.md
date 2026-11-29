@@ -10,7 +10,7 @@ Games had to wrap each online service handler separately and had no standard in-
 
 `backend.Backend` mounts existing service handlers and registers authenticated JSON POST RPCs at `/v1/rpc/{name}`. The application supplies authentication and receives a typed Caller, keeping token verification policy outside the mux.
 
-A mount strips its prefix, so each service keeps the routes it already serves (`/accounts/v1/me` reaches the accounts handler as `/v1/me`). Mount prefixes and RPC names are restricted to letters, digits, `-`, `_`, `.` and (for prefixes) `/`, must be clean paths, and are unique, so a registration can never become a `ServeMux` wildcard, panic on a pattern conflict, or silently replace an earlier service or game route. Prefixes under `/v1/rpc/` are refused so a mount cannot shadow the RPC namespace.
+A mount strips its prefix, so each service keeps the routes it already serves (`/accounts/v1/me` reaches the accounts handler as `/v1/me`). Mount prefixes and RPC names are restricted to letters, digits, `-`, `_`, `.` and (for prefixes) `/`, must be clean paths, and are unique, so a registration can never become a `ServeMux` wildcard, panic on a pattern conflict, or silently replace an earlier service or game route. Prefixes under `/v1/rpc/` are refused so a mount cannot shadow the RPC namespace. `AddBeforeHook` runs registered callbacks after auth and JSON decoding, allowing a safe request rewrite or `StatusError` rejection. `AddAfterHook` runs only after a successful RPC and observes the final body and result without changing the response.
 
 An RPC handler returns `StatusError` for an error the client should see, with its 4xx or 5xx code and message. Any other error, a `StatusError` with a code outside 400 to 599, and a result that fails to encode answer 500 with a generic message: handler errors are often store or network errors whose text (hosts, SQL) must not reach players, so only an explicit `StatusError` is client-visible. The body must be exactly one JSON value of at most 1 MiB.
 
@@ -22,4 +22,4 @@ An RPC handler returns `StatusError` for an error the client should see, with it
 
 ## Consequences
 
-One process can expose enabled services and game RPCs behind one handler. Service-specific before/after hooks, a `Caller` with server-side access to the services, the combined YAML configuration and the example server from #1694 remain to be built on top of this mux, so the issue stays open.
+One process can expose enabled services and game RPCs behind one handler. Mounted service-specific hooks, a `Caller` with direct service access, the combined YAML configuration and the example server from #1694 remain application-level work.

@@ -21,6 +21,12 @@ type Caller struct{ AccountID string }
 // RPCFunc handles one game-defined JSON RPC.
 type RPCFunc func(context.Context, Caller, json.RawMessage) (any, error)
 
+// BeforeHook runs after RPC authentication and JSON decoding, before the game RPC. It may return a replacement JSON value or an error. A StatusError exposes a safe 4xx or 5xx response to the caller.
+type BeforeHook func(context.Context, Caller, string, json.RawMessage) (json.RawMessage, error)
+
+// AfterHook runs after a game RPC returns a result and before that result is encoded. It cannot change the response or reject the call.
+type AfterHook func(context.Context, Caller, string, json.RawMessage, any)
+
 // StatusError lets a game RPC choose its HTTP error status. Its message is sent to the client, so it must be safe to show.
 type StatusError struct {
 	Code int
@@ -44,6 +50,8 @@ type Backend struct {
 	auth   func(*http.Request) (Caller, error)
 	mounts map[string]struct{}
 	rpcs   map[string]struct{}
+	before []BeforeHook
+	after  []AfterHook
 }
 
 // New returns an empty backend. Auth is required for RPC calls and may inspect the request's bearer token using the application's verifier.
@@ -70,6 +78,24 @@ func (b *Backend) Mount(prefix string, h http.Handler) error {
 	}
 	b.mux.Handle(prefix, http.StripPrefix(strings.TrimSuffix(prefix, "/"), h))
 	b.mounts[prefix] = struct{}{}
+	return nil
+}
+
+// AddBeforeHook registers a hook for every RPC. Hooks run in registration order. Register hooks before serving; registration is not safe to run concurrently with ServeHTTP.
+func (b *Backend) AddBeforeHook(fn BeforeHook) error {
+	if b == nil || b.mux == nil || fn == nil {
+		return errors.New("backend: invalid before hook")
+	}
+	b.before = append(b.before, fn)
+	return nil
+}
+
+// AddAfterHook registers a hook for every successful RPC. Hooks run in registration order after the RPC returns and before its result is encoded. Register hooks before serving; registration is not safe to run concurrently with ServeHTTP.
+func (b *Backend) AddAfterHook(fn AfterHook) error {
+	if b == nil || b.mux == nil || fn == nil {
+		return errors.New("backend: invalid after hook")
+	}
+	b.after = append(b.after, fn)
 	return nil
 }
 
@@ -107,15 +133,21 @@ func (b *Backend) RPC(name string, fn RPCFunc) error {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		result, err := fn(r.Context(), caller, raw)
-		if err != nil {
-			var status StatusError
-			if errors.As(err, &status) && status.Code >= 400 && status.Code <= 599 {
-				http.Error(w, status.Error(), status.Code)
+		for _, hook := range b.before {
+			rewritten, err := hook(r.Context(), caller, name, raw)
+			if err != nil {
+				writeRPCError(w, err)
 				return
 			}
-			http.Error(w, "internal error", http.StatusInternalServerError)
+			raw = rewritten
+		}
+		result, err := fn(r.Context(), caller, raw)
+		if err != nil {
+			writeRPCError(w, err)
 			return
+		}
+		for _, hook := range b.after {
+			hook(r.Context(), caller, name, raw, result)
 		}
 		body, err := json.Marshal(result)
 		if err != nil {
@@ -126,6 +158,15 @@ func (b *Backend) RPC(name string, fn RPCFunc) error {
 		_, _ = w.Write(append(body, '\n'))
 	})
 	return nil
+}
+
+func writeRPCError(w http.ResponseWriter, err error) {
+	var status StatusError
+	if errors.As(err, &status) && status.Code >= 400 && status.Code <= 599 {
+		http.Error(w, status.Error(), status.Code)
+		return
+	}
+	http.Error(w, "internal error", http.StatusInternalServerError)
 }
 
 // ServeHTTP serves mounted services and RPCs.
