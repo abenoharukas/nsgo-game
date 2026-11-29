@@ -7,8 +7,10 @@ import "time"
 type Date struct {
 	// Day is the one-based day within the current season.
 	Day int
-	// Hour and Minute are the in-game clock time.
-	Hour, Minute int
+	// Hour is the in-game hour.
+	Hour int
+	// Minute is the in-game minute within the hour.
+	Minute int
 }
 
 // Clock advances a deterministic in-game calendar without reading the device clock.
