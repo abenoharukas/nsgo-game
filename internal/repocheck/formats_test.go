@@ -140,6 +140,7 @@ var formatVersions = map[string]string{
 	"datatable.FormatVersion":                       "datatable",
 	"mergegame.FormatVersion":                       "",
 	"progression.FormatVersion":                     "",
+	"spawn.CurrentVersion":                          "",
 	"editor/diaglog.ManifestVersion":                "editor/diaglog",
 	"editor.AgentThreadFileVersion":                 "editor#agent-thread",
 	"editor.AgentThreadVersion":                     "editor#thread",

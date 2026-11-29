@@ -238,5 +238,5 @@
 | `game/pkg/voxel` | 实验性 | [voxel](voxel.md) |
 | `game/pkg/world3d` | 实验性 | [world3d](world3d.md) |
 | `game/pkg/worldmap` | 实验性 | [worldmap](worldmap.md) |
-| `game/skills` | 实验性 | [Agent Skill](agent-skill.md) |
 | `game/pkg/spawn` | 实验性 | [loot](loot.md) |
+| `game/skills` | 实验性 | [Agent Skill](agent-skill.md) |
