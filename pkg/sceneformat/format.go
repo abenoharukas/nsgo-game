@@ -518,7 +518,9 @@ type Path3DPoint struct {
 	In   [3]float32 `yaml:"in,omitempty"`
 	Out  [3]float32 `yaml:"out,omitempty"`
 	Tilt float32    `yaml:"tilt,omitempty"`
-}type ObjectDoc struct {
+}
+
+type ObjectDoc struct {
 	// ID uniquely identifies the object across the entire scene.
 	ID string `yaml:"id" schema:"required,minLength=1"`
 	// Name is an optional human-readable display name.
@@ -585,12 +587,12 @@ type Path3DPoint struct {
 	SoundZone      *SoundZoneDoc      `yaml:"soundZone,omitempty"`
 	Lightmap       *LightmapDoc       `yaml:"lightmap,omitempty"`
 
-Decal          *DecalDoc          `yaml:"decal,omitempty"`
-	Particles3D    *Particles3DRef    `yaml:"particles3d,omitempty"`
-	Label3D        *Label3DDoc        `yaml:"label3d,omitempty"`
-	Sprite3D       *Sprite3DDoc       `yaml:"sprite3d,omitempty"`
-	Path3D         *Path3DDoc         `yaml:"path3d,omitempty"`	// Components holds structured component data keyed by component type name.
-	Components map[string]any `yaml:"components,omitempty"`
+	Decal       *DecalDoc       `yaml:"decal,omitempty"`
+	Particles3D *Particles3DRef `yaml:"particles3d,omitempty"`
+	Label3D     *Label3DDoc     `yaml:"label3d,omitempty"`
+	Sprite3D    *Sprite3DDoc    `yaml:"sprite3d,omitempty"`
+	Path3D      *Path3DDoc      `yaml:"path3d,omitempty"` // Components holds structured component data keyed by component type name.
+	Components  map[string]any  `yaml:"components,omitempty"`
 	// Properties holds arbitrary custom metadata for gameplay scripts or editors. Encode writes a whole-number float with a decimal point (2.0), so that every value reads back with the kind it was written with.
 	Properties map[string]any `yaml:"properties,omitempty"`
 	// Scene optionally instances another scene file, named by its slash-separated path from the project root such as "scenes/enemy.scene.yaml". Resolve makes the top-level objects of every layer of that scene, in document order, this object's first children, ahead of the ones in Children, with each instanced object's ID prefixed by this object's ID and a slash ("enemy_1/body"). The instanced scene's layer settings, camera, background and virtual size do not carry over, and a scene whose layers hold a tilemap cannot be instanced. Version 2.
@@ -674,12 +676,12 @@ type ObjectOverride struct {
 	SoundZone      *SoundZoneDoc      `yaml:"soundZone,omitempty"`
 	Lightmap       *LightmapDoc       `yaml:"lightmap,omitempty"`
 
-Decal          *DecalDoc          `yaml:"decal,omitempty"`
-	Particles3D    *Particles3DRef    `yaml:"particles3d,omitempty"`
-	Label3D        *Label3DDoc        `yaml:"label3d,omitempty"`
-	Sprite3D       *Sprite3DDoc       `yaml:"sprite3d,omitempty"`
-	Path3D         *Path3DDoc         `yaml:"path3d,omitempty"`	// Components replaces the object's components key by key, keeping the others.
-	Components map[string]any `yaml:"components,omitempty"`
+	Decal       *DecalDoc       `yaml:"decal,omitempty"`
+	Particles3D *Particles3DRef `yaml:"particles3d,omitempty"`
+	Label3D     *Label3DDoc     `yaml:"label3d,omitempty"`
+	Sprite3D    *Sprite3DDoc    `yaml:"sprite3d,omitempty"`
+	Path3D      *Path3DDoc      `yaml:"path3d,omitempty"` // Components replaces the object's components key by key, keeping the others.
+	Components  map[string]any  `yaml:"components,omitempty"`
 	// Properties replaces the object's custom properties key by key, keeping the others.
 	Properties map[string]any `yaml:"properties,omitempty"`
 }
@@ -1704,7 +1706,7 @@ func validateScene3DAttachments(path []string, where string, o *ObjectDoc) error
 		}
 	}
 	return nil
-}// The built-in primitives ObjectDoc.Mesh names.
+} // The built-in primitives ObjectDoc.Mesh names.
 const (
 	// MeshBox is a 1 by 1 by 1 cube centered on the object's origin.
 	MeshBox = "box"
