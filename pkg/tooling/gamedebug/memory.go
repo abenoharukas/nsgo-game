@@ -115,6 +115,9 @@ func (m *MemoryTracker) Untrack(group, name string) {
 	} else {
 		m.groupOver[group] = false
 	}
+	if m.totalBudget == 0 || m.totalBytes <= m.totalBudget {
+		m.totalOver = false
+	}
 	m.mu.Unlock()
 }
 
@@ -133,6 +136,9 @@ func (m *MemoryTracker) ReleaseGroup(group string) {
 	m.groupOver[group] = false
 	if m.totalBytes < 0 {
 		m.totalBytes = 0
+	}
+	if m.totalBudget == 0 || m.totalBytes <= m.totalBudget {
+		m.totalOver = false
 	}
 	m.mu.Unlock()
 }
