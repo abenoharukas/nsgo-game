@@ -203,6 +203,16 @@ func newEditor(t testing.TB) *editor.Editor {
 	if err := ed.SetComponentRegistry(components()); err != nil {
 		t.Fatal(err)
 	}
+	// MCP connections put the editor in local-agent mode. Keep fixture tests
+	// isolated from the machine by replacing the external CLI fallback with a
+	// deterministic no-op runner. Tests that exercise an actual runner install
+	// their own AgentRunner explicitly.
+	ed.AgentRunner = editor.AgentRunnerFunc(func(_ context.Context, _ editor.AgentRequest, emit func(editor.AgentEvent)) error {
+		if emit != nil {
+			emit(editor.AgentEvent{Kind: editor.AgentEventDone})
+		}
+		return nil
+	})
 	t.Cleanup(ed.WaitForProblems)
 	// Close before the checks are waited on and before the project's t.TempDir is removed (cleanups run last-registered first), so no watcher, check or task still has the project's files open: Windows refuses to delete them then.
 	t.Cleanup(func() { _ = ed.Close() })
