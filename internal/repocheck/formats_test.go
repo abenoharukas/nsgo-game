@@ -248,7 +248,7 @@ var formatVersions = map[string]string{
 // notFormatVersions are the version constants formatVersions maps to no entry, each with the reason.
 var notFormatVersions = map[string]string{
 	"mergegame.FormatVersion":                       "the version of the merge-game YAML format, documented with the package API",
-	"spawn.CurrentVersion":                         "the version of the spawn YAML format, documented with the package API",
+	"spawn.CurrentVersion":                          "the version of the spawn YAML format, documented with the package API",
 	"progression.FormatVersion":                     "the version of the progression YAML format, documented with the package API",
 	"online/accounts/sqlstore.SchemaVersion":        "the version of a PostgreSQL schema, which lives in the database",
 	"ai.BTSnapshotVersion":                          "the version of in-memory/JSON behavior tree snapshots saved inside game save slots rather than a standalone file format; docs/en/ai.md documents it",
