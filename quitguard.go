@@ -4,8 +4,11 @@ package game
 type QuitDecision uint8
 
 const (
+	// QuitAllow permits the request without prompting or saving.
 	QuitAllow QuitDecision = iota
+	// QuitAsk requires the caller to ask the player what to do.
 	QuitAsk
+	// QuitSaveAndAllow tells a forced-shutdown caller to save best effort, then quit.
 	QuitSaveAndAllow
 )
 
@@ -18,7 +21,8 @@ type QuitGuard struct {
 }
 
 // Decide returns QuitAsk only for non-forced requests with unsaved progress.
-// Forced requests attempt Save and then allow the quit even when saving fails.
+// A forced request returns QuitSaveAndAllow. The caller should invoke SaveForced
+// before continuing, and continue even when that save fails.
 func (g QuitGuard) Decide(forced bool) QuitDecision {
 	if forced {
 		return QuitSaveAndAllow
