@@ -349,11 +349,11 @@ func (e *Editor) NewRigProjectFile(relPath, name, atlasName string) error {
 	if !strings.HasSuffix(strings.ToLower(relPath), ".skel.yaml") && !strings.HasSuffix(strings.ToLower(relPath), ".skel.yml") {
 		return errors.New("editor: rig path must end in .skel.yaml or .skel.yml")
 	}
-	if err := e.NewRig(name, atlasName); err != nil {
-		return err
-	}
 	path, err := projectAssetPath(e.ProjectPath, relPath)
 	if err != nil {
+		return err
+	}
+	if err := e.NewRig(name, atlasName); err != nil {
 		return err
 	}
 	return e.SaveRigFile(path)

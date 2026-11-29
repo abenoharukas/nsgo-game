@@ -495,11 +495,11 @@ func (e *Editor) NewGridMapProjectFile(relPath, meshLibrary string, cellSize mat
 	if !strings.HasSuffix(strings.ToLower(relPath), ".gridmap.yaml") && !strings.HasSuffix(strings.ToLower(relPath), ".gridmap.yml") {
 		return errors.New("editor: grid map path must end in .gridmap.yaml or .gridmap.yml")
 	}
-	if err := e.NewGridMap("", meshLibrary, cellSize); err != nil {
-		return err
-	}
 	path, err := projectAssetPath(e.ProjectPath, relPath)
 	if err != nil {
+		return err
+	}
+	if err := e.NewGridMap("", meshLibrary, cellSize); err != nil {
 		return err
 	}
 	return e.SaveGridMapFile(path)
