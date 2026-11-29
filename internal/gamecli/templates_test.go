@@ -2,6 +2,7 @@ package gamecli
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 "encoding/json"
 	"fmt"
@@ -23,7 +24,7 @@ import (
 	"github.com/nsgo-dev/game/internal/releaseplan"
 	"github.com/nsgo-dev/game/pkg/project"
 	"github.com/nsgo-dev/game/pkg/tooling/playtest"
-"github.com/nsgo-dev/game/pkg/tooling/godebug"
+	"github.com/nsgo-dev/game/pkg/tooling/templatemeta"
 )
 
 // repoRoot is this repository's root, relative to this package.
@@ -85,7 +86,7 @@ func TestTemplateRegistry(t *testing.T) {
 		}
 
 		files := collectFiles(t, tmpl.files)
-		for _, need := range []string{"go.mod.tmpl", "go.sum", "game.yaml", "nsgo.yaml", "main.go", "README.md", ".gitignore", ".gitattributes", ".vscode/launch.json"} {
+		for _, need := range []string{"go.mod.tmpl", "go.sum", "game.yaml", "template.yaml", "nsgo.yaml", "main.go", "README.md", ".gitignore", ".gitattributes"} {
 			if _, ok := files[need]; !ok {
 				t.Errorf("template %s has no %s", tmpl.name, need)
 			}
@@ -121,6 +122,83 @@ func TestTemplateRegistry(t *testing.T) {
 	}
 	if names := slices.Sorted(slices.Values(templateNames())); !slices.Equal(embedded, names) {
 		t.Errorf("_templates/projects holds %q, but the registered templates are %q", embedded, names)
+	}
+}
+
+// TestTemplateManifests checks that every template's template.yaml loads, names the template, is what templatemeta.Encode writes for it, and gives the summary game new -list prints.
+func TestTemplateManifests(t *testing.T) {
+	for _, tmpl := range projectTemplates {
+		if tmpl.manifestErr != nil {
+			t.Errorf("template %s: %v", tmpl.name, tmpl.manifestErr)
+			continue
+		}
+		raw, err := fs.ReadFile(tmpl.files, templatemeta.File)
+		if err != nil {
+			t.Fatal(err)
+		}
+		canonical, err := templatemeta.Encode(tmpl.manifest)
+		if err != nil {
+			t.Fatalf("template %s: %v", tmpl.name, err)
+		}
+		if !bytes.Equal(raw, canonical) {
+			t.Errorf("template %s: template.yaml is not canonical; templatemeta.Encode writes:\n%s", tmpl.name, canonical)
+		}
+		if tmpl.summary != tmpl.manifest.Summary["en"] {
+			t.Errorf("template %s: summary %q, want template.yaml's summary.en %q", tmpl.name, tmpl.summary, tmpl.manifest.Summary["en"])
+		}
+	}
+}
+
+// A template whose manifest does not load is left out of game new -list and its JSON form and reported, and the others are still listed.
+func TestTemplateListReportsABrokenManifest(t *testing.T) {
+	good := projectTemplates[0]
+	broken := loadProjectTemplate("broken", templateModuleRoot+"/broken", fstest.MapFS{
+		templatemeta.File: {Data: []byte("version: 1\nid: broken\ntitle: {en: Broken}\nsummary: {en: A broken template}\ngenre: sandbox\ndimension: 2d\norientation: any\nplayers: {min: 1, max: 1}\n")},
+	})
+	missing := loadProjectTemplate("missing", templateModuleRoot+"/missing", fstest.MapFS{})
+	for _, asJSON := range []bool{false, true} {
+		var stdout, stderr bytes.Buffer
+		if err := writeTemplateList(&stdout, &stderr, []projectTemplate{good, broken, missing}, asJSON); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(stdout.String(), good.name) || strings.Contains(stdout.String(), "broken") || strings.Contains(stdout.String(), "missing") {
+			t.Errorf("json=%v: stdout %q, want only %s", asJSON, stdout.String(), good.name)
+		}
+		errs := stderr.String()
+		if !strings.Contains(errs, "template broken: template.yaml:5:") || !strings.Contains(errs, "genre") || !strings.Contains(errs, "template missing:") {
+			t.Errorf("json=%v: stderr %q, want the broken genre at template.yaml:5 and the missing manifest", asJSON, errs)
+		}
+	}
+}
+
+func TestNewListJSON(t *testing.T) {
+	stubGo(t, nil)
+	a, stdout, stderr := newTestApp(t)
+	if code := run([]string{"new", "-list", "-json"}, a); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	var got []templatemeta.Manifest
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+		t.Fatalf("game new -list -json printed %q: %v", stdout, err)
+	}
+	if len(got) != len(projectTemplates) {
+		t.Fatalf("game new -list -json printed %d manifests, want %d", len(got), len(projectTemplates))
+	}
+	for i, tmpl := range projectTemplates {
+		if !reflect.DeepEqual(got[i], tmpl.manifest) {
+			t.Errorf("manifest %d = %+v, want %+v", i, got[i], tmpl.manifest)
+		}
+	}
+	var keys []map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &keys); err != nil {
+		t.Fatal(err)
+	}
+	first := keys[0]
+	if first["id"] != "starter" || first["dimension"] != "2d" || first["players"].(map[string]any)["min"] != float64(1) {
+		t.Errorf("first manifest = %v, want starter's with lower-case JSON keys", first)
+	}
+	if code := run([]string{"new", "-json", "mygame"}, a); code != 2 || !strings.Contains(stderr.String(), "-json takes -list") {
+		t.Errorf("game new -json mygame: exit %d, stderr %q", code, stderr)
 	}
 }
 

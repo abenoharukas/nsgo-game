@@ -70,7 +70,35 @@ feel:
       max: 4
 ```
 
-The brief's art direction is also the shared style anchor for editor asset generation. Generated image and sound prompts append the deterministic style summary before the kind-specific framing constraint, so separate generator calls retain the same direction. Reference-byte integrations can use `editor.AssetReferenceHash` to record the lowercase SHA-256 digest of the exact bytes submitted.
+<!-- format: tooling/templatemeta -->
+### Template manifest
+
+| Files | Version | Read and written by | Fields |
+| --- | --- | --- | --- |
+| `template.yaml` in a project template's directory, read by `game new` and the editor | `version: 1` | `templatemeta.Parse`, `templatemeta.Encode` | [Templates](templates.md#template-manifests); schema `https://game.nsgo.dev/schemas/template.v1.json` |
+
+```yaml
+# yaml-language-server: $schema=https://game.nsgo.dev/schemas/template.v1.json
+version: 1
+id: puzzle2d
+title:
+  en: Puzzle
+  zh: 解谜
+summary:
+  en: 'A 2D grid puzzle: slide a spark to light every lamp'
+genre: puzzle
+dimension: 2d
+orientation: portrait
+players:
+  min: 1
+  max: 1
+  local: true
+inputs: [keyboard, touch]
+platforms: [desktop, web, mobile]
+controls:
+  en: Arrow keys or swipes.
+tags: [puzzle, grid]
+```
 
 <!-- format: editor#settings -->
 ### Editor settings

@@ -254,7 +254,7 @@
 | `game/pkg/tooling/sizecheck` | 实验性 | [Package Size Budgets](package-size-budgets.md) |
 | `game/pkg/tooling/spriteframes` | 实验性 | [assets](assets.md) |
 | `game/pkg/tooling/storecapture` | 实验性 | [构建与发布](shipping.md) |
-| `game/pkg/tooling/texseam` | 实验性 | [assets](assets.md) |
+| `game/pkg/tooling/templatemeta` | 实验性 | [项目模板](templates.md) |
 | `game/pkg/tween` | 稳定 | [tween](tween.md) |
 | `game/pkg/undo` | 实验性 | [undo](undo.md) |
 | `game/pkg/vehicle3d` | 实验性 | [vehicle3d](vehicle3d.md) |

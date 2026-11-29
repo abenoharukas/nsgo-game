@@ -195,6 +195,7 @@ var formatVersions = map[string]string{
 	"tooling/gamedebug.VLogVersion":                 "tooling/gamedebug#vlog",
 	"tooling/playtest.CurrentVersion":               "tooling/playtest",
 	"tooling/playtest.ReportVersion":                "tooling/playtest#report",
+	"tooling/templatemeta.Version":                  "tooling/templatemeta",
 	"gameplugin.APIVersion":                         "",
 	"gameplugin/manifest.ManifestVersion":           "gameplugin/manifest",
 	"procgen.PlacementVersion":                      "procgen#placement",

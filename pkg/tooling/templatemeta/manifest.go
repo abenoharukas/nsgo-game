@@ -1,0 +1,185 @@
+// Package templatemeta reads and writes template.yaml, the versioned manifest every project template ships beside its files. game new, the editor Start Screen and the editor's templates_list MCP tool read a template's title, summary, genre, dimension, orientation, players and inputs from it instead of keeping their own copies.
+package templatemeta
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/loaderr"
+	"go.yaml.in/yaml/v3"
+)
+
+// Version is the only manifest version Parse accepts and Encode writes.
+const Version = 1
+
+// SchemaURL is where the JSON Schema of version 1 is published.
+const SchemaURL = "https://game.nsgo.dev/schemas/template.v1.json"
+
+// SchemaComment is the first line Encode writes, which points YAML editors at SchemaURL.
+const SchemaComment = "# yaml-language-server: $schema=" + SchemaURL
+
+// File is the manifest's file name in a template's directory.
+const File = "template.yaml"
+
+const fixManifest = "write template.yaml as docs/en/templates.md describes"
+
+// Genres are the values a manifest's genre takes.
+var Genres = []string{"action", "arcade", "card", "co-op", "fighting", "fps", "idle", "platformer", "puzzle", "racing", "rhythm", "roguelike", "rpg", "rts", "shmup", "starter", "tower-defense", "visual-novel"}
+
+// Dimensions are the values a manifest's dimension takes.
+var Dimensions = []string{"2d", "3d"}
+
+// Orientations are the values a manifest's orientation takes.
+var Orientations = []string{"landscape", "portrait", "any"}
+
+// Inputs are the values a manifest's inputs list holds.
+var Inputs = []string{"keyboard", "gamepad", "touch", "mouse"}
+
+// Players says how many people play a template's game and how.
+type Players struct {
+	// Min is the fewest players the game runs with, at least 1.
+	Min int `yaml:"min" json:"min" schema:"required,minimum=1"`
+	// Max is the most players the game runs with, at least Min.
+	Max int `yaml:"max" json:"max" schema:"required,minimum=1"`
+	// Local reports whether several players share one device.
+	Local bool `yaml:"local,omitempty" json:"local,omitempty"`
+	// Online reports whether players join over the network.
+	Online bool `yaml:"online,omitempty" json:"online,omitempty"`
+}
+
+// Manifest is a template's template.yaml.
+type Manifest struct {
+	// Version is the manifest format version, 1.
+	Version int `yaml:"version" json:"version" schema:"required"`
+	// ID is the template's name, the value game new -template takes.
+	ID string `yaml:"id" json:"id" schema:"required"`
+	// Title is the template's display title per locale code; en is required.
+	Title map[string]string `yaml:"title" json:"title" schema:"required"`
+	// Summary is the one-line description per locale code that game new -list prints and the Start Screen shows; en is required.
+	Summary map[string]string `yaml:"summary" json:"summary" schema:"required"`
+	// Genre is one of Genres.
+	Genre string `yaml:"genre" json:"genre" schema:"required,enum=action|arcade|card|co-op|fighting|fps|idle|platformer|puzzle|racing|rhythm|roguelike|rpg|rts|shmup|starter|tower-defense|visual-novel"`
+	// Dimension is 2d or 3d.
+	Dimension string `yaml:"dimension" json:"dimension" schema:"required,enum=2d|3d"`
+	// Orientation is the screen orientation the game is laid out for: landscape, portrait or any.
+	Orientation string `yaml:"orientation" json:"orientation" schema:"required,enum=landscape|portrait|any"`
+	// Players says how many people play and whether locally or online.
+	Players Players `yaml:"players" json:"players" schema:"required"`
+	// Inputs are the input devices the game supports, each one of keyboard, gamepad, touch and mouse.
+	Inputs []string `yaml:"inputs,omitempty,flow" json:"inputs,omitempty"`
+	// Platforms are the platforms the template targets, such as desktop, web and mobile.
+	Platforms []string `yaml:"platforms,omitempty,flow" json:"platforms,omitempty"`
+	// Controls describes the controls per locale code.
+	Controls map[string]string `yaml:"controls,omitempty" json:"controls,omitempty"`
+	// Tags are free-form search terms.
+	Tags []string `yaml:"tags,omitempty,flow" json:"tags,omitempty"`
+	// Cover is the path of the gallery cover image, relative to the template's directory.
+	Cover string `yaml:"cover,omitempty" json:"cover,omitempty"`
+	// Playtest names the playtest bot profile that plays the template.
+	Playtest string `yaml:"playtest,omitempty" json:"playtest,omitempty"`
+}
+
+// Parse decodes a version 1 manifest and validates it. Unknown fields, a second YAML document, and values outside the closed vocabularies are refused with a *loaderr.Error that names the field and its line.
+func Parse(data []byte) (Manifest, error) {
+	m, err := parse(data)
+	if err != nil {
+		return Manifest{}, loaderr.Locate(err, "", data, fixManifest)
+	}
+	return m, nil
+}
+
+func parse(data []byte) (Manifest, error) {
+	var m Manifest
+	d := yaml.NewDecoder(bytes.NewReader(data))
+	d.KnownFields(true)
+	if err := d.Decode(&m); err != nil {
+		if errors.Is(err, io.EOF) {
+			return m, loaderr.Errorf("", fixManifest, "templatemeta: empty manifest")
+		}
+		return m, err
+	}
+	var extra yaml.Node
+	if err := d.Decode(&extra); !errors.Is(err, io.EOF) {
+		if err != nil {
+			return m, err
+		}
+		return m, &loaderr.Error{Line: extra.Line, Column: extra.Column, Problem: "templatemeta: unexpected second YAML document", Fix: "keep one YAML document in template.yaml"}
+	}
+	return m, Validate(m)
+}
+
+// Validate reports the first field of m that a version 1 manifest does not allow, as a *loaderr.Error naming the field.
+func Validate(m Manifest) error {
+	if m.Version != Version {
+		return loaderr.Errorf("version", "", "templatemeta: version is %d, want %d", m.Version, Version)
+	}
+	if strings.TrimSpace(m.ID) == "" {
+		return loaderr.Errorf("id", "", "templatemeta: id is required")
+	}
+	if strings.TrimSpace(m.Title["en"]) == "" {
+		return loaderr.Errorf("title.en", "", "templatemeta: title.en is required")
+	}
+	if strings.TrimSpace(m.Summary["en"]) == "" {
+		return loaderr.Errorf("summary.en", "", "templatemeta: summary.en is required")
+	}
+	if !slices.Contains(Genres, m.Genre) {
+		return loaderr.Errorf("genre", "use one of "+strings.Join(Genres, ", "), "templatemeta: unknown genre %q", m.Genre)
+	}
+	if !slices.Contains(Dimensions, m.Dimension) {
+		return loaderr.Errorf("dimension", "use 2d or 3d", "templatemeta: unknown dimension %q", m.Dimension)
+	}
+	if !slices.Contains(Orientations, m.Orientation) {
+		return loaderr.Errorf("orientation", "use landscape, portrait or any", "templatemeta: unknown orientation %q", m.Orientation)
+	}
+	if m.Players.Min < 1 {
+		return loaderr.Errorf("players.min", "", "templatemeta: players.min is %d, want at least 1", m.Players.Min)
+	}
+	if m.Players.Max < m.Players.Min {
+		return loaderr.Errorf("players.max", "", "templatemeta: players.max %d is below players.min %d", m.Players.Max, m.Players.Min)
+	}
+	for i, in := range m.Inputs {
+		if !slices.Contains(Inputs, in) {
+			return loaderr.Errorf(loaderr.Path("inputs", i), "use keyboard, gamepad, touch or mouse", "templatemeta: unknown input %q", in)
+		}
+	}
+	return nil
+}
+
+// Encode validates m and writes it as canonical YAML: SchemaComment, then the fields in the order of Manifest with map keys sorted, so that Parse followed by Encode gives back the bytes of a canonical file.
+func Encode(m Manifest) ([]byte, error) {
+	if err := Validate(m); err != nil {
+		return nil, err
+	}
+	var b bytes.Buffer
+	b.WriteString(SchemaComment + "\n")
+	e := yaml.NewEncoder(&b)
+	e.SetIndent(2)
+	if err := e.Encode(m); err != nil {
+		_ = e.Close()
+		return nil, fmt.Errorf("templatemeta: encode: %w", err)
+	}
+	if err := e.Close(); err != nil {
+		return nil, fmt.Errorf("templatemeta: encode: %w", err)
+	}
+	return b.Bytes(), nil
+}
+
+// TitleFor returns the title for locale lang, or the en title when the manifest has none for lang.
+func (m Manifest) TitleFor(lang string) string {
+	if v := m.Title[lang]; v != "" {
+		return v
+	}
+	return m.Title["en"]
+}
+
+// SummaryFor returns the summary for locale lang, or the en summary when the manifest has none for lang.
+func (m Manifest) SummaryFor(lang string) string {
+	if v := m.Summary[lang]; v != "" {
+		return v
+	}
+	return m.Summary["en"]
+}

@@ -29,8 +29,17 @@ type ProjectTemplate struct {
 	Summary string
 	// Cover is the URI of the template's gallery cover image, drawn over the card's swatch; empty leaves the swatch color.
 	Cover string
-	// Dimension classifies the template for Start Screen filter chips: "2d" or "3d" (inferred when empty).
+	// Dimension classifies the template for Start Screen filter chips: "2d" or "3d" ("2d" when empty).
 	Dimension string
+	// Genre is the template manifest's genre, such as "puzzle" or "co-op".
+	Genre string
+	// Orientation is the screen orientation the template is laid out for: "landscape", "portrait" or "any".
+	Orientation string
+	// Inputs are the input devices the template supports: "keyboard", "gamepad", "touch" and "mouse".
+	Inputs []string
+	// PlayersMin and PlayersMax are the fewest and most players the template's game runs with, 0 when unknown.
+	PlayersMin int
+	PlayersMax int
 	// Default marks the template selected initially.
 	Default bool
 }
@@ -59,14 +68,11 @@ func (t ProjectTemplate) DisplayTitle() string {
 	return strings.Join(parts, " ")
 }
 
-// EffectiveDimension returns "3d" or "2d" for Start Screen template filtering.
+// EffectiveDimension returns "3d" or "2d" for Start Screen template filtering: Dimension when it is one of them, otherwise "2d".
 func (t ProjectTemplate) EffectiveDimension() string {
 	d := strings.ToLower(strings.TrimSpace(t.Dimension))
 	if d == "2d" || d == "3d" {
 		return d
-	}
-	if strings.Contains(strings.ToLower(t.Name), "3d") || strings.Contains(strings.ToLower(t.Summary), "3d") {
-		return "3d"
 	}
 	return "2d"
 }

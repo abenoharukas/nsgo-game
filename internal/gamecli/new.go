@@ -87,6 +87,7 @@ var (
 func defineNew(a *app, fs *flag.FlagSet) func() error {
 	names := templateNames()
 	list := fs.Bool("list", false, "list the templates, each with a line describing it, instead of creating a project")
+	listJSON := fs.Bool("json", false, "with -list, print the template manifests as a JSON array instead")
 	name := fs.String("name", "", "the game's display name in game.yaml and nsgo.yaml: letters, digits, spaces, - and _ (default: the directory's name)")
 	module := fs.String("module", "", "the module path in go.mod (default: the name in lower case with its words joined by -)")
 	tmpl := fs.String("template", projectTemplates[0].name, "the template to start from: "+strings.Join(names, ", ")+"; -list describes each")
@@ -98,7 +99,10 @@ func defineNew(a *app, fs *flag.FlagSet) func() error {
 			if fs.NArg() > 0 {
 				return usagef("-list takes no directory")
 			}
-			return writeTemplateList(a.stdout)
+			return writeTemplateList(a.stdout, a.stderr, projectTemplates, *listJSON)
+		}
+		if *listJSON {
+			return usagef("-json takes -list")
 		}
 		if fs.NArg() == 0 {
 			return usagef("a directory is required")

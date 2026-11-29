@@ -242,6 +242,7 @@ go tool game new [flags] <dir>
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `-from string` |  | copy the game project in this directory, such as an example, an existing project or a template pack, instead of starting from -template; machine-local files are left out |
+| `-json` |  | with -list, print the template manifests as a JSON array instead |
 | `-list` |  | list the templates, each with a line describing it, instead of creating a project |
 | `-module string` |  | the module path in go.mod (default: the name in lower case with its words joined by -) |
 | `-name string` |  | the game's display name in game.yaml and nsgo.yaml: letters, digits, spaces, - and \_ (default: the directory's name) |

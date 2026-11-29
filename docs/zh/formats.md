@@ -70,7 +70,35 @@ feel:
       max: 4
 ```
 
-简报中的美术方向也是编辑器生成资源时共享的风格锚点。生成图片和声音的提示会在资源类型的构图约束前追加确定性的风格摘要，使独立的生成器调用保持同一方向。参考字节集成可以使用 `editor.AssetReferenceHash` 记录实际提交字节的小写 SHA-256 摘要。
+<!-- format: tooling/templatemeta -->
+### 模板清单
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| 项目模板目录中的 `template.yaml`，由 `game new` 与编辑器读取 | `version: 1` | `templatemeta.Parse`、`templatemeta.Encode` | [模板](templates.md#模板清单)；Schema 为 `https://game.nsgo.dev/schemas/template.v1.json` |
+
+```yaml
+# yaml-language-server: $schema=https://game.nsgo.dev/schemas/template.v1.json
+version: 1
+id: puzzle2d
+title:
+  en: Puzzle
+  zh: 解谜
+summary:
+  en: 'A 2D grid puzzle: slide a spark to light every lamp'
+genre: puzzle
+dimension: 2d
+orientation: portrait
+players:
+  min: 1
+  max: 1
+  local: true
+inputs: [keyboard, touch]
+platforms: [desktop, web, mobile]
+controls:
+  en: Arrow keys or swipes.
+tags: [puzzle, grid]
+```
 
 <!-- format: editor#settings -->
 ### 编辑器设置
