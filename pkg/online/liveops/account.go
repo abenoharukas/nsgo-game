@@ -63,7 +63,6 @@ func NewAccount(opts AccountOptions) *Account {
 	}
 	return a
 }
-
 // ProfileID returns the signed-in account's ID, or "" before the first token or after SignOut.
 func (a *Account) ProfileID() string { a.mu.Lock(); defer a.mu.Unlock(); return a.accountID }
 
