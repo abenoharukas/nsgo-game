@@ -219,6 +219,11 @@ func Run(cfg *Config, makeSim SimFactory, opts RunOptions) (*RunResult, error) {
 		Matrices:  matrixCharts,
 		Runs:      runs,
 	}
+	if cfg.Baselines != nil {
+		if err := applyBaselines(cfg, makeSim, opts, rep); err != nil {
+			return nil, err
+		}
+	}
 	normalizeReport(rep)
 	if err := ValidateReport(rep); err != nil {
 		return nil, err
@@ -227,6 +232,80 @@ func Run(cfg *Config, makeSim SimFactory, opts RunOptions) (*RunResult, error) {
 		Report:     rep,
 		Recordings: recordings,
 	}, nil
+}
+
+func applyBaselines(cfg *Config, makeSim SimFactory, opts RunOptions, rep *Report) error {
+	base := cfg.Clone()
+	base.Baselines = nil
+	winRate := func(runs []RunReport) float64 {
+		if len(runs) == 0 {
+			return 0
+		}
+		wins := 0
+		for _, r := range runs {
+			if r.Outcome == OutcomeFinished || r.Outcome == "win" {
+				wins++
+			}
+		}
+		return float64(wins) / float64(len(runs))
+	}
+	if b := cfg.Baselines.Reference; b != nil {
+		v := winRate(rep.Runs)
+		passed := v >= b.WinRate
+		rep.Baselines = append(rep.Baselines, BaselineReport{Name: BaselineReference, Passed: passed, WinRate: Float64(v), Note: fmt.Sprintf("reference win rate %.3f", v)})
+		rep.Passed = rep.Passed && passed
+	}
+	if b := cfg.Baselines.Idle; b != nil {
+		opts2 := opts
+		opts2.RecordingsDir = ""
+		opts2.Bot = func(BotConfig) (Bot, error) { return Idle{}, nil }
+		idle, err := Run(base, makeSim, opts2)
+		if err != nil {
+			return err
+		}
+		passed := true
+		for _, r := range idle.Report.Runs {
+			within := r.DurationSeconds <= b.Within.Seconds()+1e-9
+			got := (b.Outcome == IdleOutcomeLose && (r.Outcome == OutcomeFailed || r.Outcome == "lose")) || (b.Outcome == IdleOutcomeStall && r.Outcome == OutcomeTimeout)
+			passed = passed && got && within
+		}
+		rep.Baselines = append(rep.Baselines, BaselineReport{Name: BaselineIdle, Passed: passed, Outcome: b.Outcome, Note: "idle policy"})
+		rep.Passed = rep.Passed && passed
+	}
+	if b := cfg.Baselines.Degraded; b != nil {
+		opts2 := opts
+		opts2.RecordingsDir = ""
+		originalFactory := opts.Bot
+		opts2.Bot = func(botCfg BotConfig) (Bot, error) {
+			var inner Bot
+			var err error
+			if originalFactory != nil {
+				inner, err = originalFactory(botCfg)
+			} else {
+				inner, err = NewBot(botCfg)
+			}
+			if err != nil {
+				return nil, err
+			}
+			return WrapDegraded(inner, b.ReactionScale, b.DropRate), nil
+		}
+		weak, err := Run(base, makeSim, opts2)
+		if err != nil {
+			return err
+		}
+		v := winRate(weak.Report.Runs)
+		ref := winRate(rep.Runs)
+		passed := true
+		if b.MaxWinRate != nil {
+			passed = passed && v <= *b.MaxWinRate+1e-9
+		}
+		if b.Margin != nil {
+			passed = passed && ref-v >= *b.Margin-1e-9
+		}
+		rep.Baselines = append(rep.Baselines, BaselineReport{Name: BaselineDegraded, Passed: passed, WinRate: Float64(v), Note: fmt.Sprintf("degraded win rate %.3f", v)})
+		rep.Passed = rep.Passed && passed
+	}
+	return nil
 }
 
 func evaluateMetrics(defs []Metric, runs []RunReport) ([]MetricReport, []HeatMap, bool) {

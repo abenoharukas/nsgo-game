@@ -71,3 +71,15 @@ metrics:
       key: death
       aggregate: sum
       heatMap: true
+      aggregate: sum
+      heatMap: true
+
+baselines:
+  idle:
+    outcome: stall
+    within: 1m30s
+  reference:
+    winRate: 0
+  degraded:
+    reactionScale: 2
+    maxWinRate: 1

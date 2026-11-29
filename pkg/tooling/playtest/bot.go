@@ -34,6 +34,53 @@ type BotChannels interface {
 // BotFactory creates a fresh Bot instance for one seeded run from the playtest BotConfig.
 type BotFactory func(cfg BotConfig) (Bot, error)
 
+// DegradedBot weakens another bot deterministically. ReactionScale changes the
+// dt visible to the wrapped bot and DropRate discards chosen actions.
+type DegradedBot struct {
+	Inner         Bot
+	ReactionScale float64
+	DropRate      float64
+}
+
+// WrapDegraded returns a deterministic weakened bot for baseline runs.
+func WrapDegraded(inner Bot, reactionScale, dropRate float64) Bot {
+	if reactionScale <= 0 {
+		reactionScale = 1
+	}
+	return DegradedBot{Inner: inner, ReactionScale: reactionScale, DropRate: min(max(dropRate, 0), 1)}
+}
+
+func (b DegradedBot) Decide(step int, dt time.Duration, obs any, rng *random.Stream) InputState {
+	if b.Inner == nil {
+		return InputState{}
+	}
+	if b.ReactionScale <= 0 {
+		b.ReactionScale = 1
+	}
+	state := b.Inner.Decide(step, time.Duration(float64(dt)*b.ReactionScale), obs, rng)
+	if b.DropRate <= 0 {
+		return state
+	}
+	for key := range state.Actions {
+		if rng.Float64() < b.DropRate {
+			delete(state.Actions, key)
+		}
+	}
+	for key := range state.Axes {
+		if rng.Float64() < b.DropRate {
+			delete(state.Axes, key)
+		}
+	}
+	return state
+}
+
+func (b DegradedBot) Channels() (actions, axes []string) {
+	if ch, ok := b.Inner.(BotChannels); ok {
+		return ch.Channels()
+	}
+	return nil, nil
+}
+
 var (
 	botRegistryMu sync.RWMutex
 	botRegistry   = map[string]BotFactory{}
