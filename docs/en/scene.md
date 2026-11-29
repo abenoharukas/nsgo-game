@@ -306,3 +306,6 @@ This is the cell math only: scene files have no `partition:` section yet, and lo
 ## Input behavior components
 
 `sceneformat.RegisterBehaviorComponents` registers typed schemas for `platform`, `eight_direction`, `tile_movement`, `car`, `drag_drop`, `turret`, `line_of_sight`, and `path_agent`. Their fields, defaults, and enums are validated by the component registry so editor and agent tools can discover the same declarations.
+### Input-driven movement
+
+The `eight_direction` component schema is validated by `InputBehaviorComponent("eight_direction")`. Runtime code can use `EightDirectionState`, `EightDirectionConfig` and `StepEightDirection` to apply the same fixed-step movement without duplicating axis quantization. Inputs are normalized, quantized to four or eight directions, accelerated toward `maxSpeed`, and decelerated when released. The state contains only velocity, so it can be saved and restored with the game's own snapshot.

@@ -306,3 +306,6 @@ components:
 ## 输入行为组件
 
 `sceneformat.RegisterBehaviorComponents` 注册 `platform`、`eight_direction`、`tile_movement`、`car`、`drag_drop`、`turret`、`line_of_sight` 与 `path_agent` 的类型化模式。组件注册表会验证字段、默认值与枚举，因此编辑器和智能体工具能够发现相同的声明。
+### 输入驱动的移动
+
+`eight_direction` 组件模式由 `InputBehaviorComponent("eight_direction")` 校验。运行时代码可以使用 `EightDirectionState`、`EightDirectionConfig` 和 `StepEightDirection`，在固定步长中应用相同的方向量化，而无需重复处理输入轴。输入会先归一化，再量化为四向或八向，向 `maxSpeed` 加速，松开后减速。状态只包含速度，可由游戏自己的快照保存和恢复。
