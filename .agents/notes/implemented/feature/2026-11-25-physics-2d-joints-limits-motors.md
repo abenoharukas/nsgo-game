@@ -36,7 +36,7 @@ Extending the 2D joint suite must keep the `Joint` interface backward-compatible
 
 ### Separate `RopeJoint` type instead of `MaxOnly` / `[MinLength, MaxLength]` on `DistanceJoint`
 
-A dedicated `RopeJoint` struct would duplicate anchor, effective-mass, compliance, and damping logic from `DistanceJoint`. Supporting `MaxOnly` and `[MinLength, MaxLength]` directly on `DistanceJoint` with a `NewRopeJoint` convenience constructor keeps one implementation for rods, tethers, and range constraints while matching Box2D v3's distance joint model.
+A dedicated `RopeJoint` struct would duplicate anchor, effective-mass, compliance, and damping logic from `DistanceJoint`. Supporting `MaxOnly` and `[MinLength, MaxLength]` directly on `DistanceJoint` with a `NewRopeJoint` convenience constructor keeps one implementation for rods, tethers, and range constraints.
 
 ### Expose reaction and break methods directly on the `Joint` interface
 

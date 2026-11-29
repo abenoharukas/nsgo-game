@@ -45,7 +45,7 @@ Rejected because `world3d.NavMesh` lives in Experimental `game/world3d` and uses
 
 Strongest argument: storing only a `[]Point` / `[]Vec3` waypoint slice and re-running `FindPath` when displaced or when the target moves is simpler to implement.
 
-Rejected because it violates issue #828's core requirement: agents pushed onto an adjacent polygon or chasing targets across polygon boundaries would trigger expensive full A* searches every time, causing frame spikes in crowds and losing Detour-style cheap local corridor repair.
+Rejected because it violates issue #828's core requirement: agents pushed onto an adjacent polygon or chasing targets across polygon boundaries would trigger expensive full A* searches every time, causing frame spikes in crowds and losing cheap local corridor repair.
 
 ### Running synchronous A* inside `SetTarget` even for grouped agents
 
@@ -55,7 +55,7 @@ Rejected because calling `SetTarget` on dozens of grouped agents in one update f
 
 ## Consequences
 
-- **Benefit**: Both 2D (`game/ai`) and 3D (`game/world3d`) games gain Detour/Godot-style path-corridor navigation agents with cheap local repair, smooth arrival, explicit state machines, off-mesh/flagged link callbacks, and strictly budgeted crowd replanning.
+- **Benefit**: Both 2D (`game/ai`) and 3D (`game/world3d`) games gain path-corridor navigation agents with cheap local repair, smooth arrival, explicit state machines, off-mesh/flagged link callbacks, and strictly budgeted crowd replanning.
 - **Benefit**: `game/ai` remains Stable with zero Experimental imports; `world3d.NavAgent` handles sloped ramps and multi-level bridges natively with exact `HeightAt` tracking.
 - **Benefit**: Fixed-step execution is bit-for-bit deterministic across replays in both 2D and 3D.
 - **Cost**: Corridor-repair logic is mirrored in `packages/game/ai/navagent.go` and `packages/game/world3d/navagent.go` rather than shared through a generic package, so future corridor algorithm changes must be applied in both files. **Maintenance note**: keep the two implementations and test suites in parity.

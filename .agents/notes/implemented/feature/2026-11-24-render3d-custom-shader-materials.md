@@ -8,7 +8,7 @@ Games using `game/render3d` need custom 3D surface shaders (stylized cel shading
 
 Authoring custom materials directly on raw `gpu.Device` primitives exposes several cross-backend hazards:
 - Hand-packing uniform bytes risks subtle std140/WGSL alignment bugs (`vec2` 8-byte, `vec3` 16-byte align / 12-byte size, `vec4` 16-byte, 16-byte total buffer multiple) and WGSL forbids host-unshareable `bool` fields inside uniform structs.
-- `gpu.CompileKage` only compiles 2D UI fragment shaders (`Fragment(dst, pos)` with Ebitengine-style `image0At` coordinates) and cannot be attached directly to a 3D `MeshVertexLayout` + `CameraWGSL` render pipeline.
+- `gpu.CompileKage` only compiles 2D UI fragment shaders (`Fragment(dst, pos)` with Kage's `image0At` coordinates) and cannot be attached directly to a 3D `MeshVertexLayout` + `CameraWGSL` render pipeline.
 - WebGPU and NSGo's `gpu.Device.CreatePipeline` reject `nil` entries in `PipelineDesc.Layouts`, so binding material parameters at `@group(1)` requires a valid `@group(0)` layout even for clip-space shaders that do not bind a camera.
 - Unset texture slots crash or fail bind-group validation unless backed by a live 1×1 fallback texture and sampler, and caching a `*gpu.Device` on a `Retained` material breaks updates after device loss and restore (same constraint documented in [3D GPU Textures and Samplers in render3d](2026-11-24-render3d-textures-and-samplers.md)).
 

@@ -148,7 +148,7 @@ elif ext == ".obj":
 else:
     raise SystemExit(f"unsupported input format: {ext}")
 
-# Apply centimeter -> meter scale when source tools authored in cm (Maya, Unreal, Mixamo).
+# Apply centimeter -> meter scale when source tools authored in cm (Maya, Mixamo).
 if scale_factor != 1.0:
     bpy.ops.object.select_all(action="SELECT")
     for obj in bpy.context.selected_objects:
@@ -194,7 +194,7 @@ blender --background --python tools/convert_to_glb.py -- art/character.fbx resou
 
 ### Handling common source-tool quirks
 
-- **Maya / 3ds Max / Unreal FBX (`cm` → `m`)**: Blender's FBX importer respects the FBX `UnitScaleFactor` header when present, but many marketplace exports leave `UnitScaleFactor = 1` while modeling `180` units tall. Always verify bounding-box height in meters after conversion and pass `0.01` when needed.
+- **Maya / 3ds Max FBX (`cm` → `m`)**: Blender's FBX importer respects the FBX `UnitScaleFactor` header when present, but many marketplace exports leave `UnitScaleFactor = 1` while modeling `180` units tall. Always verify bounding-box height in meters after conversion and pass `0.01` when needed.
 - **Z-up OBJ files** (CAD tools, older 3ds Max exports): pass `up_axis="Z"` to `bpy.ops.wm.obj_import(...)` so Blender rotates the mesh upright before exporting with `export_yup=True`.
 - **Mixamo multi-clip FBX downloads**: download the character mesh once (`With Skin`), then download additional animations `Without Skin`, import their Armature actions into the same `.blend` file, push each Action to the NLA stack, and export a single `.glb` containing all clips.
 - **Standalone inspection & optimization**: after exporting, you can inspect node trees, accessor bounds, and texture sizes with `gltf-transform inspect model.glb` or validate strict spec compliance with the Khronos `gltf_validator`.
@@ -275,7 +275,7 @@ gltf.ApplyMorphWeights(prim, weights, &morphed)
 
 ## Collision nodes (`-colonly` and `extras.collider`)
 
-Author level colliders directly alongside visual geometry in Blender using Godot-style node name suffixes or Custom Properties (`extras.collider`), and keep collider-only nodes out of visual draws:
+Author level colliders directly alongside visual geometry in Blender using collider node name suffixes or Custom Properties (`extras.collider`), and keep collider-only nodes out of visual draws:
 
 | Name suffix | Collider shape | Drawn visually? |
 | --- | --- | --- |

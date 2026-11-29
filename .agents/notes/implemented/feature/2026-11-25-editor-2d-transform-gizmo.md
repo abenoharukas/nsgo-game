@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-In the 2D viewport the Move tool put the selected object where the pointer was pressed, and there were no handles for rotation or scale, so an object's rotation and scale could only be typed into the inspector (#863). Godot's and Unity's 2D editors drag objects with their grab offset kept and offer move, rotate and scale handles on the selection.
+In the 2D viewport the Move tool put the selected object where the pointer was pressed, and there were no handles for rotation or scale, so an object's rotation and scale could only be typed into the inspector (#863). A drag should keep the grab offset, and the selection should offer move, rotate and scale handles.
 
 ## Decision
 
@@ -29,7 +29,7 @@ This builds on the editor's own 2D view: [The editor's 2D view is separate from 
 
 ### Separate Move, Rotate and Scale tool modes
 
-Godot and Unity switch the gizmo with tool modes, which keeps each gizmo uncluttered. The editor's tool bar already has Select and Move and is crowded; a combined gizmo gives every operation from either tool without new modes, and its fixed pick order resolves overlaps. Modes can still be added later on top of `GizmoHandle2D`.
+Switching the gizmo with tool modes keeps each gizmo uncluttered. The editor's tool bar already has Select and Move and is crowded; a combined gizmo gives every operation from either tool without new modes, and its fixed pick order resolves overlaps. Modes can still be added later on top of `GizmoHandle2D`.
 
 ### Record a command on every pointer move and merge them
 
@@ -37,7 +37,7 @@ Executing a command per update and coalescing would show each intermediate state
 
 ### Scale about the opposite corner or edge
 
-Unity's rect tool keeps the opposite side fixed, which changes the object's position as it scales. Scaling about the origin, as Godot's scale mode does, changes only the scale fields and keeps the pivot the author set with `originX` and `originY`.
+Keeping the opposite side fixed changes the object's position as it scales. Scaling about the origin changes only the scale fields and keeps the pivot the author set with `originX` and `originY`.
 
 ### Make a tap on a handle do nothing
 

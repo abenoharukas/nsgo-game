@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-The editor (`packages/game/editor`) listed and edited only the top-level objects of each layer: `FindObject` searched `LayerDoc.Objects` alone, so a nested child (`ObjectDoc.Children`) could be drawn by `sceneformat.Build` but not selected, inspected, moved or renamed. Issue #861 asks for a scene tree panel, like Godot's Scene dock and Unity's Hierarchy, that selects, reparents, reorders and renames nested objects, and moving an object in the tree must leave it where it is in the world. Opening the whole tree to editing changes the contract of every edit command and of both viewports, and the world-transform rule has to be chosen for scenes whose objects carry 2D and 3D fields at once.
+The editor (`packages/game/editor`) listed and edited only the top-level objects of each layer: `FindObject` searched `LayerDoc.Objects` alone, so a nested child (`ObjectDoc.Children`) could be drawn by `sceneformat.Build` but not selected, inspected, moved or renamed. Issue #861 asks for a scene tree panel that selects, reparents, reorders and renames nested objects, and moving an object in the tree must leave it where it is in the world. Opening the whole tree to editing changes the contract of every edit command and of both viewports, and the world-transform rule has to be chosen for scenes whose objects carry 2D and 3D fields at once.
 
 ## Decision
 
@@ -28,7 +28,7 @@ The first implementation recomputed x and y from the 3D chain whenever a 3D fiel
 
 ### Store hidden and locked in the scene file
 
-Unity keeps scene visibility and pickability in editor state, Godot keeps a node's `visible` in the scene. Writing them to the YAML would make them survive a reopen, but every toggle would then be a diff in review and an Undo step, and the scene format would carry editor-only fields the game must ignore. Session state keeps the scene file what the game reads.
+Writing them to the YAML would make them survive a reopen, but every toggle would then be a diff in review and an Undo step, and the scene format would carry editor-only fields the game must ignore. Session state keeps the scene file what the game reads.
 
 ### Project-wide ID rewrite
 

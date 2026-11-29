@@ -263,7 +263,7 @@ Every `pkg/online/netplay` wire format—transport frames, UDP sealed datagrams,
 
 ## Cross-language clients
 
-Web dashboards, spectator views, bots, and ports rendered in another engine can speak every `pkg/online/netplay` protocol directly in TypeScript without hand-writing binary parsers. `game wire -lang ts` generates deterministic, dependency-free TypeScript modules backed by a `DataView` over a caller-owned `Uint8Array` that run identically in browsers, Node, and Bun:
+Web dashboards, spectator views, bots, and clients not written in Go can speak every `pkg/online/netplay` protocol directly in TypeScript without hand-writing binary parsers. `game wire -lang ts` generates deterministic, dependency-free TypeScript modules backed by a `DataView` over a caller-owned `Uint8Array` that run identically in browsers, Node, and Bun:
 
 ```sh
 go run ./cmd/game wire -lang ts -in pkg/online/netplay/wire -out pkg/online/netplay/wire/ts

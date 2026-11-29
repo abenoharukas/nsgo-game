@@ -7,7 +7,7 @@ import (
 	"unicode"
 )
 
-// Default bake settings, in world units unless noted, as Recast's sample uses them for a human-sized agent.
+// Default bake settings, in world units unless noted, sized for a human-sized agent.
 const (
 	// DefaultCellSize is the default width and depth of one heightfield cell.
 	DefaultCellSize float32 = 0.3
@@ -51,7 +51,7 @@ const maxDetailVerts = 64
 // maxEdgeSamples is the most segments one polygon edge is divided into for height detail.
 const maxEdgeSamples = 32
 
-// AgentType is a named kind of agent a navigation mesh is baked for, such as a humanoid or a large creature. A level bakes one mesh per agent type, as Unity's agent types and Godot's per-agent navigation meshes do.
+// AgentType is a named kind of agent a navigation mesh is baked for, such as a humanoid or a large creature. A level bakes one mesh per agent type.
 type AgentType struct {
 	// Name uniquely identifies the agent type, such as "humanoid".
 	Name string `yaml:"name" schema:"required,minLength=1"`

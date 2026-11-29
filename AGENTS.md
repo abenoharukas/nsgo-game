@@ -4,7 +4,7 @@ A game layer for NSGo apps, written in Go: the root module `github.com/nsgo-dev/
 
 ## Every file a person writes is text
 
-As in Godot, whose scenes and resources are text files, and unlike engines that keep scenes, prefabs and materials in binary formats, every file a game's author creates or edits is plain text that a person and an AI can read, edit and diff in review.
+Every file a game's author creates or edits is plain text that a person and an AI can read, edit and diff in review.
 
 - Write the formats this repository defines in YAML: scenes, prefabs, materials, animations and rigs, particle and sound definitions, input bindings, localization tables, data tables, project and build settings, mod manifests, and input recordings.
 - Keep them stable for review: a documented schema with a version field, unknown fields refused, deterministic output (fixed key order, no timestamps or random IDs that change on every save), and a round trip through load and save that changes nothing.

@@ -32,7 +32,7 @@
   "additionalProperties": false,
   "definitions": {
     "AgentType": {
-      "description": "AgentType is a named kind of agent a navigation mesh is baked for, such as a humanoid or a large creature. A level bakes one mesh per agent type, as Unity's agent types and Godot's per-agent navigation meshes do.",
+      "description": "AgentType is a named kind of agent a navigation mesh is baked for, such as a humanoid or a large creature. A level bakes one mesh per agent type.",
       "type": "object",
       "properties": {
         "name": {

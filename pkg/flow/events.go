@@ -34,7 +34,7 @@ const (
 
 const fixMapEvent = "write a map-event mapping with version: 1 and a pages list; docs/en/flow.md documents the format"
 
-// MapEventDoc is a strict YAML map event: an ordered list of pages, of which the last whose conditions hold is active, as in RPG Maker.
+// MapEventDoc is a strict YAML map event: an ordered list of pages, of which the last whose conditions hold is active.
 type MapEventDoc struct {
 	Version int         `yaml:"version"`
 	Pages   []EventPage `yaml:"pages"`

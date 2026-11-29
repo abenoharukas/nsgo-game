@@ -179,7 +179,7 @@ if err := saver.Load(store, "slot1"); err != nil {
 
 ## Persistent per-scene object state (`save.Persistence`)
 
-`save.Persistence` tracks per-scene object state keyed by cleaned scene path and object ID—destroyed objects (`MarkDestroyed` / `IsDestroyed`), moved 2D/3D positions and rotations (`SetPosition` / `SetPosition3D` / `SetRotation`), component field overrides (`SetComponentField` / `ComponentField`), RPG Maker-style boolean self switches (`SetSwitch` / `Switch`), and per-object variables (`SetVar` / `Var`).
+`save.Persistence` tracks per-scene object state keyed by cleaned scene path and object ID—destroyed objects (`MarkDestroyed` / `IsDestroyed`), moved 2D/3D positions and rotations (`SetPosition` / `SetPosition3D` / `SetRotation`), component field overrides (`SetComponentField` / `ComponentField`), per-object boolean self switches (`SetSwitch` / `Switch`), and per-object variables (`SetVar` / `Var`).
 
 Register it on `save.Game` alongside your other parts, and connect it to `sceneformat` when entering and leaving scenes:
 

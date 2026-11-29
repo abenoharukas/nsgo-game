@@ -18,7 +18,7 @@ The verification record is the playtest report's `briefTargets` list, not a seco
 
 ## Alternatives considered
 
-- A separate verification file beside the brief, as opengame's `design/verification.md` does. It keeps verification readable on its own, but it duplicates what the playtest report already records per run and the two drift; folding it into `playtest.report.yaml` keeps one source.
+- A separate verification file beside the brief. It keeps verification readable on its own, but it duplicates what the playtest report already records per run and the two drift; folding it into `playtest.report.yaml` keeps one source.
 - Provenance in YAML comments. It needs no schema change, but comments do not survive `EncodeBrief` and are invisible to the editor and `project_context`, so the basis is a typed field.
 - Deriving `briefTargets` status from the metric's `met`/`missed` status. Simpler, but wrong whenever `playtest.yaml` keeps its own goal for a metric the brief also targets, so the report evaluates the brief bounds directly.
 - Recording one change entry per edit with a fingerprint of all targets. It captures everything, but the `from`/`to` strings become unreadable as targets grow; per-target entries say what changed.

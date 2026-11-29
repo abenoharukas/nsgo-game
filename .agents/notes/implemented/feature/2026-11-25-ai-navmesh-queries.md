@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-`ai.NavMesh` (2D) and `world3d.NavMesh` (3D) previously exposed only full-mesh linear scans for polygon lookups (`FindPolygon`, `NearestPolygon`) and allocating one-shot `FindPath` / `FindCorridor` searches. Games lacked Detour/Godot/Unity-style agent queries: snapping positions onto the mesh within bounded search extents (especially separating stacked floors in 3D), raycasting along the walkable surface with edge normals, sliding moving agents along boundaries without leaving the mesh, picking deterministic area-weighted random points (anywhere or reachable within a radius), and running zero-allocation path/corridor queries on large meshes.
+`ai.NavMesh` (2D) and `world3d.NavMesh` (3D) previously exposed only full-mesh linear scans for polygon lookups (`FindPolygon`, `NearestPolygon`) and allocating one-shot `FindPath` / `FindCorridor` searches. Games lacked agent queries: snapping positions onto the mesh within bounded search extents (especially separating stacked floors in 3D), raycasting along the walkable surface with edge normals, sliding moving agents along boundaries without leaving the mesh, picking deterministic area-weighted random points (anywhere or reachable within a radius), and running zero-allocation path/corridor queries on large meshes.
 
 ## Decision
 

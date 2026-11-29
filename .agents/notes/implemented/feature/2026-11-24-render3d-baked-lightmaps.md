@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-External lightmap bakers (such as Blender, Unity, and Godot) export static indirect lighting onto a non-overlapping secondary UV chart (`TEXCOORD_1`) while tiled albedo maps stay on `TEXCOORD_0`. Previously, `game/gltf` decoded `Primitive.TexCoords1` but had no helper to extract lightmap bindings (`MOZ_lightmap`, `EXT_lightmap`, or `extras.lightmap`) or fall back cleanly to `TEXCOORD_0`, and `game/render3d` only supported a single UV channel in `MeshVertexLayout` (32 bytes) with no baked lightmap shader, encoding pipeline, or shared lightmap atlas UV transform.
+External lightmap bakers (such as Blender) export static indirect lighting onto a non-overlapping secondary UV chart (`TEXCOORD_1`) while tiled albedo maps stay on `TEXCOORD_0`. Previously, `game/gltf` decoded `Primitive.TexCoords1` but had no helper to extract lightmap bindings (`MOZ_lightmap`, `EXT_lightmap`, or `extras.lightmap`) or fall back cleanly to `TEXCOORD_0`, and `game/render3d` only supported a single UV channel in `MeshVertexLayout` (32 bytes) with no baked lightmap shader, encoding pipeline, or shared lightmap atlas UV transform.
 
 ## Decision
 

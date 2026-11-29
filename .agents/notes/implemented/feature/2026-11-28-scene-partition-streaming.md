@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-A scene file loads whole, and #1728 asks for one large level to stream in grid cells around any number of sources, as Unreal Engine's World Partition does. Every later piece of that work (a `partition:` section in the scene file, `game partition` writing per-cell fragments, a runtime streamer, `game check` budgets) needs the same answer to two questions: which cells does an object belong to, and which cells should be loaded or kept around a set of sources. If the build step and the runtime streamer computed these separately they could disagree, and any map-ordered output would make generated cells differ between runs.
+A scene file loads whole, and #1728 asks for one large level to stream in grid cells around any number of sources. Every later piece of that work (a `partition:` section in the scene file, `game partition` writing per-cell fragments, a runtime streamer, `game check` budgets) needs the same answer to two questions: which cells does an object belong to, and which cells should be loaded or kept around a set of sources. If the build step and the runtime streamer computed these separately they could disagree, and any map-ordered output would make generated cells differ between runs.
 
 ## Decision
 

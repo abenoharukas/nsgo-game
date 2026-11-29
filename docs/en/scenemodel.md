@@ -38,7 +38,7 @@ layers:
 
 | Field | Meaning |
 | --- | --- |
-| `mesh` | A built-in primitive: `box` (1 on each side), `sphere` (1 across), `plane` (1 by 1 in the XZ plane, facing +Y), `cylinder` (1 across and 1 tall) or `capsule` (1 across and 2 tall), centered on the object's origin with the round axis along Y, sized like Godot's default meshes so that the object's scale reads as meters. Any other value is refused. |
+| `mesh` | A built-in primitive: `box` (1 on each side), `sphere` (1 across), `plane` (1 by 1 in the XZ plane, facing +Y), `cylinder` (1 across and 1 tall) or `capsule` (1 across and 2 tall), centered on the object's origin with the round axis along Y, sized so that the object's scale reads as meters. Any other value is refused. |
 | `model` | Version 2. The glTF 2.0 model the object draws: a `.gltf` file, whose separate buffers and images are read from beside it, or a `.glb`, named by its slash-separated path from the project root. Without `modelNode` or `modelMesh` the object draws every node of the model's default scene (or of its first scene, or every parentless node when it has none), each as a child node of the object with its glTF transform. It cannot be combined with `mesh`. |
 | `modelNode` | Version 2, with `model`. The first node of the model with this name, drawn on the object's node with its descendants as child nodes; the object's transform replaces the node's own. |
 | `modelMesh` | Version 2, with `model`, not with `modelNode`. The first mesh of the model with this name, drawn at the object's origin. |

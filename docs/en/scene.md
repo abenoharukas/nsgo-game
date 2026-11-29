@@ -245,7 +245,7 @@ YAML scenes can declare walkable and obstacle `navregion2d` polygons directly on
 
 ## On-screen notifiers in scene files
 
-An object's built-in `on_screen` component watches a rectangle in the object's local space against the camera views and reports when it enters or leaves the screen, like Godot's `VisibleOnScreenNotifier2D`:
+An object's built-in `on_screen` component watches a rectangle in the object's local space against the camera views and reports when it enters or leaves the screen:
 
 ```yaml
 objects:
@@ -266,7 +266,7 @@ connections:
   - {from: torch, event: on_screen.exited, to: hud, handler: hide_torch}
 ```
 
-`sceneformat.Build` collects the notifiers into `BuiltScene.Notifiers` and `BuiltScene.Update` steps them against the scene's camera view (its virtual viewport through `BuiltScene.Camera`): `entered` fires when the rectangle starts overlapping a view (or the first update sees it inside one), and `exited` fires when it stops overlapping every view, `margin` included. A rotated or scaled object rectangle is covered by the axis-aligned rectangle holding its corners, and a rotated or zoomed camera's visible bounds are computed the same way, so the tests stay cheap rectangles. The events go through the scene's `connections`: set `BuiltScene.ScreenSignals` to the `Signals` `Connect` made, and the wired handlers run as the notifier flips. An object is on screen when any view sees it, so a split-screen game passes every viewport's camera to `BuiltScene.UpdateWithViews(dt, views...)`. A part named in `pause` (`particles` for the object's emitter, `skeleton` for its rig) is not updated while the notifier is off-screen and resumes where it stopped when the object comes back, the job of Godot's `VisibleOnScreenEnabler2D`.
+`sceneformat.Build` collects the notifiers into `BuiltScene.Notifiers` and `BuiltScene.Update` steps them against the scene's camera view (its virtual viewport through `BuiltScene.Camera`): `entered` fires when the rectangle starts overlapping a view (or the first update sees it inside one), and `exited` fires when it stops overlapping every view, `margin` included. A rotated or scaled object rectangle is covered by the axis-aligned rectangle holding its corners, and a rotated or zoomed camera's visible bounds are computed the same way, so the tests stay cheap rectangles. The events go through the scene's `connections`: set `BuiltScene.ScreenSignals` to the `Signals` `Connect` made, and the wired handlers run as the notifier flips. An object is on screen when any view sees it, so a split-screen game passes every viewport's camera to `BuiltScene.UpdateWithViews(dt, views...)`. A part named in `pause` (`particles` for the object's emitter, `skeleton` for its rig) is not updated while the notifier is off-screen and resumes where it stopped when the object comes back.
 
 Games that do not use scene files get the same behavior from `scene.ScreenNotifier`, a Go value with a world `Rect`, a `Margin`, `OnEnter` and `OnExit` callbacks and a `Step(views ...*tilemap.Camera)` method to call once per update.
 
@@ -291,7 +291,7 @@ components:
 - **Registration & schema**: register all ten on a `*sceneformat.ComponentRegistry` via `sceneformat.RegisterBehaviorComponents(reg)` (or `sceneformat.BehaviorComponentRegistry()`). They are built into the editor's inspector, Play-in-Editor, and published scene JSON Schemas.
 - **Physics solids & freeing**: `bullet.bounceOffSolids` and `move_to.stopOnSolids` query the scene's 2D physics bodies and solid tilemap flags automatically once `sceneformat.BuildPhysics` has built a `PhysicsScene` (stored on `BuiltScene.Physics`). `destroy_outside` and `fade` (`destroy: true`) remove objects and their descendants via `BuiltScene.Free(id)` (also destroying live ECS entities when connected with `SpawnConnected`).
 - **Events & handlers**: set `BuiltScene.Signals` to the `*sceneformat.Signals` returned by `Connect(doc, reg, built)` so scenes can wire `bullet.bounced`, `move_to.arrived`, `wrap.wrapped`, `destroy_outside.destroyed`, `fade.finished`, and `flash.finished` directly to handlers (`setSpeed`, `setAngle`, `start`, `stop`, `moveTo`, `flash`) with no Go glue code.
-- **Construct 3 mapping & Go helpers**: these ten components correspond directly to Construct 3's Bullet, Sine, Rotate, Orbit, Move To, Wrap, Bound to Layout, Destroy Outside Layout, Fade, and Flash behaviors. Games that drive objects from Go without scene files get the exact same rate-independent, `detmath`-backed math from `github.com/nsgo-dev/game/pkg/motion` (`motion.Bullet`, `motion.Sine`, `motion.Rotate`, `motion.Orbit`, `motion.MoveTo`, `motion.Wrap`, `motion.Bound`, `motion.DestroyOutside`, `motion.Fade`, and `motion.Flash`).
+- **Go helpers**: Games that drive objects from Go without scene files get the exact same rate-independent, `detmath`-backed math from `github.com/nsgo-dev/game/pkg/motion` (`motion.Bullet`, `motion.Sine`, `motion.Rotate`, `motion.Orbit`, `motion.MoveTo`, `motion.Wrap`, `motion.Bound`, `motion.DestroyOutside`, `motion.Fade`, and `motion.Flash`).
 
 ## Spawning scene components into ECS
 

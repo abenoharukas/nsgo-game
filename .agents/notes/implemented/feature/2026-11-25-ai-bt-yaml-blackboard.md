@@ -43,7 +43,7 @@ Registering a listener on a shared squad parent blackboard from every agent's `B
 
 ### Wrapping `Node` in a separate `BlackboardSelector` instead of extending `Selector`
 
-Requiring callers and YAML authors to choose a different selector type for observer aborts would split the API and surprise users coming from Unreal/Beehave/LimboAI where standard `Selector` honors decorator abort modes. Precomputing `hasObserver` in `Selector` keeps one unified composite with zero overhead for non-blackboard trees.
+Requiring callers and YAML authors to choose a different selector type for observer aborts would split the API and surprise authors who expect the standard `Selector` to honor decorator abort modes. Precomputing `hasObserver` in `Selector` keeps one unified composite with zero overhead for non-blackboard trees.
 
 ### Separate typed YAML fields (`boolValue`, `intValue`, `floatValue`, ...) instead of `value` + optional `valueType`
 

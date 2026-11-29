@@ -17,7 +17,7 @@ Scene files support declarative event-to-handler connections checked against `sc
 
 ## Alternatives considered
 
-- **Separate bottom/side dock for Connections (like Godot's Signals tab)**: gives connections their own tab, but splits an object's properties/components from its wiring and competes for space with the existing bottom panels (Animation, Problems, Search, Output, Mixer, Input). Keeping Connections as a section in `InspectorView` follows the selected object automatically and keeps all per-object authoring in one scrollable column.
+- **Separate bottom/side dock for Connections**: gives connections their own tab, but splits an object's properties/components from its wiring and competes for space with the existing bottom panels (Animation, Problems, Search, Output, Mixer, Input). Keeping Connections as a section in `InspectorView` follows the selected object automatically and keeps all per-object authoring in one scrollable column.
 - **Restrict the Handler field to a strict `ui.Select` dropdown**: prevents typing a nonexistent handler in the UI, which makes testing invalid-handler refusal from the UI impossible and blocks editing scenes without a component registry. Combining a text `ui.Input` with quick-pick buttons for the target's registered handlers (matching `addComponentControl`) keeps happy-path selection one click away while allowing arbitrary handler names to hit `ValidateConnections` refusal cleanly.
 - **Execute invalid connections as a `fallibleCommand` inside `History`**: still avoids recording on failure, but validating synchronously in `AddConnection` / `UpdateConnection` before creating a command keeps the command implementations trivial and guarantees no history hook fires on refusal.
 

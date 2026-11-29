@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-Debug shapes from `pkg/tooling/gamedebug` are drawn for the current frame only, so when an AI or combat decision needs investigating several seconds later, nothing of what the systems logged along the way is left. Issue #1732 asks for a gameplay debugger (per-entity categories) and an Unreal-style visual log (per-entity, per-step messages, snapshots and shapes that can be saved and scrubbed later).
+Debug shapes from `pkg/tooling/gamedebug` are drawn for the current frame only, so when an AI or combat decision needs investigating several seconds later, nothing of what the systems logged along the way is left. Issue #1732 asks for a gameplay debugger (per-entity categories) and a visual log (per-entity, per-step messages, snapshots and shapes that can be saved and scrubbed later).
 
 ## Decision
 

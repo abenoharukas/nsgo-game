@@ -72,7 +72,7 @@ import "github.com/nsgo-dev/game/pkg/sceneformat"
 - **内联网格**：包含 `tileWidth`、`tileHeight`、`width`、`height`，以及 `tileset`（帧名按从 1 开始的瓦片 ID `"1"`、`"2"`…… 索引的图集名）或 `tilesetFile`（版本 2+，YAML 图块集 `*.tileset.yaml` 的路径）、可选的 `offsetX` / `offsetY`（版本 3，以图层点数偏移 `(0, 0)` 单元格），配合长度为 `width * height` 的行主序 `data`（`0` 表示空瓦片；使用 `tilesetFile` 时，ID `n` 放置局部瓦片 `n - 1`）。
 - **分层网格**（版本 2）：包含 `tileWidth`、`tileHeight`、`width`、`height`、可选的 `offsetX` / `offsetY`（版本 3）、`tilesetFile`（YAML 图块集 `*.tileset.yaml` 的路径，见 [YAML 图块集](tilemap.md#yaml-图块集)，单元格放置的就是它的瓦片），以及 `tileLayers`：最多 `MaxTileLayers` 个按顺序绘制的命名瓦片图层。
 
-分层网格的图块集只定义一次每个瓦片的标志、属性、碰撞形状、动画和地形，地图只负责放置瓦片，与 Godot 的 TileSet 之于 TileMapLayer 相同。每个瓦片图层有 `name`、可选的 `visible`（默认 `true`）和 `opacity`（默认 `1`），以及 `rows`：从上到下共 `height` 行，每行 `width` 个以空格分隔的单元格。单元格为空时写 `.`，否则写瓦片在图块集中的局部 ID（`0`、`1`……），后面可以跟 `h`、`v`、`d` 中的任意几个，分别表示水平、垂直和沿对角线翻转，与 Tiled 的翻转位相同，因此 `3hv` 是旋转了半圈的瓦片 3。一行可以用多余的空格对齐单元格，字母也可以任意顺序书写；`Encode` 统一写成单个空格、字母按 `h`、`v`、`d` 的顺序，于是每一行在 diff 中都是一行。
+分层网格的图块集只定义一次每个瓦片的标志、属性、碰撞形状、动画和地形，地图只负责放置瓦片。每个瓦片图层有 `name`、可选的 `visible`（默认 `true`）和 `opacity`（默认 `1`），以及 `rows`：从上到下共 `height` 行，每行 `width` 个以空格分隔的单元格。单元格为空时写 `.`，否则写瓦片在图块集中的局部 ID（`0`、`1`……），后面可以跟 `h`、`v`、`d` 中的任意几个，分别表示水平、垂直和沿对角线翻转，与 Tiled 的翻转位相同，因此 `3hv` 是旋转了半圈的瓦片 3。一行可以用多余的空格对齐单元格，字母也可以任意顺序书写；`Encode` 统一写成单个空格、字母按 `h`、`v`、`d` 的顺序，于是每一行在 diff 中都是一行。
 
 ```yaml
 # yaml-language-server: $schema=https://game.nsgo.dev/schemas/scene.v2.json
@@ -186,7 +186,7 @@ pos := nodes.Objects["barrel"].WorldTransform().Pos
 
 ### 实例化与继承（#483）
 
-版本 2 的场景可以像 Godot 的场景那样复用其他场景文件。每个引用都和材质引用一样，是从项目根目录起、以斜杠分隔的路径；`Parse` 与 `Encode` 会原样保留引用和覆盖：由实例组成的关卡保存后仍是同样的实例，而不是这些实例中对象的副本。
+版本 2 的场景可以复用其他场景文件。每个引用都和材质引用一样，是从项目根目录起、以斜杠分隔的路径；`Parse` 与 `Encode` 会原样保留引用和覆盖：由实例组成的关卡保存后仍是同样的实例，而不是这些实例中对象的副本。
 
 带有 `scene` 的对象会实例化该文件。被实例化场景中每个图层的顶层对象按文档顺序成为该对象最前面的子对象，排在它自己的 `children` 之前，因此该对象的变换决定整个实例的位置。这些对象的 ID 会加上该对象的 ID 和一个斜杠作为前缀，因此同一个敌人的十个实例分别持有 `enemy_1/body` 到 `enemy_10/body`。`overrides` 以被实例化场景内部的 ID 为键修改其中的对象；该场景内部再实例化的场景通过带前缀的 ID 访问，例如 `gun/barrel`。被实例化场景的图层设置、相机、背景色和虚拟尺寸不会带入，图层中含有瓦片地图的场景不能被实例化。
 
@@ -447,7 +447,7 @@ scenes/room.scene.yaml:11:13: sceneformat: object "hero" component "body" field 
 
 ### 内置计时器组件（#1362）
 
-`sceneformat` 内置计时器组件，对应 Godot 的 `Timer` 节点，可通过 `RegisterTimerComponent(reg)` 或 `TimerComponentRegistry()` 注册（在编辑器检查器和场景 JSON Schema 中默认自动可用）：
+`sceneformat` 内置计时器组件，可通过 `RegisterTimerComponent(reg)` 或 `TimerComponentRegistry()` 注册（在编辑器检查器和场景 JSON Schema 中默认自动可用）：
 
 | 组件 | 主要字段 |
 | --- | --- |
@@ -475,7 +475,7 @@ scenes/room.scene.yaml:11:13: sceneformat: object "hero" component "body" field 
 
 ### 连接（#490）
 
-场景文件可以把一个对象发出的事件连接到另一个对象的处理函数，就像 Godot 在 `.tscn` 文件里写的 `[connection]` 条目，于是按钮能打开门，而不需要任何点名这两个对象的 Go 代码：
+场景文件可以把一个对象发出的事件连接到另一个对象的处理函数，于是按钮能打开门，而不需要任何点名这两个对象的 Go 代码：
 
 ```yaml
 layers:
@@ -503,7 +503,7 @@ connections:
 | `to` | `string` | 必填，运行处理函数的对象 ID，可以就是 `from` 本身。 |
 | `handler` | `string` | 必填，处理函数名，如 `open`，或 `door.open`。 |
 | `args` | 映射 | 可选，按名称给处理函数的参数赋值，每个值是布尔、数字或字符串；没写的参数取默认值。 |
-| `once` | `bool` | 事件第一次触发后断开连接，相当于 Godot 的一次性连接。 |
+| `once` | `bool` | 事件第一次触发后断开连接。 |
 | `when` | `string` | 可选的条件，只有条件成立时处理函数才运行；留空或不写时连接总是运行。 |
 
 事件和处理函数来自组件注册表：`ComponentType` 列出带有该组件的对象会发出的 `Events` 和能运行的 `Handlers`，每个处理函数有带类型的 `Params`（声明与检查方式同字段）以及运行它的 `Func`。游戏只需为每种组件注册一次它做什么，哪些对象连在一起由场景文件决定。
@@ -562,7 +562,7 @@ loop.Update = func(dt time.Duration) {
 
 #### 在 Go 中监听事件
 
-场景的连接写在文件里；同一批事件的代码侧——音效、统计、成就、界面——改为在 Go 中订阅，就像 Godot 的 `Signal.connect`，不需要每个场景都造一个目标对象、加一行连接：
+场景的连接写在文件里；同一批事件的代码侧——音效、统计、成就、界面——改为在 Go 中订阅，不需要每个场景都造一个目标对象、加一行连接：
 
 ```go
 stop, err := signals.Listen("", "opened", func(c sceneformat.Call) {
@@ -659,7 +659,7 @@ if err := editor.RegisterDataTableType[Enemy](ed, "data/enemies/*.yaml"); err !=
 
 ### 2D 变换控件（#863）
 
-使用 Select 或 Move 工具时，可以在 2D 视口中拖动来编辑对象的变换，与 Godot 和 Unity 的 2D 变换工具相同：
+使用 Select 或 Move 工具时，可以在 2D 视口中拖动来编辑对象的变换：
 
 - 拖动任意对象会选中并移动它，并保持按下时指针与对象之间的偏移，对象不会跳到指针处。
 - 选中的对象带有一个控件，在画布上以固定尺寸绘制：原点处的方块自由移动对象；红色和绿色箭头沿对象自身的 X 轴和 Y 轴移动它，两轴随对象的旋转而转动；对象外的圆环绕原点旋转它；当对象轮廓在画布上每条边都至少有 24 点时（小对象请先放大），四角和四边中点的手柄以原点为中心缩放它，边手柄缩放一个轴，角手柄同时缩放两个轴。在所缩放的某个轴上位于原点所在直线上或紧挨着它的手柄不会提供，例如原点在左上角的精灵的上边和左边手柄；移动方块与某个手柄重叠时，取移动方块。缩放时按住 Shift 保持宽高比。把缩放手柄拖过原点会以负缩放镜像对象。
@@ -844,7 +844,7 @@ if err := editor.RegisterDataTableType[Enemy](ed, "data/enemies/*.yaml"); err !=
 
 ## 场景树（#861）
 
-编辑器左侧的场景树面板（`SceneTreeView`）列出打开场景的各个图层，并在每个图层下列出其对象及嵌套的子对象，相当于 Godot 的 Scene 面板和 Unity 的 Hierarchy。每次编辑和撤销后它都会随之更新。按下对象所在的行会选中该对象；在任一视口中选中对象时，会选中它的行并展开其上层的各行；按下图层的行会把它设为当前图层。所有对象编辑对嵌套子对象与顶层对象一样有效：`FindObject` 和 `SelectObject` 在整棵树中按 ID 查找对象，检查器编辑所选的子对象，其变换在父对象的空间中编辑，因此移动工具会把它的原点放到按下的位置，3D 操纵器沿世界坐标轴移动它。
+编辑器左侧的场景树面板（`SceneTreeView`）列出打开场景的各个图层，并在每个图层下列出其对象及嵌套的子对象。每次编辑和撤销后它都会随之更新。按下对象所在的行会选中该对象；在任一视口中选中对象时，会选中它的行并展开其上层的各行；按下图层的行会把它设为当前图层。所有对象编辑对嵌套子对象与顶层对象一样有效：`FindObject` 和 `SelectObject` 在整棵树中按 ID 查找对象，检查器编辑所选的子对象，其变换在父对象的空间中编辑，因此移动工具会把它的原点放到按下的位置，3D 操纵器沿世界坐标轴移动它。
 
 - **在树中移动**：把一行拖到另一行上，它就成为该对象的最后一个子对象；拖到那一行的上边缘或下边缘附近，则放在该对象之前或之后；拖到图层的行上，则移到该图层的顶层。行的上下文菜单可以把对象在同级之间上移或下移、设为上方同级对象的子对象、移出父对象，或移到另一个图层。在 Go 中，`ReparentObject(id, parentID, index)`、`MoveObjectToLayer(id, layer, index)`、`ReorderObject(id, index)` 和 `DropObject(id, targetID, place)` 完成同样的操作，每次都是一个可撤销的步骤；index 小于 0 或超出末尾时，对象放在最后。
 - **世界变换**：被移动的对象保持其世界变换。它在新父对象下的局部变换会在 2D 中重新计算（`x`、`y`、`rotation`、`scaleX`、`scaleY`），撤销会把每个字段精确还原；翻转过的对象会在原来的轴上保留负的缩放。当对象本身或其新旧祖先设置了 3D 字段时，它的深度（`posZ`、`scaleZ`）也会保持。当其中某个对象设置了 3D 旋转（`rotX`、`rotY`、`rotZ`）时，2D 与 3D 视图对 `x` 和 `y` 指向哪里不再一致，此时只保持 3D 世界变换：对象在 3D 视口中保持不动，在 2D 视口中则可能移动。以下移动会被拒绝：把对象放到它自己或其后代之下、嵌套超过 `MaxObjectDepth` 层，或者在新父对象下得到的变换无法写成平移、旋转和缩放，例如把精灵放到一个经过旋转且沿单轴拉伸的父对象下。在世界图层与屏幕图层之间移动时，保留的是数值，而不是对象在屏幕上的位置。
@@ -883,7 +883,7 @@ if err := editor.RegisterDataTableType[Enemy](ed, "data/enemies/*.yaml"); err !=
 - **编组（`mod+g`、`GroupObjects`、`GroupSelected`）与取消编组（`mod+shift+g`、`UngroupObject`、`UngroupSelected`）**：编组在选中对象的 2D/3D 世界中心处新建空父对象并将它们归入其下，通过 `keepWorldTransform` 换算局部变换使屏幕位置与世界变换保持不变，记录为**单个撤销步骤**。取消编组在**单个撤销步骤**中将直接子级提升到父级所在层级并保持其世界变换；对于无可视化/组件内容且无连接的空分组容器会自动移除，非空父对象则保留自身。
 ## 3D 导航网格烘焙（#901）
 
-在 3D 视图模式下，编辑器可直接从当前打开场景的静态几何体烘焙 Recast 风格的 3D 导航网格（`navbake3d`），并在 3D 视口上实时预览：
+在 3D 视图模式下，编辑器可直接从当前打开场景的静态几何体烘焙 3D 导航网格（`navbake3d`），并在 3D 视口上实时预览：
 
 - **NavMesh 烘焙面板**（`NavMeshPanelView`，可通过 **View > 3D NavMesh Bake...**、命令面板 `CmdNavMeshPanel` 或 `SetNavMeshPanelOpen` 开关）：配置代理名称、半径、身高、可攀爬高度（`MaxClimb`）、最大可行走坡度（`MaxSlope`）、体素单元尺寸（`CellSize`）、单元高度（`CellHeight`）和输出 `.navmesh.yaml` 路径（`NavMeshBakeConfig` / `SetNavMeshBakeConfig`）。打开包含 `navigation` 配置的项目时，面板会自动以 `game.yaml` 中的设置为初始值。
 - **烘焙与场景关联**（**Bake** 按钮、`CmdBakeNavMesh3D` 或 `BakeNavMesh3D`）：从当前打开场景的 glTF 模型（支持 `modelNode` 与 `modelMesh`）、内置 `mesh` 基本形体、静态非触发器 `collider3d` 形状（跳过动态/运动学 `body3d`、触发器与屏幕空间图层）以及可选回调 `Editor.OnBakeNavMesh3DGeometry` 提供的地形高度图、`GridMap` 或物理碰撞体收集静态 3D 几何体；以原子方式写出确定性的 `.navmesh.yaml`，在未设置或路径变化时以单步可撤销操作更新 `SceneDoc.NavMesh`（`SetSceneNavMesh`，亦可在场景设置检查器中编辑），并立即加载烘焙结果到视口预览。重新打开已关联 `.navmesh.yaml` 的场景时会自动加载预览（`LoadNavMesh3D`）。
@@ -970,7 +970,7 @@ Go 插件编译进程序而不是在运行时加载，是因为 Go 没有跨平�
 
 ## 编辑器插件（#492、#898）
 
-插件为场景编辑器添加自己的面板、自己组件类型的检查器、2D 与 3D 视口工具以及按组件类型注册的 3D 操纵杆，作用与 Godot 的 `EditorPlugin` 相同。Go 无法在所有平台上于运行时加载代码，因此插件是编译进编辑器程序的 Go 代码：编辑器程序用 `Editor.RegisterPlugin` 注册插件，项目在其[项目文件](project.md)中列出插件名即可启用：
+插件为场景编辑器添加自己的面板、自己组件类型的检查器、2D 与 3D 视口工具以及按组件类型注册的 3D 操纵杆。Go 无法在所有平台上于运行时加载代码，因此插件是编译进编辑器程序的 Go 代码：编辑器程序用 `Editor.RegisterPlugin` 注册插件，项目在其[项目文件](project.md)中列出插件名即可启用：
 
 ```yaml
 editor:

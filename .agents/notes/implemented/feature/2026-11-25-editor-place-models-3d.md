@@ -19,7 +19,7 @@ In 3D a press on the editor's viewport only selected. The Place tool worked only
 
 ### Place the model's origin on the surface
 
-Godot's default drops the origin where the ray hits. It is simpler and needs no bounds, but most models and every built-in primitive are centred on their origin, so a box or crate would sink half into the floor and every placement would need a gizmo drag; resting the bounds on the surface is what Unreal does and what a level author expects.
+Dropping the origin where the ray hits is simpler and needs no bounds, but most models and every built-in primitive are centred on their origin, so a box or crate would sink half into the floor and every placement would need a gizmo drag; resting the bounds on the surface is what a level author expects.
 
 ### Render thumbnails on the 3D viewport's GPU device or synchronously
 

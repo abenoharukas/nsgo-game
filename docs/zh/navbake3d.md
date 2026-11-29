@@ -1,6 +1,6 @@
 # navbake3d
 
-`game/pathfind3d/navbake3d` 从关卡几何体烘焙 3D 导航网格，做法与 Recast、Godot 的 `NavigationRegion3D` 和 Unity 的 `NavMeshSurface` 相同，因此 3D 游戏不必再手写 [pathfind3d](pathfind3d.md) `NavMesh` 的凸多边形。它从 glTF 模型、场景文件、地形高度图、`GridMap` 和物理碰撞体读取关卡，为每种代理类型烘焙一个网格，并保存在场景所引用的带版本 YAML 文件里。2D 关卡请改用 [navbake](navbake.md)，它烘焙 `pathfind.NavMesh` 多边形。
+`game/pathfind3d/navbake3d` 从关卡几何体烘焙 3D 导航网格，因此 3D 游戏不必再手写 [pathfind3d](pathfind3d.md) `NavMesh` 的凸多边形。它从 glTF 模型、场景文件、地形高度图、`GridMap` 和物理碰撞体读取关卡，为每种代理类型烘焙一个网格，并保存在场景所引用的带版本 YAML 文件里。2D 关卡请改用 [navbake](navbake.md)，它烘焙 `pathfind.NavMesh` 多边形。
 
 ```go
 import "github.com/nsgo-dev/game/pkg/pathfind3d/navbake3d"
@@ -26,7 +26,7 @@ if err != nil {
 data, err := navbake3d.Encode(file) // 写入 levels/level1.navmesh.yaml
 ```
 
-烘焙沿用 Recast 的流程：
+烘焙依次执行以下步骤：
 
 1. 把三角形光栅化成由实心区段组成的高度场，每列宽和深为 `CellSize`，高为 `CellHeight`。
 2. 保留所在三角形坡度不超过代理 `MaxSlope` 的区段顶面，允许代理跨上 `MaxClimb` 以内的低矮障碍，并去掉落差超过 `MaxClimb` 的边缘上的顶面以及净空不足 `Height` 的顶面，因此低于代理身高的天花板下不可行走。
@@ -60,7 +60,7 @@ data, err := navbake3d.Encode(file) // 写入 levels/level1.navmesh.yaml
 | `AddGridMap`、`AddGridMapFile` | `world3d.GridMap`（或通过 `world3d.LoadGridMapFS` 加载的 `*.gridmap.yaml` 文件）每个已占用格子的碰撞盒 |
 | `AddPhysicsWorld` | `physics3d.World` 中层与掩码有共同位的静态刚体、三角网格、高度场和体素碰撞体；动态刚体、运动学刚体和触发器不计入，网格未实现 `physics3d.VoxelBoundsGrid` 的体素碰撞体也不计入，因为无法列出其实心体素 |
 
-与 Recast 一样，三角形只是表面，所以高到能站进去的封闭网格是中空的，其内部地面会烘焙成一个没有路径能到达的孤岛，除非它小于 `MinRegionArea`。`AddPhysicsWorld` 和 `AddGridMap` 添加的碰撞形状（盒、球、胶囊和体素）则是实心的：它们经过的每一列从最低点到最高点都是实心的。
+三角形只是表面，所以高到能站进去的封闭网格是中空的，其内部地面会烘焙成一个没有路径能到达的孤岛，除非它小于 `MinRegionArea`。`AddPhysicsWorld` 和 `AddGridMap` 添加的碰撞形状（盒、球、胶囊和体素）则是实心的：它们经过的每一列从最低点到最高点都是实心的。
 
 ## 导航网格文件
 

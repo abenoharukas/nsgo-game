@@ -27,7 +27,7 @@ type ObjectState struct {
 	Rotation *float32 `json:"rotation,omitempty"`
 	// Components holds persisted component field overrides keyed by component name, then field name.
 	Components map[string]map[string]any `json:"components,omitempty"`
-	// Switches holds per-object boolean flags (RPG Maker-style self switches, such as "A" or "opened").
+	// Switches holds per-object boolean flags (self switches, such as "A" or "opened").
 	Switches map[string]bool `json:"switches,omitempty"`
 	// Vars holds arbitrary JSON-encodable per-object variables.
 	Vars map[string]any `json:"vars,omitempty"`
@@ -224,7 +224,7 @@ func (p *Persistence) ComponentField(scene, id, component, field string) (any, b
 	return cloneAny(v), true
 }
 
-// SetSwitch sets an RPG Maker-style per-object boolean self switch on object id in scene.
+// SetSwitch sets a per-object boolean self switch on object id in scene.
 // Setting a switch to false removes it so default false values do not bloat the save.
 func (p *Persistence) SetSwitch(scene, id, key string, value bool) {
 	if key == "" {

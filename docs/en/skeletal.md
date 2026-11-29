@@ -10,7 +10,7 @@ import "github.com/nsgo-dev/game/pkg/skeletal"
 
 `skeletal` defines an open, versioned YAML format (`.skel.yaml`, version `1`), read by `Load` and written by `Encode` with `go.yaml.in/yaml/v3`:
 
-- **No proprietary runtime license**: Spine's official runtimes and export format are governed by the Spine Runtimes License, which requires every user of the runtime to hold a paid Spine license. An open schema keeps NSGo games unencumbered under MIT.
+- **No proprietary runtime license**: The schema is open, so a game that reads it needs no paid runtime license and stays under MIT.
 - **Text for review**: Like every file a game's author edits in this repository, a rig is plain YAML with one bone, slot, attachment or keyframe per line, so a person or an AI can edit it by hand and a diff shows exactly what moved.
 - **No extra dependencies**: The YAML library is the one `sceneformat` and the data tables already use; there is no binary decoder or code generation.
 - **Native screen coordinates**: Uses the same coordinate system as `sprite` and `core.Drawing` (`+X` right, `+Y` down, rotations in radians clockwise on the screen), so rig data and runtime transforms match without axis flips or unit conversion.

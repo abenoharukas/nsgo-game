@@ -83,7 +83,7 @@
       }
     },
     "connections": {
-      "description": "Connections connect events of the scene's objects to handlers of its objects, as Godot's connections in a .tscn file do, so a button can open a door with no Go code that wires the two. Connect binds them to the handlers a ComponentRegistry declares, and Resolve carries the connections of instanced and inherited scenes into the scene that uses them.",
+      "description": "Connections connect events of the scene's objects to handlers of its objects, so a button can open a door with no Go code that wires the two. Connect binds them to the handlers a ComponentRegistry declares, and Resolve carries the connections of instanced and inherited scenes into the scene that uses them.",
       "type": "array",
       "items": {
         "$ref": "#/definitions/ConnectionDoc"
@@ -305,7 +305,7 @@
           }
         },
         "once": {
-          "description": "Once disconnects the connection after the first time the event fires, as Godot's one-shot connections do.",
+          "description": "Once disconnects the connection after the first time the event fires.",
           "type": "boolean"
         },
         "when": {
@@ -1571,7 +1571,7 @@
       "additionalProperties": false
     },
     "TileLayerDoc": {
-      "description": "TileLayerDoc is one named layer of tiles of a layered grid (TilemapDoc.TileLayers), the text counterpart of one of Godot's TileMapLayer nodes.",
+      "description": "TileLayerDoc is one named layer of tiles of a layered grid (TilemapDoc.TileLayers).",
       "type": "object",
       "properties": {
         "name": {

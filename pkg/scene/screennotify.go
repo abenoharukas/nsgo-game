@@ -10,7 +10,7 @@ import (
 //
 // Rect is the watched rectangle in world coordinates; move it as the object moves. Margin is a band of extra points around a view's bounds: a visible notifier fires OnExit only after leaving the view by more than the margin, while an off-screen notifier fires OnEnter as soon as it touches the view itself, so a view hovering near an edge does not flap between the two states.
 //
-// A notifier starts off-screen, so the first Step that finds Rect inside a view fires OnEnter, as Godot's VisibleOnScreenNotifier2D does for a node that begins on-screen. Step with no views treats the notifier as on-screen. It is not safe for concurrent use: step it from the goroutine that runs the game's update.
+// A notifier starts off-screen, so the first Step that finds Rect inside a view fires OnEnter even when the notifier begins on-screen. Step with no views treats the notifier as on-screen. It is not safe for concurrent use: step it from the goroutine that runs the game's update.
 type ScreenNotifier struct {
 	// Rect is the watched rectangle in world coordinates. An empty rectangle (zero or negative size) never enters any view.
 	Rect core.Bounds

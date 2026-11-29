@@ -44,5 +44,5 @@ Passing a separate `[]*MovingPlatform` slice to `Move` would match 2D `physics.C
 
 ## Consequences
 
-- **Benefits**: Characters ride rising, descending, translating, and rotating kinematic or dynamic platforms for 10+ seconds with zero drift; jumping and walking off obey Godot-style `PlatformOnLeave` semantics; sliding doors/walls push characters cleanly without tunneling; horizontal and vertical crushers reliably report `Crushed`; and `Move` stays 100% deterministic with no signature changes.
+- **Benefits**: Characters ride rising, descending, translating, and rotating kinematic or dynamic platforms for 10+ seconds with zero drift; jumping and walking off obey `PlatformOnLeave` semantics; sliding doors/walls push characters cleanly without tunneling; horizontal and vertical crushers reliably report `Crushed`; and `Move` stays 100% deterministic with no signature changes.
 - **Costs**: `CharacterController` holds a small per-world `kinematicPoses` map (allocated lazily only when kinematic bodies exist in the world) and performs swept-AABB checks against moved kinematic bodies each `Move`. A kinematic body moved before the controller's very first `Move` call has no prior pose yet, so sub-stepped intrusion applies from the second `Move` onward (frame-1 overlaps still resolve through iterative depenetration).

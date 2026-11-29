@@ -179,7 +179,7 @@ if err := saver.Load(store, "slot1"); err != nil {
 
 ## 按场景持久化的对象状态（`save.Persistence`）
 
-`save.Persistence` 按规范化的场景路径与对象 ID 记录对象的持久化状态，包括已销毁标记（`MarkDestroyed` / `IsDestroyed`）、移动后的 2D/3D 位置与旋转（`SetPosition` / `SetPosition3D` / `SetRotation`）、组件字段覆盖（`SetComponentField` / `ComponentField`）、RPG Maker 风格的独立开关（`SetSwitch` / `Switch`）以及每对象变量（`SetVar` / `Var`）。
+`save.Persistence` 按规范化的场景路径与对象 ID 记录对象的持久化状态，包括已销毁标记（`MarkDestroyed` / `IsDestroyed`）、移动后的 2D/3D 位置与旋转（`SetPosition` / `SetPosition3D` / `SetRotation`）、组件字段覆盖（`SetComponentField` / `ComponentField`）、每对象的布尔独立开关（`SetSwitch` / `Switch`）以及每对象变量（`SetVar` / `Var`）。
 
 将其注册到 `save.Game`，并在进入和离开场景时与 `sceneformat` 配合使用：
 

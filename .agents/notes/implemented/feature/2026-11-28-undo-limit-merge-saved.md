@@ -18,7 +18,7 @@ Status: implemented
 
 ## Alternatives considered
 
-- **A monotonic operation counter for `Version`**: a counter that only increases would make `Dirty` trivial (compare counters) but could never report clean after undoing back to the saved point, which is the marker's main use in an editor. Godot's `get_version` is a position coordinate for the same reason.
+- **A monotonic operation counter for `Version`**: a counter that only increases would make `Dirty` trivial (compare counters) but could never report clean after undoing back to the saved point, which is the marker's main use in an editor. `Version` is therefore a position in the history, not a count of operations.
 - **Restoring logs with forgotten moves onto the state at `New`**: the replayed state would silently miss the forgotten moves' effects, a wrong state presented as a successful load. Refusing forces the game onto the `Clear` + save-state path that already exists.
 - **Keeping version 1 and adding `forgotten` as an optional key**: old builds would refuse new logs anyway (unknown fields are refused), so the version gives the refusal a clear name, and the conformance checks get a multi-version format to exercise.
 - **`Do` blocking merges**: making a plain `Do` end the merge run would forbid folding an edit into a move the game made through `Do`, with no gain in predictability; the flag exists only for `EndMerge` (and `MarkSaved`, where folding would corrupt the saved point's meaning).

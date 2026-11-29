@@ -1,4 +1,4 @@
-// Package resource reads, validates and writes shared resource files: reusable data that scenes and code reference by path instead of repeating it, as Godot's .tres files are.
+// Package resource reads, validates and writes shared resource files: reusable data that scenes and code reference by path instead of repeating it.
 //
 // # Files
 //

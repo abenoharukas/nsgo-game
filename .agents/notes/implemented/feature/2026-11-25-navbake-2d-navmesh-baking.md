@@ -37,9 +37,9 @@ The walkable triangles are merged into convex polygons with Hertel-Mehlhorn, rem
 
 Float geometry is less code and what many engines started with. Rejected because tilemaps are made of polygons that share edges and corners exactly, which is where float clipping produces slivers, duplicate vertices or a failed triangulation, and because float results drift between architectures, which defeats the byte-identical YAML acceptance item and committed golden files.
 
-### Recast-style voxelization
+### Voxelization
 
-Rasterizing the level into a grid, eroding it by the radius and tracing contours handles any input robustly and is what Recast and Unity do. Rejected because its accuracy is bounded by the voxel size, so the clearance guarantee holds only to within a cell, and a fine grid over a large map costs memory and time a polygon bake does not; the polygonal input here is already exact.
+Rasterizing the level into a grid, eroding it by the radius and tracing contours handles any input robustly. Rejected because its accuracy is bounded by the voxel size, so the clearance guarantee holds only to within a cell, and a fine grid over a large map costs memory and time a polygon bake does not; the polygonal input here is already exact.
 
 ### Minkowski sum of each obstacle with a disc, then a union
 

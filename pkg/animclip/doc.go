@@ -1,4 +1,4 @@
-// Package animclip plays animation clips, the resource files of type animation that key any registered property of scene objects on a timeline, as Godot's AnimationPlayer does.
+// Package animclip plays animation clips, the resource files of type animation that key any registered property of scene objects on a timeline.
 //
 // # Properties
 //

@@ -20,7 +20,7 @@ import (
 // LayerAll selects every layer.
 const LayerAll uint32 = ^uint32(0)
 
-// Geometry is the level geometry a bake reads: world-space triangles, each on one or more layers that Settings.LayerMask selects from. Triangles wind counter-clockwise seen from their front, as glTF's and this module's meshes do; a triangle facing up is a floor, and every triangle is solid to the agents whatever way it faces. Triangles are surfaces, as in Recast, so a closed mesh tall enough to stand in is hollow; the collider shapes AddPhysicsWorld and AddGridMap add are filled instead.
+// Geometry is the level geometry a bake reads: world-space triangles, each on one or more layers that Settings.LayerMask selects from. Triangles wind counter-clockwise seen from their front, as glTF's and this module's meshes do; a triangle facing up is a floor, and every triangle is solid to the agents whatever way it faces. Triangles are surfaces, so a closed mesh tall enough to stand in is hollow; the collider shapes AddPhysicsWorld and AddGridMap add are filled instead.
 //
 // The Add methods read the level from the sources a 3D game builds it from: glTF models, scene3d scenes and sceneformat scene files, world3d terrain heightmaps and GridMaps, and physics3d static colliders.
 type Geometry struct {

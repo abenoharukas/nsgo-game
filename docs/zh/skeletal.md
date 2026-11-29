@@ -10,7 +10,7 @@ import "github.com/nsgo-dev/game/pkg/skeletal"
 
 `skeletal` 采用开放、带版本号的 YAML 格式（`.skel.yaml`，版本 `1`），由 `Load` 读取、`Encode` 写出，使用 `go.yaml.in/yaml/v3`：
 
-- **无专有运行时许可限制**：Spine 官方运行时及导出格式受 Spine Runtimes License 约束，要求使用该运行时的各方持有付费 Spine 许可。开放的格式规范让 NSGo 游戏保持 MIT 许可的完全自由。
+- **无专有运行时许可限制**：格式规范是开放的，读取它的游戏不需要付费的运行时许可，保持 MIT 许可。
 - **便于评审的文本**：与本仓库中游戏作者编辑的其他文件一样，骨骼文件是纯 YAML，每根骨骼、每个插槽、附件和关键帧各占一行，人和 AI 都能直接手改，diff 能准确显示改动了什么。
 - **无额外依赖**：所用 YAML 库与 `sceneformat` 和数据表相同，不需要二进制解码器或代码生成。
 - **原生屏幕坐标系**：与 `sprite` 和 `core.Drawing` 使用相同的坐标系（`+X` 向右、`+Y` 向下，旋转为屏幕顺时针弧度），无需坐标翻转或单位换算。

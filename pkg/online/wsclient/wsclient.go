@@ -1,4 +1,4 @@
-// Package wsclient provides a plain RFC 6455 WebSocket client for talking to servers that are not a netplay WebSocketServer: third-party game backends such as Nakama or Colyseus, chat integrations, hosted realtime services, or a custom JSON protocol shared with a web dashboard. It offers the same API on native targets and in the browser (js/wasm), built on the shared framing of pkg/online/internal/wsproto.
+// Package wsclient provides a plain RFC 6455 WebSocket client for talking to servers that are not a netplay WebSocketServer: third-party game backends, chat integrations, hosted realtime services, or a custom JSON protocol shared with a web dashboard. It offers the same API on native targets and in the browser (js/wasm), built on the shared framing of pkg/online/internal/wsproto.
 //
 // To talk to a server written with this repository's netplay package, use netplay.DialWebSocket instead: it speaks netplay's own handshake and channel framing on top of WebSocket, which a plain client does not.
 package wsclient

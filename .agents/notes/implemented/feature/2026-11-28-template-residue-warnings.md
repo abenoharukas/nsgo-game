@@ -20,7 +20,7 @@ The warnings are kept out of `assetcheck.Report` and printed by the CLI as `file
 
 ## Alternatives considered
 
-- A changed-line threshold, as opengame uses: tolerant of whitespace edits but fuzzy and more code; exact comparison is cheap and needs no tuning. Byte comparison instead of SHA-256 digests gives the same answer without hashing, since both sides are in memory.
+- A changed-line threshold: tolerant of whitespace edits but fuzzy and more code; exact comparison is cheap and needs no tuning. Byte comparison instead of SHA-256 digests gives the same answer without hashing, since both sides are in memory.
 - A `Warning` field on `assetcheck.Problem` (the first version of this PR): it changed `Problem.String` and made `Report.OK` and `Summary` count advisory findings as problems for every other caller (the editor, agent evaluation). Keeping residue in the CLI leaves the package's contract unchanged; the editor's Problems panel and the editor MCP `game_check` tool do not show these warnings yet.
 - Comparing against a template fetched from the module proxy at a recorded version: neither `game new` nor #2029 records a version, so the comparison uses the templates of the running CLI, which can report a file changed upstream as edited, never the reverse.
 

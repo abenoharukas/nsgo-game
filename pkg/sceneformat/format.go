@@ -109,7 +109,7 @@ type SceneDoc struct {
 	Parameters []SceneParameter `yaml:"parameters,omitempty"`
 	// Layers are the scene's layers, drawn lowest Order first and in slice order for equal Order. In a scene that inherits another, a layer named like one of the base's adds its objects to that layer and may set nothing else (LayerOverrides changes the layer itself), and any other layer is added after the base's layers.
 	Layers []LayerDoc `yaml:"layers,omitempty"`
-	// Connections connect events of the scene's objects to handlers of its objects, as Godot's connections in a .tscn file do, so a button can open a door with no Go code that wires the two. Connect binds them to the handlers a ComponentRegistry declares, and Resolve carries the connections of instanced and inherited scenes into the scene that uses them.
+	// Connections connect events of the scene's objects to handlers of its objects, so a button can open a door with no Go code that wires the two. Connect binds them to the handlers a ComponentRegistry declares, and Resolve carries the connections of instanced and inherited scenes into the scene that uses them.
 	Connections []ConnectionDoc `yaml:"connections,omitempty"`
 }
 
@@ -125,7 +125,7 @@ type ConnectionDoc struct {
 	Handler string `yaml:"handler" schema:"required,minLength=1"`
 	// Args are values for the handler's params by name; a param left out takes its default. Each is a bool, a number or a string.
 	Args map[string]any `yaml:"args,omitempty"`
-	// Once disconnects the connection after the first time the event fires, as Godot's one-shot connections do.
+	// Once disconnects the connection after the first time the event fires.
 	Once bool `yaml:"once,omitempty"`
 	// When is a condition the handler runs only while it holds, such as "score >= 10" or "has_key", read from the values Signals.SetRuleContext gives (EvaluateWhen describes the syntax). Empty means always. A once connection whose condition is false stays connected. Validate refuses an expression it cannot parse.
 	When string `yaml:"when,omitempty"`
@@ -273,7 +273,7 @@ type TilemapDoc struct {
 // MaxTileLayers is the most tile layers one layered grid may hold (TilemapDoc.TileLayers).
 const MaxTileLayers = 64
 
-// TileLayerDoc is one named layer of tiles of a layered grid (TilemapDoc.TileLayers), the text counterpart of one of Godot's TileMapLayer nodes.
+// TileLayerDoc is one named layer of tiles of a layered grid (TilemapDoc.TileLayers).
 type TileLayerDoc struct {
 	// Name identifies the layer within its tilemap; tilemap.Tilemap.Layer finds it by this name once built.
 	Name string `yaml:"name" schema:"required,minLength=1"`
