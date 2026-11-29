@@ -48,12 +48,15 @@ type RenderOptions struct {
 	ColorVisionCorrect bool
 }
 
-// RenderOps deterministically rasterizes recorded core.DrawOp operations into an RGBA image of size width by height pixels.
+// RenderOps deterministically rasterizes the operations a core.Drawing records into an RGBA image of size width by height pixels.
 //
-// Supported operations include Save, Restore, Translate, Scale, Rotate, Transform, SetTransform, SetAlpha, SetFillColor, SetStrokeColor, SetLineWidth, Clear, Rect + Fill/Stroke (including FillRect and StrokeRect), polygon paths (MoveTo, LineTo, ClosePath + Fill/Stroke), DrawImage / DrawImageIn / DrawImageFrom and DrawAtlas.
-func RenderOps(width, height int, ops []core.DrawOp, opts ...RenderOptions) *image.RGBA {
+// Supported operations include Save, Restore, Translate, Scale, Rotate, Transform, SetTransform, SetAlpha, SetFillColor, SetStrokeColor, SetLineWidth, Clear, Rect + Fill/Stroke (including FillRect and StrokeRect), polygon paths (MoveTo, LineTo, ClosePath + Fill/Stroke), DrawImage / DrawImageIn / DrawImageFrom and DrawAtlas. Images and atlas sprites resolve against the drawing's own buffers, as the DrawOp.ImageIndex and DrawOp.SpriteStart indexes require.
+func RenderOps(width, height int, d *core.Drawing, opts ...RenderOptions) *image.RGBA {
 	if width <= 0 || height <= 0 {
 		return image.NewRGBA(image.Rectangle{})
+	}
+	if d == nil {
+		d = &core.Drawing{}
 	}
 	var opt RenderOptions
 	if len(opts) > 0 {
@@ -125,7 +128,8 @@ func RenderOps(width, height int, ops []core.DrawOp, opts ...RenderOptions) *ima
 		return nil
 	}
 
-	for _, op := range ops {
+	for i := range d.Ops {
+		op := d.Ops[i]
 		switch op.Kind {
 		case core.DrawSave:
 			saved := cur
@@ -290,7 +294,7 @@ func RenderOps(width, height int, ops []core.DrawOp, opts ...RenderOptions) *ima
 			if cur.alpha <= 0 {
 				continue
 			}
-			img := resolveImage(op.Image)
+			img := resolveImage(d.Image(&op))
 			if img == nil {
 				continue
 			}
@@ -308,14 +312,18 @@ func RenderOps(width, height int, ops []core.DrawOp, opts ...RenderOptions) *ima
 			}
 			drawTransformedImage(dst, cur.m, img, sx, sy, sw, sh, dx, dy, dw, dh, cur.alpha, op.Tinted, op.Color)
 		case core.DrawAtlas:
-			if cur.alpha <= 0 || op.Atlas == nil {
+			if cur.alpha <= 0 {
 				continue
 			}
-			img := resolveImage(op.Image)
+			src := d.Image(&op)
+			if src == nil {
+				continue
+			}
+			img := resolveImage(src)
 			if img == nil || img.Bounds().Empty() {
 				continue
 			}
-			for _, s := range *op.Atlas {
+			for _, s := range d.AtlasSprites(&op) {
 				alpha := cur.alpha * float64(s.Alpha)
 				if alpha <= 0 {
 					continue
@@ -542,11 +550,11 @@ func AssertGoldenAt(t testing.TB, goldenPath string, got image.Image) {
 		goldenPath, mismatched, gotPath, diffPath)
 }
 
-// AssertOpsGolden rasterizes ops with RenderOps and asserts the resulting image
+// AssertOpsGolden rasterizes d with RenderOps and asserts the resulting image
 // matches testdata/golden/<name>.png.
-func AssertOpsGolden(t testing.TB, name string, width, height int, ops []core.DrawOp, opts ...RenderOptions) {
+func AssertOpsGolden(t testing.TB, name string, width, height int, d *core.Drawing, opts ...RenderOptions) {
 	t.Helper()
-	img := RenderOps(width, height, ops, opts...)
+	img := RenderOps(width, height, d, opts...)
 	AssertGolden(t, name, img)
 }
 

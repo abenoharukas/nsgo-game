@@ -377,7 +377,7 @@ func TestHintNewGameButtonsAndCanvasDrawOps(t *testing.T) {
 	if len(canvas.Ops) == 0 {
 		t.Fatal("expected recorded core.DrawOps on game-canvas")
 	}
-	drawImageOps := len(gametest.ImageDraws(canvas.Ops))
+	drawImageOps := len(gametest.ImageDraws(canvas.Drawing))
 	roundRectOps := 0
 	for _, op := range canvas.Ops {
 		if op.Kind == core.DrawRoundRect {

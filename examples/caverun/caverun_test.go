@@ -447,7 +447,7 @@ func checkVictoryAndReplay(t *testing.T, app *nsgotest.App, g *caveRun, swarm bo
 	if len(canvas.Ops) < 10 {
 		t.Fatalf("expected rich canvas drawing ops, got %d", len(canvas.Ops))
 	}
-	if drawn := len(gametest.ImageDraws(canvas.Ops)); swarm && drawn < swarmSize {
+	if drawn := len(gametest.ImageDraws(canvas.Drawing)); swarm && drawn < swarmSize {
 		t.Fatalf("victory frame drew %d images, want at least the %d fireflies", drawn, swarmSize)
 	}
 

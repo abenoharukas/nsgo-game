@@ -26,9 +26,9 @@ func TestImageDrawsReadsDrawImageAndDrawAtlasAlike(t *testing.T) {
 	atlas.DrawAtlas(img, []core.Bounds{tile}, []core.RSXform{{SCos: 2, TX: 20, TY: 30}}, nil)
 	atlas.Save().SetAlpha(1).SetComposite(core.CompositeLighter).DrawAtlas(img, []core.Bounds{tile}, []core.RSXform{{SSin: 1, TX: 100}}, []float32{0.5}).Restore()
 
-	gametest.AssertSameImages(t, atlas.Ops, each.Ops)
+	gametest.AssertSameImages(t, &atlas, &each)
 
-	got := gametest.ImageDraws(atlas.Ops)
+	got := gametest.ImageDraws(&atlas)
 	want := []gametest.ImageDraw{
 		{Image: img, SX: 16, SW: 8, SH: 10, Corners: [4]core.Point{{X: 25, Y: 35}, {X: 41, Y: 35}, {X: 41, Y: 55}, {X: 25, Y: 55}}, Alpha: 1},
 		{Image: img, SX: 16, SW: 8, SH: 10, Corners: [4]core.Point{{X: 105, Y: 5}, {X: 105, Y: 13}, {X: 95, Y: 13}, {X: 95, Y: 5}}, Alpha: 0.5, Composite: core.CompositeLighter},
@@ -69,7 +69,7 @@ func TestRenderOpsDrawsAnAtlasAsItsSeparateImages(t *testing.T) {
 	var atlas core.Drawing
 	atlas.DrawAtlas(src, []core.Bounds{left, right, left}, []core.RSXform{{SCos: 1, TX: 2, TY: 2}, {SCos: 2, TX: 12, TY: 2}, {SSin: 1, TX: 40, TY: 4}}, []float32{1, 1, 0.5})
 
-	got, want := gametest.RenderOps(48, 24, atlas.Ops), gametest.RenderOps(48, 24, each.Ops)
+	got, want := gametest.RenderOps(48, 24, &atlas), gametest.RenderOps(48, 24, &each)
 	if _, n := gametest.DiffImage(got, want); n != 0 {
 		t.Fatalf("%d pixels differ between DrawAtlas and separate DrawImageFrom calls", n)
 	}
@@ -89,7 +89,7 @@ func TestImageDrawsSizesANaturalSizeImageAndReadsTintSamplingAndClip(t *testing.
 	d.Save().BeginPath().Rect(0, 0, 10, 10).Clip().SetImageSmoothing(false).DrawTintedImage(sized, red, 0, 0).Restore()
 	d.DrawImageFrom(pixels, 0, 0, 4, 4, 0, 0, 4, 4)
 
-	got := gametest.ImageDraws(d.Ops)
+	got := gametest.ImageDraws(&d)
 	if len(got) != 4 {
 		t.Fatalf("%d image draws, want 4: %+v", len(got), got)
 	}
@@ -125,7 +125,7 @@ func (r *fatalRecorder) Fatalf(string, ...any) {
 }
 
 // assertFails reports whether AssertSameImages fails got against want.
-func assertFails(got, want []core.DrawOp) bool {
+func assertFails(got, want *core.Drawing) bool {
 	r := &fatalRecorder{}
 	done := make(chan struct{})
 	go func() {
@@ -138,22 +138,22 @@ func assertFails(got, want []core.DrawOp) bool {
 
 func TestAssertSameImagesTellsDrawsApart(t *testing.T) {
 	img := core.ImageSource{URI: "asset:icon.png", Size: core.Size{Width: 10, Height: 4}}
-	draw := func(f func(d *core.Drawing)) []core.DrawOp {
+	draw := func(f func(d *core.Drawing)) *core.Drawing {
 		var d core.Drawing
 		f(&d)
-		return d.Ops
+		return &d
 	}
 	plain := draw(func(d *core.Drawing) { d.DrawImage(img, 1, 2) })
 	if assertFails(draw(func(d *core.Drawing) { d.DrawImageIn(img, 1, 2, 10, 4) }), plain) {
 		t.Fatal("a natural-size DrawImage differs from a DrawImageIn of the same size")
 	}
-	for name, ops := range map[string][]core.DrawOp{
+	for name, d := range map[string]*core.Drawing{
 		"another size": draw(func(d *core.Drawing) { d.DrawImageIn(img, 1, 2, 20, 4) }),
 		"a tint":       draw(func(d *core.Drawing) { d.DrawTintedImage(img, core.Color(0xff0000ff), 1, 2) }),
 		"sampling":     draw(func(d *core.Drawing) { d.SetImageSmoothing(false).DrawImage(img, 1, 2) }),
 		"a clip":       draw(func(d *core.Drawing) { d.BeginPath().Rect(0, 0, 4, 4).Clip().DrawImage(img, 1, 2) }),
 	} {
-		if !assertFails(ops, plain) {
+		if !assertFails(d, plain) {
 			t.Errorf("AssertSameImages missed %s", name)
 		}
 	}

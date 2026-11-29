@@ -107,7 +107,7 @@ func TestViewDrawsEveryParticle(t *testing.T) {
 		}
 	}
 	// sprite.Batch draws runs of particles with one DrawAtlas, so count the images drawn rather than the ops.
-	images := gametest.ImageDraws(app.Find("fountain-canvas").Ops)
+	images := gametest.ImageDraws(app.Find("fountain-canvas").Drawing)
 	for _, im := range images {
 		if im.Image.Pixels == nil {
 			t.Fatalf("image draw without the procedural atlas: %+v", im)

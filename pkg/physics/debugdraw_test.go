@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
-func recordCanvas(t *testing.T, draw func(d *core.Drawing)) []core.DrawOp {
+func recordCanvasView(t *testing.T, draw func(d *core.Drawing)) *nsgotest.View {
 	t.Helper()
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return core.Canvas{
@@ -25,7 +25,11 @@ func recordCanvas(t *testing.T, draw func(d *core.Drawing)) []core.DrawOp {
 			},
 		}
 	})
-	return app.Find("canvas").Ops
+	return app.Find("canvas")
+}
+
+func recordCanvas(t *testing.T, draw func(d *core.Drawing)) []core.DrawOp {
+	return recordCanvasView(t, draw).Ops
 }
 
 func assertBalancedSaveRestore(t *testing.T, ops []core.DrawOp) {
@@ -475,7 +479,7 @@ func TestDebugDrawAlignsWithSpritesAtEveryZoom(t *testing.T) {
 	for _, tc := range cases {
 		name := fmt.Sprintf("zoom=%gx_rot=%g", tc.zoom, tc.rot)
 		t.Run(name, func(t *testing.T) {
-			ops := recordCanvas(t, func(d *core.Drawing) {
+			view := recordCanvasView(t, func(d *core.Drawing) {
 				d.Save()
 				d.Translate(200, 150)
 				d.Scale(tc.zoom, tc.zoom)
@@ -487,6 +491,7 @@ func TestDebugDrawAlignsWithSpritesAtEveryZoom(t *testing.T) {
 				physics.DrawWorld(d, world, visible, []physics.Contact{contact}, style)
 				d.Restore()
 			})
+			ops := view.Ops
 			assertBalancedSaveRestore(t, ops)
 
 			// Replay transforms and collect transformed sprite boxes, physics rects, circles, contact dot, normal arrow, and line widths.
@@ -535,7 +540,7 @@ func TestDebugDrawAlignsWithSpritesAtEveryZoom(t *testing.T) {
 				case core.DrawImage:
 					spriteRects = append(spriteRects, rectCorners(cur, op.X, op.Y, op.W, op.H))
 				case core.DrawAtlas:
-					for _, s := range *op.Atlas {
+					for _, s := range view.Drawing.Sprites[op.SpriteStart : op.SpriteStart+op.SpriteLen] {
 						x := s.Transform
 						m := cur.then(affine2D{float64(x.SCos), float64(x.SSin), -float64(x.SSin), float64(x.SCos), float64(x.TX), float64(x.TY)})
 						spriteRects = append(spriteRects, rectCorners(m, 0, 0, float32(s.Rect.Size.Width), float32(s.Rect.Size.Height)))

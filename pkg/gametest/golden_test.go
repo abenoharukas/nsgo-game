@@ -109,11 +109,11 @@ func renderTestScene(t *testing.T, shiftRect bool) *image.RGBA {
 		}
 	})
 
-	ops := app.Find("scene").Ops
-	if len(ops) == 0 {
+	scene := app.Find("scene")
+	if len(scene.Ops) == 0 {
 		t.Fatal("canvas recorded no draw ops")
 	}
-	return gametest.RenderOps(128, 64, ops)
+	return gametest.RenderOps(128, 64, scene.Drawing)
 }
 
 func TestGoldenSceneMatchesFixture(t *testing.T) {
@@ -193,7 +193,7 @@ func TestCompareGoldenUpdateAndRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "roundtrip.png")
 	img := gametest.RenderOps(16, 16, (&core.Drawing{}).
 		SetFillColor(core.RGB(0x2a9d8f)).
-		FillRect(2, 2, 12, 12).Ops)
+		FillRect(2, 2, 12, 12))
 
 	if _, _, err := gametest.CompareGolden(img, path, false); err == nil {
 		t.Fatal("expected error for missing golden file")
@@ -217,7 +217,7 @@ func TestRenderOpsAppliesImageTint(t *testing.T) {
 	src := core.ImageSource{Pixels: white}
 	var d core.Drawing
 	d.DrawTintedImageFrom(src, core.RGBA(0x80ff00, 0.5), 0, 0, 4, 4, 0, 0, 4, 4)
-	out := gametest.RenderOps(4, 4, d.Ops, gametest.RenderOptions{
+	out := gametest.RenderOps(4, 4, &d, gametest.RenderOptions{
 		Background: color.RGBA{R: 0, G: 0, B: 0, A: 255},
 	})
 	px := out.RGBAAt(2, 2)
@@ -239,7 +239,7 @@ func TestRenderOpsZeroTintSkipsDrawing(t *testing.T) {
 	d.DrawTintedImageFrom(src, core.Color(0), 0, 0, 4, 4, 0, 0, 4, 4)
 	d.DrawTintedImageIn(src, core.Color(0), 0, 0, 4, 4)
 	bg := color.RGBA{R: 12, G: 34, B: 56, A: 255}
-	out := gametest.RenderOps(4, 4, d.Ops, gametest.RenderOptions{
+	out := gametest.RenderOps(4, 4, &d, gametest.RenderOptions{
 		Background: bg,
 	})
 	if px := out.RGBAAt(2, 2); px != bg {
@@ -282,7 +282,7 @@ func TestCompareGoldenPartialAlphaRoundTrip(t *testing.T) {
 		d.SetFillColor(core.RGB(0xe63946)).FillRect(2, 2, 12, 12)
 		d.SetAlpha(0.35)
 		d.SetStrokeColor(core.RGB(0x457b9d)).SetLineWidth(2).StrokeRect(4, 4, 8, 8)
-		img := gametest.RenderOps(16, 16, d.Ops)
+		img := gametest.RenderOps(16, 16, &d)
 
 		path := filepath.Join(t.TempDir(), "translucent_ops.png")
 		if _, _, err := gametest.CompareGolden(img, path, true); err != nil {

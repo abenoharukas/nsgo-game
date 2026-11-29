@@ -659,7 +659,7 @@ func TestCullBatchDrawsOnlyVisible20Of1000(t *testing.T) {
 	wantOps := app.Find("ref").Ops
 
 	// Count drawn sprites — must be exactly 20!
-	if n := len(gametest.ImageDraws(gotCulled)); n != 20 {
+	if n := len(gametest.ImageDraws(app.Find("culled").Drawing)); n != 20 {
 		t.Fatalf("CullBatch drew %d sprites, want 20", n)
 	}
 	if !reflect.DeepEqual(gotCulled, wantOps) {

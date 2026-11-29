@@ -80,11 +80,11 @@ func sameOps(t *testing.T, got, want []core.DrawOp) {
 				t.Fatalf("op %d is %+v, want %+v", i, g, w)
 			}
 		}
-		if g.Kind != w.Kind || !reflect.DeepEqual(g.Image, w.Image) {
+		if g.Kind != w.Kind || g.ImageIndex != w.ImageIndex {
 			t.Fatalf("op %d is %+v, want %+v", i, g, w)
 		}
 		g.X, g.Y, g.X1, g.Y1, g.X2, g.Y2, g.W, g.H, g.R, g.A, g.A0, g.A1, g.RY = w.X, w.Y, w.X1, w.Y1, w.X2, w.Y2, w.W, w.H, w.R, w.A, w.A0, w.A1, w.RY
-		g.Image = w.Image
+		g.ImageIndex = w.ImageIndex
 		if !reflect.DeepEqual(g, w) {
 			t.Fatalf("op %d is %+v, want %+v", i, got[i], want[i])
 		}
@@ -477,12 +477,12 @@ func TestBindPoseDrawMatchesHandWrittenOps(t *testing.T) {
 		}}
 	})
 
-	got := app.Find("skel").Ops
-	if n := len(gametest.ImageDraws(got)); n != 6 {
+	skelView := app.Find("skel")
+	if n := len(gametest.ImageDraws(skelView.Drawing)); n != 6 {
 		t.Fatalf("got %d image draws, want 6", n)
 	}
-	sameOps(t, got, app.Find("batch").Ops)
-	gametest.AssertSameImages(t, got, app.Find("hand").Ops)
+	sameOps(t, skelView.Ops, app.Find("batch").Ops)
+	gametest.AssertSameImages(t, skelView.Drawing, app.Find("hand").Drawing)
 }
 
 func TestSkinSwitchingAndSlotAttachmentOverride(t *testing.T) {
@@ -513,7 +513,7 @@ func TestSkinSwitchingAndSlotAttachmentOverride(t *testing.T) {
 			}},
 		}}
 	})
-	ims := gametest.ImageDraws(app.Find("skel").Ops)
+	ims := gametest.ImageDraws(app.Find("skel").Drawing)
 	// 5 visible slots in order: arm_l (arm_back, X=0), torso (torso_armor, X=80), head (helmet, X=96), leg_r (leg_front, X=64), arm_r (sword, X=112).
 	wantSrcX := []float32{0, 80, 96, 64, 112}
 	if len(ims) != len(wantSrcX) {
@@ -534,7 +534,7 @@ func TestSkinSwitchingAndSlotAttachmentOverride(t *testing.T) {
 			}},
 		}}
 	})
-	if got := len(gametest.ImageDraws(app2.Find("skel").Ops)); got != 6 {
+	if got := len(gametest.ImageDraws(app2.Find("skel").Drawing)); got != 6 {
 		t.Fatalf("after ClearAttachment got %d image draws, want 6", got)
 	}
 }
@@ -620,7 +620,7 @@ func TestAnimationPlaybackOnGameLoop(t *testing.T) {
 		}}
 	})
 	foundBlink := false
-	for _, im := range gametest.ImageDraws(appBlink.Find("w").Ops) {
+	for _, im := range gametest.ImageDraws(appBlink.Find("w").Drawing) {
 		if im.SX == 48 {
 			foundBlink = true
 		}

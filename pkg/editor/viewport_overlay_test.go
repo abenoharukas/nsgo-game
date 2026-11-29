@@ -216,7 +216,7 @@ func renderOverlayBoard(scale int) (*image.RGBA, []image.Rectangle, []string) {
 		d.Restore()
 	}
 
-	img := gametest.RenderOps(overlayBoardWidth*scale, overlayBoardH*scale, d.Ops)
+	img := gametest.RenderOps(overlayBoardWidth*scale, overlayBoardH*scale, &d)
 	return img, cellRects, names
 }
 
@@ -277,7 +277,7 @@ func TestViewportOverlayGreyscaleDistinguishable(t *testing.T) {
 			d.SetFillColor(p.TextMuted).FillRect(float32(obj.Origin.X), float32(obj.Origin.Y), float32(obj.Size.Width), float32(obj.Size.Height))
 		}
 		editor.DrawObjectOverlay(&d, p, k.ov)
-		renders[i] = toGreyscale(gametest.RenderOps(w, h, d.Ops))
+		renders[i] = toGreyscale(gametest.RenderOps(w, h, &d))
 	}
 
 	// Verify every pair of kinds has a substantial structural greyscale difference (not identical or hue-only).

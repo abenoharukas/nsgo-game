@@ -117,7 +117,7 @@ func TestParallaxLayerHalfSpeedMatchesScenePackage(t *testing.T) {
 			}},
 		}}
 	})
-	gametest.AssertSameImages(t, app.Find("sceneformat").Ops, app.Find("scene").Ops)
+	gametest.AssertSameImages(t, app.Find("sceneformat").Drawing, app.Find("scene").Drawing)
 
 	// Pan camera +100 in X at zoom 1 and verify parallaxX: 0.5 scrolls at exact half speed (-50 vs -100).
 	built.Camera.Zoom = sceneformat.Float32(1)
@@ -129,8 +129,8 @@ func TestParallaxLayerHalfSpeedMatchesScenePackage(t *testing.T) {
 	d2 := &core.Drawing{}
 	built.Draw(d2)
 
-	imgs1 := gametest.ImageDraws(d1.Ops)
-	imgs2 := gametest.ImageDraws(d2.Ops)
+	imgs1 := gametest.ImageDraws(d1)
+	imgs2 := gametest.ImageDraws(d2)
 	if len(imgs1) != 5 || len(imgs2) != 5 {
 		t.Fatalf("drawn images = %d and %d, want 5", len(imgs1), len(imgs2))
 	}
@@ -171,7 +171,7 @@ func TestParallaxRepeatLayerTiling(t *testing.T) {
 	}
 	d := &core.Drawing{}
 	built.Draw(d)
-	imgs := gametest.ImageDraws(d.Ops)
+	imgs := gametest.ImageDraws(d)
 	if len(imgs) != 3 {
 		t.Fatalf("repeating layer drew %d copies, want 3", len(imgs))
 	}
@@ -225,7 +225,7 @@ func TestParallaxRepeatLayerTiling(t *testing.T) {
 	d2 := &core.Drawing{}
 	tmBuilt.Layer("tiled_bg").Visible = false
 	tmBuilt.Draw(d2)
-	if got := len(gametest.ImageDraws(d2.Ops)); got != 4 {
+	if got := len(gametest.ImageDraws(d2)); got != 4 {
 		t.Fatalf("2D repeating virtual_bg drew %d copies, want 4", got)
 	}
 }
@@ -517,7 +517,7 @@ func TestRepeatTileRangesOverflowAndCapGuards(t *testing.T) {
 	}
 	d := &core.Drawing{}
 	built.Draw(d)
-	if draws := len(gametest.ImageDraws(d.Ops)); draws != total {
+	if draws := len(gametest.ImageDraws(d)); draws != total {
 		t.Fatalf("tiny 2D BuiltScene.Draw emitted %d image draws, want %d", draws, total)
 	}
 }

@@ -81,7 +81,7 @@ func (s VirtualStyle) resolved() VirtualStyle {
 	if s.LabelColor == 0 {
 		s.LabelColor = def.LabelColor
 	}
-	if s.LabelFont == (core.Font{}) {
+	if s.LabelFont.IsZero() {
 		s.LabelFont = def.LabelFont
 	}
 	return s

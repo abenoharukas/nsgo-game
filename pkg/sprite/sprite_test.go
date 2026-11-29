@@ -58,19 +58,20 @@ func TestABatchDrawsWhatHandWrittenCallsDraw(t *testing.T) {
 			}},
 		}}
 	})
-	got, want := app.Find("batch").Ops, app.Find("hand").Ops
-	if len(got) == 0 {
+	gotD, wantD := app.Find("batch").Drawing, app.Find("hand").Drawing
+	if len(gotD.Ops) == 0 {
 		t.Fatal("the batch drew nothing")
 	}
-	sameOps(t, got, want)
+	sameOps(t, gotD, wantD)
 	if batch.Sprites[0] != first {
 		t.Fatal("drawing reordered the batch's sprites")
 	}
 }
 
 // sameOps fails t unless got and want are the same operations, their numbers within float rounding, as a turn's sine and cosine are.
-func sameOps(t *testing.T, got, want []core.DrawOp) {
+func sameOps(t *testing.T, gotD, wantD *core.Drawing) {
 	t.Helper()
+	got, want := gotD.Ops, wantD.Ops
 	if len(got) != len(want) {
 		t.Fatalf("%d ops, want %d:\n%+v\nwant:\n%+v", len(got), len(want), got, want)
 	}
@@ -84,11 +85,11 @@ func sameOps(t *testing.T, got, want []core.DrawOp) {
 				t.Fatalf("op %d is %+v, want %+v", i, g, w)
 			}
 		}
-		if g.Kind != w.Kind || !reflect.DeepEqual(g.Image, w.Image) {
+		if g.Kind != w.Kind || g.ImageIndex != w.ImageIndex {
 			t.Fatalf("op %d is %+v, want %+v", i, g, w)
 		}
-		if g.Atlas != nil && w.Atlas != nil {
-			ga, wa := *g.Atlas, *w.Atlas
+		if g.Kind == core.DrawAtlas && w.Kind == core.DrawAtlas {
+			ga, wa := gotD.AtlasSprites(&g), wantD.AtlasSprites(&w)
 			if len(ga) != len(wa) {
 				t.Fatalf("op %d draws %d sprites, want %d: %+v, want %+v", i, len(ga), len(wa), ga, wa)
 			}
@@ -99,11 +100,11 @@ func sameOps(t *testing.T, got, want []core.DrawOp) {
 					t.Fatalf("op %d sprite %d is %+v, want %+v", i, j, a, b)
 				}
 			}
-			g.Atlas = w.Atlas
+			g.SpriteStart = w.SpriteStart
 		}
 		// The rest are the same exactly.
 		g.X, g.Y, g.X1, g.Y1, g.X2, g.Y2, g.W, g.H, g.R, g.A, g.A0, g.A1, g.RY = w.X, w.Y, w.X1, w.Y1, w.X2, w.Y2, w.W, w.H, w.R, w.A, w.A0, w.A1, w.RY
-		g.Image = w.Image
+		g.ImageIndex = w.ImageIndex
 		if !reflect.DeepEqual(g, w) {
 			t.Fatalf("op %d is %+v, want %+v", i, got[i], want[i])
 		}
@@ -123,7 +124,7 @@ func TestNewSpriteDrawsTheFrameAtItsTopLeft(t *testing.T) {
 			}},
 		}}
 	})
-	sameOps(t, app.Find("batch").Ops, app.Find("hand").Ops)
+	sameOps(t, app.Find("batch").Drawing, app.Find("hand").Drawing)
 }
 
 func TestNewSpriteUsesTheFramesPivotAsItsOrigin(t *testing.T) {
@@ -155,7 +156,7 @@ func TestNewSpriteUsesTheFramesPivotAsItsOrigin(t *testing.T) {
 			}},
 		}}
 	})
-	sameOps(t, app.Find("batch").Ops, app.Find("hand").Ops)
+	sameOps(t, app.Find("batch").Drawing, app.Find("hand").Drawing)
 }
 
 func TestSpriteBlendModesRecordCompositeAndRestore(t *testing.T) {
@@ -203,7 +204,7 @@ func TestSpriteBlendModesRecordCompositeAndRestore(t *testing.T) {
 			}},
 		}}
 	})
-	sameOps(t, app.Find("batch").Ops, app.Find("hand").Ops)
+	sameOps(t, app.Find("batch").Drawing, app.Find("hand").Drawing)
 }
 
 func TestMasksClipRectCircleEllipseAndPolygonAndRestore(t *testing.T) {
@@ -281,7 +282,7 @@ func TestMasksClipRectCircleEllipseAndPolygonAndRestore(t *testing.T) {
 			}},
 		}}
 	})
-	sameOps(t, app.Find("masked").Ops, app.Find("hand").Ops)
+	sameOps(t, app.Find("masked").Drawing, app.Find("hand").Drawing)
 }
 
 func TestSpriteAndFrameMath2D(t *testing.T) {
@@ -389,12 +390,12 @@ func TestTintedSpritesTintOnlyTheirOwnPixels(t *testing.T) {
 			}},
 		}}
 	})
-	got := app.Find("batch").Ops
-	sameOps(t, got, app.Find("hand").Ops)
+	gotD := app.Find("batch").Drawing
+	sameOps(t, gotD, app.Find("hand").Drawing)
 
 	// The tint belongs to the image draw alone: only the blended sprite changes the composite, so nothing recolors the backdrop drawn before the sprites.
 	tinted := 0
-	for _, op := range got {
+	for _, op := range gotD.Ops {
 		if op.Kind == core.DrawComposite && op.Composite != core.CompositeLighter {
 			t.Fatalf("a tinted sprite set composite %v", op.Composite)
 		}

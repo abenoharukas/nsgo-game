@@ -756,8 +756,8 @@ func TestScreenshotPartialRasterAndLimits(t *testing.T) {
 			}
 		}
 	}
-	sized := &core.ImageSource{Pixels: half, Size: core.Size{Width: 2, Height: 2}}
-	uri := &core.ImageSource{URI: "asset:sprites/hero.png"}
+	sized := core.ImageSource{Pixels: half, Size: core.Size{Width: 2, Height: 2}}
+	uri := core.ImageSource{URI: "asset:sprites/hero.png"}
 
 	sc := scene.NewScene(nil)
 	custom := &scene.Controller{Draw: func(*core.Drawing, float64) {}}
@@ -785,12 +785,10 @@ func TestScreenshotPartialRasterAndLimits(t *testing.T) {
 			ViewSizeFunc:  func() core.Size { return viewSize },
 			ScreenshotDir: shotsDir,
 			DrawFrame: func(d *core.Drawing, w, h int) {
-				d.Ops = append(d.Ops,
-					core.DrawOp{Kind: core.DrawImage, Image: sized},
-					core.DrawOp{Kind: core.DrawImage, Image: uri, X: 4, Y: 4},
-					core.DrawOp{Kind: core.DrawFillText, Text: "HP"},
-					core.DrawOp{Kind: core.DrawEllipse, X: 4, Y: 4, R: 2, RY: 2},
-				)
+				d.DrawImage(sized, 0, 0)
+				d.DrawImage(uri, 4, 4)
+				d.FillText("HP", 0, 0, core.Font{})
+				d.Ellipse(4, 4, 2, 2)
 			},
 		}); err != nil {
 			t.Fatal(err)

@@ -227,7 +227,7 @@ func TestTilePaletteChoosesTheTilePaintSaves(t *testing.T) {
 	if thumb.Frame.Size.Width != 16 || thumb.Frame.Size.Height != 16 {
 		t.Fatalf("tile 2 shows at %vx%v, want the tilemap's 16x16", thumb.Frame.Size.Width, thumb.Frame.Size.Height)
 	}
-	draws := gametest.ImageDraws(thumb.Ops)
+	draws := gametest.ImageDraws(thumb.Drawing)
 	if len(draws) != 1 || draws[0].Image.URI != "asset:tiles.png" || draws[0].SX != 16 || draws[0].SW != 16 {
 		t.Fatalf("tile 2 draws %+v, want frame 2 of tiles.png", draws)
 	}

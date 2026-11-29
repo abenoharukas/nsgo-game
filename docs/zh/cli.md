@@ -17,9 +17,9 @@ go get -tool github.com/nsgo-dev/game/cmd/game
 go tool game help
 ```
 
-`go.mod` 里的 `tool` 一行把命令固定在模块所用的游戏层版本上，参与这个游戏的每个人运行的都是同一个命令。每个模板的 `go.mod` 和游戏层本身同时固定 `github.com/nsgo-dev/nsgo` v0.3.4，这是第一个软件渲染器和窗口深度缓冲都能正确绘制 3D 场景的版本。
+`go.mod` 里的 `tool` 一行把命令固定在模块所用的游戏层版本上，参与这个游戏的每个人运行的都是同一个命令。每个模板的 `go.mod` 和游戏层本身同时固定 `github.com/nsgo-dev/nsgo` v0.4.0，它的绘制操作把图片和图集精灵按索引记进绘制自己的缓冲区。
 
-通过 NSGo 的通用扩展机制以 `nsgo game` 运行命令（以及在项目外使用 `cmd/nsgo-game`）需要高于 v0.3.4 的 NSGo 发布版本；NSGo v0.3.4 内置的 `nsgo game` 命令硬编码了旧的 `github.com/nsgo-dev/game/packages/game` 模块路径，因此在模板升级到更新的 NSGo 发布版本之前，项目外请使用 `go run github.com/nsgo-dev/game/cmd/game@latest`，项目内请使用 `go tool game`。
+通过 NSGo 的通用扩展机制以 `nsgo game` 运行命令（以及在项目外使用 `cmd/nsgo-game`）需要 NSGo v0.4.0 或更新版本；v0.3.4 及更早的 NSGo 发布版本内置的 `nsgo game` 命令硬编码了旧的 `github.com/nsgo-dev/game/packages/game` 模块路径。在工具里声明了游戏层 `cmd/game` 的项目内，`nsgo game` 运行模块自己的工具；项目外请使用 `go run github.com/nsgo-dev/game/cmd/game@latest`。
 
 ## 命令
 
@@ -644,7 +644,7 @@ go tool game completion zsh > ~/.zfunc/_game
 
 把 `zsh`、`bash` 或 `fish` 的补全脚本写到标准输出。脚本补全子命令（附带其简介）、每个子命令的参数（附带其说明）、`-format` 和 `release` 的 `-channel` 可取的值、`generate` 能生成的种类（由于命令的参数在每个位置的补全方式相同，补全名称时也会提供这些种类）、`pixelfx` 能渲染的特效，以及 `-in`、`-out` 和其他命令接受的文件与目录路径。脚本由命令定义生成，因此升级游戏层后重新生成一次，就能补全升级新增的子命令和参数。
 
-脚本同时补全 `game` 和 `nsgo game`（需要高于 v0.3.4 的 NSGo 发布版本，见[安装](#安装)）：在 `nsgo` 之后提供 `game` 和 `nsgo` 自己的命令，在 `nsgo game` 之后提供与 `game` 之后相同的补全。`go tool game` 不会被补全，因为这时 shell 补全的是 `go`。`nsgo` 自身没有补全，所以 zsh 和 bash 脚本只在 `nsgo` 还没有补全时才为它注册：在脚本之前注册的、compinit 在 `$fpath` 中更靠前的位置找到的、或 bash-completion 能够加载的 `nsgo` 补全会继续补全 `nsgo`；`$fpath` 中更靠后的 `_nsgo` 仍然补全 `nsgo` 的命令，而 `nsgo game` 补全游戏层的命令。fish 脚本为 `nsgo` 添加的补全只在 `nsgo game` 之后生效，与 `nsgo` 自己的补全并存。生成脚本要运行命令，所以把脚本保存为文件一次即可，不要在每次启动 shell 时生成。
+脚本同时补全 `game` 和 `nsgo game`（需要 NSGo v0.4.0 或更新版本，见[安装](#安装)）：在 `nsgo` 之后提供 `game` 和 `nsgo` 自己的命令，在 `nsgo game` 之后提供与 `game` 之后相同的补全。`go tool game` 不会被补全，因为这时 shell 补全的是 `go`。`nsgo` 自身没有补全，所以 zsh 和 bash 脚本只在 `nsgo` 还没有补全时才为它注册：在脚本之前注册的、compinit 在 `$fpath` 中更靠前的位置找到的、或 bash-completion 能够加载的 `nsgo` 补全会继续补全 `nsgo`；`$fpath` 中更靠后的 `_nsgo` 仍然补全 `nsgo` 的命令，而 `nsgo game` 补全游戏层的命令。fish 脚本为 `nsgo` 添加的补全只在 `nsgo game` 之后生效，与 `nsgo` 自己的补全并存。生成脚本要运行命令，所以把脚本保存为文件一次即可，不要在每次启动 shell 时生成。
 
 zsh：把脚本保存为 `$fpath` 中某个目录下的 `_game`，compinit 会为两个命令都注册它，并在 `~/.zshrc` 中写：
 

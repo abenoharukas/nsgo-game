@@ -1183,7 +1183,7 @@ func (e *Editor) RenderSketchViewportPNG(scale float32) ([]byte, int, int, error
 	e.DrawViewport(&d, size)
 	e.sketch.forcePNGMarks = prevForce
 
-	res, err := gamemcp.RenderPNG(d.Ops, pw, ph, e.Palette(nil).Viewport)
+	res, err := gamemcp.RenderPNG(&d, pw, ph, e.Palette(nil).Viewport)
 	if err != nil {
 		return nil, 0, 0, err
 	}

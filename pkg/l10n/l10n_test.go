@@ -450,52 +450,52 @@ func TestFontSetCoreFontAndBitmapFont(t *testing.T) {
 	fs.SetLocale("zh-Hant", tcFont)
 	fs.SetLocale("ja", jpFont)
 
-	if got := fs.ForLocale("en-US"); got != latinFont {
+	if got := fs.ForLocale("en-US"); !got.Equal(latinFont) {
 		t.Errorf("ForLocale(en-US) = %+v, want %+v", got, latinFont)
 	}
-	if got := fs.ForLocale("zh-Hans-CN"); got != scFont {
+	if got := fs.ForLocale("zh-Hans-CN"); !got.Equal(scFont) {
 		t.Errorf("ForLocale(zh-Hans-CN) = %+v, want %+v", got, scFont)
 	}
-	if got := fs.ForLocale("zh-Hant-TW"); got != tcFont {
+	if got := fs.ForLocale("zh-Hant-TW"); !got.Equal(tcFont) {
 		t.Errorf("ForLocale(zh-Hant-TW) = %+v, want %+v", got, tcFont)
 	}
-	if got := fs.ForLocale("ja-JP"); got != jpFont {
+	if got := fs.ForLocale("ja-JP"); !got.Equal(jpFont) {
 		t.Errorf("ForLocale(ja-JP) = %+v, want %+v", got, jpFont)
 	}
-	if got := fs.ForLocale("ar-SA"); got != arFont {
+	if got := fs.ForLocale("ar-SA"); !got.Equal(arFont) {
 		t.Errorf("ForLocale(ar-SA) = %+v, want %+v", got, arFont)
 	}
-	if got := fs.ForLocale("he-IL"); got != heFont {
+	if got := fs.ForLocale("he-IL"); !got.Equal(heFont) {
 		t.Errorf("ForLocale(he-IL) = %+v, want %+v", got, heFont)
 	}
-	if got := fs.ForLocale("ru-RU"); got != cyFont {
+	if got := fs.ForLocale("ru-RU"); !got.Equal(cyFont) {
 		t.Errorf("ForLocale(ru-RU) = %+v, want %+v", got, cyFont)
 	}
 
 	// ForText respects locale-specific Han overrides vs generic CJK fallback.
-	if got := fs.ForText("zh-Hans", "你好"); got != scFont {
+	if got := fs.ForText("zh-Hans", "你好"); !got.Equal(scFont) {
 		t.Errorf("ForText(zh-Hans, 你好) = %+v, want %+v", got, scFont)
 	}
-	if got := fs.ForText("zh-Hant", "你好"); got != tcFont {
+	if got := fs.ForText("zh-Hant", "你好"); !got.Equal(tcFont) {
 		t.Errorf("ForText(zh-Hant, 你好) = %+v, want %+v", got, tcFont)
 	}
-	if got := fs.ForText("ja", "日本語"); got != jpFont {
+	if got := fs.ForText("ja", "日本語"); !got.Equal(jpFont) {
 		t.Errorf("ForText(ja, 日本語) = %+v, want %+v", got, jpFont)
 	}
-	if got := fs.ForText("en", "得分"); got != cjkFont {
+	if got := fs.ForText("en", "得分"); !got.Equal(cjkFont) {
 		t.Errorf("ForText(en, 得分) = %+v, want %+v", got, cjkFont)
 	}
-	if got := fs.ForText("en", "مرحبا"); got != arFont {
+	if got := fs.ForText("en", "مرحبا"); !got.Equal(arFont) {
 		t.Errorf("ForText(en, مرحبا) = %+v, want %+v", got, arFont)
 	}
-	if got := fs.ForText("en", "שלום"); got != heFont {
+	if got := fs.ForText("en", "שלום"); !got.Equal(heFont) {
 		t.Errorf("ForText(en, שלום) = %+v, want %+v", got, heFont)
 	}
-	if got := fs.ForText("en", "Привет"); got != cyFont {
+	if got := fs.ForText("en", "Привет"); !got.Equal(cyFont) {
 		t.Errorf("ForText(en, Привет) = %+v, want %+v", got, cyFont)
 	}
 	// Neutral digits inherit the locale's font.
-	if got := fs.ForText("ar-SA", "100"); got != arFont {
+	if got := fs.ForText("ar-SA", "100"); !got.Equal(arFont) {
 		t.Errorf("ForText(ar-SA, 100) = %+v, want %+v", got, arFont)
 	}
 
@@ -504,10 +504,10 @@ func TestFontSetCoreFontAndBitmapFont(t *testing.T) {
 	if len(runs) != 2 {
 		t.Fatalf("RunsForText len = %d, want 2", len(runs))
 	}
-	if runs[0].Font != latinFont || runs[0].Text != "Score: 100 " {
+	if !runs[0].Font.Equal(latinFont) || runs[0].Text != "Score: 100 " {
 		t.Errorf("runs[0] = %+v, want latinFont", runs[0])
 	}
-	if runs[1].Font != scFont || runs[1].Text != "得分" {
+	if !runs[1].Font.Equal(scFont) || runs[1].Text != "得分" {
 		t.Errorf("runs[1] = %+v, want scFont", runs[1])
 	}
 

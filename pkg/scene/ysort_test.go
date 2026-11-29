@@ -11,11 +11,13 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-func drawnImageURIs(ops []core.DrawOp) []string {
+func drawnImageURIs(d *core.Drawing) []string {
 	var uris []string
-	for _, op := range ops {
-		if op.Image != nil && op.Image.URI != "" {
-			uris = append(uris, op.Image.URI)
+	for i := range d.Ops {
+		if op := &d.Ops[i]; op.Kind == core.DrawImage || op.Kind == core.DrawAtlas {
+			if img := d.Image(op); img != nil && img.URI != "" {
+				uris = append(uris, img.URI)
+			}
 		}
 	}
 	return uris
@@ -77,7 +79,7 @@ func TestSceneYSortCharacterAroundTreeOrthogonal(t *testing.T) {
 	var d core.Drawing
 	sc.Draw(&d)
 	wantBehind := []string{"asset:ground.png", "asset:hero.png", "asset:tree.png", "asset:roof.png"}
-	if got := drawnImageURIs(d.Ops); !reflect.DeepEqual(got, wantBehind) {
+	if got := drawnImageURIs(&d); !reflect.DeepEqual(got, wantBehind) {
 		t.Fatalf("ortho above bottom edge: got %v, want %v", got, wantBehind)
 	}
 
@@ -86,7 +88,7 @@ func TestSceneYSortCharacterAroundTreeOrthogonal(t *testing.T) {
 	d.Ops = d.Ops[:0]
 	sc.Draw(&d)
 	wantFront := []string{"asset:ground.png", "asset:tree.png", "asset:hero.png", "asset:roof.png"}
-	if got := drawnImageURIs(d.Ops); !reflect.DeepEqual(got, wantFront) {
+	if got := drawnImageURIs(&d); !reflect.DeepEqual(got, wantFront) {
 		t.Fatalf("ortho below bottom edge: got %v, want %v", got, wantFront)
 	}
 
@@ -97,7 +99,7 @@ func TestSceneYSortCharacterAroundTreeOrthogonal(t *testing.T) {
 	hero.Y = 70
 	d.Ops = d.Ops[:0]
 	sc.Draw(&d)
-	if got := drawnImageURIs(d.Ops); !reflect.DeepEqual(got, wantBehind) {
+	if got := drawnImageURIs(&d); !reflect.DeepEqual(got, wantBehind) {
 		t.Fatalf("ortho above trunk line (70 < 72): got %v, want %v", got, wantBehind)
 	}
 
@@ -105,7 +107,7 @@ func TestSceneYSortCharacterAroundTreeOrthogonal(t *testing.T) {
 	hero.Y = 76
 	d.Ops = d.Ops[:0]
 	sc.Draw(&d)
-	if got := drawnImageURIs(d.Ops); !reflect.DeepEqual(got, wantFront) {
+	if got := drawnImageURIs(&d); !reflect.DeepEqual(got, wantFront) {
 		t.Fatalf("ortho below trunk line (76 > 72): got %v, want %v", got, wantFront)
 	}
 }
@@ -164,7 +166,7 @@ func TestSceneYSortCharacterAroundTreeIsometric(t *testing.T) {
 		"asset:iso-main-tree.png",
 		"asset:iso-front-tree.png",
 	}
-	if got := drawnImageURIs(d.Ops); !reflect.DeepEqual(got, wantBehindMain) {
+	if got := drawnImageURIs(&d); !reflect.DeepEqual(got, wantBehindMain) {
 		t.Fatalf("iso behind main tree (Y=84 < 96): got %v, want %v", got, wantBehindMain)
 	}
 
@@ -179,7 +181,7 @@ func TestSceneYSortCharacterAroundTreeIsometric(t *testing.T) {
 		"asset:hero.png",
 		"asset:iso-front-tree.png",
 	}
-	if got := drawnImageURIs(d.Ops); !reflect.DeepEqual(got, wantFrontMain) {
+	if got := drawnImageURIs(&d); !reflect.DeepEqual(got, wantFrontMain) {
 		t.Fatalf("iso in front of main tree (Y=104 > 96): got %v, want %v", got, wantFrontMain)
 	}
 
@@ -190,7 +192,7 @@ func TestSceneYSortCharacterAroundTreeIsometric(t *testing.T) {
 	hero.Y = 76
 	d.Ops = d.Ops[:0]
 	sc.Draw(&d)
-	if got := drawnImageURIs(d.Ops); !reflect.DeepEqual(got, wantBehindMain) {
+	if got := drawnImageURIs(&d); !reflect.DeepEqual(got, wantBehindMain) {
 		t.Fatalf("iso above trunk line (76 < 80): got %v, want %v", got, wantBehindMain)
 	}
 
@@ -198,7 +200,7 @@ func TestSceneYSortCharacterAroundTreeIsometric(t *testing.T) {
 	hero.Y = 84
 	d.Ops = d.Ops[:0]
 	sc.Draw(&d)
-	if got := drawnImageURIs(d.Ops); !reflect.DeepEqual(got, wantFrontMain) {
+	if got := drawnImageURIs(&d); !reflect.DeepEqual(got, wantFrontMain) {
 		t.Fatalf("iso below trunk line (84 > 80): got %v, want %v", got, wantFrontMain)
 	}
 }
@@ -260,7 +262,7 @@ func TestSceneYSortCullingAnimatedTieBreakAndAddTileLayer(t *testing.T) {
 
 	// Expected: bg(1,1), props(1,1) [offscreen (9,9) culled!], hero (tie at Y=32 preserves insertion order: props before actors).
 	wantURIs := []string{"asset:torch.png", "asset:torch.png", "asset:hero.png"}
-	if got := drawnImageURIs(d.Ops); !reflect.DeepEqual(got, wantURIs) {
+	if got := drawnImageURIs(&d); !reflect.DeepEqual(got, wantURIs) {
 		t.Fatalf("got drawn URIs %v, want %v", got, wantURIs)
 	}
 	// Verify animated tile used frame 1 (SrcX = 16) via exact expected draw ops.
@@ -271,7 +273,7 @@ func TestSceneYSortCullingAnimatedTieBreakAndAddTileLayer(t *testing.T) {
 	want.DrawImageFrom(ts.Image, 16, 0, 16, 16, 16, 16, 16, 16)       // props(1,1)
 	want.DrawImageFrom(heroAtlas.Image, 0, 0, 16, 16, 16, 16, 16, 16) // hero at (24,32) with pivot (8,16) -> (16,16)
 	want.Restore()
-	sameOps(t, d.Ops, want.Ops)
+	sameOps(t, &d, &want)
 }
 
 func buildSceneYSort100x100(useTiledOrder bool) (*scene.Scene, *tilemap.Camera) {

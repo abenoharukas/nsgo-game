@@ -348,23 +348,24 @@ func TestDrawRichColoredSpansIconsBatchAndStyles(t *testing.T) {
 		}}
 	})
 
-	pixelOps := app.Find("pixels").Ops
+	pixelView := app.Find("pixels")
+	pixelOps := pixelView.Ops
 	if len(pixelOps) != 3 {
 		t.Fatalf("pixels ops = %d, want 3 (A, B, coin): %+v", len(pixelOps), pixelOps)
 	}
-	// Op 0: red 'A'
-	if pixelOps[0].Image == nil || pixelOps[0].Image.Pixels == nil {
-		t.Fatalf("op 0 missing tinted Pixels: %+v", pixelOps[0])
+	pixelSrc := func(i int) *core.ImageSource {
+		if img := pixelView.Drawing.Image(&pixelOps[i]); img == nil || img.Pixels == nil {
+			t.Fatalf("op %d missing tinted Pixels: %+v", i, pixelOps[i])
+		}
+		return pixelView.Drawing.Image(&pixelOps[i])
 	}
-	gotRed := pixelOps[0].Image.Pixels.RGBAAt(0, 0)
+	// Op 0: red 'A'
+	gotRed := pixelSrc(0).Pixels.RGBAAt(0, 0)
 	if gotRed != (color.RGBA{R: 255, G: 0, B: 0, A: 255}) {
 		t.Fatalf("red glyph pixel = %+v, want {255 0 0 255}", gotRed)
 	}
 	// Op 1: 50% green 'B' (premultiplied: 0, 128, 0, 128)
-	if pixelOps[1].Image == nil || pixelOps[1].Image.Pixels == nil {
-		t.Fatalf("op 1 missing tinted Pixels: %+v", pixelOps[1])
-	}
-	gotGreen := pixelOps[1].Image.Pixels.RGBAAt(0, 0)
+	gotGreen := pixelSrc(1).Pixels.RGBAAt(0, 0)
 	if gotGreen.R != 0 || gotGreen.B != 0 || absDiff(gotGreen.G, 128) > 1 || absDiff(gotGreen.A, 128) > 1 {
 		t.Fatalf("semi-transparent green glyph pixel = %+v, want ~(0, 128, 0, 128)", gotGreen)
 	}
@@ -375,19 +376,23 @@ func TestDrawRichColoredSpansIconsBatchAndStyles(t *testing.T) {
 	}
 
 	// PNG Data source tinting:
-	pngOps := app.Find("png").Ops
-	if len(pngOps) != 1 || pngOps[0].Image == nil || pngOps[0].Image.Pixels == nil {
-		t.Fatalf("png ops = %+v, want 1 tinted op", pngOps)
+	pngView := app.Find("png")
+	if len(pngView.Ops) != 1 || pngView.Ops[0].ImageIndex == 0 {
+		t.Fatalf("png ops = %+v, want 1 tinted op", pngView.Ops)
 	}
-	if gotBlue := pngOps[0].Image.Pixels.RGBAAt(0, 0); gotBlue != (color.RGBA{R: 0, G: 0, B: 255, A: 255}) {
+	pngSrc := pngView.Drawing.Image(&pngView.Ops[0])
+	if pngSrc == nil || pngSrc.Pixels == nil {
+		t.Fatalf("png op has no pixels: %+v", pngView.Ops[0])
+	}
+	if gotBlue := pngSrc.Pixels.RGBAAt(0, 0); gotBlue != (color.RGBA{R: 0, G: 0, B: 255, A: 255}) {
 		t.Fatalf("blue PNG glyph pixel = %+v, want {0 0 255 255}", gotBlue)
 	}
 
 	// Faux-bold (2 draws for A) + Faux-italic (Save + Transform + Draw + Restore for B):
-	styleOps := app.Find("styles").Ops
-	drawCount := len(gametest.ImageDraws(styleOps))
+	styleView := app.Find("styles")
+	drawCount := len(gametest.ImageDraws(styleView.Drawing))
 	hasTransform := false
-	for _, op := range styleOps {
+	for _, op := range styleView.Ops {
 		if op.Kind == core.DrawTransform {
 			hasTransform = true
 		}
@@ -458,7 +463,8 @@ func TestDrawRichPlatformSpansAndIcons(t *testing.T) {
 		}}
 	})
 
-	ops := app.Find("plat").Ops
+	platView := app.Find("plat")
+	ops := platView.Ops
 	var sawRedBold, sawGoldItalic, sawCoin, sawPlain bool
 	var curColor core.Color
 	var colorStack []core.Color
@@ -490,7 +496,7 @@ func TestDrawRichPlatformSpansAndIcons(t *testing.T) {
 				}
 			}
 		case core.DrawImage:
-			if op.Image != nil && op.Image.URI == "asset:coin.png" && op.W == 10 && op.H == 10 {
+			if img := platView.Drawing.Image(&op); img != nil && img.URI == "asset:coin.png" && op.W == 10 && op.H == 10 {
 				sawCoin = true
 			}
 		}
@@ -762,10 +768,9 @@ func TestTypewriterDrawPartialRevealAndPerGlyphEffects(t *testing.T) {
 		}}
 	})
 
-	partialOps := app.Find("partial").Ops
-	fullOps := app.Find("full").Ops
+	partialView, fullView := app.Find("partial"), app.Find("full")
 	// Full "AB Hi" draws 4 visible glyphs (A, B, H, i); partial draws strictly 3 (A, B, H) at exact same positions!
-	partialIms, fullIms := gametest.ImageDraws(partialOps), gametest.ImageDraws(fullOps)
+	partialIms, fullIms := gametest.ImageDraws(partialView.Drawing), gametest.ImageDraws(fullView.Drawing)
 	if len(partialIms) != 3 || len(fullIms) != 4 {
 		t.Fatalf("image draws partial=%d full=%d, want 3 and 4", len(partialIms), len(fullIms))
 	}
@@ -774,17 +779,19 @@ func TestTypewriterDrawPartialRevealAndPerGlyphEffects(t *testing.T) {
 	}
 
 	// Custom effect shifts 'A' (normally at 10+1=11, 20+2=22) by (+5, -3) -> (16, 19) and tints it gold!
-	effOps := app.Find("effect").Ops
+	effView := app.Find("effect")
+	effOps := effView.Ops
 	if len(effOps) != 1 {
 		t.Fatalf("effect ops = %d, want 1", len(effOps))
 	}
 	if effOps[0].X != 16 || effOps[0].Y != 19 {
 		t.Fatalf("effect glyph pos = (%v, %v), want (16, 19)", effOps[0].X, effOps[0].Y)
 	}
-	if effOps[0].Image == nil || effOps[0].Image.Pixels == nil {
+	effSrc := effView.Drawing.Image(&effOps[0])
+	if effSrc == nil || effSrc.Pixels == nil {
 		t.Fatalf("effect glyph missing tinted pixels")
 	}
-	if gotGold := effOps[0].Image.Pixels.RGBAAt(0, 0); gotGold != (color.RGBA{R: 255, G: 215, B: 0, A: 255}) {
+	if gotGold := effSrc.Pixels.RGBAAt(0, 0); gotGold != (color.RGBA{R: 255, G: 215, B: 0, A: 255}) {
 		t.Fatalf("effect glyph pixel = %+v, want gold {255 215 0 255}", gotGold)
 	}
 }
@@ -830,12 +837,19 @@ func TestUnicodeAlternateFontsAndPlatformTypewriter(t *testing.T) {
 				text.DrawRichLayout(d, text.LayoutRich(baseFont, rt, opts), core.Point{}, opts)
 			}}
 		})
-		ops := app.Find("alt").Ops
+		altView := app.Find("alt")
+		ops := altView.Ops
 		if len(ops) != 3 {
 			t.Fatalf("alt font ops = %d, want 3 (no faux-bold/italic extra ops)", len(ops))
 		}
-		if ops[0].Image.URI != "asset:base.png" || ops[1].Image.URI != "asset:bold.png" || ops[2].Image.URI != "asset:italic.png" {
-			t.Fatalf("alt font URIs = (%q, %q, %q)", ops[0].Image.URI, ops[1].Image.URI, ops[2].Image.URI)
+		uri := func(i int) string {
+			if img := altView.Drawing.Image(&ops[i]); img != nil {
+				return img.URI
+			}
+			return ""
+		}
+		if uri(0) != "asset:base.png" || uri(1) != "asset:bold.png" || uri(2) != "asset:italic.png" {
+			t.Fatalf("alt font URIs = (%q, %q, %q)", uri(0), uri(1), uri(2))
 		}
 	})
 

@@ -182,7 +182,7 @@ func TestTilePaletteShowsALayeredGridsTileset(t *testing.T) {
 	if got := app.Find("id:editor-status-mode").Text; !strings.HasSuffix(got, "| Tile: 1") {
 		t.Fatalf("status = %q, want local tile 1", got)
 	}
-	draws := gametest.ImageDraws(app.Find("id:tile-palette-thumb-2").Ops)
+	draws := gametest.ImageDraws(app.Find("id:tile-palette-thumb-2").Drawing)
 	if len(draws) != 1 || draws[0].Image.URI != "tiles/ground.png" || draws[0].SX != 17 {
 		t.Fatalf("tile 2 thumbnail draws %+v", draws)
 	}

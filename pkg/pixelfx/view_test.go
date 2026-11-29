@@ -40,11 +40,11 @@ func TestViewScalesWithoutSmoothing(t *testing.T) {
 	canvas := v.Render(nil).(core.Canvas)
 	var d core.Drawing
 	canvas.Draw(&d, core.Size{Width: 8, Height: 8})
-	draws := gametest.ImageDraws(d.Ops)
+	draws := gametest.ImageDraws(&d)
 	if len(draws) != 1 || draws[0].Sampling != core.ImageSamplingNearest || draws[0].Image.Pixels != src.Pixels {
 		t.Fatalf("draws %+v", draws)
 	}
-	img := gametest.RenderOps(8, 8, d.Ops)
+	img := gametest.RenderOps(8, 8, &d)
 	if c := img.RGBAAt(3, 3); c.R != 255 || c.G != 255 || c.A != 255 {
 		t.Fatalf("pixel (3, 3) is %v, want the white pixel scaled up to fill it", c)
 	}

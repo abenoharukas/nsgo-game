@@ -46,9 +46,10 @@ func testTilemap() *tilemap.Tilemap {
 	}
 }
 
-// sameOps fails t unless got and want match operation-for-operation within float rounding.
-func sameOps(t *testing.T, got, want []core.DrawOp) {
+// sameOps fails t unless the two drawings' operations match operation-for-operation within float rounding, their images read from each drawing's own buffer.
+func sameOps(t *testing.T, gotD, wantD *core.Drawing) {
 	t.Helper()
+	got, want := gotD.Ops, wantD.Ops
 	if len(got) != len(want) {
 		t.Fatalf("%d ops, want %d:\ngot:  %+v\nwant: %+v", len(got), len(want), got, want)
 	}
@@ -62,15 +63,28 @@ func sameOps(t *testing.T, got, want []core.DrawOp) {
 				t.Fatalf("op %d is %+v, want %+v", i, g, w)
 			}
 		}
-		if g.Kind != w.Kind || !reflect.DeepEqual(g.Image, w.Image) {
+		if g.Kind != w.Kind || !sameImageSource(gotD, g, wantD, w) {
 			t.Fatalf("op %d is %+v, want %+v", i, g, w)
 		}
 		g.X, g.Y, g.X1, g.Y1, g.X2, g.Y2, g.W, g.H, g.R, g.A, g.A0, g.A1, g.RY = w.X, w.Y, w.X1, w.Y1, w.X2, w.Y2, w.W, w.H, w.R, w.A, w.A0, w.A1, w.RY
-		g.Image = w.Image
+		g.ImageIndex = w.ImageIndex
+		g.SpriteStart = w.SpriteStart
 		if !reflect.DeepEqual(g, w) {
 			t.Fatalf("op %d is %+v, want %+v", i, got[i], want[i])
 		}
 	}
+}
+
+// sameImageSource reports whether the two operations draw the same image: a DrawImage or DrawAtlas resolves each side against its own drawing's buffer and compares the sources; any other kind matches by kind alone.
+func sameImageSource(gotD *core.Drawing, g core.DrawOp, wantD *core.Drawing, w core.DrawOp) bool {
+	if g.Kind != core.DrawImage && g.Kind != core.DrawAtlas {
+		return true
+	}
+	gi, wi := gotD.Image(&g), wantD.Image(&w)
+	if (gi == nil) != (wi == nil) {
+		return false
+	}
+	return gi == nil || reflect.DeepEqual(*gi, *wi)
 }
 
 func TestSceneDrawsOrderedWorldAndScreenLayers(t *testing.T) {
@@ -140,7 +154,7 @@ func TestSceneDrawsOrderedWorldAndScreenLayers(t *testing.T) {
 		}}
 	})
 
-	sameOps(t, app.Find("scene").Ops, app.Find("hand").Ops)
+	sameOps(t, app.Find("scene").Drawing, app.Find("hand").Drawing)
 	if sc.Layers[0] != hudLayer {
 		t.Fatal("Scene.Draw mutated Scene.Layers slice order")
 	}
@@ -155,10 +169,15 @@ func TestSceneDrawsOrderedWorldAndScreenLayers(t *testing.T) {
 	})
 	app.Settle()
 
-	after := app.Find("scene").Ops
-	sameOps(t, after, app.Find("hand").Ops)
+	afterView := app.Find("scene")
+	after := afterView.Ops
+	sameOps(t, afterView.Drawing, app.Find("hand").Drawing)
 	lastAfter := after[len(after)-1]
-	sameOps(t, []core.DrawOp{lastAfter}, []core.DrawOp{lastBefore})
+	// The HUD op is identical frame to frame; only its image index follows the drawing's own buffer, which the screen check below pins by kind and position.
+	lastBefore.ImageIndex = lastAfter.ImageIndex
+	if !reflect.DeepEqual(lastAfter, lastBefore) {
+		t.Fatalf("screen HUD op changed with the camera: %+v -> %+v", lastBefore, lastAfter)
+	}
 	if lastAfter.Kind != core.DrawImage || lastAfter.X != 8 || lastAfter.Y != 6 {
 		t.Fatalf("screen HUD op changed with camera: after=%+v", lastAfter)
 	}
@@ -232,7 +251,7 @@ func TestCustomDrawableDrawsInExactOrderAndUpdates(t *testing.T) {
 			}},
 		}}
 	})
-	sameOps(t, app.Find("scene").Ops, app.Find("hand").Ops)
+	sameOps(t, app.Find("scene").Drawing, app.Find("hand").Drawing)
 
 	sc.Update(50 * time.Millisecond)
 	sc.Update(50 * time.Millisecond)
@@ -677,7 +696,7 @@ func TestFadeCrossfadeDrawsExpectedAlphaAndDisposesOldScene(t *testing.T) {
 	if oldExited || oldCleaned || oldScope.Disposed() {
 		t.Fatal("old scene disposed prematurely at progress 0.0")
 	}
-	sameOps(t, app.Find("stage").Ops, app.Find("want-0").Ops)
+	sameOps(t, app.Find("stage").Drawing, app.Find("want-0").Drawing)
 
 	// Halfway (200ms): progress = 0.5, both scenes drawn at alpha 0.5, old scene still alive.
 	app.Advance(200 * time.Millisecond)
@@ -687,7 +706,7 @@ func TestFadeCrossfadeDrawsExpectedAlphaAndDisposesOldScene(t *testing.T) {
 	if oldExited || oldCleaned || oldScope.Disposed() {
 		t.Fatal("old scene disposed prematurely at progress 0.5")
 	}
-	sameOps(t, app.Find("stage").Ops, app.Find("want-half").Ops)
+	sameOps(t, app.Find("stage").Drawing, app.Find("want-half").Drawing)
 
 	// Complete (400ms): progress = 1.0, old scene exited & disposed, only new scene draws.
 	app.Advance(200 * time.Millisecond)
@@ -697,7 +716,7 @@ func TestFadeCrossfadeDrawsExpectedAlphaAndDisposesOldScene(t *testing.T) {
 	if !oldExited || !oldCleaned || !oldScope.Disposed() {
 		t.Fatalf("old scene not disposed on completion: exited=%v cleaned=%v disposed=%v", oldExited, oldCleaned, oldScope.Disposed())
 	}
-	sameOps(t, app.Find("stage").Ops, app.Find("want-1").Ops)
+	sameOps(t, app.Find("stage").Drawing, app.Find("want-1").Drawing)
 
 	// Old scene's loop must no longer tick after disposal.
 	savedTicks := oldTicks
@@ -760,13 +779,13 @@ func TestFadeThroughColorDrawsOverlayAlpha(t *testing.T) {
 	app.Settle()
 
 	app.Advance(100 * time.Millisecond) // p = 0.25
-	sameOps(t, app.Find("stage").Ops, app.Find("want-quarter").Ops)
+	sameOps(t, app.Find("stage").Drawing, app.Find("want-quarter").Drawing)
 
 	app.Advance(100 * time.Millisecond) // p = 0.50
-	sameOps(t, app.Find("stage").Ops, app.Find("want-half").Ops)
+	sameOps(t, app.Find("stage").Drawing, app.Find("want-half").Drawing)
 
 	app.Advance(100 * time.Millisecond) // p = 0.75
-	sameOps(t, app.Find("stage").Ops, app.Find("want-three-quarter").Ops)
+	sameOps(t, app.Find("stage").Drawing, app.Find("want-three-quarter").Drawing)
 
 	app.Advance(100 * time.Millisecond) // p = 1.00
 	if mgr.Transitioning() {
@@ -831,7 +850,7 @@ func TestWipeAllDirectionsDrawsExpectedClipRects(t *testing.T) {
 			app.Settle()
 
 			app.Advance(100 * time.Millisecond) // p = 0.25
-			sameOps(t, app.Find("stage").Ops, app.Find("want").Ops)
+			sameOps(t, app.Find("stage").Drawing, app.Find("want").Drawing)
 			if oldDisposed {
 				t.Fatal("old scene disposed before wipe completed")
 			}

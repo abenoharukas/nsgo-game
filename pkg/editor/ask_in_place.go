@@ -422,7 +422,7 @@ func (e *Editor) RenderViewportPNG(scale float64) ([]byte, int, int, error) {
 	e.DrawViewport(&d, core.Size{Width: core.Points(w), Height: core.Points(h)})
 	pw := max(1, min(maxViewportPNGDim, int(math.Round(float64(w)*effScale))))
 	ph := max(1, min(maxViewportPNGDim, int(math.Round(float64(h)*effScale))))
-	r, err := gamemcp.RenderPNG(d.Ops, pw, ph, 0)
+	r, err := gamemcp.RenderPNG(&d, pw, ph, 0)
 	if err != nil {
 		return nil, 0, 0, err
 	}

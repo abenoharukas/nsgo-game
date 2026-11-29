@@ -181,9 +181,11 @@ func TestPerChunkStaticCacheAndMinimalDirtyTracking(t *testing.T) {
 	if len(d.Ops) != 4 {
 		t.Fatalf("cached chunked draw emitted %d ops, want 4 (1 per chunk)", len(d.Ops))
 	}
-	for i, op := range d.Ops {
-		if op.Kind != core.DrawImage || op.Image == nil || op.Image.Version != 1 {
-			t.Fatalf("op[%d] = %+v, want DrawImage v1", i, op)
+	for i := range d.Ops {
+		if op := &d.Ops[i]; op.Kind != core.DrawImage {
+			t.Fatalf("op[%d] = %+v, want DrawImage", i, op)
+		} else if img := d.Image(op); img == nil || img.Version != 1 {
+			t.Fatalf("op[%d] image = %+v, want DrawImage v1", i, img)
 		}
 	}
 

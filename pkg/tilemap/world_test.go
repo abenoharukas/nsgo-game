@@ -114,7 +114,8 @@ func TestTilemapOriginDrawQueryAndProjections(t *testing.T) {
 			}},
 		}}
 	})
-	sameOps(t, app.Find("live").Ops, app.Find("want").Ops)
+	// "live" became a reserved live: selector in nsgotest (nsgo-dev/nsgo#2751), so the canvas is addressed by id.
+	sameOps(t, app.Find("id:live").Ops, app.Find("want").Ops)
 
 	// Static cache also honors Origin when drawn (even if Origin changes after baking).
 	if _, _, err := m.CacheStaticLayer(0, nil); err != nil {

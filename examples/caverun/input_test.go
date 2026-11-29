@@ -329,7 +329,7 @@ func TestLandscapePhonePlayfieldFillsViewHeight(t *testing.T) {
 		if !sawViewportScale {
 			t.Fatal("expected game-canvas draw ops to apply a >= 2x viewport scale")
 		}
-		draws := gametest.ImageDraws(canvas.Ops)
+		draws := gametest.ImageDraws(canvas.Drawing)
 		if len(draws) == 0 {
 			t.Fatal("expected game-canvas to draw tiles and sprites")
 		}

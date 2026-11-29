@@ -233,7 +233,7 @@ func TestWorldTextStaysSharpAtEveryDistance(t *testing.T) {
 			if len(ops) != 1 {
 				t.Fatalf("%v at %v: %d images", facing, z, len(ops))
 			}
-			img := ops[0].Image.Pixels
+			img := ops[0].Pixels
 			// The glyph is resolved at the device pixels its atlas pixels cover on average, so a pixel of the image is about a pixel of the screen.
 			want := 2 * math.Sqrt(math.Abs(float64(m.A*m.D-m.B*m.C)))
 			if got := float64(img.Rect.Dx()) / 12; math.Abs(got/want-1) > 0.03+1/(12*want) {

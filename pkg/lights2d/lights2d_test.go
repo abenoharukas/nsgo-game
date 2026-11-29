@@ -775,8 +775,12 @@ func TestNormalSpriteCachingAndDraw(t *testing.T) {
 	if len(ops) != 1 || ops[0].Kind != core.DrawImage {
 		t.Fatalf("expected 1 DrawImage op, got %+v", ops)
 	}
-	if ops[0].Image == nil || ops[0].Image.Pixels == nil {
-		t.Fatalf("DrawImage op missing Pixels: %+v", ops[0].Image)
+	if ops[0].ImageIndex == 0 {
+		t.Fatalf("DrawImage op has no image: %+v", ops[0])
+	}
+	img := app.Find("normal").Drawing.Image(&ops[0])
+	if img == nil || img.Pixels == nil {
+		t.Fatalf("DrawImage op missing Pixels: %+v", img)
 	}
 	if ops[0].X != 20 || ops[0].Y != 30 {
 		t.Errorf("DrawImage placed at (%v, %v), want (20, 30)", ops[0].X, ops[0].Y)

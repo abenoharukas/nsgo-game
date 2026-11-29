@@ -25,9 +25,9 @@ func TestRenderOpsColorVisionSimulationAndCorrection(t *testing.T) {
 	}, nsgotest.Size(32, 16))
 	app.Settle()
 
-	ops := app.Find("id:swatches").Drawing.Ops
-	raw := gametest.RenderOps(32, 16, ops)
-	sim := gametest.RenderOps(32, 16, ops, gametest.RenderOptions{
+	swatches := app.Find("id:swatches").Drawing
+	raw := gametest.RenderOps(32, 16, swatches)
+	sim := gametest.RenderOps(32, 16, swatches, gametest.RenderOptions{
 		ColorVision: a11y.VisionDeuteranopia,
 	})
 
@@ -63,12 +63,12 @@ func TestRenderOpsColorVisionSimulationAndCorrection(t *testing.T) {
 		}
 	}, nsgotest.Size(32, 16))
 	rgApp.Settle()
-	rgOps := rgApp.Find("id:rg").Drawing.Ops
+	rgDrawing := rgApp.Find("id:rg").Drawing
 
-	rgUncorr := gametest.RenderOps(32, 16, rgOps, gametest.RenderOptions{
+	rgUncorr := gametest.RenderOps(32, 16, rgDrawing, gametest.RenderOptions{
 		ColorVision: a11y.VisionProtanopia,
 	})
-	rgCorr := gametest.RenderOps(32, 16, rgOps, gametest.RenderOptions{
+	rgCorr := gametest.RenderOps(32, 16, rgDrawing, gametest.RenderOptions{
 		ColorVision:        a11y.VisionProtanopia,
 		ColorVisionCorrect: true,
 	})

@@ -2207,7 +2207,7 @@ func (e *Editor) captureComposerViewportImage() ([]byte, core.ImageSource, int, 
 		pw = max(1, int(math.Round(float64(pw)*scale)))
 		ph = max(1, int(math.Round(float64(ph)*scale)))
 	}
-	res, err := gamemcp.RenderPNG(d.Ops, pw, ph, 0)
+	res, err := gamemcp.RenderPNG(&d, pw, ph, 0)
 	if err != nil || len(res.PNG) == 0 {
 		return nil, core.ImageSource{}, pw, ph
 	}

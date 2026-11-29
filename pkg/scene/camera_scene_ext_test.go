@@ -137,7 +137,7 @@ func TestParallaxLayersFactorsOffsetsAndDefaults(t *testing.T) {
 		}}
 	})
 
-	sameOps(t, app.Find("scene").Ops, app.Find("hand").Ops)
+	sameOps(t, app.Find("scene").Drawing, app.Find("hand").Drawing)
 
 	// Setting ParallaxX/ParallaxY to 0 on a NewLayer pins it to 0.0 (does not snap back to 1.0).
 	pinned := scene.NewLayer("pinned", scene.SpaceWorld, 0)
@@ -166,7 +166,7 @@ func TestParallaxLayersFactorsOffsetsAndDefaults(t *testing.T) {
 			},
 		}}
 	})
-	sameOps(t, app2.Find("got").Ops, app2.Find("want").Ops)
+	sameOps(t, app2.Find("got").Drawing, app2.Find("want").Drawing)
 }
 
 func TestParallaxHitTestMatchesTransform(t *testing.T) {
@@ -267,7 +267,7 @@ func TestRepeatingParallaxTilesCoverViewportAndHitTest(t *testing.T) {
 		}}
 	})
 
-	sameOps(t, app.Find("scene").Ops, app.Find("hand").Ops)
+	sameOps(t, app.Find("scene").Drawing, app.Find("hand").Drawing)
 
 	// HitTest against the repeated copy in col 1 (layer X = 120..136, Y = 40..56):
 	// Under pcam (X=130, Y=50, W=200, H=100), layer (128, 48) maps to view (98, 48).
@@ -326,7 +326,7 @@ func TestRepeatingParallaxTilesCoverViewportAndHitTest(t *testing.T) {
 			},
 		}}
 	})
-	sameOps(t, app2.Find("grid-got").Ops, app2.Find("grid-want").Ops)
+	sameOps(t, app2.Find("grid-got").Drawing, app2.Find("grid-want").Drawing)
 }
 
 func TestSplitScreenVerticalHorizontalQuadDrawAndDividers(t *testing.T) {
@@ -490,9 +490,9 @@ func TestSplitScreenVerticalHorizontalQuadDrawAndDividers(t *testing.T) {
 		}}
 	})
 
-	sameOps(t, app.Find("v-got").Ops, app.Find("v-want").Ops)
-	sameOps(t, app.Find("h-got").Ops, app.Find("h-want").Ops)
-	sameOps(t, app.Find("q-got").Ops, app.Find("q-want").Ops)
+	sameOps(t, app.Find("v-got").Drawing, app.Find("v-want").Drawing)
+	sameOps(t, app.Find("h-got").Drawing, app.Find("h-want").Drawing)
+	sameOps(t, app.Find("q-got").Drawing, app.Find("q-want").Drawing)
 
 	if sc.Camera != origCam {
 		t.Fatalf("SplitScreen.Draw did not restore sc.Camera: got %p, want %p", sc.Camera, origCam)
@@ -666,7 +666,7 @@ func TestDepthSortYOrderInterleavingAndHitTest(t *testing.T) {
 	})
 
 	// The layer draws its Y-sorted sprites one at a time and the batch draws them in one DrawAtlas: the same images in the same places.
-	gametest.AssertSameImages(t, app.Find("got").Ops, app.Find("want").Ops)
+	gametest.AssertSameImages(t, app.Find("got").Drawing, app.Find("want").Drawing)
 
 	// Verify batch.Sprites slice was NOT mutated.
 	if !reflect.DeepEqual(batch.Sprites, origOrder) {
@@ -750,7 +750,7 @@ func TestDepthSortInterleavesBatchesAndDrawables(t *testing.T) {
 			},
 		}}
 	})
-	sameOps(t, app.Find("got").Ops, app.Find("want").Ops)
+	sameOps(t, app.Find("got").Drawing, app.Find("want").Drawing)
 
 	// At (24, 42): overlaps d1 ([30..46]) and sMid ([40..56]). sMid (Y=40) draws AFTER d1 (Y=30), so sMid wins!
 	if hit, ok := sc.HitTest(core.Point{X: 24, Y: 42}); !ok || hit.Sprite != &sMid {
@@ -801,7 +801,7 @@ func TestDepthSortCustomKeysAndSortFunc(t *testing.T) {
 			},
 		}}
 	})
-	gametest.AssertSameImages(t, appIso.Find("got").Ops, appIso.Find("want").Ops)
+	gametest.AssertSameImages(t, appIso.Find("got").Drawing, appIso.Find("want").Drawing)
 
 	// Overlap (60, 50): A (key 60) is drawn after B (key 50), so A wins HitTest!
 	if hit, ok := scIso.HitTest(core.Point{X: 60, Y: 50}); !ok || hit.Sprite != &a {
@@ -883,7 +883,7 @@ func TestDepthSortCustomKeysAndSortFunc(t *testing.T) {
 			},
 		}}
 	})
-	sameOps(t, appSp.Find("got").Ops, appSp.Find("want").Ops)
+	sameOps(t, appSp.Find("got").Drawing, appSp.Find("want").Drawing)
 
 	// Overlap (16, 16): sp2 (drawn last) wins HitTest!
 	if hit, ok := scSp.HitTest(core.Point{X: 16, Y: 16}); !ok || hit.Sprite != &sp2 {

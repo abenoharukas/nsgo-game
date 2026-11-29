@@ -305,7 +305,7 @@ func TestFullPlayableLoopRendersExpectedCanvasDrawOps(t *testing.T) {
 		counts[op.Kind]++
 	}
 
-	if n := len(gametest.ImageDraws(canvas.Ops)); n < 20 {
+	if n := len(gametest.ImageDraws(canvas.Drawing)); n < 20 {
 		t.Fatalf("expected tilemap + sprite image draws (>=20), got %d", n)
 	}
 	if counts[core.DrawFillText] < 1 {

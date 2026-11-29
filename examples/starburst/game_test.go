@@ -171,8 +171,7 @@ func TestStressMode1000SpritesUnderLoop(t *testing.T) {
 	}
 
 	// Verify the recorded Canvas ops actually drew >= 1000 sprites from our procedural atlas.
-	ops := app.Find("arena-canvas").Ops
-	ims := gametest.ImageDraws(ops)
+	ims := gametest.ImageDraws(app.Find("arena-canvas").Drawing)
 	for _, im := range ims {
 		if im.Image.Pixels == nil {
 			t.Fatalf("image draw missing procedural atlas Pixels: %+v", im)

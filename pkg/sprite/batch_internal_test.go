@@ -44,7 +44,7 @@ type stamp struct {
 }
 
 // stamps plays ops as a canvas would and returns what they put on it, in order. It fails t on an operation a sprite batch does not record.
-func stamps(t testing.TB, ops []core.DrawOp) []stamp {
+func stamps(t testing.TB, d *core.Drawing) []stamp {
 	t.Helper()
 	type state struct {
 		m         [6]float64
@@ -64,7 +64,8 @@ func stamps(t testing.TB, ops []core.DrawOp) []stamp {
 	var stack []state
 	var path string
 	var out []stamp
-	for i, op := range ops {
+	for i := range d.Ops {
+		op := d.Ops[i]
 		switch op.Kind {
 		case core.DrawSave:
 			stack = append(stack, cur)
@@ -90,7 +91,7 @@ func stamps(t testing.TB, ops []core.DrawOp) []stamp {
 		case core.DrawImage:
 			sw, sh := f(op.X2), f(op.Y2)
 			out = append(out, stamp{
-				image:     *op.Image,
+				image:     *d.Image(&op),
 				src:       [4]float64{f(op.X1), f(op.Y1), sw, sh},
 				m:         mul(cur.m, [6]float64{f(op.W) / sw, 0, 0, f(op.H) / sh, f(op.X), f(op.Y)}),
 				alpha:     cur.alpha,
@@ -99,10 +100,10 @@ func stamps(t testing.TB, ops []core.DrawOp) []stamp {
 				sampling:  op.Sampling,
 			})
 		case core.DrawAtlas:
-			for _, s := range *op.Atlas {
+			for _, s := range d.AtlasSprites(&op) {
 				x := s.Transform
 				out = append(out, stamp{
-					image:     *op.Image,
+					image:     *d.Image(&op),
 					src:       [4]float64{f(float32(s.Rect.Origin.X)), f(float32(s.Rect.Origin.Y)), f(float32(s.Rect.Size.Width)), f(float32(s.Rect.Size.Height))},
 					m:         mul(cur.m, [6]float64{f(x.SCos), f(x.SSin), -f(x.SSin), f(x.SCos), f(x.TX), f(x.TY)}),
 					alpha:     cur.alpha * f(s.Alpha),
@@ -122,7 +123,7 @@ func stamps(t testing.TB, ops []core.DrawOp) []stamp {
 }
 
 // samePicture fails t unless got and want put the same stamps on the canvas, their numbers within float rounding.
-func samePicture(t testing.TB, got, want []core.DrawOp) {
+func samePicture(t testing.TB, got, want *core.Drawing) {
 	t.Helper()
 	g, w := stamps(t, got), stamps(t, want)
 	if len(g) != len(w) {
@@ -198,13 +199,13 @@ func fuzzSprites(data []byte) *Batch {
 }
 
 // record draws with draw into a drawing whose alpha the caller has set to alpha, as a batch inside a faded layer is drawn.
-func record(alpha float32, draw func(d *core.Drawing)) []core.DrawOp {
+func record(alpha float32, draw func(d *core.Drawing)) *core.Drawing {
 	var d core.Drawing
 	if alpha != 1 {
 		d.SetAlpha(alpha)
 	}
 	draw(&d)
-	return d.Ops
+	return &d
 }
 
 func TestABatchDrawsTheSamePictureAsOneDrawPerSprite(t *testing.T) {
@@ -293,10 +294,10 @@ func TestABatchOfPlainSpritesIsOneDrawAtlas(t *testing.T) {
 	}
 	var d core.Drawing
 	b.Draw(&d)
-	if len(d.Ops) != 1 || d.Ops[0].Kind != core.DrawAtlas || len(*d.Ops[0].Atlas) != 1000 {
+	if len(d.Ops) != 1 || d.Ops[0].Kind != core.DrawAtlas || len(d.AtlasSprites(&d.Ops[0])) != 1000 {
 		t.Fatalf("recorded %d ops, want one DrawAtlas of 1000 sprites: %+v", len(d.Ops), d.Ops)
 	}
-	samePicture(t, d.Ops, record(1, func(d *core.Drawing) { drawEach(b, d) }))
+	samePicture(t, &d, record(1, func(d *core.Drawing) { drawEach(b, d) }))
 }
 
 func TestAFadedRunDrawsItsAlphasInPlaceOfTheDrawings(t *testing.T) {
@@ -317,10 +318,11 @@ func TestAFadedRunDrawsItsAlphasInPlaceOfTheDrawings(t *testing.T) {
 	if !slices.Equal(kinds, want) || d.Ops[1].A != 1 {
 		t.Fatalf("recorded %v, want %v with the alpha set to 1", kinds, want)
 	}
-	if got := *d.Ops[2].Atlas; got[0].Alpha != 0.5 || got[1].Alpha != 0.25 {
+	sprites := d.AtlasSprites(&d.Ops[2])
+	if got := sprites; got[0].Alpha != 0.5 || got[1].Alpha != 0.25 {
 		t.Fatalf("faded run's alphas are %v, %v, want 0.5, 0.25", got[0].Alpha, got[1].Alpha)
 	}
-	if got := *d.Ops[2].Atlas; got[0].Rect != (core.Bounds{Origin: core.Point{X: 16}, Size: core.Size{Width: 8, Height: 10}}) || got[0].Transform != (core.RSXform{SCos: 1, TX: 4, TY: 3}) {
+	if got := sprites; got[0].Rect != (core.Bounds{Origin: core.Point{X: 16}, Size: core.Size{Width: 8, Height: 10}}) || got[0].Transform != (core.RSXform{SCos: 1, TX: 4, TY: 3}) {
 		t.Fatalf("first coin is %+v, want its trimmed rectangle at 4, 3", got[0])
 	}
 }

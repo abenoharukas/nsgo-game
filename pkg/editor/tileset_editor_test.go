@@ -224,7 +224,7 @@ func TestTilesetEditorAnimatedTileAnimatesInViewportAndGame(t *testing.T) {
 	if ed.TilesetAnimPreviewTile() != 0 {
 		t.Fatalf("initial preview tile = %d, want 0", ed.TilesetAnimPreviewTile())
 	}
-	draws0 := gametest.ImageDraws(app.Find("id:editor-viewport").Ops)
+	draws0 := gametest.ImageDraws(app.Find("id:editor-viewport").Drawing)
 	if len(draws0) == 0 || draws0[0].SX != 0 {
 		t.Fatalf("initial viewport tile draw = %+v, want SX=0", draws0)
 	}
@@ -234,7 +234,7 @@ func TestTilesetEditorAnimatedTileAnimatesInViewportAndGame(t *testing.T) {
 	if ed.TilesetAnimPreviewTile() != 1 {
 		t.Fatalf("preview tile after 120ms = %d, want 1", ed.TilesetAnimPreviewTile())
 	}
-	draws1 := gametest.ImageDraws(app.Find("id:editor-viewport").Ops)
+	draws1 := gametest.ImageDraws(app.Find("id:editor-viewport").Drawing)
 	if len(draws1) == 0 || draws1[0].SX != 16 {
 		t.Fatalf("viewport tile draw after 120ms = %+v, want SX=16", draws1)
 	}
@@ -518,7 +518,7 @@ func TestTileAnimTicksDoNotBumpRevisionOrRemountInputs(t *testing.T) {
 	if ed.TilesetAnimPreviewTile() != 1 {
 		t.Fatalf("preview tile after 100ms = %d, want 1", ed.TilesetAnimPreviewTile())
 	}
-	if draws := gametest.ImageDraws(app.Find("id:editor-viewport").Ops); len(draws) == 0 || draws[0].SX != 16 {
+	if draws := gametest.ImageDraws(app.Find("id:editor-viewport").Drawing); len(draws) == 0 || draws[0].SX != 16 {
 		t.Fatalf("viewport did not redraw animated tile to SX=16: %+v", draws)
 	}
 	// Typing more into the same input and submitting must still work seamlessly without lost state.

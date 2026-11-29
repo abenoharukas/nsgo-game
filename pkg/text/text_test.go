@@ -217,12 +217,12 @@ func TestDrawWithKerningMatchesHandPlacedOps(t *testing.T) {
 			}},
 		}}
 	})
-	got, want := app.Find("bmfont").Ops, app.Find("hand").Ops
-	if len(got) == 0 {
+	bmfont, hand := app.Find("bmfont"), app.Find("hand")
+	if len(bmfont.Ops) == 0 {
 		t.Fatal("bmfont drew nothing")
 	}
 	// A string's glyphs draw in one DrawAtlas: the same images in the same places as one DrawImageFrom each.
-	gametest.AssertSameImages(t, got, want)
+	gametest.AssertSameImages(t, bmfont.Drawing, hand.Drawing)
 }
 
 func TestWrappingAlignmentLayoutAndMeasure(t *testing.T) {
@@ -379,7 +379,7 @@ func TestMultiPageBMFontDraw(t *testing.T) {
 			}},
 		}}
 	})
-	gametest.AssertSameImages(t, app.Find("multi").Ops, app.Find("hand").Ops)
+	gametest.AssertSameImages(t, app.Find("multi").Drawing, app.Find("hand").Drawing)
 }
 
 func TestDrawPlatformAndVirtualResolutionTransform(t *testing.T) {
@@ -477,11 +477,11 @@ func sameOps(t *testing.T, got, want []core.DrawOp) {
 				t.Fatalf("op %d is %+v, want %+v", i, g, w)
 			}
 		}
-		if g.Kind != w.Kind || !reflect.DeepEqual(g.Image, w.Image) {
+		if g.Kind != w.Kind || g.ImageIndex != w.ImageIndex {
 			t.Fatalf("op %d is %+v, want %+v", i, g, w)
 		}
 		g.X, g.Y, g.X1, g.Y1, g.X2, g.Y2, g.W, g.H, g.R, g.A, g.A0, g.A1, g.RY = w.X, w.Y, w.X1, w.Y1, w.X2, w.Y2, w.W, w.H, w.R, w.A, w.A0, w.A1, w.RY
-		g.Image = w.Image
+		g.ImageIndex = w.ImageIndex
 		if !reflect.DeepEqual(g, w) {
 			t.Fatalf("op %d is %+v, want %+v", i, got[i], want[i])
 		}

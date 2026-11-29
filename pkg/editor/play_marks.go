@@ -1289,7 +1289,7 @@ func (e *Editor) capturePlayFramePNG() ([]byte, int, int) {
 	if ph <= 0 {
 		ph = 360
 	}
-	res, err := gamemcp.RenderPNG(d.Ops, pw, ph, 0)
+	res, err := gamemcp.RenderPNG(&d, pw, ph, 0)
 	if err != nil {
 		return nil, 0, 0
 	}
