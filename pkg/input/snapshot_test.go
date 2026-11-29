@@ -19,4 +19,13 @@ func TestPointerAndTouchSnapshots(t *testing.T) {
 	if len(ts) != 2 || ts[0].ID != 2 || ts[1].ID != 4 {
 		t.Fatalf("touches=%v", ts)
 	}
+	// Reusing a caller-owned buffer must replace its contents rather than
+	// retaining stale records from an earlier snapshot.
+	a.OnTouch(core.TouchEvent{Phase: core.TouchEnd, Touches: []core.Touch{{ID: 4, Position: core.Point{X: 1, Y: 2}, Changed: true}}})
+	buf := make([]input.Touch, 0, 3)
+	buf = append(buf, input.Touch{ID: 99})
+	ts = a.Touches(buf)
+	if len(ts) != 1 || ts[0].ID != 2 {
+		t.Fatalf("reused touches=%v", ts)
+	}
 }

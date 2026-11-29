@@ -551,3 +551,6 @@ A vector longer than 1, such as two digital axes held at once, is scaled back to
 
 `input.ParseGlyphSet` reads versioned glyph-set YAML and refuses unknown fields, trailing documents, empty devices or entries, returning `*loaderr.Error` with field and source location. `input.EncodeGlyphSet` validates and writes deterministic sorted YAML. `PromptTable` remains the runtime override and fallback layer, while binding-aware prompt resolution remains a follow-up.
 
+## Pointer and touch snapshots
+
+`Actions.Pointer` returns the latest pointer position through the same `MapPoint` transform used for region bindings. `Actions.Touches` returns current touch IDs in stable order, so gameplay can read them from one input owner instead of duplicating view callbacks. Wheel accumulation and replay fields remain separate extensions.

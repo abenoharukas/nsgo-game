@@ -551,3 +551,6 @@ v := actions.Vector("move")
 
 `input.ParseGlyphSet` 读取版本化的字形集 YAML，拒绝未知字段、尾随文档、空设备或空条目，并返回带字段与源位置的 `*loaderr.Error`。`input.EncodeGlyphSet` 会校验并按排序键写出确定性的 YAML。`PromptTable` 仍是运行时覆盖与回退层，按绑定解析提示仍是后续工作。
 
+## 指针与触摸快照
+
+`Actions.Pointer` 通过区域绑定使用的同一个 `MapPoint` 变换返回最新指针位置。`Actions.Touches` 按稳定顺序返回当前触摸 ID，游戏逻辑可以从一个输入所有者读取它们，不必重复视图回调。滚轮累计和回放字段仍是独立扩展。
