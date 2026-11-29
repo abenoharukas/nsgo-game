@@ -17,6 +17,7 @@ const (
 	// ToolReleaseReviewUploads stages the Review uploads confirmation dialog for the person.
 	// Store uploads ALWAYS ask first in Review uploads, whatever the permission profile.
 	ToolReleaseReviewUploads = "release_review_uploads"
+	ToolReleasePublishStatus = "release_publish_status"
 )
 
 func releaseTools() []Tool {
@@ -50,7 +51,43 @@ func releaseTools() []Tool {
 			},
 			Handler: releaseReviewUploadsTool,
 		},
+		{
+			Name:        ToolReleasePublishStatus,
+			Title:       "Read publish status",
+			Description: "Read the credential-free publish record and ordered go-live steps for one destination. This never uploads or confirms anything.",
+			InputSchema: []byte(`{"type":"object","additionalProperties":false,"required":["destination"],"properties":{"destination":{"type":"string","enum":["itch.io","google_play_internal","testflight","wechat_miniprogram","douyin_miniprogram"]}}}`),
+			Action:      ActionRead,
+			Handler:     releasePublishStatusTool,
+		},
 	}
+}
+
+func releasePublishStatusTool(ctx context.Context, c *Call) (*Result, error) {
+	var args struct {
+		Destination string `json:"destination"`
+	}
+	if err := c.Decode(&args); err != nil {
+		return nil, err
+	}
+	d := editor.PublishDestination(args.Destination)
+	if !d.Valid() {
+		return nil, fmt.Errorf("release_publish_status: unknown destination %q", args.Destination)
+	}
+	var report editor.PublishStatusReport
+	if err := c.Editor(ctx, func(ed *editor.Editor) error {
+		if ed.Project == nil {
+			return editor.ErrNoProject
+		}
+		rec, err := editor.LoadPublishRecord(filepath.Dir(ed.ProjectPath), d)
+		if err != nil {
+			return err
+		}
+		report = rec.Status()
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return &Result{Text: fmt.Sprintf("Publish status for %s: current step %s.", d.DisplayName(), report.CurrentStep), Structured: report}, nil
 }
 
 func releaseNotesDraftTool(ctx context.Context, c *Call) (*Result, error) {
