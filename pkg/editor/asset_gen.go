@@ -1749,6 +1749,10 @@ func (e *Editor) GenerateAsset(ctx context.Context, params GenerateAssetParams) 
 	req, err := executeAssetGenCall(ctx, prep)
 	if err != nil {
 		if prep.projectDir != "" {
+			var pending *assetGenRemotePendingError
+			if errors.As(err, &pending) {
+				return nil, err
+			}
 			_ = persistAssetGenJob(prep.projectDir, queued, genjob.StateFailed, "failed", err.Error())
 		}
 		return nil, err
