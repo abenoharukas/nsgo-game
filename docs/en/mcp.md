@@ -12,6 +12,8 @@ import "github.com/nsgo-dev/game/pkg/mcp"
 
 Call `mcp.Attach` (or `mcp.New` followed by `bridge.Attach`) on the engine goroutine with the subsystems you want agents to inspect. Every field in `mcp.Config` is optional; tools remain registered until `cx` is disposed or `bridge.Detach()` is called.
 
+Runtime inspection providers can be attached with `Config.ThreeD` and `Config.UI`. They register `game3d_nodes_list`, `game3d_node_inspect`, `game3d_camera`, `game3d_raycast`, `game_ui_tree`, and `game_ui_activate`. The providers keep ownership of rendering, physics and widget handlers while MCP exposes deterministic snapshots and routes activation through the widget's own handler.
+
 ```go
 bridge, err := mcp.Attach(cx, mcp.Config{
 	Scenes:          g.scenes,

@@ -12,6 +12,8 @@ import "github.com/nsgo-dev/game/pkg/mcp"
 
 在引擎 goroutine 上调用 `mcp.Attach`（或先调用 `mcp.New` 再调用 `bridge.Attach`），传入希望智能体检查的子系统。`mcp.Config` 的每个字段都是可选的；注册的工具会一直有效，直到 `cx` 被销毁或调用 `bridge.Detach()`。
 
+可通过 `Config.ThreeD` 和 `Config.UI` 挂接运行时检查提供者。它们会注册 `game3d_nodes_list`、`game3d_node_inspect`、`game3d_camera`、`game3d_raycast`、`game_ui_tree` 和 `game_ui_activate`。渲染、物理与控件处理器仍由游戏提供者负责，MCP 返回确定性的快照，并通过控件自己的处理器执行激活。
+
 ```go
 bridge, err := mcp.Attach(cx, mcp.Config{
 	Scenes:          g.scenes,

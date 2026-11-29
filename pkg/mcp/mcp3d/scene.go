@@ -8,28 +8,39 @@ import "errors"
 var ErrNotFound = errors.New("mcp3d: node not found")
 
 // Vec3 is a position, direction or scale in world space.
-type Vec3 struct{ X, Y, Z float32 }
+type Vec3 struct {
+	X float32 `json:"x"`
+	Y float32 `json:"y"`
+	Z float32 `json:"z"`
+}
 
 // Node is one node of the 3D scene graph. Path is unique within the scene; BoundsMin and BoundsMax are the node's world-space axis-aligned bounds, and Model and Material name the assets it draws with, if any.
 type Node struct {
-	Path, Kind, Name     string
-	Position, Scale      Vec3
-	BoundsMin, BoundsMax Vec3
-	Model, Material      string
+	Path      string `json:"path"`
+	Kind      string `json:"kind,omitempty"`
+	Name      string `json:"name,omitempty"`
+	Position  Vec3   `json:"position"`
+	Scale     Vec3   `json:"scale"`
+	BoundsMin Vec3   `json:"boundsMin"`
+	BoundsMax Vec3   `json:"boundsMax"`
+	Model     string `json:"model,omitempty"`
+	Material  string `json:"material,omitempty"`
 }
 
 // Camera is the active camera's pose and projection. Projection is "perspective" or "orthographic"; FOV is the vertical field of view in degrees for a perspective camera.
 type Camera struct {
-	Position, Forward Vec3
-	Projection        string
-	FOV               float32
+	Position   Vec3    `json:"position"`
+	Forward    Vec3    `json:"forward"`
+	Projection string  `json:"projection"`
+	FOV        float32 `json:"fov,omitempty"`
 }
 
 // Hit is the nearest node a ray hits, with the world-space hit point and surface normal and the distance along the ray.
 type Hit struct {
-	NodePath      string
-	Point, Normal Vec3
-	Distance      float32
+	NodePath string  `json:"nodePath"`
+	Point    Vec3    `json:"point"`
+	Normal   Vec3    `json:"normal"`
+	Distance float32 `json:"distance"`
 }
 
 // Provider is implemented by the game over its own scene, camera and physics. Raycast reports false when the ray hits nothing.
