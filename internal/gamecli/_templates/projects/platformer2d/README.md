@@ -17,6 +17,7 @@ It shows:
 | --- | --- | --- | --- |
 | Run | Left and right arrows, A and D | Left stick, d-pad | The d-pad at the bottom left (slide between left and right) |
 | Jump (hold to jump higher) | Space, up arrow, W | South button (A on Xbox, Cross on PlayStation) | The JUMP button at the bottom right |
+| Pause and resume | Escape or P | Start | The Pause button in the HUD |
 | Play again after the run ends | R, Enter | Start | The Play again button |
 
 The on-screen controls appear from the start on phones and tablets, stay hidden on desktop until the screen is touched, and hide again when a key or controller is used.
