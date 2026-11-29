@@ -265,6 +265,8 @@ type FileText struct {
 	hasFile bool
 	// Objects lists every object of the open scene as the editor resolves it, those its scene instances and its base scene add included, with where each comes from and where an edit to it is recorded. Only a read of the open scene with objects set fills it.
 	Objects []ObjectEdit `json:"objects,omitempty"`
+	// Parameters lists typed parameters declared by the open scene.
+	Parameters []sceneformat.SceneParameter `json:"parameters,omitempty"`
 }
 
 // ObjectEdit is where an object of the open scene comes from and where an edit to it is recorded, from Editor.ObjectOverrideInfo, the routing the inspector uses.
@@ -357,6 +359,9 @@ func sceneRead(ctx context.Context, c *Call) (*Result, error) {
 			if args.Objects {
 				info.Objects = sceneObjectEdits(ed, info.File)
 			}
+			if ed.Doc != nil {
+				info.Parameters = slices.Clone(ed.Doc.Parameters)
+			}
 			return nil
 		case root == "":
 			return fmt.Errorf("scene_read: %s: no project is open in the editor, so only the open scene can be read; call scene_read without a file", args.File)
@@ -377,6 +382,9 @@ func sceneRead(ctx context.Context, c *Call) (*Result, error) {
 			fromDisk = ed.FilePath
 			if args.Objects {
 				info.Objects = sceneObjectEdits(ed, clean)
+			}
+			if ed.Doc != nil {
+				info.Parameters = slices.Clone(ed.Doc.Parameters)
 			}
 		case args.Objects:
 			return fmt.Errorf("scene_read: %s: objects lists the objects of the scene open in the editor only; read it without a file, or call scene_read on %s without objects", args.File, args.File)
