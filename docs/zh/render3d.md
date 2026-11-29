@@ -1074,9 +1074,9 @@ sword.Draw(d, basis, cam.ViewProj(), viewportBounds)
 | 预设 | MaxDrawCalls | MaxTriangles | MaxVertices | MaxMaterialSwitches | MaxPipelineSwitches | MaxTextureBytes | MaxBufferBytes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `MobileBudget()` | 150 | 150,000 | 300,000 | 60 | 32 | 128 MiB | 64 MiB |
-这些预算是估算值，并非来自某一台固定设备的测量。请使用要发布的场景和负载，在目标手机上通过 `RenderStats` 与 `FrameProfiler` 实测。
-
 | `DesktopBudget()` | 2,000 | 2,000,000 | 4,000,000 | 500 | 200 | 1 GiB | 512 MiB |
+
+这些预算是估算值，并非来自某一台固定设备的测量。请使用要发布的场景和负载，在目标手机上通过 `RenderStats` 与 `FrameProfiler` 实测。
 
 ```go
 if violations := render3d.CheckBudget(plan.Stats, render3d.MobileBudget()); len(violations) > 0 {
