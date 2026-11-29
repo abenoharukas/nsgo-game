@@ -699,6 +699,10 @@
             "cylinder"
           ]
         },
+        "terrain": {
+          "description": "Terrain optionally names a terrain height and material file (*.terrain.yaml or *.terrain.yml). It cannot be combined with Mesh, Model or GridMap. Version 4.",
+          "type": "string"
+        },
         "flipX": {
           "description": "FlipX and FlipY mirror the sprite inside its untrimmed frame box.",
           "type": "boolean"
