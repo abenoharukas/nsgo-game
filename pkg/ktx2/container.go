@@ -935,18 +935,47 @@ func (t *Texture) Transcode(target Format) ([]Level, error) {
 		return nil, fmt.Errorf("ktx2: transcode to %s produces %d bytes, over the %d-byte texture limit", target, total, maxDecodedTextureBytes)
 	}
 	out := make([]Level, len(t.Levels))
-	for i, lvl := range t.Levels {
-		rgba, err := t.DecodeLevelRGBA(i)
+	for i := range t.Levels {
+		level, err := t.TranscodeLevel(i, target)
 		if err != nil {
-			return nil, fmt.Errorf("ktx2: transcode level %d: %w", i, err)
+			return nil, err
 		}
-		out[i] = Level{
-			Width:  lvl.Width,
-			Height: lvl.Height,
-			Data:   encodeLevel(rgba, target, t.SRGB),
-		}
+		out[i] = level
 	}
 	return out, nil
+}
+
+// TranscodeLevel converts one mip level, allowing callers without parallel
+// workers to spread a texture across several frames. It applies the same
+// format and bounds checks as Transcode.
+func (t *Texture) TranscodeLevel(level int, target Format) (Level, error) {
+	if t == nil {
+		return Level{}, errors.New("ktx2: nil texture")
+	}
+	if level < 0 || level >= len(t.Levels) {
+		return Level{}, fmt.Errorf("ktx2: transcode level %d out of range", level)
+	}
+	if target == "" {
+		target = FormatRGBA8
+	}
+	if target == FormatETC1S {
+		return Level{}, errors.New("ktx2: transcoding to FormatETC1S is not supported")
+	}
+	lvl := t.Levels[level]
+	if t.Format == target {
+		return Level{Width: lvl.Width, Height: lvl.Height, Data: slices.Clone(lvl.Data)}, nil
+	}
+	if err := checkRGBALevelSize(lvl.Width, lvl.Height); err != nil {
+		return Level{}, fmt.Errorf("ktx2: transcode level %d: %w", level, err)
+	}
+	if uint64(target.LevelByteSize(lvl.Width, lvl.Height)) > maxDecodedTextureBytes {
+		return Level{}, fmt.Errorf("ktx2: transcode level %d exceeds texture limit", level)
+	}
+	rgba, err := t.DecodeLevelRGBA(level)
+	if err != nil {
+		return Level{}, fmt.Errorf("ktx2: transcode level %d: %w", level, err)
+	}
+	return Level{Width: lvl.Width, Height: lvl.Height, Data: encodeLevel(rgba, target, t.SRGB)}, nil
 }
 
 func decodeLevelToRGBA(format Format, raw []byte, w, ht int, srgb bool) (*image.NRGBA, error) {
