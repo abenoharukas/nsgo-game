@@ -90,11 +90,7 @@ func (b *ResultsBackend) Commit(ctx context.Context, r ResultCommit) (ResultRece
 		return ResultReceipt{}, ErrResultConflict
 	}
 	for _, g := range r.Records {
-		if old, ok := b.records[g.Key]; ok {
-			if old.Version != g.Version {
-				return ResultReceipt{}, ErrResultConflict
-			}
-		} else if g.Version != 0 {
+		if old, ok := b.records[g.Key]; (!ok && g.Version != 0) || (ok && old.Version != g.Version) {
 			return ResultReceipt{}, ErrResultConflict
 		}
 	}
