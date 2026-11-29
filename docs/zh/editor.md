@@ -1085,6 +1085,8 @@ func main() {
 
 ## 问题面板与智能体修复建议（#913、#1036）
 
+## 问题面板与智能体修复建议 #913 #1036
+
 打开项目后，视口下方的问题面板（`ProblemsView`）会在 UI 协程之外对项目目录叠加所有已打开且未保存的编辑器文档运行 `assetcheck.CheckWith`（使用编辑器的组件注册表）和 `project.Check`，并在状态栏实时显示问题总数（`Problems: N`）。无论是用户还是智能体在编辑器中完成编辑，都会自动防抖重检（`ProblemCheckDebounce`，默认 80 毫秒），无需先保存即可立即发现问题；打开项目（`OpenProject`）、保存文件（`SaveFile`、`SaveProject`、`SaveClipFile`）、移动文件（`MoveFile`，包括撤销与重做）以及更换组件注册表（`SetComponentRegistry`）后也会自动重检。在编辑器之外修改了文件后，可点击面板上的 Check 按钮（`CheckProblems`）手动触发检查。
 
 每行显示一条问题的 `file:line:column` 位置（`assetcheck.Problem.Location`，场景或 YAML 格式能定位时附带从 1 开始的列号）、Spec 告警图标和错误信息，与在同一项目上运行 `go tool game check` 报告的问题一致，并补充 `project.Check` 发现的项目级问题（例如 `nsgo.yaml` 与 `game.yaml` 不一致、已安装包的文件缺失，或非 `.scene.yaml` 扩展名的自动加载场景无效）。点击某一行（`OpenProblem`）时，会在新标签页中打开对应场景而不会丢失其他标签页的未保存修改，或在文件浏览器中选中非场景文件（`SelectedFile`、`SelectFile`）。归属于当前打开场景对象的活动问题还会直接通过 Spec Problem 叠加层绘制在 2D 视口的活动对象上（2 px 实线问题外框加带告警图标和消息的实心胶囊，可通过 `SetProblemOverlayVisible` 切换），并在场景树对应行显示问题计数徽章（`ObjectProblems`、`ObjectProblemCount`）。

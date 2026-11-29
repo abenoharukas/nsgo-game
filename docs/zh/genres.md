@@ -36,7 +36,7 @@
 
 ## 卡牌与构筑
 
-从 [cards2d](template-cards2d.md) 开始。[`cards`](cards.md) 负责卡牌布局和拖拽，[`random`](determinism.md#2-use-seeded-randomstream-per-purpose) 提供确定性发牌，[`stats`](stats.md) 与 [`ability`](ability.md) 表达效果，[`save`](save.md) 保存运行。规则、牌组经济和对手逻辑在游戏中实现。
+从 [cards2d](template-cards2d.md) 开始。[`cards`](cards.md) 负责卡牌布局和拖拽，[`random`](determinism.md#2-按用途使用带种子的-randomstream) 提供确定性发牌，[`stats`](stats.md) 与 [`ability`](ability.md) 表达效果，[`save`](save.md) 保存运行。规则、牌组经济和对手逻辑在游戏中实现。
 
 ## 放置
 
