@@ -214,14 +214,16 @@ func openFixture(t testing.TB) fixture {
 // endpointDir points the endpoints at a fresh directory short enough for a socket path on every platform, for the rest of the test.
 func endpointDir(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
-	if runtime.GOOS != "windows" {
-		var err error
-		if dir, err = os.MkdirTemp("/tmp", "edmcp"); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	// t.TempDir is too long for a socket path on macOS, whose TMPDIR is deep under /var/folders, and on Windows, where it carries the test's name under %TEMP%; a short directory straight in /tmp or %TEMP% fits both.
+	base := "/tmp"
+	if runtime.GOOS == "windows" {
+		base = os.TempDir()
 	}
+	dir, err := os.MkdirTemp(base, "edmcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	t.Setenv(editormcp.EndpointDirEnv, dir)
 	return dir
 }
