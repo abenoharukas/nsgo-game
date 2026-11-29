@@ -239,6 +239,11 @@ func TestMCPPulledLooseningHeldUntilConfirmed(t *testing.T) {
 // Keep all leaves the file, confirming deletes it, and Undo restores it.
 func TestMCPGameDeleteFileProposesAndKeepAllLeavesFile(t *testing.T) {
 	f := openFixture(t)
+	// Keep all schedules the review-brief automation. Use an in-process runner
+	// so this MCP contract test never launches the machine's agent CLI.
+	f.ed.AgentRunner = editor.AgentRunnerFunc(func(context.Context, editor.AgentRequest, func(editor.AgentEvent)) error {
+		return nil
+	})
 	prefabsDir := filepath.Join(f.dir, "prefabs")
 	if err := os.MkdirAll(prefabsDir, 0o755); err != nil {
 		t.Fatal(err)
