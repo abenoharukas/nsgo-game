@@ -1446,3 +1446,7 @@ A scene object can opt into baked lightmaps with `lightmap.static` and `texelSca
 ## Procedural and physical skies
 
 Sky documents accept `procedural` and `physical` kinds alongside color, gradient and HDR. `rotation`, `update` (`automatic`, `incremental`, `everyFrame`), `radianceSize` and `sunDiskScale` describe runtime sky and IBL updates. The scene validator checks update modes and radiance limits before a sky baker is created.
+
+## Color grading, exposure and SSR settings
+
+Environment files can describe `adjustments` for brightness, contrast, saturation and a project-relative LUT, `autoExposure` limits and adaptation speed, and `ssr` ray-march limits and fades. Values are validated when the scene is parsed so renderer and editor paths share the same contract.

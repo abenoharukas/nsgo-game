@@ -316,3 +316,36 @@ func TestProceduralAndPhysicalSkySettings(t *testing.T) {
 		t.Fatal("expected invalid sky update mode")
 	}
 }
+
+func TestColorGradingAndSSRSettings(t *testing.T) {
+	data := []byte("version: 4\nenvironment: {adjustments: {brightness: 1, contrast: 1.1, saturation: 0.9, lut: textures/look.png}, autoExposure: {minEV: -2, maxEV: 4, speed: 2, scale: 1}, ssr: {maxSteps: 32, fadeIn: 0.1, fadeOut: 0.8, depthTolerance: 0.02}}\n")
+	doc, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Environment.Adjustments == nil || doc.Environment.SSR.MaxSteps != 32 {
+		t.Fatal("settings not decoded")
+	}
+	if _, err := sceneformat.Parse([]byte("version: 4\nenvironment: {adjustments: {lut: ../bad.png}}\n")); err == nil {
+		t.Fatal("expected invalid LUT path")
+	}
+	for name, data := range map[string]string{
+		"non-finite brightness":     "version: 4\nenvironment: {adjustments: {brightness: .nan}}\n",
+		"non-finite exposure speed": "version: 4\nenvironment: {autoExposure: {speed: .inf}}\n",
+		"negative ssr tolerance":    "version: 4\nenvironment: {ssr: {depthTolerance: -0.1}}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := sceneformat.Parse([]byte(data)); err == nil {
+				t.Fatal("accepted invalid post-processing value")
+			}
+		})
+	}
+
+	clone := doc.Clone()
+	clone.Environment.Adjustments.Brightness = 2
+	clone.Environment.AutoExposure.Speed = 3
+	clone.Environment.SSR.MaxSteps = 64
+	if doc.Environment.Adjustments.Brightness == 2 || doc.Environment.AutoExposure.Speed == 3 || doc.Environment.SSR.MaxSteps == 64 {
+		t.Fatal("environment clone shares post-processing pointers")
+	}
+}

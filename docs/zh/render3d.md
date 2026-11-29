@@ -1446,3 +1446,7 @@ terrainMesh.Draw(pass)
 ## 程序化与物理天空
 
 天空文档除纯色、渐变和 HDR 外还支持 `procedural` 与 `physical` 类型。`rotation`、`update`（`automatic`、`incremental`、`everyFrame`）、`radianceSize` 与 `sunDiskScale` 描述运行时天空和 IBL 更新。天空烘焙器创建前，场景校验器会检查更新模式与辐射图尺寸上限。
+
+## 色彩分级、曝光与 SSR 设置
+
+环境文件可通过 `adjustments` 描述亮度、对比度、饱和度和项目相对 LUT，通过 `autoExposure` 描述曝光范围与适应速度，并通过 `ssr` 描述光线步进上限与淡出参数。场景解析时会校验这些值，使渲染器与编辑器使用同一契约。
