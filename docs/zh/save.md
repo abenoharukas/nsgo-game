@@ -214,3 +214,8 @@ func TestSaveRoundTrip(t *testing.T) {
 传入新鲜实例工厂时，`RoundTrip` 会把 `g` 写入临时存储、加载到全新的 `*save.Game`、校验两边注册的部件名与版本号完全一致，并逐一比对每个部件加载前后的 JSON 状态。省略工厂直接调用 `savetest.RoundTrip(t, g)` 时，会在重新加载前调用所有 `save.Resetter` 部件的 `ResetState()`。
 
 `DirtyState` 为模板提供确定性的退出决策契约：干净状态允许退出，有未保存进度且无保存路径时提示，有保存路径时选择保存。
+
+## 迁移注册表
+
+`MigrationRegistry` 会校验相邻的 Schema 步骤，为完整版本范围生成计划，并按顺序执行迁移，同时检查每一步结果是否为有效 JSON。请显式注册内容或存档结构迁移，并保留缺少步骤时的严格拒绝行为。
+

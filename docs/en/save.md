@@ -214,3 +214,8 @@ func TestSaveRoundTrip(t *testing.T) {
 Passing a fresh factory saves `g` to a temporary store, loads it into the fresh `*save.Game`, verifies both register the same parts and versions, and compares every part's JSON before and after the load. Calling `savetest.RoundTrip(t, g)` without a factory resets any `save.Resetter` parts on `g` before reloading back into `g`.
 
 `DirtyState` provides a deterministic close decision contract for templates: allow clean exits, prompt when dirty progress has no save path, and choose save when one is available.
+
+## Migration registries
+
+`MigrationRegistry` validates adjacent schema steps, plans a complete version range, and applies migrations in order while checking each result as valid JSON. Register content or save-shape migrations explicitly and keep the strict missing-step refusal.
+
