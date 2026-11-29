@@ -16,7 +16,7 @@ Keep browser gesture deferral and external window tracking in `pkg/screen/video.
 
 ## Alternatives considered
 
-- **Drop saved full-screen restoration on the web altogether (like PlayCanvas/Babylon.js)**: avoids pending state in `Video`, but games that restore saved `DisplaySettings` at startup on desktop would silently lose the player's preference on the web instead of honoring it on the first press.
+- **Drop saved full-screen restoration on the web altogether**: avoids pending state in `Video`, but games that restore saved `DisplaySettings` at startup on desktop would silently lose the player's preference on the web instead of honoring it on the first press.
 - **Reset `Video.Settings().Fullscreen` to `false` immediately during startup deferral on the web**: would make `Video.Settings()` match the windowed page before any press without needing `SettingsMenuConfig.Env`, but mutating the applied setting before the first press breaks `Apply` → `Settings()` consistency and risks erasing the player's saved preference if another setting is saved before the first canvas click.
 - **Wire gesture detection inside `pkg/input.Actions` instead of `screen.Video.Attach` / `ApplyPending`**: couples `pkg/screen` to `pkg/input` and misses games or menus that use native `core.View` press handlers without `input.Actions`. `Video.Attach(*core.View)` follows the same view-chaining pattern as `input.Actions.Attach` while keeping `pkg/screen` independent of `pkg/input`.
 

@@ -26,7 +26,6 @@ export const ko: Copy = {
     groups: {
       guides: '가이드',
       tutorial: '튜토리얼',
-      comingFrom: '다른 엔진에서 전환',
       core2d: '2D 코어',
       extended2d: '2D 시스템',
       multiplayerModding: '멀티플레이 및 모딩',

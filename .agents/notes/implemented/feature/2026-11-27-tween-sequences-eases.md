@@ -25,7 +25,7 @@ Steps sharing a target keep the timeline's existing conflict resolution: past tr
 
 ## Consequences
 
-- The API matches Godot's `Tween` ergonomics (`Then`/`With`/`as_relative`/`from_current`/`set_loops`/`set_speed_scale`) while staying deterministic on fixed steps; game-feel snippets no longer hand-compute start times or start values.
+- The API covers sequencing (`Then`/`With`), relative and from-current steps (`By`/`FromCurrent`), loop counts (`SetLoops`) and speed scaling (`SetSpeed`) while staying deterministic on fixed steps; game-feel snippets no longer hand-compute start times or start values.
 - The named eases are also usable in `FollowerOptions.Ease` since `Ease` aliases `EaseFunc`, so path followers get elastic and bounce for free.
 - Each ease is tested at 0, 0.5 and 1 against reference values, the sequences, parallel steps, loops, speed scale, pause, seek and lazy/relative starts are covered in `sequence_test.go`, and both `docs/en/tween.md` and `docs/zh/tween.md` document the new API.
 - Costs: `By` has a noisier signature than `To` because custom types need an adder as well as a lerp; lazy start capture adds the `onRewind` contract to `Tween`, which a future tween type must observe if it also reads state late; and `Group` now tracks two collections (tweens and timelines), so `Len` intentionally reports tweens only.

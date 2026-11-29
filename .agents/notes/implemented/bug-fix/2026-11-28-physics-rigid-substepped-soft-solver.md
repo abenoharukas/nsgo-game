@@ -52,9 +52,9 @@ Increasing iterations is a one-line change and preserves the existing single-ste
 
 Shock propagation makes tall stacks and extreme mass ratios trivially rigid in one bottom-up pass by temporarily treating already-solved lower bodies as infinite mass. It is rejected because it violates conservation of momentum, breaks symmetry on lateral impacts and bridges, causes noticeable artifacts when a bottom box is pulled out from under a stack, and fails #1710's non-goal of avoiding mass-ratio hacks.
 
-### Pure Box2D v3 Soft Step (bias in real velocity without split push-out)
+### Pure soft step (bias in real velocity without split push-out)
 
-Box2D v3's Soft Step integrates a damped spring bias directly into body velocities and removes bounce with post-integration relaxation. It is clean and requires no pseudo-velocity state. However, in NSGo's pixel-unit scale (`g = 600..980 px/s²` on 20 px boxes, 3×–5× higher `g / box_size` than Box2D's `9.8 m/s²` on 1 m boxes), Hooke's law equilibrium sag `F / (m_eff * ω²)` at `30 Hz` caused `8.4–13.7 px` compression on a 20-box column and `13.4 px` on a 1000:1 pair (far outside the `< 1 px` requirement), while raising contact frequency to `120–960 Hz` shrank `impulseScale` below `0.002` and triggered warm-start integral windup and launching. Splitting the same implicit-Euler soft push-out into per-substep pseudo-velocities preserves rotational push-out and damping while eliminating Hooke's-law sag and velocity bounce.
+A soft step integrates a damped spring bias directly into body velocities and removes bounce with post-integration relaxation. It is clean and requires no pseudo-velocity state. However, in NSGo's pixel-unit scale (`g = 600..980 px/s²` on 20 px boxes, 3×–5× higher `g / box_size` than a meter-unit world's `9.8 m/s²` on 1 m boxes), Hooke's law equilibrium sag `F / (m_eff * ω²)` at `30 Hz` caused `8.4–13.7 px` compression on a 20-box column and `13.4 px` on a 1000:1 pair (far outside the `< 1 px` requirement), while raising contact frequency to `120–960 Hz` shrank `impulseScale` below `0.002` and triggered warm-start integral windup and launching. Splitting the same implicit-Euler soft push-out into per-substep pseudo-velocities preserves rotational push-out and damping while eliminating Hooke's-law sag and velocity bounce.
 
 ## Consequences
 

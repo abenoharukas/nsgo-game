@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-The scene editor's Play mode (`Play` / `PlayIn` / `Stop`) previews the open scene inside the editor's `Canvas`, but could not launch the real game process (`go tool game dev`) from the editor as Godot's Run Project (`F5`) does. Additionally, editor errors and status updates lived only in a single `Editor.Status` string that each new message overwrote, leaving no history and nowhere to stream live stdout and stderr from a running game.
+The scene editor's Play mode (`Play` / `PlayIn` / `Stop`) previews the open scene inside the editor's `Canvas`, but could not launch the real game process (`go tool game dev`) from the editor. Additionally, editor errors and status updates lived only in a single `Editor.Status` string that each new message overwrote, leaving no history and nowhere to stream live stdout and stderr from a running game.
 
 ## Decision
 

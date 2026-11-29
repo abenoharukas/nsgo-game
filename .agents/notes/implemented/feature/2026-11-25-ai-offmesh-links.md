@@ -52,7 +52,7 @@ Rejected because object components follow the established pattern of `"cover_poi
 
 ## Consequences
 
-- **Benefit**: Both 2D (`game/ai`) and 3D (`game/world3d`) navigation meshes support Detour/Godot-style off-mesh links with radius snapping, one-way/two-way traversal, area/flag filtering, custom metadata, optimal teleporter routing, and explicit path-segment reporting.
+- **Benefit**: Both 2D (`game/ai`) and 3D (`game/world3d`) navigation meshes support off-mesh links with radius snapping, one-way/two-way traversal, area/flag filtering, custom metadata, optimal teleporter routing, and explicit path-segment reporting.
 - **Benefit**: Off-mesh links author once in a scene YAML (`nav_link`), bake deterministically into `navbake` / `navbake3d` YAML files, and restore automatically on `Mesh.NavMesh()`.
 - **Benefit**: `game/ai` stays Stable with zero Experimental imports and zero allocations on warmed-up `NavMeshQuery` calls.
 - **Cost**: Off-mesh link filtering, shortcut-heuristic relaxation, and link-preserving corridor finalization are mirrored across `game/ai` and `game/world3d` to preserve the Stable/Experimental package boundary. **Maintenance note**: keep the 2D and 3D implementations and test suites in sync.

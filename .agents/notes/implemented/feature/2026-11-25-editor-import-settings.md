@@ -17,7 +17,7 @@ Add asset import inspection/editing (`asset_import.go`, `asset_import_ui.go`) an
 
 ## Alternatives considered
 
-- **Separate docked Import panel instead of reusing `InspectorView`** — Keeps the inspector solely for scene objects. Rejected because issue #915 explicitly specifies showing an asset's import settings in the inspector when selected in the file browser, matching Unity's import inspector and avoiding another bottom dock competing for viewport height.
+- **Separate docked Import panel instead of reusing `InspectorView`** — Keeps the inspector solely for scene objects. Rejected because issue #915 explicitly specifies showing an asset's import settings in the inspector when selected in the file browser, which also avoids another bottom dock competing for viewport height.
 - **Replacing `Editor.Resolver` wholesale on reload instead of in-place atlas updates** — Simpler when the resolver is a plain `AtlasMap`. Rejected because games and custom editor commands wrap `AtlasMap` inside composite resolvers (implementing `SceneResolver` or `MaterialResolver`); updating existing `*sprite.Atlas` values in place plus offering `AssetReloader` works for both plain maps and custom resolvers.
 - **Buffering sidecar edits in memory until clicking Save** — Matches `EditProject` / `SaveProject`. Rejected because `game assets` reads sidecars directly from disk, and issue #915 specifies that editing writes the sidecar through `importsettings.Encode` as an undoable step whose Undo restores the previous file.
 

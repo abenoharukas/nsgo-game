@@ -98,7 +98,6 @@ export const koPages: PagesCopy = {
       "다른 타깃으로 전환"
     ],
     "requirements": "Go 1.27+와 NSGo v0.4.0+가 필요합니다. iOS 빌드에는 macOS와 Xcode가 필요합니다.",
-    "migrate": "다른 엔진에서 옮겨오기:",
     "finalTitle": "v0.1.0 출시. 순수 Go로 게임을 만들고 출시하세요.",
     "finalLead": "모든 패키지에 가이드가 있으며 API 안정성 정책에 안정·실험 상태가 명시되어 있습니다. 템플릿으로 시작하거나 쇼케이스를 둘러보세요.",
     "finalStart": "시작 가이드 읽기",

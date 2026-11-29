@@ -28,7 +28,7 @@ Both `ai.NavMesh` (2D) and `world3d.NavMesh` (3D) treated every walkable polygon
 1. **Duplicate `NavArea`, `NavFlags`, and `NavFilter` as distinct types in `world3d`**:
    - Strongest argument: avoids adding an import edge from `game/world3d` to `game/ai` and keeps `world3d` self-contained.
    - Rejected because `game/world3d` is Experimental while `game/ai` is Stable, so importing `game/ai` obeys the stability DAG, eliminates duplicated filter semantics (`Allows`, `AreaCost`, `Clone`), and lets 3D games pass an `ai.NavFilter` straight into `world3d.NavMesh`.
-2. **Store `AreaCosts` as a fixed `[64]float64` array on `NavFilter` (Recast/Detour style)**:
+2. **Store `AreaCosts` as a fixed `[64]float64` array on `NavFilter`**:
    - Strongest argument: avoids map lookup overhead and allows direct value copying without a `Clone` helper.
    - Rejected because a `[64]float64` value is 512 bytes copied on every by-value query call, caps area IDs at 63 instead of full `uint8` (0..255), and makes zero-value initialization awkward (`0` vs default `1.0`). Precomputing `polyCost []float64` once per `FindPathWithFilter` call removes map lookups from the A\* hot loop while keeping `NavFilter` compact and ergonomic for struct literals (`AreaCosts: map[ai.NavArea]float64{ai.NavAreaRoad: 0.5}`).
 3. **Keep `world3d`'s polygon-node A\* with portal midpoints and fixed unit heuristic**:
@@ -46,7 +46,7 @@ Both `ai.NavMesh` (2D) and `world3d.NavMesh` (3D) treated every walkable polygon
   - All existing 2D and 3D navmesh tests pass unchanged under `DefaultNavFilter()`.
 - **Costs**:
   - `FindPathWithFilter` allocates small per-query `allowed` and `polyCost` slices of length `len(polys)` (and flat portal-index slices in `world3d`) on each call; high-frequency callers can use the zero-allocation `NavMeshQuery` / `FindPathInto` APIs introduced in [2D and 3D navigation mesh spatial queries and zero-allocation path reuse](2026-11-25-ai-navmesh-queries.md) without changing `NavFilter`.
-  - Funnel string-pulling remains geometric within the A\*-selected polygon corridor (standard Recast/Detour behavior) rather than computing Snell's-law refraction points inside a single portal.
+  - Funnel string-pulling remains geometric within the A\*-selected polygon corridor rather than computing Snell's-law refraction points inside a single portal.
 - **Verification**:
   - `packages/game/ai/navmesh_test.go` and `packages/game/world3d/navmesh_test.go` verify road-over-grass reference paths, water exclusion vs swimming agents, runtime door flag toggling without rebuilding, runtime area changes, filtered spatial queries, multi-level 3D ramp gating, invalid cost rejection, nil/bounds safety, and 50-run determinism.
   - `go tool nsgo test ./ai/...`, `go tool nsgo test ./world3d/...`, `go tool nsgo test . -- -run 'TestStabilityTable|TestAgentSkillValid'`, `go tool nsgo check -target macos,windows,linux,android,web`, `go run ./tools/changelog check`, and `bun run verify-notes`.

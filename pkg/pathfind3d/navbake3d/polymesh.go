@@ -137,7 +137,7 @@ func mergePolys(pa, pb []int32, ea, eb int) []int32 {
 	return out
 }
 
-// The triangulation helpers work on outline vertices in the XZ plane, as Recast's do.
+// The triangulation helpers work on outline vertices in the XZ plane.
 
 func area2(a, b, c contourVert) int64 {
 	return int64(b.x-a.x)*int64(c.z-a.z) - int64(c.x-a.x)*int64(b.z-a.z)

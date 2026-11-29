@@ -150,7 +150,7 @@ m.SetTerrainRect(0, 6, 2, 3, 3, ws, water, rng)
 
 ## YAML tilesets
 
-A YAML tileset (`*.tileset.yaml`, `TilesetDoc`) is the text counterpart of Godot's TileSet resource: it says once what each tile is, and the maps that use it only place tiles. Scene files place its tiles in layered grids or single-grid inline tilemaps ([Editor & Scene Format](editor.md#tilemaps)). It cuts its tiles from a grid image (`image`, `columns`, `tileCount`, optional `spacing` and `margin`) or takes them from frames of a sprite atlas (`atlas`, `frames` in local ID order). A tile's local ID is its index in the grid, row by row from the top left, or in `frames`, from 0.
+A YAML tileset (`*.tileset.yaml`, `TilesetDoc`) says once what each tile is, and the maps that use it only place tiles. Scene files place its tiles in layered grids or single-grid inline tilemaps ([Editor & Scene Format](editor.md#tilemaps)). It cuts its tiles from a grid image (`image`, `columns`, `tileCount`, optional `spacing` and `margin`) or takes them from frames of a sprite atlas (`atlas`, `frames` in local ID order). A tile's local ID is its index in the grid, row by row from the top left, or in `frames`, from 0.
 
 ```yaml
 # yaml-language-server: $schema=https://game.nsgo.dev/schemas/tileset.v1.json

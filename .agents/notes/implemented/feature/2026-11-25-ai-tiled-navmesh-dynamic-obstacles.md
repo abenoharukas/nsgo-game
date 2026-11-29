@@ -28,7 +28,7 @@ Implement symmetric tiled navigation meshes with dynamic obstacle carving/markin
    - Every coordinate maintains a monotonic `tileVersions[coord]` counter (retained even after tile removal). `TiledNavPathResult.Tiles` stamps every crossed tile's version for O(crossed tiles) `IsPathValid` checks.
    - `WatchPath` indexes one-shot invalidation callbacks in `tileWatches[coord]` so rebuilding or unloading a tile notifies only paths that crossed that tile, in deterministic watch ID order; `AddTileListener` exposes global tile events.
    - `world3d.NavTileStreamer` wraps `ChunkStreamer[*NavTile]` with `ChunkSize == Mesh.TileSize()` (mirroring `TilemapStreamer`), baking tiles in `Loader` workers, installing them on `OnLoad` (automatically applying pre-existing active obstacles touching the loaded chunk), and removing them on `OnUnload`.
-   - `navbake.Mesh.TiledNavMesh`, `navbake3d.Mesh.TiledNavMesh`, and `navbake3d.BakeTile` (grid-aligned erosion-bordered Recast tile bake) bridge offline and chunk-level bakers to `TiledNavMesh`.
+   - `navbake.Mesh.TiledNavMesh`, `navbake3d.Mesh.TiledNavMesh`, and `navbake3d.BakeTile` (grid-aligned erosion-bordered voxel tile bake) bridge offline and chunk-level bakers to `TiledNavMesh`.
 
 ## Alternatives considered
 
@@ -37,8 +37,8 @@ Implement symmetric tiled navigation meshes with dynamic obstacle carving/markin
    - Rejected because rebuilding a global flat polygon array, global BVH, and global portal graph is O(total polygons in the world), violating the single-tile desktop frame budget on large open worlds and breaking O(1) tile streaming.
 
 2. **Rasterize obstacles onto a heightfield/voxel grid at runtime instead of analytic convex polygon carving**:
-   - Strongest argument: closely mirrors Detour TileCache's compressed heightfield approach for arbitrary 3D geometry.
-   - Rejected as the primary runtime obstacle mechanism because analytic half-plane convex subtraction operates directly on each tile's clipped walkable polygons in ~4.5 µs per tile (no voxel quantization error, works identically in 2D and 3D including sloped ramps and stacked floors, and restores exact original polygons when obstacles are removed), while `navbake3d.BakeTile` still provides full Recast voxel baking per chunk when level geometry itself changes.
+   - Strongest argument: a compressed per-tile heightfield that obstacles are rasterized into handles arbitrary 3D geometry.
+   - Rejected as the primary runtime obstacle mechanism because analytic half-plane convex subtraction operates directly on each tile's clipped walkable polygons in ~4.5 µs per tile (no voxel quantization error, works identically in 2D and 3D including sloped ramps and stacked floors, and restores exact original polygons when obstacles are removed), while `navbake3d.BakeTile` still provides full voxel baking per chunk when level geometry itself changes.
 
 3. **Standard portal-midpoint A\* without funnel-aware `f`-scoring or surface tightening**:
    - Strongest argument: simpler A\* transition matching untiled `NavMesh`.

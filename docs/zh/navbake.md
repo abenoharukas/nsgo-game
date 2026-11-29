@@ -6,7 +6,7 @@
 import "github.com/nsgo-dev/game/pkg/pathfind/navbake"
 ```
 
-`pathfind.BuildNavMesh` 接收游戏已经切好的凸多边形，路径紧贴多边形的角走。`navbake` 负责切分，并让路径与每面墙保持代理半径的距离，就像 Godot 烘焙导航多边形、Recast 烘焙 3D 网格那样。
+`pathfind.BuildNavMesh` 接收游戏已经切好的凸多边形，路径紧贴多边形的角走。`navbake` 负责切分，并让路径与每面墙保持代理半径的距离。
 
 ## 从多边形烘焙
 

@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-`game/gameui` had only the flat `ProgressBar`, so a boss bar or ornate meter built from art had to be hand-drawn per game. GitHub issue #1427 asked for Godot's `TextureProgressBar` equivalent: an under/progress/over image stack revealed by directional or radial fills, in both the widget API and the screen file format.
+`game/gameui` had only the flat `ProgressBar`, so a boss bar or ornate meter built from art had to be hand-drawn per game. GitHub issue #1427 asked for a textured progress bar: an under/progress/over image stack revealed by directional or radial fills, in both the widget API and the screen file format.
 
 ## Decision
 
@@ -12,7 +12,7 @@ Status: implemented
 
 ### Why clip the destination instead of scaling the source
 
-Linear fills wrap the progress layer's whole destination rectangle in a `ClipPath` and draw the full nine-slice through it. Scaling the source rectangle by the fraction would stretch or drop the caps near zero, while clipping keeps the caps at their fixed destination positions at every value, which the issue's cap-preservation requirement asks for. Radial fills use the same clip-through approach with a pie path, matching how Godot reveals radial progress.
+Linear fills wrap the progress layer's whole destination rectangle in a `ClipPath` and draw the full nine-slice through it. Scaling the source rectangle by the fraction would stretch or drop the caps near zero, while clipping keeps the caps at their fixed destination positions at every value, which the issue's cap-preservation requirement asks for. Radial fills use the same clip-through approach with a pie path.
 
 ### Screen format
 

@@ -19,7 +19,7 @@ Status: implemented
 
 ## Alternatives considered
 
-- **Save only diffs against defaults (like Unity's `SaveBindingOverridesAsJson`)**: would require `Actions` to track a separate baseline/defaults snapshot and a lifecycle boundary between "binding defaults" and "player rebinding", complicating callers that bind controls incrementally in code and `project.File.BindInput`. Per-name merge with explicit unbind markers solves the upgrade bug without changing how games register defaults.
+- **Save only diffs against defaults**: would require `Actions` to track a separate baseline/defaults snapshot and a lifecycle boundary between "binding defaults" and "player rebinding", complicating callers that bind controls incrementally in code and `project.File.BindInput`. Per-name merge with explicit unbind markers solves the upgrade bug without changing how games register defaults.
 - **Bump the storage schema to `version: 2`**: unnecessary because `version: 1` already has `kind: "none"` for inputs, empty `{}` for opposite-action axes, and `"none"` for motion and pointer axes, and adding `"none"` for gamepad axes is backwards-compatible with every existing `version: 1` save.
 - **Drop `LoadReplace` and change only `Load`**: some callers and tests restore a full snapshot onto a pre-populated `Actions` and rely on absent bindings being removed; exposing `LoadReplace` preserves that capability explicitly without making it the surprising default.
 

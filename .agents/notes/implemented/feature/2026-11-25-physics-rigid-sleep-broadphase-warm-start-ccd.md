@@ -22,17 +22,17 @@ Status: implemented
 
 ### A dynamic AABB tree
 
-Box2D's tree gives incremental updates and fast queries for scenes with many static bodies. It is rejected because its shape depends on insertion and removal history, so the pair order would need a sort anyway and a restored world would have to rebuild the same tree to stay bit-identical. Sort and sweep keeps no state, matches the brute-force order by construction, and its sort of 500 boxes is a small part of a step.
+A dynamic AABB tree gives incremental updates and fast queries for scenes with many static bodies. It is rejected because its shape depends on insertion and removal history, so the pair order would need a sort anyway and a restored world would have to rebuild the same tree to stay bit-identical. Sort and sweep keeps no state, matches the brute-force order by construction, and its sort of 500 boxes is a small part of a step.
 
 ### Match cached points by position instead of feature ids
 
-Matching the nearest cached point in a body's local frame needs no narrowphase changes. It is rejected because the tolerance is scale-dependent in a pixel-unit world, two points of a small box can fall within it, and the issue asks for caching per feature; ids name exactly the features Box2D's manifolds track.
+Matching the nearest cached point in a body's local frame needs no narrowphase changes. It is rejected because the tolerance is scale-dependent in a pixel-unit world, two points of a small box can fall within it, and the issue asks for caching per feature; ids name exactly the features a manifold's points come from.
 
 ### Persistent island ids for sleeping bodies
 
 Storing an island id when an island sleeps would wake it without a union-find. It is rejected because the carried-over cache entries already record which sleeping bodies touch, and ids would need renumbering on `RemoveBody` and their own snapshot field.
 
-### Box2D v3's soft step and relax iterations instead of speculative points plus warm starting
+### Soft step and relax iterations instead of speculative points plus warm starting
 
 Soft constraints with relaxation are more robust for very tall stacks. They are rejected for this change because they rewrite the velocity and position solvers and every joint, while the issue scopes warm starting; speculative points plus warm starting meet the pyramid and tower targets with the existing solver.
 

@@ -8,7 +8,7 @@ import (
 // TimerComponentName is the built-in timer component type name in scene and prefab YAML files.
 const TimerComponentName = "timer"
 
-// TimerComponent returns the ComponentType schema for the built-in "timer" component, the text counterpart of Godot's Timer node: an object with a timer component emits timeout on the game clock after seconds of it, once or repeating, and a scene's connections wire that to any handler with no Go code. Signals.Update advances the timers of a connected scene, and the start and stop handlers restart and halt them.
+// TimerComponent returns the ComponentType schema for the built-in "timer" component: an object with a timer component emits timeout on the game clock after seconds of it, once or repeating, and a scene's connections wire that to any handler with no Go code. Signals.Update advances the timers of a connected scene, and the start and stop handlers restart and halt them.
 func TimerComponent() ComponentType {
 	return ComponentType{
 		Name: TimerComponentName,

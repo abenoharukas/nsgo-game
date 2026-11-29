@@ -18,7 +18,7 @@ const (
 
 // PrimitiveMesh returns the geometry of the built-in primitive name, one of sceneformat.MeshPrimitives, in the object's space: indexed triangles wound counter-clockwise from outside, with unit normals and UVs from 0 to 1. Every call returns new slices.
 //
-// The shapes are sized like Godot's default meshes so that an object's scale reads as meters: a box 1 on each side, a sphere 1 across, a plane 1 by 1 in the XZ plane facing +Y, a cylinder 1 across and 1 tall, and a capsule 1 across and 2 tall, each centered on the origin with its round axis along Y.
+// The shapes are sized so that an object's scale reads as meters: a box 1 on each side, a sphere 1 across, a plane 1 by 1 in the XZ plane facing +Y, a cylinder 1 across and 1 tall, and a capsule 1 across and 2 tall, each centered on the origin with its round axis along Y.
 func PrimitiveMesh(name string) (render3d.Mesh, error) {
 	switch name {
 	case sceneformat.MeshBox:

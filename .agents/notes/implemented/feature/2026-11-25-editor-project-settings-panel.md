@@ -19,7 +19,7 @@ Add a dedicated Project Settings panel in `packages/game/editor/project_settings
 
 - **Clamping numeric fields in `ui.NumberInput` before calling `EditProject`** — Prevents users from typing invalid numbers like `0` or negative limits. Rejected because cross-field constraints (`minWidth <= width <= maxWidth`) still require `project.Validate`, and silent clamping hides why an input was rejected instead of showing `project.Validate`'s error next to the field as required.
 - **Showing the canonical YAML notice only when the on-disk `game.yaml` differs byte-for-byte from `project.Encode`** — Avoids warning on already-canonical files. Rejected because authors may not know whether saving preserves formatting or comments across edits; showing the notice before the first `SaveProject` of any opened project guarantees consistent visibility before the first canonical rewrite.
-- **Putting all five sections in a single long scrolling form without category tabs** — Removes one click between sections. Rejected because the bottom panel is height-bounded (~300 pt); a left category rail (`General`, `Window`, `Display`, `Autoload`, `Plugins`) keeps each section scannable without excessive scrolling, matching Godot's Project Settings organization.
+- **Putting all five sections in a single long scrolling form without category tabs** — Removes one click between sections. Rejected because the bottom panel is height-bounded (~300 pt); a left category rail (`General`, `Window`, `Display`, `Autoload`, `Plugins`) keeps each section scannable without excessive scrolling.
 
 ## Consequences
 

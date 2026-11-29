@@ -19,7 +19,7 @@ Project-wide game variables and switches are declared in a standalone versioned 
 
 - **Add a `vars:` section inside `game.yaml` (`pkg/project`)**: Keeps one fewer file at the project root, but couples `pkg/project` to gameplay flow declarations and inflates `game.yaml` diffs whenever narrative or quest designers add switches. A dedicated `vars.yaml` matches `quests.yaml` and `*.states.yaml` and keeps schema ownership cleanly inside `pkg/flow`.
 - **Depend directly on `pkg/expr` (#1364) before landing `flow.Vars`**: Would couple `flow.Vars` directly to `expr.Env`, but `pkg/expr` does not exist on `main` yet. Providing `Vars.Lookup(name string) (any, bool)` keeps the runtime contract ready for `#1364` to wire directly without blocking variable declarations, dialogue sharing, static checks, or remote inspection.
-- **Store `Self` variables as declared schema entries**: Would give static checking for per-chest keys, but forces authors to declare every scene instance's local switches globally. Keeping `Self(objectID)` dynamically keyed per scene object matches RPG Maker self switches and future `map_event` pages (#1755) while still persisting deterministically in `VarsSnapshot.Self`.
+- **Store `Self` variables as declared schema entries**: Would give static checking for per-chest keys, but forces authors to declare every scene instance's local switches globally. Keeping `Self(objectID)` dynamically keyed per scene object matches the self switches of future `map_event` pages (#1755) while still persisting deterministically in `VarsSnapshot.Self`.
 
 ## Consequences
 

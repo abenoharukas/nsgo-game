@@ -43,7 +43,7 @@ Compact `[x, y]` arrays match `tilemap.TileShapeDoc.Points`, but `FieldPoint` us
 
 ### Dedicated shape editing tool mode
 
-Adding a separate toolbar mode for editing shapes would isolate shape handles from the transform gizmo, but adds mode-switching friction when positioning an object alongside its collider. Offering shape handles directly in Select and Move while protecting the object's origin move square matches Godot's 2D viewport workflow.
+Adding a separate toolbar mode for editing shapes would isolate shape handles from the transform gizmo, but adds mode-switching friction when positioning an object alongside its collider. Offering shape handles directly in Select and Move while protecting the object's origin move square avoids that friction.
 
 ## Consequences
 

@@ -26,7 +26,6 @@ export const pt: Copy = {
     groups: {
       guides: 'Guias',
       tutorial: 'Tutorial',
-      comingFrom: 'Vindo de outra engine',
       core2d: 'Núcleo 2D',
       extended2d: 'Sistemas 2D',
       multiplayerModding: 'Multiplayer e mods',

@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-`game/navbake3d` already provided Recast-style 3D voxelization, polygon generation, deterministic `.navmesh.yaml` serialization, and the `game navmesh` CLI command, and `sceneformat.SceneDoc` already carried a `NavMesh` path field. However, two critical gaps blocked authoring 3D navigation meshes inside the editor (issue #901):
+`game/navbake3d` already provided heightfield-based 3D voxelization, polygon generation, deterministic `.navmesh.yaml` serialization, and the `game navmesh` CLI command, and `sceneformat.SceneDoc` already carried a `NavMesh` path field. However, two critical gaps blocked authoring 3D navigation meshes inside the editor (issue #901):
 
 1. `navbake3d.Geometry.AddSceneFile` only read whole glTF models from `ObjectDoc.Model`, ignoring `ObjectDoc.ModelNode` / `ObjectDoc.ModelMesh`, built-in 3D primitives (`ObjectDoc.Mesh`), static `collider3d` components, and dynamic/kinematic `body3d` filtering, and lacked direct YAML file loaders for `*.terrain.yaml` and `*.gridmap.yaml`.
 2. `game/editor` had no 3D navigation mesh bake settings panel, no `BakeNavMesh3D` API, no undoable `SceneDoc.NavMesh` editing, and no 3D viewport overlay rendering the baked walkable polygons.

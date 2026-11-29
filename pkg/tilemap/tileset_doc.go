@@ -35,7 +35,7 @@ const MaxTilesetTiles = 1 << 24
 // fixTilesetDoc is the fix for a tileset document error that has no more specific one.
 const fixTilesetDoc = "correct the tileset to match its version 1 format in docs/en/tilemap.md"
 
-// TilesetDoc is a versioned YAML tileset (*.tileset.yaml), the text counterpart of Godot's TileSet resource: what each tile of one image or sprite atlas is, its custom properties, collision flags and shapes, animation and terrain, defined once so that maps only place tiles. Tilemap.AddTilesetDoc builds it into a Tileset.
+// TilesetDoc is a versioned YAML tileset (*.tileset.yaml): what each tile of one image or sprite atlas is, its custom properties, collision flags and shapes, animation and terrain, defined once so that maps only place tiles. Tilemap.AddTilesetDoc builds it into a Tileset.
 //
 // A tileset draws its tiles either from a grid image (Image, Columns and TileCount, with optional Spacing and Margin) or from frames of a sprite atlas (Atlas and Frames); exactly one of Image and Atlas is set. A tile's local ID is its index in the grid, row by row from the top left, or in Frames, starting at 0.
 type TilesetDoc struct {

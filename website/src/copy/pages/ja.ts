@@ -98,7 +98,6 @@ export const jaPages: PagesCopy = {
       "別のターゲットへ"
     ],
     "requirements": "Go 1.27+ と NSGo v0.4.0+ が必要です。iOS のビルドには macOS と Xcode が必要です。",
-    "migrate": "他のエンジンから移行：",
     "finalTitle": "v0.1.0 リリース。純 Go でゲームを作り、届けよう。",
     "finalLead": "すべてのパッケージにガイドがあり、API 安定性ポリシーで安定版か実験版かを明示しています。テンプレートから始めるか、ショーケースをご覧ください。",
     "finalStart": "はじめかたを読む",

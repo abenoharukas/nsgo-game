@@ -11,7 +11,7 @@ Status: implemented
 Split collider metadata parsing, physics construction, and GridMap bridging along clean, cycle-free package boundaries matching the repository's experimental-package architecture (aligned with [Direct voxel terrain collision for rigid bodies and characters](./2026-11-25-voxel-terrain-collision.md)):
 
 - **Physics-independent collider annotations in `game/gltf` (`collider.go`)**:
-  - `ParseNodeCollider(node)` resolves Godot-style node name suffixes (`-col`, `-colonly`, `-boxcol`, `-boxcolonly`, `-spherecol`, `-spherecolonly`, `-capsulecol`, `-capsulecolonly`, `-convcol`, `-convcolonly`, matched case-insensitively longest-first while stripping Blender's trailing `.001` duplicate numbering) and `node.Extras` (`extras.collider` as a shape string, boolean, or structured object with `shape`/`type`, `draw`/`only`/`visible`, `trigger`, `tag`, `center`, `halfExtents`/`size`, `radius`, `height`, `friction`, `restitution`, `layer`, `mask`).
+  - `ParseNodeCollider(node)` resolves node name suffixes (`-col`, `-colonly`, `-boxcol`, `-boxcolonly`, `-spherecol`, `-spherecolonly`, `-capsulecol`, `-capsulecolonly`, `-convcol`, `-convcolonly`, matched case-insensitively longest-first while stripping Blender's trailing `.001` duplicate numbering) and `node.Extras` (`extras.collider` as a shape string, boolean, or structured object with `shape`/`type`, `draw`/`only`/`visible`, `trigger`, `tag`, `center`, `halfExtents`/`size`, `radius`, `height`, `friction`, `restitution`, `layer`, `mask`).
   - `Node.IsDrawable()`, `Document.DrawableNodes()`, and `Document.SceneDrawableNodes(sceneIdx)` let any visual renderer skip `-colonly` and `draw: false` nodes without importing `physics3d`.
   - `Document.ColliderNodes()` and `Document.SceneColliderNodes(sceneIdx)` return deterministic DFS scene-ordered `NodeCollider` descriptors.
 - **glTF collider builders, box merging, and heightmap images in `game/physics3d` (`gltf_colliders.go`, `box_merge.go`, `heightfield_image.go`)**:
@@ -34,7 +34,7 @@ Split collider metadata parsing, physics construction, and GridMap bridging alon
 ## Consequences
 
 - **Benefits**:
-  - Level authors can tag Blender/glTF nodes with Godot-style `-col*` / `-*colonly` suffixes or `extras.collider` and get both automatic physics setup (`World.AddGLTFColliders`) and automatic visual exclusion (`doc.DrawableNodes()`).
+  - Level authors can tag Blender/glTF nodes with `-col*` / `-*colonly` suffixes or `extras.collider` and get both automatic physics setup (`World.AddGLTFColliders`) and automatic visual exclusion (`doc.DrawableNodes()`).
   - `GridMap.AddCollidersToWorld` dramatically cuts static body count (e.g., merging a 6×1×6 floor + walls from 57 cell boxes down to a handful of static bodies) and removes internal cell seams while producing identical drop, raycast, and character-movement results.
   - `NewHeightfieldFromImage` supports 8-bit, 16-bit, and multi-channel RGBA heightmaps with exact sub-image and bilinear resampling support.
   - All package dependencies remain acyclic and respect `TestStabilityTable`.

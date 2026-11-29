@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-Tiled's collision editor stores rectangles, polygons, ellipses and polylines on each tile, the way Godot's TileSet stores physics and occlusion polygons. `game/tilemap` dropped them, so a platformer on a tilemap with slope or half tiles had to hand-place `physics.Slope` segments, and lighting had to build one `lights2d` occluder per solid cell. Issue #846 asks for 45 and 22.5 degree slopes and half tiles walked with no hand-placed segments, a grid that physics takes directly, occluders derived from the same shapes that stay correct when tiles change at runtime, and flips and rotations honoured.
+Tiled's collision editor stores rectangles, polygons, ellipses and polylines on each tile. `game/tilemap` dropped them, so a platformer on a tilemap with slope or half tiles had to hand-place `physics.Slope` segments, and lighting had to build one `lights2d` occluder per solid cell. Issue #846 asks for 45 and 22.5 degree slopes and half tiles walked with no hand-placed segments, a grid that physics takes directly, occluders derived from the same shapes that stay correct when tiles change at runtime, and flips and rotations honoured.
 
 ## Decision
 

@@ -148,7 +148,7 @@ elif ext == ".obj":
 else:
     raise SystemExit(f"unsupported input format: {ext}")
 
-# 源工具使用厘米单位（Maya、Unreal、Mixamo 等）时缩放到米并应用变换。
+# 源工具使用厘米单位（Maya、Mixamo 等）时缩放到米并应用变换。
 if scale_factor != 1.0:
     bpy.ops.object.select_all(action="SELECT")
     for obj in bpy.context.selected_objects:
@@ -194,7 +194,7 @@ blender --background --python tools/convert_to_glb.py -- art/character.fbx resou
 
 ### 常见源工具差异处理
 
-- **Maya / 3ds Max / Unreal 的 FBX（厘米 → 米）**：Blender 的 FBX 导入器会读取文件头的 `UnitScaleFactor`，但不少第三方素材文件把 `UnitScaleFactor` 保持为 `1` 却把角色建成了 `180` 个单位高。转换后务必检查包围盒高度（单位为米），必要时传入 `0.01`。
+- **Maya / 3ds Max 的 FBX（厘米 → 米）**：Blender 的 FBX 导入器会读取文件头的 `UnitScaleFactor`，但不少第三方素材文件把 `UnitScaleFactor` 保持为 `1` 却把角色建成了 `180` 个单位高。转换后务必检查包围盒高度（单位为米），必要时传入 `0.01`。
 - **Z-up 的 OBJ 文件**（CAD 软件或旧版 3ds Max 导出）：在 `bpy.ops.wm.obj_import(...)` 中传入 `up_axis="Z"`，让 Blender 导入时先转正，再以 `export_yup=True` 导出。
 - **Mixamo 多动作 FBX**：先下载一份带蒙皮（`With Skin`）的角色基础文件，再按 `Without Skin` 下载其余动作，把各个 Action 导入同一个 `.blend` 文件并推入 NLA 轨道，最后合并导出为单个 `.glb`。
 - **独立检查与优化**：导出后可用 `gltf-transform inspect model.glb` 查看节点树、包围盒与贴图占用，并用 Khronos 官方的 `gltf_validator` 做严格规范校验。
@@ -275,7 +275,7 @@ gltf.ApplyMorphWeights(prim, weights, &morphed)
 
 ## 碰撞节点（`-colonly` 与 `extras.collider`）
 
-在 Blender 中可以直接通过 Godot 风格的节点名后缀或自定义属性（`extras.collider`）与视觉网格一起制作关卡碰撞体，并在绘制时自动跳过仅碰撞节点：
+在 Blender 中可以直接通过碰撞节点名后缀或自定义属性（`extras.collider`）与视觉网格一起制作关卡碰撞体，并在绘制时自动跳过仅碰撞节点：
 
 | 节点名后缀 | 碰撞形状 | 是否绘制？ |
 | --- | --- | --- |

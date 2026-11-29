@@ -261,7 +261,7 @@ _ = renderEntities
 
 ## 跨语言客户端
 
-Web 仪表盘、观战端、机器人脚本或其他引擎的客户端无需手写二进制解析器，即可在 TypeScript 中直接收发全部 `pkg/online/netplay` 协议。`game wire -lang ts` 生成确定性、零运行时依赖的 TypeScript 模块，底层基于调用方持有的 `Uint8Array` 与 `DataView`，可在浏览器、Node 与 Bun 中一致运行：
+Web 仪表盘、观战端、机器人脚本或不是用 Go 编写的客户端无需手写二进制解析器，即可在 TypeScript 中直接收发全部 `pkg/online/netplay` 协议。`game wire -lang ts` 生成确定性、零运行时依赖的 TypeScript 模块，底层基于调用方持有的 `Uint8Array` 与 `DataView`，可在浏览器、Node 与 Bun 中一致运行：
 
 ```sh
 go run ./cmd/game wire -lang ts -in pkg/online/netplay/wire -out pkg/online/netplay/wire/ts

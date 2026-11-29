@@ -1,6 +1,6 @@
 # navbake3d
 
-`game/pathfind3d/navbake3d` bakes 3D navigation meshes from a level's geometry, as Recast, Godot's `NavigationRegion3D` and Unity's `NavMeshSurface` do, so a 3D game no longer authors the convex polygons of a [pathfind3d](pathfind3d.md) `NavMesh` by hand. It reads the level from glTF models, scene files, terrain heightmaps, `GridMap`s and physics colliders, bakes one mesh per agent type, and saves them in a versioned YAML file that a scene names. For a 2D level, [navbake](navbake.md) bakes `pathfind.NavMesh` polygons instead.
+`game/pathfind3d/navbake3d` bakes 3D navigation meshes from a level's geometry, so a 3D game no longer authors the convex polygons of a [pathfind3d](pathfind3d.md) `NavMesh` by hand. It reads the level from glTF models, scene files, terrain heightmaps, `GridMap`s and physics colliders, bakes one mesh per agent type, and saves them in a versioned YAML file that a scene names. For a 2D level, [navbake](navbake.md) bakes `pathfind.NavMesh` polygons instead.
 
 ```go
 import "github.com/nsgo-dev/game/pkg/pathfind3d/navbake3d"
@@ -26,7 +26,7 @@ if err != nil {
 data, err := navbake3d.Encode(file) // write it to levels/level1.navmesh.yaml
 ```
 
-The bake follows Recast's pipeline:
+The bake runs these steps:
 
 1. It rasterizes the triangles into a heightfield of solid spans, columns `CellSize` wide and deep and `CellHeight` tall.
 2. It keeps the tops of spans whose triangle is no steeper than the agent's `MaxSlope`, lets the agent step onto a low obstacle within `MaxClimb`, and drops tops at a ledge deeper than `MaxClimb` and tops with less than `Height` of clearance, so nothing is walkable under a ceiling lower than the agent.
@@ -60,7 +60,7 @@ A `Geometry` holds world-space triangles, each on layers a `Settings.LayerMask` 
 | `AddGridMap`, `AddGridMapFile` | The collider boxes of every occupied cell of a `world3d.GridMap` (or a `*.gridmap.yaml` file loaded through `world3d.LoadGridMapFS`) |
 | `AddPhysicsWorld` | The static bodies, triangle meshes, heightfields and voxel colliders of a `physics3d.World` whose layers share a bit with the mask; dynamic and kinematic bodies and triggers are left out, as is a voxel collider whose grid does not implement `physics3d.VoxelBoundsGrid`, since its solid voxels cannot be listed |
 
-Triangles are surfaces, as in Recast, so a closed mesh tall enough to stand in is hollow, and its inside floor is baked as an island no path reaches, unless it is smaller than `MinRegionArea`. The collider shapes `AddPhysicsWorld` and `AddGridMap` add, boxes, spheres, capsules and voxels, are filled instead: each column they cross is solid from their lowest to their highest point.
+Triangles are surfaces, so a closed mesh tall enough to stand in is hollow, and its inside floor is baked as an island no path reaches, unless it is smaller than `MinRegionArea`. The collider shapes `AddPhysicsWorld` and `AddGridMap` add, boxes, spheres, capsules and voxels, are filled instead: each column they cross is solid from their lowest to their highest point.
 
 ## The navigation mesh file
 

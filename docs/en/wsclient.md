@@ -1,6 +1,6 @@
 # wsclient
 
-`game/online/wsclient` is a plain RFC 6455 WebSocket client for servers that are not a [netplay](netplay.md) `WebSocketServer`: third-party game backends such as Nakama or Colyseus, a Node or Elixir game server, Twitch or YouTube chat integration for a streamer game, a hosted realtime database, or a custom JSON protocol shared with a web dashboard. The same API works on native targets and in the browser (`js/wasm`).
+`game/online/wsclient` is a plain RFC 6455 WebSocket client for servers that are not a [netplay](netplay.md) `WebSocketServer`: third-party game backends, a Node or Elixir game server, Twitch or YouTube chat integration for a streamer game, a hosted realtime database, or a custom JSON protocol shared with a web dashboard. The same API works on native targets and in the browser (`js/wasm`).
 
 ```go
 import "github.com/nsgo-dev/game/pkg/online/wsclient"

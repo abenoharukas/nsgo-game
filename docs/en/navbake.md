@@ -6,7 +6,7 @@
 import "github.com/nsgo-dev/game/pkg/pathfind/navbake"
 ```
 
-`pathfind.BuildNavMesh` takes convex polygons that a game has already cut its level into, and its paths run along the polygons' corners. `navbake` does the cutting, and keeps the paths an agent's radius away from every wall, as Godot does when it bakes a navigation polygon and Recast does for 3D meshes.
+`pathfind.BuildNavMesh` takes convex polygons that a game has already cut its level into, and its paths run along the polygons' corners. `navbake` does the cutting, and keeps the paths an agent's radius away from every wall.
 
 ## Baking from polygons
 

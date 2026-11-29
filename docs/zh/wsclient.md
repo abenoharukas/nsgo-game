@@ -1,6 +1,6 @@
 # wsclient
 
-`game/online/wsclient` 是一个朴素的 RFC 6455 WebSocket 客户端，用来连接不是 [netplay](netplay.md) `WebSocketServer` 的服务器：Nakama、Colyseus 等第三方游戏后端、Node 或 Elixir 写的游戏服务器、为主播游戏接入 Twitch 或 YouTube 聊天、托管实时数据库，或与网页仪表盘共用的自定义 JSON 协议。同一套 API 在原生平台和浏览器（`js/wasm`）上都能用。
+`game/online/wsclient` 是一个朴素的 RFC 6455 WebSocket 客户端，用来连接不是 [netplay](netplay.md) `WebSocketServer` 的服务器：第三方游戏后端、Node 或 Elixir 写的游戏服务器、为主播游戏接入 Twitch 或 YouTube 聊天、托管实时数据库，或与网页仪表盘共用的自定义 JSON 协议。同一套 API 在原生平台和浏览器（`js/wasm`）上都能用。
 
 ```go
 import "github.com/nsgo-dev/game/pkg/online/wsclient"

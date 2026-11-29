@@ -28,7 +28,6 @@ export const zhTw: Copy = {
     groups: {
       guides: '指南',
       tutorial: '教學',
-      comingFrom: '從其他引擎遷移',
       core2d: '2D 核心套件',
       extended2d: '2D 擴充與系統',
       multiplayerModding: '多人連線與模組',

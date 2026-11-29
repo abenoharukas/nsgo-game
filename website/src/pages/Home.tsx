@@ -270,21 +270,6 @@ export function Home() {
         </ol>
         <div className="start__notes">
           <span>{home.requirements}</span>
-          <span>
-            {home.migrate}
-            <LocaleLink page="doc" slug="from-unity" lang={lang}>
-              Unity
-            </LocaleLink>
-            <LocaleLink page="doc" slug="from-unreal" lang={lang}>
-              Unreal Engine
-            </LocaleLink>
-            <LocaleLink page="doc" slug="from-godot" lang={lang}>
-              Godot
-            </LocaleLink>
-            <LocaleLink page="doc" slug="from-ebitengine" lang={lang}>
-              Ebitengine
-            </LocaleLink>
-          </span>
         </div>
       </section>
 

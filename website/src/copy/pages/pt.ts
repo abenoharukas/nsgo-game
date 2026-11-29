@@ -98,7 +98,6 @@ export const ptPages: PagesCopy = {
       "Troque de plataforma"
     ],
     "requirements": "Requer Go 1.27+ e NSGo v0.4.0+. Builds para iOS exigem macOS e Xcode.",
-    "migrate": "Vindo de outra engine:",
     "finalTitle": "v0.1.0 chegou. Crie e publique seu jogo em Go puro.",
     "finalLead": "Cada pacote tem um guia e está marcado como estável ou experimental na política de estabilidade da API. Comece por um modelo ou explore a vitrine.",
     "finalStart": "Ler o guia inicial",

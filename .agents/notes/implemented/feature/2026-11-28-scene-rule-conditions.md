@@ -32,7 +32,7 @@ Rejected because a name typed wrong in the file would make a rule never fire wit
 
 ### A separate rules file
 
-Strongest argument: event sheets in Construct 3 keep conditions and actions apart from the layout.
+Strongest argument: a rules sheet keeps conditions and actions apart from the layout.
 
 Rejected because it splits one rule across two files and two merge paths; keeping the condition on the connection keeps scene data deterministic and the editor's connection list the single place to edit it.
 

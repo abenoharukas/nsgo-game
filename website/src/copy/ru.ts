@@ -36,7 +36,6 @@ export const ru: Copy = {
     groups: {
       guides: 'Руководства',
       tutorial: 'Учебник',
-      comingFrom: 'Переход с другого движка',
       core2d: 'Ядро 2D',
       extended2d: 'Системы 2D',
       multiplayerModding: 'Мультиплеер и моды',

@@ -26,7 +26,6 @@ export const en = {
     groups: {
       guides: 'Guides',
       tutorial: 'Tutorial',
-      comingFrom: 'Coming from Another Engine',
       core2d: '2D Core',
       extended2d: '2D Systems',
       multiplayerModding: 'Multiplayer & Modding',

@@ -286,7 +286,7 @@ pages:
 ```
 
 - **格式**：`flow.ParseMapEvent` 读取第 1 版（`flow.MapEventVersion`），`flow.EncodeMapEvent` 写出它的规范形式。未知字段和命令、没有命令或有多个命令的列表项、未知触发方式、负数、无穷大或 NaN 的等待时长，以及没有名字的 `set` 或 `self`，都会在加载时被拒绝，并返回指明字段和行号的 `loaderr.Error`。没有写 `trigger` 的页面按 `action` 读取。
-- **页面**：`doc.ActivePage(self, switches, variables)` 与 RPG Maker 一样，返回 `when` 条件全部成立的最后一页，没有成立的页面时返回 -1：每个 `self` 和 `switches` 条目等于给定值，每个 `variables` 条目不小于给定值。缺少的名字读作 false 或 0。
+- **页面**：`doc.ActivePage(self, switches, variables)` 返回 `when` 条件全部成立的最后一页，没有成立的页面时返回 -1：每个 `self` 和 `switches` 条目等于给定值，每个 `variables` 条目不小于给定值。缺少的名字读作 false 或 0。
 - **触发方式**：页面的触发方式是 `action`、`touch`、`autorun` 或 `parallel`（`flow.TriggerAction` 等）。运行器不监听输入或移动，由游戏在触发条件满足时启动该页，例如玩家面对事件按下按键时启动 `action` 页。
 - **命令**：`say` 把文本（通常是本地化键）传给 `EventRunner.Say`；`wait` 按游戏时间暂停若干秒；`set` 把整数写入 `EventRunner.Variables`；`self` 把独立开关写入 `EventRunner.Self`。
 - **运行**：`flow.NewEventRunner(doc)` 在调用 `Start(page)` 之前处于空闲状态。每个固定步调用 `Update(dt)`，依次执行命令，直到遇到等待或页面结束，从不阻塞循环，运行器空闲后返回 true；等待结束时剩余的时间会继续用于后面的命令。

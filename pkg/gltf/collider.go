@@ -102,7 +102,7 @@ var colliderSuffixes = []colliderSuffixSpec{
 	{"-col", ColliderTriMesh, true},
 }
 
-// matchColliderSuffix checks whether name ends with a Godot-style collider
+// matchColliderSuffix checks whether name ends with a collider node-name
 // suffix (case-insensitive), tolerating Blender's trailing ".001" duplicate
 // numbering (e.g. "Wall-colonly.001").
 func matchColliderSuffix(name string) (baseName string, kind ColliderKind, draw bool, ok bool) {
@@ -220,7 +220,7 @@ func nodeEffectiveWorldMatrix(n Node) math3d.Mat4 {
 // metadata to determine whether it defines a physics collider and whether its
 // mesh should be drawn visually.
 //
-// Recognized Godot-style node name suffixes (case-insensitive, with optional
+// Recognized collider node name suffixes (case-insensitive, with optional
 // trailing Blender ".001" numbering):
 //   - -col / -colonly: triangle mesh collider (drawn / collider-only)
 //   - -boxcol / -boxcolonly: box collider (drawn / collider-only)

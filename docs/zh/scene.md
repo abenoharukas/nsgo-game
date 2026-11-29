@@ -245,7 +245,7 @@ YAML 场景可以在对象上直接声明可行走或障碍物 `navregion2d` 多
 
 ## 场景文件中的在屏通知器
 
-对象的内置 `on_screen` 组件会以相机视野为参照，监视对象局部空间中的一个矩形，并在它进入或离开画面时发出通知，与 Godot 的 `VisibleOnScreenNotifier2D` 相同：
+对象的内置 `on_screen` 组件会以相机视野为参照，监视对象局部空间中的一个矩形，并在它进入或离开画面时发出通知：
 
 ```yaml
 objects:
@@ -266,7 +266,7 @@ connections:
   - {from: torch, event: on_screen.exited, to: hud, handler: hide_torch}
 ```
 
-`sceneformat.Build` 会把通知器收集到 `BuiltScene.Notifiers`，`BuiltScene.Update` 以场景自身的相机视野（虚拟视口经过 `BuiltScene.Camera`）为参照逐个步进：矩形开始与某个视野重叠时发出 `entered`（或第一次更新时已在视野内），离开所有视野（含 `margin` 迟滞带）时发出 `exited`。旋转或缩放后的对象矩形用包含其角点的轴对齐矩形覆盖，旋转或缩放的相机可视范围也按同样方式计算，因此判定始终是廉价的矩形相交。事件经由场景的 `connections` 分发：把 `Connect` 返回的 `Signals` 赋给 `BuiltScene.ScreenSignals`，通知器状态翻转时就会运行连接的处理器。只要任一视野能看到对象就算在屏，因此分屏游戏把每个视口的相机传给 `BuiltScene.UpdateWithViews(dt, views...)`。`pause` 列出的部分（`particles` 表示对象的粒子发射器，`skeleton` 表示骨骼动画）在离屏期间不更新，回到画面时从停下的位置继续，对应 Godot 的 `VisibleOnScreenEnabler2D`。
+`sceneformat.Build` 会把通知器收集到 `BuiltScene.Notifiers`，`BuiltScene.Update` 以场景自身的相机视野（虚拟视口经过 `BuiltScene.Camera`）为参照逐个步进：矩形开始与某个视野重叠时发出 `entered`（或第一次更新时已在视野内），离开所有视野（含 `margin` 迟滞带）时发出 `exited`。旋转或缩放后的对象矩形用包含其角点的轴对齐矩形覆盖，旋转或缩放的相机可视范围也按同样方式计算，因此判定始终是廉价的矩形相交。事件经由场景的 `connections` 分发：把 `Connect` 返回的 `Signals` 赋给 `BuiltScene.ScreenSignals`，通知器状态翻转时就会运行连接的处理器。只要任一视野能看到对象就算在屏，因此分屏游戏把每个视口的相机传给 `BuiltScene.UpdateWithViews(dt, views...)`。`pause` 列出的部分（`particles` 表示对象的粒子发射器，`skeleton` 表示骨骼动画）在离屏期间不更新，回到画面时从停下的位置继续。
 
 不使用场景文件的游戏可以用 `scene.ScreenNotifier` 获得同样的行为：一个带有世界坐标 `Rect`、`Margin` 以及 `OnEnter`、`OnExit` 回调的 Go 值，每次更新调用一次 `Step(views ...*tilemap.Camera)`。
 
@@ -291,7 +291,7 @@ components:
 - **注册与 Schema**：使用 `sceneformat.RegisterBehaviorComponents(reg)`（或 `sceneformat.BehaviorComponentRegistry()`）将这十种组件注册到 `*sceneformat.ComponentRegistry`。它们默认内置于编辑器检查器、编辑器内试玩（Play-in-Editor）以及已发布的场景 JSON Schema 中。
 - **物理实心体与释放**：在调用 `sceneformat.BuildPhysics` 构建 `PhysicsScene`（自动挂到 `BuiltScene.Physics`）后，`bullet.bounceOffSolids` 和 `move_to.stopOnSolids` 会自动检测场景的 2D 物理碰撞体和瓦片地图的实心瓦片标志。`destroy_outside` 与启用 `destroy: true` 的 `fade` 通过 `BuiltScene.Free(id)` 移除对象及其子节点（使用 `SpawnConnected` 时同步销毁对应的 ECS 实体）。
 - **事件与处理函数**：将 `Connect(doc, reg, built)` 返回的 `*sceneformat.Signals` 赋给 `BuiltScene.Signals`，即可在 YAML 场景中直接把 `bullet.bounced`、`move_to.arrived`、`wrap.wrapped`、`destroy_outside.destroyed`、`fade.finished` 和 `flash.finished` 连接到处理函数（`setSpeed`、`setAngle`、`start`、`stop`、`moveTo`、`flash`），无需编写胶水 Go 代码。
-- **Construct 3 对应关系与 Go 辅助包**：这十种组件直接对应 Construct 3 的 Bullet、Sine、Rotate、Orbit、Move To、Wrap、Bound to Layout、Destroy Outside Layout、Fade 与 Flash 行为。不使用场景文件的游戏可直接导入 `github.com/nsgo-dev/game/pkg/motion`（`motion.Bullet`、`motion.Sine`、`motion.Rotate`、`motion.Orbit`、`motion.MoveTo`、`motion.Wrap`、`motion.Bound`、`motion.DestroyOutside`、`motion.Fade` 与 `motion.Flash`），复用同一套步率无关的 `detmath` 确定性数学实现。
+- **Go 辅助包**：不使用场景文件的游戏可直接导入 `github.com/nsgo-dev/game/pkg/motion`（`motion.Bullet`、`motion.Sine`、`motion.Rotate`、`motion.Orbit`、`motion.MoveTo`、`motion.Wrap`、`motion.Bound`、`motion.DestroyOutside`、`motion.Fade` 与 `motion.Flash`），复用同一套步率无关的 `detmath` 确定性数学实现。
 
 ## 将场景组件生成到 ECS
 

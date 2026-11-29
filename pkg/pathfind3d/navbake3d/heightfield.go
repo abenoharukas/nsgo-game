@@ -8,7 +8,7 @@ import (
 
 // The bake follows Recast's pipeline (github.com/recastnavigation/recastnavigation, zlib license): rasterize the level's triangles into a heightfield of solid spans, keep the tops a walking agent fits on, erode them by the agent's radius, partition them into regions, trace and simplify the regions' outlines, and split the outlines into convex polygons with height detail.
 
-// Grid directions, in Recast's order: -X, +Z, +X, -Z.
+// Grid directions, in this order: -X, +Z, +X, -Z.
 var (
 	dirOffsetX = [4]int{-1, 0, 1, 0}
 	dirOffsetZ = [4]int{0, 1, 0, -1}

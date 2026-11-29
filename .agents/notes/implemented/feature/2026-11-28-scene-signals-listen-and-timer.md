@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-A scene's events reached Go code only through connections written in the file: every event had to name a target object whose component's handler called back into the game. Systems that no scene file should name — audio, analytics, achievements, UI — needed a boilerplate target object and a connection line in every scene. And no built-in component emitted an event on its own, so the most common event source in a Godot scene, the `Timer` node, had no counterpart: each game wrote its own component type, handler wiring and a `flow.Timers` call per scene (issue #1362, part of the Godot-gap tracking issue #1354).
+A scene's events reached Go code only through connections written in the file: every event had to name a target object whose component's handler called back into the game. Systems that no scene file should name — audio, analytics, achievements, UI — needed a boilerplate target object and a connection line in every scene. And no built-in component emitted an event on its own, so the most common event source in a scene, a timer, had no built-in form: each game wrote its own component type, handler wiring and a `flow.Timers` call per scene (issue #1362, part of tracking issue #1354).
 
 ## Decision
 
@@ -22,7 +22,7 @@ The built-in `timer` component lives in `pkg/sceneformat/timer.go`: fields `seco
 ## Consequences
 
 - **Benefits**: game code hears any scene event without touching scene files; a misspelt event name fails at the `Listen` call, not silently at run time; timers are declared, wired and inspected entirely in the scene file and the editor; one `Flush` queue keeps connections, deferred listeners and timer timeouts in a single deterministic order.
-- **Costs and known limits**: a wildcard `Listen` sees only the objects the `Signals` snapshot holds, so a scene rebuilt with `Connect` needs its listeners re-added; an object with a `timer` component that does not match the built-in schema (a game's own type of that name) silently gets no timer, which is the price of the component name being a convention rather than a reserved key; deferred once listeners are spent at schedule time, so two emissions before one `Flush` run them once, matching Godot.
+- **Costs and known limits**: a wildcard `Listen` sees only the objects the `Signals` snapshot holds, so a scene rebuilt with `Connect` needs its listeners re-added; an object with a `timer` component that does not match the built-in schema (a game's own type of that name) silently gets no timer, which is the price of the component name being a convention rather than a reserved key; deferred once listeners are spent at schedule time, so two emissions before one `Flush` run them once.
 
 ## Verification
 

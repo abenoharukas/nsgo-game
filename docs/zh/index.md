@@ -145,10 +145,6 @@ game 是用纯 Go 编写的 [NSGo](https://nsgo.dev/zh/) 应用 2D 与 3D 游戏
 
 | `spawn` | `github.com/nsgo-dev/game/pkg/spawn` | [loot](loot.md) | Deterministic spawn director schedules |
 
-## 从其他引擎迁移
-
-每篇指南都把对应引擎的场景、节点、资源、信号、输入映射、物理和导出对应到上面的包：[Godot](from-godot.md)、[Ebitengine](from-ebitengine.md)、[Unity](from-unity.md) 和 [Unreal Engine](from-unreal.md)。2D 工具方面，[GameMaker](from-gamemaker.md)、[Construct](from-construct.md) 和 [RPG Maker](from-rpgmaker.md) 以同样的方式对应房间、布局、事件表、行为和 RPG Maker 的数据库。
-
 ## 安装
 
 这个模块需要 Go 1.27 和 NSGo `v0.4.0` 或更高版本：

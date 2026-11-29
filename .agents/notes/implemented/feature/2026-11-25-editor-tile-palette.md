@@ -28,7 +28,7 @@ Validating `ActiveTileID` in `PaintTile`/`FloodFillTile` would catch every bad I
 
 ### A custom grid with row-wise arrow keys
 
-A hand-built grid could move Up/Down by a row, as Tiled's and Godot's palettes do. Rejected for now: it needs its own focus, selection and accessibility handling that `base.RadioGroup` already provides, and the row length depends on the laid-out width. The ID-order behaviour is documented and tested so a later change is deliberate.
+A hand-built grid could move Up/Down by a row, as Tiled's palette does. Rejected for now: it needs its own focus, selection and accessibility handling that `base.RadioGroup` already provides, and the row length depends on the laid-out width. The ID-order behaviour is documented and tested so a later change is deliberate.
 
 ## Consequences
 

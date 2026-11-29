@@ -9,9 +9,9 @@ import (
 
 // ListenOptions configures one Signals.Listen subscription.
 type ListenOptions struct {
-	// Once runs the listener only the first time the event fires after Listen, as Godot's CONNECT_ONE_SHOT does.
+	// Once runs the listener only the first time the event fires after Listen.
 	Once bool
-	// Deferred queues each run for the Flush after the event instead of running inside it, as Godot's CONNECT_DEFERRED does; one emission queues one run, and a once listener is used up by the emission that queues it.
+	// Deferred queues each run for the Flush after the event instead of running inside it; one emission queues one run, and a once listener is used up by the emission that queues it.
 	Deferred bool
 }
 

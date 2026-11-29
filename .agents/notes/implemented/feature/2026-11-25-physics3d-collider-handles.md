@@ -32,7 +32,7 @@ Adding a dedicated `PickColliderHandle3D`/`BeginColliderDrag3D` interaction path
 
 ### One-sided face dragging that mutates both size and offset
 
-Dragging a single box face while holding the opposite face fixed changes two fields (`width` and `offsetX`) on every drag and shifts centered model colliders off-center whenever a user widens them. Symmetric dragging around the collider's center matches Godot's `BoxShape3D` default handle behavior, keeps centered colliders aligned with their models, and commits a clean single-field `setComponentFieldCmd` undo step.
+Dragging a single box face while holding the opposite face fixed changes two fields (`width` and `offsetX`) on every drag and shifts centered model colliders off-center whenever a user widens them. Symmetric dragging around the collider's center keeps centered colliders aligned with their models, and commits a clean single-field `setComponentFieldCmd` undo step.
 
 ### Moving model/terrain collider construction into `scenemodel` instead of `sceneformat`
 

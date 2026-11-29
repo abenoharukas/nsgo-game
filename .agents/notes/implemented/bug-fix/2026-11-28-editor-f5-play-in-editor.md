@@ -15,7 +15,7 @@ Remove the `CmdPlayStop` override from `dispatchBoundShortcut` so keyboard dispa
 
 ## Alternatives considered
 
-- **Keep `f5` launching `RunGame()` via a separate command or binding**: gives Godot-style `F5` external launch, but splits `CmdPlayStop` (`mod+p` vs `f5`) or conflicts with users expecting `F5` and `⌘P` to toggle the primary Play-in-editor preview advertised on the header button. Removing the hidden branch honors the existing command registry (`mod+p` / `f5` for Play / Stop, `mod+r` for Run Game) without introducing a second shortcut path.
+- **Keep `f5` launching `RunGame()` via a separate command or binding**: gives `F5` a launch of the game as a separate process, but splits `CmdPlayStop` (`mod+p` vs `f5`) or conflicts with users expecting `F5` and `⌘P` to toggle the primary Play-in-editor preview advertised on the header button. Removing the hidden branch honors the existing command registry (`mod+p` / `f5` for Play / Stop, `mod+r` for Run Game) without introducing a second shortcut path.
 - **Make the second `mod+p` / `f5` press call `StopGame()`**: fixes the silent no-op on the second press, but still leaves `mod+p` and `f5` executing a completely different action from `CmdPlayStop.Run`, the header Play button, and `Project > Play`.
 
 ## Consequences

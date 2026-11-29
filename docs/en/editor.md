@@ -72,7 +72,7 @@ A tilemap entry (in top-level `tilemaps` or inline on a layer) uses exactly one 
 - **Inline grid**: `tileWidth`, `tileHeight`, `width`, `height`, either `tileset` (atlas name whose frames are keyed `"1"`, `"2"`, …) or `tilesetFile` (version 2+, path of a YAML tileset `*.tileset.yaml`), optional `offsetX` / `offsetY` (version 3, shifting cell `(0, 0)` in layer points), and row-major `data` of length `width * height` (`0` is an empty tile; when using `tilesetFile`, ID `n` places local tile `n - 1`).
 - **Layered grid** (version 2): `tileWidth`, `tileHeight`, `width`, `height`, optional `offsetX` / `offsetY` (version 3), `tilesetFile`, the path of a YAML tileset (`*.tileset.yaml`, see [YAML tilesets](tilemap.md#yaml-tilesets)) whose tiles the cells place, and `tileLayers`, up to `MaxTileLayers` named layers drawn in order.
 
-The tileset of a layered grid defines each tile once, with its flags, properties, collision shapes, animation and terrain, so the map only places tiles, as a Godot TileSet does for its TileMapLayers. Each tile layer has a `name`, optional `visible` (default `true`) and `opacity` (default `1`), and `rows`: `height` rows from the top, each `width` cells separated by spaces. A cell is `.` when empty, or the tile's local ID in the tileset (`0`, `1`, …) followed by any of `h`, `v` and `d` to flip it horizontally, vertically or across its diagonal, as Tiled's flip bits do, so `3hv` is tile 3 turned half a turn. A row may align its cells with extra spaces and write the letters in any order; `Encode` writes single spaces and the order `h`, `v`, `d`, so each row is one line in a diff.
+The tileset of a layered grid defines each tile once, with its flags, properties, collision shapes, animation and terrain, so the map only places tiles. Each tile layer has a `name`, optional `visible` (default `true`) and `opacity` (default `1`), and `rows`: `height` rows from the top, each `width` cells separated by spaces. A cell is `.` when empty, or the tile's local ID in the tileset (`0`, `1`, …) followed by any of `h`, `v` and `d` to flip it horizontally, vertically or across its diagonal, as Tiled's flip bits do, so `3hv` is tile 3 turned half a turn. A row may align its cells with extra spaces and write the letters in any order; `Encode` writes single spaces and the order `h`, `v`, `d`, so each row is one line in a diff.
 
 ```yaml
 # yaml-language-server: $schema=https://game.nsgo.dev/schemas/scene.v2.json
@@ -186,7 +186,7 @@ Moving, deleting or undoing an object in the editor carries its children along, 
 
 ### Instancing and inheritance (#483)
 
-A version 2 scene reuses other scene files the way Godot's scenes do. Every reference is a slash-separated path from the project root, like a material's, and `Parse` and `Encode` keep references and overrides exactly as written: a level of instances saves as the same instances, never as copies of their objects.
+A version 2 scene reuses other scene files. Every reference is a slash-separated path from the project root, like a material's, and `Parse` and `Encode` keep references and overrides exactly as written: a level of instances saves as the same instances, never as copies of their objects.
 
 An object with `scene` instances that file. The top-level objects of every layer of the instanced scene, in document order, become the object's first children, ahead of its own `children`, so the object's transform places the whole instance. Their IDs are prefixed with the object's ID and a slash, so ten instances of one enemy hold `enemy_1/body` to `enemy_10/body`. `overrides` changes the instanced objects, keyed by their IDs inside the instanced scene; a scene instanced inside it is reached by its prefixed ID, such as `gun/barrel`. The instanced scene's layer settings, camera, background and virtual size do not carry over, and a scene whose layers hold a tilemap cannot be instanced.
 
@@ -447,7 +447,7 @@ In the editor, `Editor.SetComponentRegistry(reg)` checks the open scene's compon
 
 ### Built-in timer component (#1362)
 
-`sceneformat` ships a built-in timer component, the text counterpart of Godot's `Timer` node, registered with `RegisterTimerComponent(reg)` or `TimerComponentRegistry()` (and available automatically in the editor's inspector and the scene JSON schemas):
+`sceneformat` ships a built-in timer component, registered with `RegisterTimerComponent(reg)` or `TimerComponentRegistry()` (and available automatically in the editor's inspector and the scene JSON schemas):
 
 | Component | Key fields |
 | --- | --- |
@@ -475,7 +475,7 @@ In the editor, `Editor.SetComponentRegistry(reg)` checks the open scene's compon
 
 ### Connections (#490)
 
-A scene file connects an event one object emits to a handler of another object, as Godot's `[connection]` entries in a `.tscn` file do, so a button opens a door with no Go code that names either of them:
+A scene file connects an event one object emits to a handler of another object, so a button opens a door with no Go code that names either of them:
 
 ```yaml
 layers:
@@ -503,7 +503,7 @@ connections:
 | `to` | `string` | Required ID of the object whose handler runs; it may be `from` itself. |
 | `handler` | `string` | Required handler name, such as `open`, or `door.open`. |
 | `args` | map | Optional values for the handler's params by name, each a bool, a number or a string; a param left out takes its default. |
-| `once` | `bool` | Disconnects after the first time the event fires, as Godot's one-shot connections do. |
+| `once` | `bool` | Disconnects after the first time the event fires. |
 | `when` | `string` | Optional condition; the handler runs only while it holds. Empty or left out, the connection always runs. |
 
 The events and handlers come from the component registry: a `ComponentType` lists the `Events` an object with that component emits and the `Handlers` it can run, each handler with typed `Params` (declared and checked like fields) and the `Func` that runs it. The game registers what each kind of component does once; the scene files decide which objects are wired together.
@@ -562,7 +562,7 @@ loop.Update = func(dt time.Duration) {
 
 #### Listening to events from Go
 
-A scene's connections are declared in the file; the code side of the same events — audio, analytics, achievements, UI — subscribes from Go instead, as `Signal.connect` does in Godot, without a target object or a connection line per scene:
+A scene's connections are declared in the file; the code side of the same events — audio, analytics, achievements, UI — subscribes from Go instead, without a target object or a connection line per scene:
 
 ```go
 stop, err := signals.Listen("", "opened", func(c sceneformat.Call) {
@@ -659,7 +659,7 @@ Hit testing, placing, moving, tile painting, the selection outline and plugin to
 
 ### 2D transform gizmo (#863)
 
-With the Select or Move tool, the 2D viewport edits an object's transform by dragging, as Godot's and Unity's 2D transform tools do:
+With the Select or Move tool, the 2D viewport edits an object's transform by dragging:
 
 - A drag on any object selects it and moves it, keeping the offset from where it was grabbed, so the object does not jump to the pointer.
 - The selected object carries a gizmo drawn at a fixed size on the canvas: a square at its origin moves it freely; a red and a green arrow move it along its own X and Y axes, which turn with its rotation; a ring around it turns it about its origin; and, once its outline is at least 24 points on a side on the canvas (zoom in on a small object), handles on its corners and edges scale it about its origin, the edges one axis and the corners both. A handle that sits on or next to the origin's line along an axis it scales is left out, as the top and left handles of a sprite whose origin is its top left corner are, and where the move square and a handle overlap, the square is taken. Holding Shift while scaling keeps the aspect ratio. Dragging a scale handle through the origin mirrors the object with a negative scale.
@@ -844,7 +844,7 @@ Coding agents connected to the editor's MCP server ([MCP](mcp.md#tools)) can ins
 
 ## Scene tree (#861)
 
-The scene tree panel (`SceneTreeView`), at the left of the editor, lists the open scene's layers and, under each, its objects with their children nested, as Godot's Scene dock and Unity's Hierarchy do. It follows every edit and every undo. Pressing an object's row selects it, and selecting an object in either viewport selects its row and opens the rows above it; pressing a layer's row makes it the active layer. Every object edit works on a nested child as on a top-level object: `FindObject` and `SelectObject` find an object by ID anywhere in the tree, the inspector edits the selected child, and its transform is edited in its parent's space, so the Move tool puts its origin under the press and the 3D gizmo moves it along the world axis.
+The scene tree panel (`SceneTreeView`), at the left of the editor, lists the open scene's layers and, under each, its objects with their children nested. It follows every edit and every undo. Pressing an object's row selects it, and selecting an object in either viewport selects its row and opens the rows above it; pressing a layer's row makes it the active layer. Every object edit works on a nested child as on a top-level object: `FindObject` and `SelectObject` find an object by ID anywhere in the tree, the inspector edits the selected child, and its transform is edited in its parent's space, so the Move tool puts its origin under the press and the 3D gizmo moves it along the world axis.
 
 - **Moving in the tree**: drag a row onto another to make it that object's last child, or near the top or bottom edge of the row to put it before or after it; drop it on a layer's row to move it to the top level of that layer. A row's context menu moves it up or down among its siblings, makes it a child of the sibling above, moves it out of its parent, or moves it to another layer. In Go, `ReparentObject(id, parentID, index)`, `MoveObjectToLayer(id, layer, index)`, `ReorderObject(id, index)` and `DropObject(id, targetID, place)` do the same, each as one undoable step; an index below 0 or past the end puts the object last.
 - **World transform**: a moved object keeps its world transform. Its local transform is computed again under its new parent in 2D (`x`, `y`, `rotation`, `scaleX`, `scaleY`), and Undo puts every field back exactly; a flipped object keeps its negative scale on the axis it had. When the object or one of its old or new ancestors sets a 3D field, its depth (`posZ`, `scaleZ`) is kept too. When one of them sets a 3D rotation (`rotX`, `rotY`, `rotZ`), the 2D and 3D views no longer agree on where `x` and `y` lead, and only the 3D world transform is kept: the object stays in place in the 3D viewport, and may move in the 2D one. The move is refused when it would put an object under itself or one of its descendants, nest deeper than `MaxObjectDepth`, or leave a transform that cannot be written as a translation, rotation and scale under the new parent, as a sprite under a turned parent stretched along one axis would be. A move between a world and a screen layer keeps the numbers, not where the object appears on screen.
@@ -883,7 +883,7 @@ The scene tree supports multi-object selection (`SelectObjects`, `SelectedIDs`, 
 - **Group (`mod+g`, `GroupObjects`, `GroupSelected`) and Ungroup (`mod+shift+g`, `UngroupObject`, `UngroupSelected`)**: Group wraps the selection under a new empty parent placed at their common 2D/3D world centre without moving any object on screen (converting child local transforms via `keepWorldTransform`), in **one undo step**. Ungroup lifts direct children out into the parent's slot while preserving their world transforms in **one undo step**, removing an empty unconnected group container automatically while keeping non-empty parents intact.
 ## 3D navigation mesh baking (#901)
 
-In 3D view mode, the editor can bake a Recast-style 3D navigation mesh directly from the open scene's static geometry (`navbake3d`) and preview it over the 3D viewport:
+In 3D view mode, the editor can bake a 3D navigation mesh directly from the open scene's static geometry (`navbake3d`) and preview it over the 3D viewport:
 
 - **NavMesh bake panel** (`NavMeshPanelView`, toggled by **View > 3D NavMesh Bake...**, the Command Palette `CmdNavMeshPanel`, or `SetNavMeshPanelOpen`): configures the agent name, radius, height, step height (`MaxClimb`), maximum walkable slope (`MaxSlope`), voxel cell size (`CellSize`), cell height (`CellHeight`), and output `.navmesh.yaml` path (`NavMeshBakeConfig` / `SetNavMeshBakeConfig`). When a project with a `navigation` section is opened, the panel seeds its defaults from `game.yaml`.
 - **Baking and scene link** (**Bake** button, `CmdBakeNavMesh3D`, or `BakeNavMesh3D`): collects static 3D geometry from the open scene's glTF models (including `modelNode` and `modelMesh`), built-in `mesh` primitives, static non-trigger `collider3d` shapes (skipping dynamic/kinematic `body3d` objects, triggers, and screen-space layers), plus any extra terrain heightmaps, `GridMap`s, or physics colliders supplied by `Editor.OnBakeNavMesh3DGeometry`. Writes a deterministic, byte-identical `.navmesh.yaml` atomically, updates `SceneDoc.NavMesh` as one undoable step (`SetSceneNavMesh`, also editable in the Scene Settings inspector), and loads the baked mesh for immediate viewport preview. Reopening a scene whose `navMesh` file exists on disk automatically loads it (`LoadNavMesh3D`).
@@ -970,7 +970,7 @@ A Go plugin is compiled into the binary rather than loaded at run time because G
 
 ## Editor plugins (#492, #898)
 
-A plugin extends the scene editor with its own panels, an inspector for its own component types, 2D and 3D viewport tools, and per-component 3D gizmos, as Godot's `EditorPlugin` does. Go cannot load code at run time on every platform, so a plugin is Go code built into the editor binary: the binary registers it with `Editor.RegisterPlugin`, and a project turns it on by naming it in its [project file](project.md):
+A plugin extends the scene editor with its own panels, an inspector for its own component types, 2D and 3D viewport tools, and per-component 3D gizmos. Go cannot load code at run time on every platform, so a plugin is Go code built into the editor binary: the binary registers it with `Editor.RegisterPlugin`, and a project turns it on by naming it in its [project file](project.md):
 
 ```yaml
 editor:
