@@ -21,6 +21,20 @@ type ResolvedAsset struct {
 	IsFallback      bool
 }
 
+// Read resolves a logical asset and reads its selected variant from fsys.
+// The returned metadata identifies the locale fallback that was used.
+func (c *AssetCatalog) Read(fsys fs.FS, name, locale string) ([]byte, ResolvedAsset, error) {
+	asset, ok := c.Resolve(name, locale)
+	if !ok {
+		return nil, ResolvedAsset{}, fmt.Errorf("l10n: asset %q has no variant for locale %q", name, locale)
+	}
+	b, err := fs.ReadFile(fsys, asset.Path)
+	if err != nil {
+		return nil, asset, fmt.Errorf("l10n: read asset %q: %w", asset.Path, err)
+	}
+	return b, asset, nil
+}
+
 // MissingReport summarizes direct-variant localization coverage for a single
 // locale across a set of logical assets.
 type MissingReport struct {
