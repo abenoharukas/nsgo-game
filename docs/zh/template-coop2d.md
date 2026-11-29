@@ -17,6 +17,10 @@ go run github.com/nsgo-dev/game/cmd/game@latest new -template coop2d mygame
 
 `Server.Room` 返回房间状态的副本，玩家按 ID 排序；`Server` 可以并发使用。
 
+## 校验
+
+模板的无头测试覆盖开房和加入、邀请链接、宽限期内离开和重新加入、过期移除、队友救援、单人重生、YAML 校验，以及权威 tick 运行期间的并发状态快照。CI 会运行这些测试，并为 Linux 桌面和 WebAssembly 构建生成的项目。
+
 ## 尚未包含的内容
 
 模板没有网络传输、大厅界面和游戏界面：客户端只有一个显示 `coop.yaml` 规则的界面，测试在进程内驱动 `Server`。游戏要通过 [netplay](netplay.md) 或自己的传输把 `Server` 接到客户端上，并在自己的服务器上运行它；玩家由游戏分配的 ID 标识，而不是恢复令牌。
