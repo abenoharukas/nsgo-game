@@ -10,7 +10,7 @@ Status: implemented
 
 `pkg/tooling/dlc` owns a strict version-1 YAML definition and builds packs from already-encoded asset files. It sorts selected paths, fixes ZIP entry timestamps to the Unix epoch, writes a stable archive name, computes SHA-256, optionally signs the raw digest with an Ed25519 private key supplied by `GAME_PACK_KEY`, and merges a sorted `manifest.json` entry. `game dlc build` exposes this flow and `game dlc verify` checks local archives, hashes, and optional signatures before upload.
 
-The definition parser refuses unknown fields and extra YAML documents. Include and exclude globs operate on slash-separated relative paths. A pack definition is intentionally independent of `game.yaml` so release automation can build from an asset output directory without mutating project settings.
+The definition parser refuses unknown fields and extra YAML documents, reports validation failures through `*loaderr.Error`, and is covered by shared format conformance and load-error tests. Include and exclude globs operate on slash-separated relative paths. A pack definition is intentionally independent of `game.yaml` so release automation can build from an asset output directory without mutating project settings.
 
 ## Alternatives considered
 

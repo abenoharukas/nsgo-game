@@ -1,7 +1,4 @@
 version: 1
-id: forest-expansion
-group: levels
+id: forest
 packVersion: 1.2.0
-minBuild: 120
-include: [levels/forest/**, music/forest*.m4a]
-exclude: ['**/*.psd']
+include: ['**']
