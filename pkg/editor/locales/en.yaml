@@ -530,6 +530,7 @@ strings:
   assetGen.undoPick: Undo pick
   assetGen.untrustedNotice: 'Generator output is untrusted: shown as pixels only, nothing is written before a pick'
   assetGen.varyThis: Vary this
+  assetGenExtra.advancedParameters: Advanced
   assetGenExtra.assetsCount: '{count} assets'
   assetGenExtra.breadcrumbAssets: Assets
   assetGenExtra.breadcrumbGenerated: Generated
@@ -542,6 +543,7 @@ strings:
   assetGenExtra.kindSound: sound
   assetGenExtra.licenseCommercialSuffix: '{license} · commercial use allowed'
   assetGenExtra.licenseUnknownBlocksExport: License unknown · blocks export
+  assetGenExtra.parameters: Parameters
   assetGenExtra.pickWritesNote: Each pick writes the file and its .source.yaml.
   assetGenExtra.pillConnectServer: Connect an MCP generator server in Settings › Tools to generate candidates
   assetGenExtra.pillPicked: Picked {id} · {file} and its source file written · ⌘Z undoes
@@ -3880,13 +3882,12 @@ strings:
   settings.automations.draftHeading: Describe an automation in words
   settings.automations.draftInputLabel: New automation in words
   settings.automations.draftPlaceholder: e.g. Before export, check frame time on a phone profile
+  settings.automations.draftedByAgent: Drafted by agent
   settings.automations.fileKindPrefab: prefab
   settings.automations.fileKindScene: scene
   settings.automations.heldHelp: They came with the project or changed outside the editor. Read each instruction below before you allow them to run.
   settings.automations.heldTitle: This project's automations are off on this computer
   settings.automations.keepDraft: Keep
-  settings.automations.draftedByAgent: Drafted by agent
-  settings.automations.suggestedByRule: Suggested by rule
   settings.automations.loadErrorTitle: Couldn't load automations.yaml (using defaults)
   settings.automations.metaOn: '{count} on'
   settings.automations.metaPaused: Paused
@@ -3898,6 +3899,7 @@ strings:
   settings.automations.runThisWeekOne: 1 run this week
   settings.automations.runsThisWeek: '{count} runs this week'
   settings.automations.suggestAdd: 'Add: before export, check frame time on a phone profile'
+  settings.automations.suggestedByRule: Suggested by rule
   settings.automations.whenLabel: WHEN
   settings.brief: Game brief
   settings.briefAddTarget: Add target

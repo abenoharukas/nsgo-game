@@ -530,6 +530,7 @@ strings:
   assetGen.undoPick: 撤销选用
   assetGen.untrustedNotice: 生成输出不受信任：仅作像素预览，选用前不会写入磁盘
   assetGen.varyThis: 生成变体
+  assetGenExtra.advancedParameters: 高级
   assetGenExtra.assetsCount: '{count} 个资源'
   assetGenExtra.breadcrumbAssets: 资源
   assetGenExtra.breadcrumbGenerated: 已生成
@@ -542,6 +543,7 @@ strings:
   assetGenExtra.kindSound: 音频
   assetGenExtra.licenseCommercialSuffix: '{license} · 允许商业使用'
   assetGenExtra.licenseUnknownBlocksExport: 许可证未知 · 会阻止导出
+  assetGenExtra.parameters: 参数
   assetGenExtra.pickWritesNote: 每次选用都会写入该文件及其 .source.yaml。
   assetGenExtra.pillConnectServer: 在“设置 › 工具”中连接 MCP 生成服务器以生成候选
   assetGenExtra.pillPicked: 已选用 {id} · 已写入 {file} 及其来源文件 · ⌘Z 可撤销
@@ -3880,13 +3882,12 @@ strings:
   settings.automations.draftHeading: 用一句话描述自动化
   settings.automations.draftInputLabel: 用自然语言新建自动化
   settings.automations.draftPlaceholder: 例如：导出前，在低端手机配置下检查帧耗时与内存
+  settings.automations.draftedByAgent: 由代理生成
   settings.automations.fileKindPrefab: 预制体
   settings.automations.fileKindScene: 场景
   settings.automations.heldHelp: 它们随项目而来，或在编辑器之外被修改过。请先阅读下方每条指令，再允许它们运行。
   settings.automations.heldTitle: 此项目的自动化在这台电脑上处于关闭状态
   settings.automations.keepDraft: 保留
-  settings.automations.draftedByAgent: 由代理生成
-  settings.automations.suggestedByRule: 规则建议
   settings.automations.loadErrorTitle: 无法加载 automations.yaml（已使用默认配置）
   settings.automations.metaOn: '{count} 项开启'
   settings.automations.metaPaused: 已暂停
@@ -3898,6 +3899,7 @@ strings:
   settings.automations.runThisWeekOne: 本周运行 1 次
   settings.automations.runsThisWeek: 本周运行 {count} 次
   settings.automations.suggestAdd: 添加：导出前，在低端手机配置下检查帧耗时
+  settings.automations.suggestedByRule: 规则建议
   settings.automations.whenLabel: 当
   settings.brief: 游戏简报
   settings.briefAddTarget: 添加目标

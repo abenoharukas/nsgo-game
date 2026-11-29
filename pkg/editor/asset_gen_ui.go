@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/importsettings"
 	"github.com/nsgo-dev/game/pkg/l10n"
 	"github.com/nsgo-dev/game/pkg/tooling/credits"
+	"github.com/nsgo-dev/game/pkg/tooling/genparams"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -198,6 +199,10 @@ type assetGenViewSnapshot struct {
 	busyLabel       string
 	playingGame     bool
 	mergeConflict   bool
+	// paramSpecs lists the canonical parameters the selected request's generator's schema declares; paramValues holds the values chosen for them. The parameters section renders one control per spec and none for anything else.
+	paramSpecs   []*genparams.Param
+	paramValues  map[string]any
+	paramGenName string
 }
 
 func (e *Editor) snapshotAssetGenView() assetGenViewSnapshot {
@@ -256,6 +261,12 @@ func (e *Editor) snapshotAssetGenView() assetGenViewSnapshot {
 	if selectedReq == nil {
 		selectedReq = sndReq
 	}
+	paramGenName, paramSpecs, paramValues := "", []*genparams.Param(nil), map[string]any(nil)
+	if selectedReq != nil {
+		paramGenName = selectedReq.Generator
+		paramSpecs = e.AssetGenParameterSpecs(paramGenName)
+		paramValues = e.assetGenStoredParams(paramGenName)
+	}
 	var selectedCand *GeneratedCandidate
 	if selectedReq != nil && len(selectedReq.Candidates) > 0 {
 		for i := range selectedReq.Candidates {
@@ -291,6 +302,9 @@ func (e *Editor) snapshotAssetGenView() assetGenViewSnapshot {
 		busyLabel:       busyLabel,
 		playingGame:     e.Playing(),
 		mergeConflict:   e.MergeConflictOpen(),
+		paramSpecs:      paramSpecs,
+		paramValues:     paramValues,
+		paramGenName:    paramGenName,
 	}
 }
 
@@ -753,6 +767,9 @@ func assetGenCenterContentView(ed *Editor, snap assetGenViewSnapshot, p theme.Pa
 	if snap.activeSoundReq != nil {
 		sections = append(sections, assetGenSoundRequestSection(ed, snap.activeSoundReq, snap, p))
 	}
+	if paramsNode := assetGenParametersSection(ed, snap, p); paramsNode != nil {
+		sections = append(sections, paramsNode)
+	}
 	if len(sections) == 0 {
 		sections = append(sections, core.View{
 			TestID: "asset-gen-empty",
@@ -779,6 +796,194 @@ func assetGenCenterContentView(ed *Editor, snap assetGenViewSnapshot, p theme.Pa
 	return core.View{
 		Style:    core.Style{Gap: 16},
 		Children: sections,
+	}
+}
+
+// assetGenPrimaryParameterKeys are the canonical parameters the Generated Assets screen shows directly; every other declared parameter sits under the advanced heading.
+var assetGenPrimaryParameterKeys = map[string]bool{
+	genparams.KeyAspectRatio: true,
+	genparams.KeyWidth:       true,
+	genparams.KeyHeight:      true,
+	genparams.KeyBackground:  true,
+	genparams.KeyDuration:    true,
+	genparams.KeyLoop:        true,
+}
+
+// assetGenFixedParameterKeys are the canonical parameters the request's own fields carry — the prompt box, the candidate count, the seed metadata and the reference chips — so a second control for them would contradict the request and be refused as set twice.
+var assetGenFixedParameterKeys = map[string]bool{
+	genparams.KeyPrompt:          true,
+	genparams.KeyCount:           true,
+	genparams.KeySeed:            true,
+	genparams.KeyReferenceImages: true,
+}
+
+// assetGenParametersSection renders the generation parameter controls for the selected request's generator, from the tool's mapped schema: one control per parameter the schema declares that the request's own fields do not already carry (the prompt, the candidate count, the seed and the references have their own controls), and none for anything else. Values the person chooses travel as ExtraParams on the request's vary, refine and regenerate calls.
+func assetGenParametersSection(ed *Editor, snap assetGenViewSnapshot, p theme.Palette) core.Node {
+	if snap.selectedReq == nil || len(snap.paramSpecs) == 0 {
+		return nil
+	}
+	gen := snap.paramGenName
+	primary := make([]core.Node, 0, len(snap.paramSpecs))
+	advanced := make([]core.Node, 0, len(snap.paramSpecs))
+	for _, spec := range snap.paramSpecs {
+		if spec.Kind == genparams.KindList || assetGenFixedParameterKeys[spec.Key] {
+			continue
+		}
+		row := assetGenParameterControl(ed, gen, spec, p)
+		if assetGenPrimaryParameterKeys[spec.Key] {
+			primary = append(primary, row)
+		} else {
+			advanced = append(advanced, row)
+		}
+	}
+	if len(primary) == 0 && len(advanced) == 0 {
+		return nil
+	}
+	children := make([]core.Node, 0, 3+len(advanced))
+	children = append(children, core.Text{
+		Content: ed.T("assetGenExtra.parameters"),
+		Style:   core.Style{FontSize: 11, FontWeight: 600, Color: p.TextFaint},
+	})
+	children = append(children, primary...)
+	if len(advanced) > 0 {
+		children = append(children, core.Text{
+			Content: ed.T("assetGenExtra.advancedParameters"),
+			Style:   core.Style{FontSize: 11, FontWeight: 600, Color: p.TextFaint},
+		})
+		children = append(children, advanced...)
+	}
+	return core.View{
+		TestID: "asset-gen-parameters",
+		Style: core.Style{
+			Padding:      core.Symmetric(14, 20),
+			Gap:          10,
+			CornerRadius: 10,
+			Background:   p.Raised,
+			BorderWidth:  1,
+			BorderColor:  p.LineRaised,
+		},
+		Children: children,
+	}
+}
+
+// assetGenParameterControl renders one label-and-control row for a canonical parameter. The control's shape follows the parameter's kind: a switch for booleans, a choice from the schema's enum for enumerated strings, a number field for numbers, and a text field for the rest.
+func assetGenParameterControl(ed *Editor, gen string, spec *genparams.Param, p theme.Palette) core.Node {
+	key := spec.Key
+	testID := "asset-gen-param-" + key
+	label := core.Text{
+		Content:  key,
+		MaxLines: 1,
+		Style: core.Style{
+			FontFamily: core.FontMonospace,
+			FontSize:   12,
+			Color:      p.TextSecondary,
+		},
+	}
+	readValue := func() any { return ed.AssetGenParamValue(gen, key) }
+	var control core.Node
+	switch spec.Kind {
+	case genparams.KindBool:
+		control = ui.Switch{
+			TestID: testID,
+			Label:  key,
+			Size:   ui.SizeSmall,
+			Checked: func() bool {
+				v, _ := readValue().(bool)
+				return v
+			},
+			OnChange: func(on bool) {
+				ed.SetAssetGenParamValue(gen, key, on)
+			},
+		}
+	case genparams.KindString:
+		if len(spec.Enum) > 0 {
+			options := make([]ui.Option[string], 0, len(spec.Enum))
+			for _, v := range spec.Enum {
+				options = append(options, ui.Option[string]{Value: v, Label: v})
+			}
+			control = ui.Select[string]{
+				TestID:  testID,
+				Label:   key,
+				Options: options,
+				Value: func() string {
+					v, _ := readValue().(string)
+					return v
+				},
+				OnChange: func(v string) {
+					ed.SetAssetGenParamValue(gen, key, v)
+				},
+			}
+		} else {
+			control = ui.Input{
+				TestID: testID,
+				Label:  key,
+				Value: func() string {
+					v, _ := readValue().(string)
+					return v
+				},
+				OnChange: func(v string) {
+					if strings.TrimSpace(v) == "" {
+						ed.SetAssetGenParamValue(gen, key, nil)
+						return
+					}
+					ed.SetAssetGenParamValue(gen, key, v)
+				},
+				Placeholder: key,
+				Style: core.Style{
+					FlexGrow:         1,
+					Height:           core.Pt(28),
+					FontSize:         12,
+					Color:            p.TextSecondary,
+					PlaceholderColor: p.TextFaint,
+				},
+			}
+		}
+	case genparams.KindInt, genparams.KindInt64, genparams.KindFloat:
+		step := 1.0
+		if spec.Kind == genparams.KindFloat {
+			step = 0.1
+		}
+		control = ui.NumberInput{
+			TestID: testID,
+			Label:  key,
+			Step:   step,
+			Value: func() float64 {
+				switch v := readValue().(type) {
+				case int:
+					return float64(v)
+				case int64:
+					return float64(v)
+				case float64:
+					return v
+				}
+				return 0
+			},
+			OnChange: func(v float64) {
+				if spec.Kind == genparams.KindFloat {
+					ed.SetAssetGenParamValue(gen, key, v)
+					return
+				}
+				ed.SetAssetGenParamValue(gen, key, int(v))
+			},
+			Style: core.Style{FlexGrow: 1},
+		}
+	default:
+		return nil
+	}
+	return core.View{
+		TestID: testID + "-row",
+		Style: core.Style{
+			Direction:  core.Row,
+			AlignItems: core.AlignCenter,
+			Gap:        12,
+		},
+		Children: []core.Node{
+			core.View{
+				Style:    core.Style{Width: core.Pt(120), FlexShrink: 0},
+				Children: []core.Node{label},
+			},
+			control,
+		},
 	}
 }
 
