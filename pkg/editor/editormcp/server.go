@@ -140,6 +140,10 @@ type Result struct {
 	Structured any
 	// PNG is an image the tool returns, such as viewport_image's, or nil.
 	PNG []byte
+	// Audio is an optional audio payload.
+	Audio []byte
+	// AudioMIME is the MIME type of Audio. It defaults to audio/wav.
+	AudioMIME string
 	// SaveWarning is populated by Server when the editor's automatic saving is currently failing.
 	SaveWarning *SaveWarning
 }
@@ -1143,6 +1147,13 @@ func sdkResult(res *Result, err error) *mcp.CallToolResult {
 	}
 	if res.PNG != nil {
 		r.Content = append(r.Content, &mcp.ImageContent{Data: res.PNG, MIMEType: "image/png"})
+	}
+	if res.Audio != nil {
+		mime := res.AudioMIME
+		if mime == "" {
+			mime = "audio/wav"
+		}
+		r.Content = append(r.Content, &mcp.AudioContent{Data: res.Audio, MIMEType: mime})
 	}
 	if res.Structured != nil {
 		r.StructuredContent = res.Structured

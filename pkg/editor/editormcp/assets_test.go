@@ -11,9 +11,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/nsgo-dev/game/pkg/editor"
 	"github.com/nsgo-dev/game/pkg/editor/editormcp"
+	"github.com/nsgo-dev/game/pkg/tooling/audioconv"
 )
 
 type assetReadReply struct {
@@ -26,6 +29,64 @@ type assetReadReply struct {
 	} `json:"items"`
 	Width  int `json:"width"`
 	Height int `json:"height"`
+}
+
+func writeTestWAV(t *testing.T, dir, rel string) {
+	t.Helper()
+	samples := make([]float64, 22050*2*2)
+	for i := 0; i < len(samples); i += 2 {
+		samples[i] = 0.25
+		samples[i+1] = -0.25
+	}
+	var buf bytes.Buffer
+	if err := audioconv.EncodeWAV(&buf, &audioconv.Buffer{SampleRate: 22050, Channels: 2, Samples: samples}); err != nil {
+		t.Fatal(err)
+	}
+	writeProjectFile(t, dir, rel, buf.String())
+}
+
+func TestAssetReadAudioPreview(t *testing.T) {
+	f := openFixture(t)
+	writeTestWAV(t, f.dir, "sounds/loop.wav")
+	s := editormcp.New(f.ed, editormcp.Options{})
+	t.Cleanup(func() { _ = s.Close() })
+	cs := connect(t, s, nil)
+	refused := call(t, cs, editormcp.ToolAssetRead, map[string]any{"paths": []string{"sounds/loop.wav"}})
+	if !refused.IsError || !strings.Contains(text(refused), "Art and audio files") {
+		t.Fatalf("audio with art and audio off = (isErr=%v, %q), want privacy refusal", refused.IsError, text(refused))
+	}
+	if err := f.ed.SetAgentPrivacy(editor.PrivacyArtAndAudio, true); err != nil {
+		t.Fatal(err)
+	}
+	res := call(t, cs, editormcp.ToolAssetRead, map[string]any{"paths": []string{"sounds/loop.wav"}, "start": 0.25})
+	mustOK(t, res)
+	var got struct {
+		Path       string  `json:"path"`
+		SHA256     string  `json:"sha256"`
+		SampleRate int     `json:"sampleRate"`
+		Frames     int     `json:"frames"`
+		Duration   float64 `json:"durationSeconds"`
+	}
+	structured(t, res, &got)
+	if got.Path != "sounds/loop.wav" || got.SampleRate != 16000 || got.Frames <= 0 || got.Duration > 15.001 {
+		t.Fatalf("audio metadata = %+v", got)
+	}
+	var audio *mcp.AudioContent
+	for _, content := range res.Content {
+		if candidate, ok := content.(*mcp.AudioContent); ok {
+			audio = candidate
+		}
+	}
+	if audio == nil || audio.MIMEType != "audio/wav" {
+		t.Fatalf("audio content = %#v", audio)
+	}
+	decoded, err := audioconv.DecodeWAV(bytes.NewReader(audio.Data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decoded.SampleRate != 16000 || decoded.Channels != 1 || decoded.Duration() > 15*time.Second {
+		t.Fatalf("decoded preview = rate %d channels %d duration %s", decoded.SampleRate, decoded.Channels, decoded.Duration())
+	}
 }
 
 // writeTestPNG writes a w×h PNG filled with c at rel in dir and returns its sha256.

@@ -496,7 +496,7 @@ func (s *Server) checkPrivacyPost(ctx context.Context, t Tool, res *Result, onEd
 	if err != nil {
 		return err
 	}
-	if len(res.PNG) > 0 {
+	if len(res.PNG) > 0 || len(res.Audio) > 0 {
 		// asset_read's image is the project's art rather than a picture of the viewport.
 		if t.Name == ToolAssetRead {
 			if !policy.ArtAndAudio {
