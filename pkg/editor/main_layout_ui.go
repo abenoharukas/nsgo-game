@@ -592,12 +592,14 @@ func mainHeaderView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], dirty 
 	historyBtnRef := &core.Ref{}
 	paletteBtnRef := &core.Ref{}
 	playBtnRef := &core.Ref{}
+	debugBtnRef := &core.Ref{}
 	if ed.focus.ctrl != nil {
 		ed.focus.ctrl.registerCandidate(cx, RegionHeader, fileBtnRef, nil)
 		ed.focus.ctrl.registerCandidate(cx, RegionHeader, selectToolRef, func() bool { return !ed.Playing() })
 		ed.focus.ctrl.registerCandidate(cx, RegionHeader, historyBtnRef, func() bool { return !ed.Playing() })
 		ed.focus.ctrl.registerCandidate(cx, RegionHeader, paletteBtnRef, nil)
 		ed.focus.ctrl.registerCandidate(cx, RegionHeader, playBtnRef, nil)
+		ed.focus.ctrl.registerCandidate(cx, RegionHeader, debugBtnRef, func() bool { return !ed.Playing() })
 	}
 
 	shortcutTip := func(name, cmdID string) string {
@@ -1306,6 +1308,52 @@ func mainHeaderView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], dirty 
 										FontSize:   12.5,
 										FontWeight: core.FontWeightSemibold,
 										Color:      ed.Palette(cx).OnTextPrimary,
+									}
+								},
+							},
+						},
+					},
+					base.Button{
+						Ref:     debugBtnRef,
+						TestID:  "toolbar-debug",
+						Label:   ed.T("toolbar.debugLabel"),
+						Tooltip: specTooltipNode(p, shortcutTip(ed.T("toolbar.debug"), CmdDebugGame)),
+						Disabled: func() bool {
+							_ = rev.Get()
+							return ed.Playing() || ed.Project == nil || ed.ProjectPath == "" || ed.GameRunning()
+						},
+						StyleFunc: func() core.Style {
+							cur := ed.SpecPalette(cx)
+							return core.Style{
+								Direction:      core.Row,
+								AlignItems:     core.AlignCenter,
+								JustifyContent: core.JustifyCenter,
+								Height:         core.Pt(specButtonHeight),
+								MinHeight:      core.Pt(specRowHeight),
+								MinWidth:       core.Pt(specRowHeight),
+								Padding:        core.Symmetric(0, specSpace12),
+								Gap:            specSpace8,
+								CornerRadius:   specRadiusButton,
+								Background:     cur.Raised,
+								BorderWidth:    1,
+								BorderColor:    cur.LineRaised,
+								Cursor:         core.CursorPointer,
+								Hover:          &core.Style{Background: cur.LineRaised},
+								Disabled:       &core.Style{Opacity: core.Alpha(0.45), Cursor: core.CursorDefault},
+								FocusVisible:   cur.FocusRing(2),
+							}
+						},
+						OnPress: func(core.PressEvent) {
+							ed.report(ed.DebugGame())
+						},
+						Children: []core.Node{
+							core.Text{
+								Content:  ed.T("toolbar.debug"),
+								MaxLines: 1,
+								StyleFunc: func() core.Style {
+									return core.Style{
+										FontSize: 12.5,
+										Color:    ed.SpecPalette(cx).TextPrimary,
 									}
 								},
 							},
@@ -2768,6 +2816,68 @@ func mainStatusBarView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64]) cor
 									}
 								},
 							},
+						},
+					},
+					// Delve debug session: listen address with copy and VS Code config actions.
+					core.Show{
+						When: func() bool {
+							_ = rev.Get()
+							return ed.GameDebugAddress() != ""
+						},
+						Then: func(cx *core.Scope) core.Node {
+							return core.View{
+								TestID: "status-debug-session",
+								Style: core.Style{
+									Direction:  core.Row,
+									AlignItems: core.AlignCenter,
+									Gap:        specSpace4,
+								},
+								Children: []core.Node{
+									base.Button{
+										TestID: "status-debug-attach",
+										Label:  ed.T("status.debugAttachLabel"),
+										StyleFunc: func() core.Style {
+											_ = rev.Get()
+											return statusBtnStyle(false)
+										},
+										OnPress: func(core.PressEvent) {
+											ed.report(ed.CopyDebugAttachConfig())
+										},
+										Children: []core.Node{
+											core.Text{
+												ContentFunc: func() string {
+													_ = rev.Get()
+													return "Delve " + ed.GameDebugAddress()
+												},
+												MaxLines: 1,
+												StyleFunc: func() core.Style {
+													return core.Style{FontSize: 11.5, Color: ed.SpecPalette(cx).TextFaint}
+												},
+											},
+										},
+									},
+									base.Button{
+										TestID: "status-debug-vscode",
+										Label:  ed.T("status.debugVSCodeLabel"),
+										StyleFunc: func() core.Style {
+											_ = rev.Get()
+											return statusBtnStyle(false)
+										},
+										OnPress: func(core.PressEvent) {
+											ed.report(ed.WriteVSCodeDebugConfig())
+										},
+										Children: []core.Node{
+											core.Text{
+												Content:  ed.T("status.debugVSCode"),
+												MaxLines: 1,
+												StyleFunc: func() core.Style {
+													return core.Style{FontSize: 11.5, Color: ed.SpecPalette(cx).TextFaint}
+												},
+											},
+										},
+									},
+								},
+							}
 						},
 					},
 					// Debugger button.

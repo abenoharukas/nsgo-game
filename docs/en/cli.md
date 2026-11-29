@@ -256,6 +256,8 @@ Runs `go tool nsgo dev`, which builds the game, starts it and rebuilds it when i
 
 Assets reload on the `native` and `tui` targets, and on `android` with `-android-host`, whose app's Go runs on this machine and reads the files. On the web and on phones the app cannot reach the asset directory, so game dev says so and the game picks up asset changes when `nsgo dev` rebuilds it. Without an asset directory game dev runs `nsgo dev` as it is and says that assets will not reload. An asset the game embeds with `go:embed` is part of its binary: `nsgo dev` rebuilds and restarts the game when such a file changes, and the watcher's reload shows the change before that.
 
+With `-debug`, the native target runs under the [Delve](https://github.com/go-delve/delve) debugger (`dlv` on `PATH`), as `nsgo dev -target native -debug` does; any other target is refused. When Delve prints its `API server listening at` line, game dev repeats the address with a ready VS Code attach configuration (the `Attach to game` entry the templates ship in `.vscode/launch.json`, with the port Delve chose), which a GoLand **Go Remote** configuration at the same host and port matches. The address stays the same across rebuilds, so the IDE reconnects to it after every build; the editor's **Debug** run mode surfaces the same address in its status bar.
+
 ### check
 
 ```sh

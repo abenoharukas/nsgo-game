@@ -17,6 +17,15 @@ go tool nsgo check -target macos,windows,linux,android,web
 ```
 
 The tests play the game through to the victory screen with the keyboard and to the defeat screen with a gamepad and with the on-screen touch controls, so a change that breaks the quest, the balance or a control fails them.
+Debug the game's Go code with [Delve](https://github.com/go-delve/delve) (`dlv` on `PATH`):
+
+```sh
+go tool nsgo dev -target native -debug
+```
+
+Attach from VS Code with the `Attach to game` configuration in `.vscode/launch.json`, replacing `40000` with the port in Delve's `API server listening at` line, or from GoLand with a **Go Remote** configuration at the same host and port.
+
+The tests play the game through to the victory screen with the keyboard and to the defeat screen with a gamepad and with the touch pad, so a change that breaks the quest, the balance or a control fails them.
 
 ## Controls
 

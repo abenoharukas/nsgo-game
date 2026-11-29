@@ -35,6 +35,14 @@ go tool nsgo check -target macos,windows,linux,android,web
 GOFLAGS=-tags=release go tool nsgo build -target macos_arm64,windows_x64,linux_x64,web
 ```
 
+Debug the game's Go code with [Delve](https://github.com/go-delve/delve) (`dlv` on `PATH`):
+
+```sh
+go tool nsgo dev -target native -debug
+```
+
+Attach from VS Code with the `Attach to game` configuration in `.vscode/launch.json`, replacing `40000` with the port in Delve's `API server listening at` line, or from GoLand with a **Go Remote** configuration at the same host and port.
+
 The game's settings live in `game.yaml`, its project file. Edit the name and identifier there before shipping it, then write them into `nsgo.yaml` and check the project:
 
 ```sh

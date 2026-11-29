@@ -103,6 +103,10 @@ Godot 的输入映射在这里是一个 `input.Actions` 值：把名字绑定到
 
 2D 形状有盒形、圆形、凸多边形（最多 8 个顶点，可加圆角）、胶囊、线段和链（见 [physics](physics.md#多边形胶囊体线段与链)）；凹轮廓由多个凸多边形拼成，静态的关卡边缘也可以用链。场景文件目前只能放盒形和圆形碰撞体（#1379）。3D 中物体是盒体、球体和胶囊体，静态的关卡几何可以用三角网格或高度场参与碰撞：`ConcavePolygonShape3D` 对应用 `World.AddTriMesh` 加入的 `physics3d.TriMeshCollider`，`HeightMapShape3D` 对应用 `World.AddHeightfield` 加入的 `physics3d.HeightfieldCollider`。
 
+## 调试
+
+Godot 内置的脚本调试器在这里对应 Go 工具链的调试器 [Delve](https://github.com/go-delve/delve)，能力比 GDScript 的更强：断点、单步和变量查看都可用，游戏会围绕它们重新构建并重启。运行 `go tool game dev -debug`（或点击编辑器的 **Debug** 按钮、按 **Mod+Shift+D**）即可让 native 构建运行在 Delve 下；打印出来或状态栏显示的地址填入每个模板自带的 `.vscode/launch.json` 里的 `Attach to game` 配置，或 GoLand 的 **Go Remote** 配置。该地址在多次重新构建之间保持不变，IDE 在每次构建后重新连接即可。编辑器输出面板中的 `file:line` 行——包括 panic 的每一个 Go 调用栈帧——都会在外部编辑器中打开对应的 Go 文件并跳到该行。见[命令行](cli.md#dev)与[编辑器](editor.md)。
+
 ## 导出
 
 导出预设变成项目根目录下的 `nsgo.yaml`：应用名称、标识符、版本、图标以及要构建的目标平台。不需要下载导出模板，因为 Go 本身可以交叉编译；只有 iOS 和签名的 macOS 构建需要装有 Xcode 的 Mac。

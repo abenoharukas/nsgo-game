@@ -51,6 +51,7 @@ func defineDev(a *app, fs *flag.FlagSet) func() error {
 	target := fs.String("target", "", "the nsgo dev target, nsgo.yaml's dev.target when empty; assets reload on native and tui")
 	fps := fs.Bool("fps", false, "show NSGo's performance monitor in the running game")
 	automation := fs.Bool("automation", false, "enable NSGo automation so the editor and nsgo mcp can inspect and drive the running game")
+	debug := fs.Bool("debug", false, "run the game under the Delve debugger (native target only) and print a ready VS Code or GoLand attach configuration when Delve listens")
 
 	return func() error {
 		dir, passthrough := splitDevArgs(fs.Args())
@@ -66,6 +67,17 @@ func defineDev(a *app, fs *flag.FlagSet) func() error {
 			return usagef("%s is not a directory", project)
 		}
 
+		targetName, androidHost := passedTarget(passthrough)
+		if targetName == "" {
+			targetName = *target
+		}
+		if targetName == "" {
+			targetName = projectDevTarget(project)
+		}
+		if *debug && targetName != "native" {
+			return usagef("-debug runs the native target under Delve, not the %s target", targetName)
+		}
+
 		args := []string{"tool", "nsgo", "dev"}
 		if *target != "" {
 			args = append(args, "-target", *target)
@@ -75,6 +87,9 @@ func defineDev(a *app, fs *flag.FlagSet) func() error {
 		}
 		if *automation {
 			args = append(args, "-automation")
+		}
+		if *debug {
+			args = append(args, "-debug")
 		}
 		args = append(args, passthrough...)
 		if dir != "" {
@@ -97,21 +112,18 @@ func defineDev(a *app, fs *flag.FlagSet) func() error {
 			fmt.Fprintf(a.stderr, "game dev: no asset directory at %s; assets will not reload\n", assets)
 		} else {
 			env = append(env, hotreload.AssetsDirEnv+"="+assets)
-			t, androidHost := passedTarget(passthrough)
-			if t == "" {
-				t = *target
-			}
-			if t == "" {
-				t = projectDevTarget(project)
-			}
-			if nativeTargets[t] || t == "android" && androidHost {
+			if nativeTargets[targetName] || targetName == "android" && androidHost {
 				fmt.Fprintf(a.stderr, "game dev: reloading assets from %s\n", assets)
 			} else {
-				fmt.Fprintf(a.stderr, "game dev: assets reload on the native and tui targets, not %s, whose app cannot read %s\n", t, assets)
+				fmt.Fprintf(a.stderr, "game dev: assets reload on the native and tui targets, not %s, whose app cannot read %s\n", targetName, assets)
 			}
 		}
 
-		return startNSGoDev(context.Background(), devRun{args: args, env: env, stdout: a.stdout, stderr: a.stderr})
+		stderr := io.Writer(a.stderr)
+		if *debug {
+			stderr = newDelveAttachWriter(a.stderr)
+		}
+		return startNSGoDev(context.Background(), devRun{args: args, env: env, stdout: a.stdout, stderr: stderr})
 	}
 }
 

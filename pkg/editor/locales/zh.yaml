@@ -1177,6 +1177,8 @@ strings:
   cmd.cutTileRegion.label: 剪切瓦片区域
   cmd.dataTable.desc: 打开或切换数据表编辑面板
   cmd.dataTable.label: 数据表
+cmd.debugGame.desc: 使用 go tool game dev -debug 在 Delve 调试器下启动游戏，并显示 IDE 可附加的地址
+  cmd.debugGame.label: 调试游戏
   cmd.delete.desc: 从场景中移除当前选中的对象
   cmd.delete.label: 删除选中对象
   cmd.duplicate.desc: 在同一图层克隆当前选中的对象
@@ -2647,6 +2649,7 @@ strings:
   menu.copyTileRegion: 拷贝瓦片区域
   menu.cut: 剪切
   menu.cutTileRegion: 剪切瓦片区域
+  menu.debugGame: 调试游戏
   menu.delete: 删除
   menu.duplicate: 复制
   menu.edit: 编辑
@@ -4324,6 +4327,9 @@ strings:
   status.buildError: 构建错误：{error}
   status.changes: 变更
   status.changesCount: 变更：{count}
+  status.debugAttachLabel: 复制此 Delve 会话的 VS Code 附加配置
+  status.debugVSCode: VS Code
+  status.debugVSCodeLabel: 将附加配置写入 .vscode/launch.json
   status.debugger: 调试器
   status.debuggerLabel: 切换调试器与性能分析面板
   status.layerReadout: 图层 {layer}
@@ -4705,6 +4711,8 @@ strings:
   toolbar.commandsLabel: 打开命令面板
   toolbar.currentScene: 当前场景
   toolbar.currentSceneLabel: 从当前打开的场景启动游戏
+  toolbar.debug: 调试
+  toolbar.debugLabel: 使用 go tool game dev -debug 在 Delve 下调试游戏（Mod+Shift+D）
   toolbar.editorSettings: 偏好设置
   toolbar.editorSettingsLabel: 打开编辑器设置（语言与外观）
   toolbar.erase: 擦除

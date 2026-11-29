@@ -1177,6 +1177,8 @@ strings:
   cmd.cutTileRegion.label: Cut Tile Region
   cmd.dataTable.desc: Open or toggle the Data Table editor panel
   cmd.dataTable.label: Data Table
+cmd.debugGame.desc: Launch the game under the Delve debugger with go tool game dev -debug and surface the address an IDE attaches to
+  cmd.debugGame.label: Debug Game
   cmd.delete.desc: Remove the currently selected object from the scene
   cmd.delete.label: Delete Selected Object
   cmd.duplicate.desc: Clone the currently selected object on the same layer
@@ -2647,6 +2649,7 @@ strings:
   menu.copyTileRegion: Copy Tile Region
   menu.cut: Cut
   menu.cutTileRegion: Cut Tile Region
+  menu.debugGame: Debug Game
   menu.delete: Delete
   menu.duplicate: Duplicate
   menu.edit: Edit
@@ -4324,6 +4327,9 @@ strings:
   status.buildError: 'Build error: {error}'
   status.changes: Changes
   status.changesCount: 'Changes: {count}'
+  status.debugAttachLabel: Copy the VS Code attach configuration for this Delve session
+  status.debugVSCode: VS Code
+  status.debugVSCodeLabel: Write the attach configuration to .vscode/launch.json
   status.debugger: Debugger
   status.debuggerLabel: Toggle Debugger and Profiler panel
   status.layerReadout: Layer {layer}
@@ -4705,6 +4711,8 @@ strings:
   toolbar.commandsLabel: Open the Command Palette
   toolbar.currentScene: Current Scene
   toolbar.currentSceneLabel: Start game at the currently open scene
+  toolbar.debug: Debug
+  toolbar.debugLabel: Debug the game under Delve with go tool game dev -debug (Mod+Shift+D)
   toolbar.editorSettings: Preferences
   toolbar.editorSettingsLabel: Open Editor Settings (language and appearance)
   toolbar.erase: Erase

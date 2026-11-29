@@ -256,6 +256,8 @@ go tool game dev ./mygame -lang fr
 
 资源在 `native` 和 `tui` 目标上重新加载，带 `-android-host` 的 `android` 目标也可以，这些目标的应用的 Go 代码运行在本机并读取这些文件。在网页和手机上，应用访问不到资源目录，game dev 会提示这一点，游戏要等 `nsgo dev` 重新构建后才拿到资源改动。没有资源目录时，game dev 照常运行 `nsgo dev`，并提示资源不会重新加载。游戏用 `go:embed` 嵌入的资源属于二进制的一部分：这类文件改动时 `nsgo dev` 会重新构建并重启游戏，而监视器的重新加载会在那之前先显示改动。
 
+加上 `-debug` 后，native 目标在 [Delve](https://github.com/go-delve/delve) 调试器下运行（需要 `PATH` 上有 `dlv`），与 `nsgo dev -target native -debug` 相同；其他目标会被拒绝。Delve 打印 `API server listening at` 行时，game dev 会重复该地址并给出可直接使用的 VS Code 附加配置（即模板在 `.vscode/launch.json` 中附带的 `Attach to game` 条目，端口为 Delve 实际选择的端口），GoLand 中用相同主机和端口的 **Go Remote** 配置与之对应。该地址在多次重新构建之间保持不变，IDE 在每次构建后重新连接到同一地址；编辑器的**调试**运行模式也会在状态栏显示同一地址。
+
 ### check
 
 ```sh

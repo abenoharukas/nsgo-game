@@ -96,6 +96,7 @@ const (
 	CmdResetLayout            = "view.resetLayout"
 	CmdPlayStop               = "project.play"
 	CmdRunGame                = "project.run"
+	CmdDebugGame              = "project.debugGame"
 	CmdProjectSettings        = "project.settings"
 	CmdAudioMixer             = "project.mixer"
 	CmdInputMap               = "project.inputMap"
@@ -1707,6 +1708,17 @@ func (e *Editor) initBuiltinCommands() {
 			Run:         func() error { return e.runGameCommand() },
 		},
 		{
+			ID:          CmdDebugGame,
+			Label:       "Debug Game",
+			Description: "Launch the game under the Delve debugger with go tool game dev -debug and surface the address an IDE attaches to",
+			Category:    "Project",
+			Keywords:    []string{"debug", "delve", "breakpoint", "attach", "run", "game"},
+			Scope:       ScopePlay,
+			Shortcut:    "mod+shift+d",
+			Enabled:     func() bool { return hasProject() && !e.GameRunning() },
+			Run:         func() error { return e.DebugGame() },
+		},
+		{
 			ID:          CmdProjectSettings,
 			Label:       "Project Settings",
 			Description: "Toggle the Project Settings panel",
@@ -2907,6 +2919,7 @@ var builtinCommandKeys = map[string][3]string{
 	CmdPlayMark:                  {"cmd.playMark.label", "cmd.playMark.desc", "cmd.category.project"},
 	CmdAskFrozenFrame:            {"cmd.askFrozenFrame.label", "cmd.askFrozenFrame.desc", "cmd.category.project"},
 	CmdRunGame:                   {"cmd.runGame.label", "cmd.runGame.desc", "cmd.category.project"},
+	CmdDebugGame:                 {"cmd.debugGame.label", "cmd.debugGame.desc", "cmd.category.project"},
 	CmdProjectSettings:           {"cmd.projectSettings.label", "cmd.projectSettings.desc", "cmd.category.project"},
 	CmdAudioMixer:                {"cmd.audioMixer.label", "cmd.audioMixer.desc", "cmd.category.project"},
 	CmdLocalization:              {"cmd.localization.label", "cmd.localization.desc", "cmd.category.project"},
