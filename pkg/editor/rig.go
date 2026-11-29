@@ -327,6 +327,21 @@ func (e *Editor) NewRig(name, atlasName string) error {
 	return nil
 }
 
+// NewRigProjectFile creates a minimal rig, writes it below the open project,
+// and leaves it open in the rig editor.
+func (e *Editor) NewRigProjectFile(relPath, name, atlasName string) error {
+	if e == nil || e.ProjectPath == "" {
+		return errors.New("editor: no open project")
+	}
+	if !strings.HasSuffix(strings.ToLower(relPath), ".skel.yaml") && !strings.HasSuffix(strings.ToLower(relPath), ".skel.yml") {
+		return errors.New("editor: rig path must end in .skel.yaml or .skel.yml")
+	}
+	if err := e.NewRig(name, atlasName); err != nil {
+		return err
+	}
+	return e.SaveRigFile(filepath.Join(filepath.Dir(e.ProjectPath), filepath.FromSlash(relPath)))
+}
+
 // OpenRigYAML parses data as a .skel.yaml rig named name and opens it in the rig editor as an undoable command.
 // Opening and saving without edits returns the exact original bytes unchanged.
 func (e *Editor) OpenRigYAML(name string, data []byte, atlasName string) error {

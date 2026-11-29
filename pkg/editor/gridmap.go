@@ -487,6 +487,20 @@ func (e *Editor) NewGridMap(relPath, meshLibrary string, cellSize math3d.Vec3) e
 	return nil
 }
 
+// NewGridMapProjectFile creates an empty grid map in the open project and saves it at relPath.
+func (e *Editor) NewGridMapProjectFile(relPath, meshLibrary string, cellSize math3d.Vec3) error {
+	if e == nil || e.ProjectPath == "" {
+		return errors.New("editor: no open project")
+	}
+	if !strings.HasSuffix(strings.ToLower(relPath), ".gridmap.yaml") && !strings.HasSuffix(strings.ToLower(relPath), ".gridmap.yml") {
+		return errors.New("editor: grid map path must end in .gridmap.yaml or .gridmap.yml")
+	}
+	if err := e.NewGridMap("", meshLibrary, cellSize); err != nil {
+		return err
+	}
+	return e.SaveGridMapFile(filepath.Join(filepath.Dir(e.ProjectPath), filepath.FromSlash(relPath)))
+}
+
 // CloseGridMap closes the active GridMap editing session.
 func (e *Editor) CloseGridMap() {
 	if e == nil {
