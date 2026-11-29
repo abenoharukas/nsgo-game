@@ -147,6 +147,7 @@ if err := bridge.RegisterScenePrefab("turret", turretDoc); err != nil {
 | `game_assets_reload_group` | `group`（必填） | 就地重载指定资源组内的所有已加载资源，返回逐项结果、重载数 `count`、失败数 `failed`、跳过数 `skipped`、内存字节数、耗时及错误详情，不会导致运行中的游戏崩溃。 |
 | `game_screenshot` | `scene`、`width`、`height`、`format`（`"png"`）、`path`、`baseline`、`compare_to`、`tolerance`（`0..255`）、`max_mismatched_pixels`、`max_mismatched_percent`、`diff_path`、`include_diff_image`、`bounds`、`collision_shapes`、`physics`、`grid`、`grid_step`、`camera`、`labels`、`overlays`（`{bounds, collision_shapes, physics, grid, grid_step, camera, labels}`） | 将游戏画面截取为 PNG（返回 `width`、`height`、`format`、`bytes`、`png_base64` 或相对路径 `path`、`overlays_drawn` 汇总，以及软件光栅化器有遗漏时的 `skipped_ops` / `skipped_images`），可选在同一相机与视口变换下叠加像素级对齐的精灵包围盒、2D 物理碰撞形状、参考网格、相机边框和标签，保存内存基线 `baseline` 并/或与命名基线或项目相对 PNG 对比返回 `comparison`（`changed_pixels`、`exact_changed_pixels`、`changed_percent`、`gametest_match`、`within_tolerance`、`changed_bounds`、分区域 `changed_regions` 及可选 `diff_path` / `diff_png_base64`）。 |
 | `game_log_read` | `since`（可选游标）、`level`（可选最低级别）、`contains`（可选子串）、`limit`（可选 `1..1000`，默认 `100`） | 从桥接器有界 `slog.Handler` 环形缓冲区读取最近结构化日志，返回 `next_cursor`、`dropped`、`missed`、`has_more`/`truncated`，以及 `pkg/tooling/gamedebug` 记录的最近一次 `last_panic`。 |
+| `game_vlog_read` | `entity`、`category`、`from` 和 `to` 都是可选的固定步筛选 | 读取已配置的 `gamedebug.VLog` 条目和形状，供时间线回看。 |
 
 所有工具都会拒绝未知的参数字段。
 

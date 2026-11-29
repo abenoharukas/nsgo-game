@@ -173,7 +173,7 @@ vlog.Snapshot(step, "enemy-3", statsCategory) // 任意 gamedebug.Category
 ```
 
 - **`Category`** 是系统用来描述单个实体的接口：`Name()` 与 `Snapshot(entity) []Field`。`Snapshot` 把这些字段记成该分类名下的一条 `info` 条目。
-- **`Entries(entity, category, from, to)`** 与 **`Shapes(entity, from, to)`** 按记录顺序返回结果；实体或分类为空时匹配全部，`to == 0` 表示没有上界。
+- **`Entries(entity, category, from, to)`** 与 **`Shapes(entity, from, to)`** 按记录顺序返回结果；实体或分类为空时匹配全部，`to == 0` 表示没有上界。将日志挂到 `mcp.Config.VLog` 后，`game_vlog_read` 工具会把相同的实体和步数筛选暴露给编辑器或远程智能体，时间线回看不会改变游戏状态。
 - **`WriteJSONL(w)`** 把日志存为 JSON Lines：先是表头 `{"format":"gamedebug.vlog","version":1}`，随后每个条目一行 `{"type":"entry",...}`、每个形状一行 `{"type":"shape",...}`。输出是确定的，从文件读回的日志再保存一次，字节完全相同。**`ReadVLog(r)`** 负责读回，缺少或无法识别的表头、未知的记录类型或级别、未知字段都会被拒绝。
 
 `VLog` 可以并发使用。在 `-tags release` 下，`VLog` 的所有方法都是空实现，`Snapshot` 不会调用分类，`ReadVLog` 返回错误。调试浮层目前还不会绘制日志或展示分类。

@@ -221,6 +221,11 @@ type Config struct {
 
 	// Log enables bounded slog capture for game_log_read. Set to &mcp.LogConfig{} to install a tee slog.Handler around slog.Default() while the Bridge is attached (restoring the previous default logger on Detach), or pass a pre-created LogBuffer.
 	Log *LogConfig
+
+	// VLog is an optional bounded gameplay visual log exposed through game_vlog_read for timeline and entity inspection.
+	VLog *gamedebug.VLog
+	// VLogFunc dynamically resolves the visual log on each game_vlog_read call and takes precedence over VLog when it returns a non-nil log.
+	VLogFunc func() *gamedebug.VLog
 }
 
 type compTypeKey any
@@ -424,6 +429,7 @@ func (b *Bridge) Tools() []automation.Tool {
 	out = append(out, b.screenshotTools()...)
 	out = append(out, b.logTools()...)
 	out = append(out, b.runtimeInspectionTools()...)
+	out = append(out, b.vlogTools()...)
 	return out
 }
 
