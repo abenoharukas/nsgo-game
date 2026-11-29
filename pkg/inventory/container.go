@@ -410,3 +410,71 @@ func (c *Container) prepareRestore(st ContainerState) ([]Stack, error) {
 	}
 	return slots, nil
 }
+
+// RestoreChange describes one content migration applied while restoring a save.
+type RestoreChange struct {
+	Slot  string
+	From  string
+	To    string
+	Count int
+}
+
+// RestoreReport records item renames and retirements applied during restore.
+type RestoreReport struct {
+	Changes []RestoreChange
+}
+
+// RestoreMigrated restores a snapshot while applying declared ID changes. A
+// rename maps an old ID to a current ID. A retired ID is dropped. Counts are
+// split into available empty slots when the replacement's max stack is lower.
+func (c *Container) RestoreMigrated(st ContainerState, renamed map[string]string, retired map[string]struct{}) (RestoreReport, error) {
+	var report RestoreReport
+	migrated := ContainerState{Slots: make([]SlotState, 0, len(st.Slots))}
+	used := make(map[int]struct{}, len(st.Slots))
+	for _, slot := range st.Slots {
+		item := slot.Item
+		seen := map[string]struct{}{}
+		for renamed[item] != "" {
+			if _, cycle := seen[item]; cycle {
+				return RestoreReport{}, fmt.Errorf("inventory: rename cycle at %q", item)
+			}
+			seen[item] = struct{}{}
+			next := renamed[item]
+			item = next
+		}
+		if _, drop := retired[item]; drop {
+			report.Changes = append(report.Changes, RestoreChange{Slot: fmt.Sprint(slot.Slot), From: slot.Item, Count: slot.Count})
+			continue
+		}
+		if item != slot.Item {
+			report.Changes = append(report.Changes, RestoreChange{Slot: fmt.Sprint(slot.Slot), From: slot.Item, To: item, Count: slot.Count})
+		}
+		def, ok := c.catalog.def(item)
+		if !ok {
+			migrated.Slots = append(migrated.Slots, SlotState{Slot: slot.Slot, Item: item, Count: slot.Count})
+			continue
+		}
+		remaining, target := slot.Count, slot.Slot
+		for remaining > 0 {
+			count := min(remaining, def.EffectiveMaxStack())
+			migrated.Slots = append(migrated.Slots, SlotState{Slot: target, Item: item, Count: count})
+			used[target] = struct{}{}
+			remaining -= count
+			if remaining == 0 {
+				break
+			}
+			for target = 0; target < c.Len(); target++ {
+				if _, occupied := used[target]; !occupied {
+					break
+				}
+			}
+			if target >= c.Len() {
+				return RestoreReport{}, fmt.Errorf("inventory: migration needs more slots for %q", item)
+			}
+		}
+	}
+	if err := c.Restore(migrated); err != nil {
+		return RestoreReport{}, err
+	}
+	return report, nil
+}

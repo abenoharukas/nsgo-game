@@ -138,3 +138,8 @@ The saved JSON is deterministic:
 Containers and equipment are deterministic and hold no global state, so the same code runs on a headless [server](gameserver.md). They are not safe for concurrent use.
 
 `inventory.Schema` returns a draft-07 JSON Schema for `items.yaml`, including the version constant and strict item fields, for editor completion and CI validation.
+
+## Migrating content IDs
+
+When a release renames or retires content, `Container.RestoreMigrated` can map old item IDs through a rename map and drop retired IDs while returning a `RestoreReport` for notices or refunds. The regular `Restore` method remains strict for games that do not define migration policy.
+

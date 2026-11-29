@@ -371,3 +371,58 @@ func ExampleContainer_Add() {
 	fmt.Println(quiver.Slots(), left)
 	// Output: [{arrow 99} {arrow 99}] 52
 }
+
+func TestRestoreMigratedRenamesAndRetiresItems(t *testing.T) {
+	cat, err := inventory.NewCatalog(inventory.ItemDef{ID: "sword"}, inventory.ItemDef{ID: "axe"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := inventory.NewContainer(cat, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := c.RestoreMigrated(inventory.ContainerState{Slots: []inventory.SlotState{{Slot: 0, Item: "old-sword", Count: 1}, {Slot: 1, Item: "old-axe", Count: 1}}}, map[string]string{"old-sword": "sword", "old-axe": "axe"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Slot(0).Item != "sword" || c.Slot(1).Item != "axe" || len(report.Changes) != 2 {
+		t.Fatalf("slots=%+v report=%+v", c.Slots(), report)
+	}
+	report, err = c.RestoreMigrated(inventory.ContainerState{Slots: []inventory.SlotState{{Slot: 0, Item: "old-sword", Count: 1}}}, map[string]string{}, map[string]struct{}{"old-sword": {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Slot(0).Empty() || len(report.Changes) != 1 {
+		t.Fatalf("retired slots=%+v report=%+v", c.Slots(), report)
+	}
+}
+func TestRestoreMigratedRejectsRenameCycles(t *testing.T) {
+	cat, err := inventory.NewCatalog(inventory.ItemDef{ID: "sword"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := inventory.NewContainer(cat, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.RestoreMigrated(inventory.ContainerState{Slots: []inventory.SlotState{{Slot: 0, Item: "a", Count: 1}}}, map[string]string{"a": "b", "b": "a"}, nil); err == nil {
+		t.Fatal("RestoreMigrated accepted a rename cycle")
+	}
+}
+
+func TestRestoreMigratedSplitsRenamedStack(t *testing.T) {
+	cat, err := inventory.NewCatalog(inventory.ItemDef{ID: "new", MaxStack: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := inventory.NewContainer(cat, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.RestoreMigrated(inventory.ContainerState{Slots: []inventory.SlotState{{Slot: 0, Item: "old", Count: 5}}}, map[string]string{"old": "new"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if c.Slot(0).Count != 2 || c.Slot(1).Count != 2 || c.Slot(2).Count != 1 {
+		t.Fatalf("split slots = %+v", c.Slots())
+	}
+}
