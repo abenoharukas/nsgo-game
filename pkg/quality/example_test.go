@@ -1,0 +1,12 @@
+package quality_test
+
+import (
+	"fmt"
+
+	"github.com/nsgo-dev/game/pkg/quality"
+)
+
+func Example() {
+	fmt.Println(quality.FormatVersion)
+	// Output: 1
+}
