@@ -320,7 +320,6 @@ claims, err := v.Verify(tok) // claims.Subject is the account ID
 ```
 
 The token a player sends is for the game's servers, the key set's audience, and whoever runs a server can replay it until it expires; cloud save, the leaderboard and the account service refuse it, so a server cannot reach the player's saves, scores or account with it (see [Token audiences](accounts.md#token-audiences)). Never forward a player's token to another service, and never ask a player for a token for another audience or for their session.
+# Match handler boundary
 
-## Seat reservations and server directories
-
-`Rooms.Reserve` holds a named account seat until its TTL and `Rooms.Claim` converts a live reservation into a connected member. `SignReservation` and `SignedReservation.Verify` wrap claims in an Ed25519 signature for offline verification. `MemoryDirectory` tracks process heartbeats, removes expired servers, and chooses the least-loaded live server for a region. Postgres-backed directory and matchmaker wiring remain deployment-specific.
+The current gameserver room lifecycle owns membership, packet delivery, late-join snapshots and match tick callbacks. Join approval, leave reasons, external signals, termination notices and searchable labels remain the planned handler layer so callbacks can be serialized on the match tick.
