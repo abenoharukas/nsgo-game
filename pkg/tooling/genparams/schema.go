@@ -16,6 +16,8 @@ import (
 // stays out: a property the table does not name stays unmapped unless the
 // generator entry's params override names it.
 var aliases = map[string]string{
+	"requestid":  KeyRequestID,
+	"request_id": KeyRequestID,
 	// prompt
 	"prompt":         KeyPrompt,
 	"positiveprompt": KeyPrompt,
@@ -340,7 +342,7 @@ func schemaKind(schema map[string]any) (ValueKind, bool) {
 
 func canonicalKind(canonical string) (ValueKind, bool) {
 	switch canonical {
-	case KeyPrompt, KeyNegativePrompt, KeyAspectRatio, KeyBackground, KeyVoice:
+	case KeyPrompt, KeyNegativePrompt, KeyAspectRatio, KeyBackground, KeyVoice, KeyRequestID:
 		return KindString, true
 	case KeyLoop, KeyInstrumental:
 		return KindBool, true

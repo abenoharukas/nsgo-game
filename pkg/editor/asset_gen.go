@@ -53,10 +53,18 @@ const (
 	maxGeneratedSourceBytes       = 1 << 20  // 1 MiB
 	defaultAssetGenConnectTimeout = 30 * time.Second
 	defaultAssetGenCallTimeout    = 60 * time.Second
+	defaultAssetGenRemoteTimeout  = 15 * time.Minute
+	maxAssetGenRemotePolls        = 3600
 	maxGeneratedElapsed           = 24 * time.Hour
 )
 
 var errAssetGenMergeConflict = errors.New("editor: resolve merge conflicts before using generated assets")
+
+type assetGenRemotePendingError struct{ task string }
+
+func (e *assetGenRemotePendingError) Error() string {
+	return fmt.Sprintf("editor: generator task %q is running; configure a statusTool to poll it", e.task)
+}
 
 // AssetGeneratorKind classifies the media type an MCP generator server produces.
 type AssetGeneratorKind string
@@ -98,6 +106,8 @@ type GeneratorServerConfig struct {
 	Args []string `yaml:"args,omitempty"`
 	// Tool optionally names the specific MCP tool to invoke; empty selects the first matching generate tool advertised by the server.
 	Tool string `yaml:"tool,omitempty"`
+	// StatusTool optionally names the MCP tool used to poll a remote task returned by Tool.
+	StatusTool string `yaml:"statusTool,omitempty"`
 	// Params names the generator's wire keys the canonical vocabulary does not cover, as canonical key to wire key (for example aspectRatio to aspect_ratio); a dotted wire key targets a property nested one object deep. A wire key the tool's schema does not declare, and a canonical key outside the vocabulary, are refused when the server connects.
 	Params map[string]string `yaml:"params,omitempty"`
 }
@@ -235,6 +245,8 @@ type AssetGenerationRequest struct {
 	TargetPath string
 	Kind       AssetGeneratorKind
 	Generator  string
+	// RemoteTask is the provider task checkpoint returned for asynchronous generators.
+	RemoteTask string
 	Model      string
 	Prompt     string
 	// ComposedPrompt is the text actually sent to the generator: Prompt followed by the brief's style summary and the kind's framing suffix (ComposeAssetPrompt).
@@ -298,10 +310,11 @@ type GenerateAssetParams struct {
 }
 
 type assetGenServerConn struct {
-	config  GeneratorServerConfig
-	session *sdkmcp.ClientSession
-	tool    string
-	errMsg  string
+	config     GeneratorServerConfig
+	session    *sdkmcp.ClientSession
+	tool       string
+	statusTool string
+	errMsg     string
 	// params is the tool's schema resolved onto canonical keys; nil when the
 	// tool advertises no argument schema, which leaves the legacy private
 	// argument set unvalidated.
@@ -309,33 +322,34 @@ type assetGenServerConn struct {
 }
 
 type assetGenState struct {
-	mu               sync.Mutex
-	open             bool
-	rev              uint64
-	epoch            uint64
-	inFlightCancel   context.CancelFunc
-	inFlightSeq      uint64
-	busy             bool
-	busyLabel        string
-	servers          map[string]*assetGenServerConn
-	serverOrder      []string
-	configured       []GeneratorServerConfig
-	requests         []*AssetGenerationRequest
-	lastPickByReq    map[string]*pickGeneratedAssetCmd
-	activeRequestID  string
-	activeSoundReqID string
-	previewBGID      string
-	brief            AssetStyleBrief
-	briefLoaded      bool
-	licenses         []credits.GeneratedAssetLicense
-	licenseScanErr   string
-	approvalAuthor   string
-	playingReqID     string
-	playingCandID    string
-	refineDraft      string
-	licenseDraft     string
-	licenseEditPath  string
-	licenseEditComm  bool
+	mu                sync.Mutex
+	open              bool
+	rev               uint64
+	epoch             uint64
+	inFlightCancel    context.CancelFunc
+	inFlightSeq       uint64
+	inFlightRequestID string
+	busy              bool
+	busyLabel         string
+	servers           map[string]*assetGenServerConn
+	serverOrder       []string
+	configured        []GeneratorServerConfig
+	requests          []*AssetGenerationRequest
+	lastPickByReq     map[string]*pickGeneratedAssetCmd
+	activeRequestID   string
+	activeSoundReqID  string
+	previewBGID       string
+	brief             AssetStyleBrief
+	briefLoaded       bool
+	licenses          []credits.GeneratedAssetLicense
+	licenseScanErr    string
+	approvalAuthor    string
+	playingReqID      string
+	playingCandID     string
+	refineDraft       string
+	licenseDraft      string
+	licenseEditPath   string
+	licenseEditComm   bool
 	// paramValues holds the generation parameter values chosen in the Generated Assets UI, per generator, as canonical key to value. They travel as ExtraParams on the request's vary, refine and regenerate calls.
 	paramValues map[string]map[string]any
 	nextSeq     int
@@ -470,12 +484,44 @@ func (e *Editor) SetAssetGeneratorOpen(open bool) {
 		e.LoadAssetStyleBrief()
 		e.RefreshGeneratedAssetLicenses()
 	} else {
-		e.cancelAssetGenOps()
 		e.StopGeneratedSoundCandidate()
 	}
 	if changed {
 		e.notify()
 	}
+}
+
+// CancelAssetGeneration explicitly cancels the active generation and records
+// the cancellation. Closing the Generated Assets screen leaves it running.
+func (e *Editor) CancelAssetGeneration() {
+	if e == nil {
+		return
+	}
+	e.assetGen.mu.Lock()
+	cancel := e.assetGen.inFlightCancel
+	requestID := e.assetGen.inFlightRequestID
+	e.assetGen.inFlightCancel = nil
+	e.assetGen.inFlightRequestID = ""
+	e.assetGen.inFlightSeq++
+	e.assetGen.busy = false
+	e.assetGen.busyLabel = ""
+	e.assetGen.rev++
+	e.assetGen.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	if requestID != "" && e.ProjectPath != "" {
+		root := filepath.Dir(e.ProjectPath)
+		if job, err := os.ReadFile(filepath.Join(assetGenJobDir(root, requestID), "job.yaml")); err == nil {
+			if parsed, parseErr := genjob.Parse(job); parseErr == nil {
+				parsed.State, parsed.Phase, parsed.Error = genjob.StateCancelled, "cancelled", "cancelled by editor"
+				if encoded, encodeErr := genjob.Encode(parsed); encodeErr == nil {
+					_ = writeAssetGenFile(filepath.Join(assetGenJobDir(root, requestID), "job.yaml"), encoded)
+				}
+			}
+		}
+	}
+	e.notify()
 }
 
 // CloseAssetGenerator closes the Generated Assets screen and returns to the scene editor.
@@ -816,10 +862,11 @@ func (e *Editor) ConnectAssetGenerator(ctx context.Context, cfg GeneratorServerC
 		prev = old.session
 	}
 	e.upsertServerLocked(&assetGenServerConn{
-		config:  cfg,
-		session: cs,
-		tool:    toolName,
-		params:  params,
+		config:     cfg,
+		session:    cs,
+		tool:       toolName,
+		statusTool: cfg.StatusTool,
+		params:     params,
 	})
 	e.assetGen.rev++
 	e.assetGen.mu.Unlock()
@@ -1267,6 +1314,7 @@ type preparedAssetGenCall struct {
 	kind       AssetGeneratorKind
 	session    *sdkmcp.ClientSession
 	toolName   string
+	statusTool string
 	genName    string
 	brief      AssetStyleBrief
 	bg         AssetPreviewBackground
@@ -1404,6 +1452,8 @@ func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAsset
 	}
 	referenceHashes := hashRequestReferences(projectDir, kind, params.References)
 	fingerprint := assetGenFingerprint(args, referenceHashes)
+	requestID := assetGenRequestID(fingerprint)
+	args["request_id"] = requestID
 
 	return &preparedAssetGenCall{
 		params:      params,
@@ -1413,6 +1463,7 @@ func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAsset
 		kind:        kind,
 		session:     session,
 		toolName:    toolName,
+		statusTool:  conn.config.StatusTool,
 		genName:     genName,
 		brief:       brief,
 		bg:          bg,
@@ -1421,7 +1472,7 @@ func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAsset
 		args:        args,
 		paramRecord: paramRecord,
 		fingerprint: fingerprint,
-		requestID:   assetGenRequestID(fingerprint),
+		requestID:   requestID,
 	}, nil
 }
 
@@ -1491,6 +1542,43 @@ func executeAssetGenCall(ctx context.Context, prep *preparedAssetGenCall) (*Asse
 	if err != nil {
 		return nil, fmt.Errorf("editor: untrusted output from %q rejected: %w", prep.genName, err)
 	}
+	if payload.RemoteTask != "" && len(payload.Candidates) == 0 {
+		if prep.statusTool == "" {
+			if prep.projectDir != "" {
+				checkpoint := &AssetGenerationRequest{ID: prep.requestID, TargetPath: prep.target, Kind: prep.kind, Generator: prep.genName, Model: prep.params.Model, Prompt: prep.prompt, References: slices.Clone(prep.params.References), RemoteTask: payload.RemoteTask, fingerprint: prep.fingerprint}
+				_ = persistAssetGenJob(prep.projectDir, checkpoint, genjob.StateRunning, "generating", "")
+			}
+			return nil, &assetGenRemotePendingError{task: payload.RemoteTask}
+		}
+		for polls := 0; polls < maxAssetGenRemotePolls && !payload.Done; polls++ {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(250 * time.Millisecond):
+			}
+			poll, pollErr := prep.session.CallTool(ctx, &sdkmcp.CallToolParams{Name: prep.statusTool, Arguments: map[string]any{"request_id": prep.requestID, "task_id": payload.RemoteTask}})
+			if pollErr != nil {
+				return nil, fmt.Errorf("editor: polling generator %q: %w", prep.genName, pollErr)
+			}
+			if poll == nil || poll.IsError {
+				return nil, fmt.Errorf("editor: polling generator %q returned an error", prep.genName)
+			}
+			updated, parseErr := parseUntrustedMCPGeneratorResult(poll, prep.kind)
+			if parseErr != nil {
+				return nil, fmt.Errorf("editor: untrusted polling output from %q rejected: %w", prep.genName, parseErr)
+			}
+			if updated.RemoteTask == "" {
+				updated.RemoteTask = payload.RemoteTask
+			}
+			payload = updated
+			if len(payload.Candidates) > 0 {
+				payload.Done = true
+			}
+		}
+		if len(payload.Candidates) == 0 {
+			return nil, fmt.Errorf("editor: generator task %q did not produce candidates", payload.RemoteTask)
+		}
+	}
 	if payload.Elapsed > 0 {
 		elapsed = payload.Elapsed
 	}
@@ -1513,6 +1601,7 @@ func executeAssetGenCall(ctx context.Context, prep *preparedAssetGenCall) (*Asse
 		Parameters:     assetGenParameterRecord(prep),
 		DerivedFrom:    cloneAssetSourceParent(prep.params.DerivedFrom),
 		ID:             prep.requestID,
+		RemoteTask:     payload.RemoteTask,
 		fingerprint:    prep.fingerprint,
 	}
 	loadRequestReferenceFromDir(prep.projectDir, req)
@@ -1660,6 +1749,10 @@ func (e *Editor) GenerateAsset(ctx context.Context, params GenerateAssetParams) 
 	req, err := executeAssetGenCall(ctx, prep)
 	if err != nil {
 		if prep.projectDir != "" {
+			var pending *assetGenRemotePendingError
+			if errors.As(err, &pending) {
+				return nil, err
+			}
 			_ = persistAssetGenJob(prep.projectDir, queued, genjob.StateFailed, "failed", err.Error())
 		}
 		return nil, err
@@ -1675,11 +1768,16 @@ func (e *Editor) startAsyncAssetGen(label string, params GenerateAssetParams, no
 		return err
 	}
 	scope := e.scope
-	ctx, cancel := context.WithTimeout(context.Background(), defaultAssetGenCallTimeout)
+	callTimeout := defaultAssetGenCallTimeout
+	if prep.statusTool != "" {
+		callTimeout = defaultAssetGenRemoteTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
 
 	e.assetGen.mu.Lock()
 	prevCancel := e.assetGen.inFlightCancel
 	e.assetGen.inFlightCancel = cancel
+	e.assetGen.inFlightRequestID = prep.requestID
 	e.assetGen.inFlightSeq++
 	seq := e.assetGen.inFlightSeq
 	e.assetGen.busy = true
@@ -1703,6 +1801,7 @@ func (e *Editor) startAsyncAssetGen(label string, params GenerateAssetParams, no
 		stale := e.assetGen.inFlightSeq != seq || e.assetGen.epoch != prep.epoch
 		if !stale {
 			e.assetGen.inFlightCancel = nil
+			e.assetGen.inFlightRequestID = ""
 			e.assetGen.busy = false
 			e.assetGen.busyLabel = ""
 			e.assetGen.rev++
@@ -2852,7 +2951,7 @@ func assetGenParameters(args map[string]any) map[string]string {
 	out := make(map[string]string, len(args))
 	for k, v := range args {
 		switch k {
-		case "target", "prompt", "references":
+		case "target", "prompt", "references", "request_id", "requestId":
 			continue
 		}
 		out[k] = sanitizeSingleLineMeta(fmt.Sprint(v))
@@ -2935,6 +3034,8 @@ type mcpGeneratorWireResponse struct {
 	License       string
 	CommercialUse bool
 	Elapsed       time.Duration
+	RemoteTask    string
+	Done          bool
 	Candidates    []mcpGeneratorWireCandidate
 }
 
@@ -2968,6 +3069,10 @@ func parseUntrustedMCPGeneratorResult(res *sdkmcp.CallToolResult, kind AssetGene
 		ElapsedMs        int64      `json:"elapsedMs,omitempty"`
 		ElapsedSeconds   float64    `json:"elapsedSeconds,omitempty"`
 		Candidates       []jsonCand `json:"candidates,omitempty"`
+		RemoteTask       string     `json:"remoteTask,omitempty"`
+		RemoteTaskAlt    string     `json:"remote_task,omitempty"`
+		Done             bool       `json:"done,omitempty"`
+		State            string     `json:"state,omitempty"`
 		Seeds            []int64    `json:"seeds,omitempty"`
 	}
 
@@ -2997,9 +3102,11 @@ func parseUntrustedMCPGeneratorResult(res *sdkmcp.CallToolResult, kind AssetGene
 	}
 
 	out := &mcpGeneratorWireResponse{
-		Model:   sanitizeSingleLineMeta(meta.Model),
-		Prompt:  meta.Prompt,
-		License: sanitizeSingleLineMeta(meta.License),
+		Model:      sanitizeSingleLineMeta(meta.Model),
+		Prompt:     meta.Prompt,
+		License:    sanitizeSingleLineMeta(meta.License),
+		RemoteTask: firstNonEmpty(meta.RemoteTask, meta.RemoteTaskAlt),
+		Done:       meta.Done || meta.State == "completed" || meta.State == "failed" || meta.State == "cancelled",
 	}
 	if meta.CommercialUse != nil {
 		out.CommercialUse = *meta.CommercialUse
@@ -3069,7 +3176,7 @@ func parseUntrustedMCPGeneratorResult(res *sdkmcp.CallToolResult, kind AssetGene
 	}
 
 	// 2. Also collect standard MCP ImageContent / AudioContent blocks.
-	if len(out.Candidates) == 0 {
+	if len(out.Candidates) == 0 && out.RemoteTask == "" && !out.Done {
 		mediaIdx := 0
 		for _, c := range res.Content {
 			switch block := c.(type) {

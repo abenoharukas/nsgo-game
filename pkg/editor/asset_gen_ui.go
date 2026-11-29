@@ -377,6 +377,18 @@ func assetGenHeaderView(ed *Editor, snap assetGenViewSnapshot, p theme.Palette) 
 		},
 		Children: []core.Node{
 			ui.Button{
+				TestID:   "asset-gen-cancel",
+				Text:     ed.T("assetGen.cancel"),
+				Icon:     lucide.X,
+				Variant:  ui.ButtonGhost,
+				Size:     ui.SizeSmall,
+				Disabled: func() bool { return !snap.busy },
+				Color:    func() core.Color { return p.Raised },
+				Tint:     func() core.Color { return p.TextMuted },
+				Style:    core.Style{Height: core.Pt(30), CornerRadius: 8, Padding: core.Symmetric(0, 10), FocusVisible: p.FocusRing(2)},
+				OnPress:  ed.CancelAssetGeneration,
+			},
+			ui.Button{
 				TestID:  "asset-gen-back",
 				Icon:    lucide.ArrowLeft,
 				Label:   ed.T("assetGen.back"),

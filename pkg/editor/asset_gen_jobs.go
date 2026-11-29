@@ -79,7 +79,7 @@ func persistAssetGenJob(root string, req *AssetGenerationRequest, state genjob.S
 		Version: genjob.Version, RequestID: req.ID, Generator: req.Generator, Tool: "generate_asset",
 		Kind: string(req.Kind), Target: req.TargetPath, Parameters: map[string]string{
 			"model": req.Model, "prompt": req.Prompt, "references": strings.Join(req.References, "\n"),
-		}, Fingerprint: fingerprint, State: state, Phase: phase, Error: failure,
+		}, Fingerprint: fingerprint, State: state, Phase: phase, RemoteTask: req.RemoteTask, Error: failure,
 	}
 	for i, c := range req.Candidates {
 		ext := ".bin"
@@ -166,7 +166,7 @@ func (e *Editor) assetGenRequestFromJob(root string, job *genjob.Job) (*AssetGen
 	if job == nil {
 		return nil, false
 	}
-	req := &AssetGenerationRequest{ID: job.RequestID, TargetPath: job.Target, Kind: AssetGeneratorKind(job.Kind), Generator: job.Generator, Model: job.Parameters["model"], Prompt: job.Parameters["prompt"], Status: AssetGenPending, ReferenceHashes: map[string]string{}, fingerprint: job.Fingerprint}
+	req := &AssetGenerationRequest{ID: job.RequestID, TargetPath: job.Target, Kind: AssetGeneratorKind(job.Kind), Generator: job.Generator, Model: job.Parameters["model"], Prompt: job.Parameters["prompt"], RemoteTask: job.RemoteTask, Status: AssetGenPending, ReferenceHashes: map[string]string{}, fingerprint: job.Fingerprint}
 	if refs := job.Parameters["references"]; refs != "" {
 		req.References = strings.Split(refs, "\n")
 	}

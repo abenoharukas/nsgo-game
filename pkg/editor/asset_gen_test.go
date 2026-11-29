@@ -35,6 +35,7 @@ import (
 )
 
 type recordedGenCall struct {
+	args       map[string]any
 	Target     string
 	Prompt     string
 	Count      int
@@ -42,6 +43,32 @@ type recordedGenCall struct {
 	Seed       *int64
 	VarySeed   *int64
 	Refine     string
+}
+
+func TestAssetGeneratorReusesCompletedDurableJobWithoutSecondCall(t *testing.T) {
+	ed, _ := newAssetGenTestProject(t)
+	defer ed.DisconnectAllAssetGenerators()
+	transport, calls, mu := startFixtureImageGenerator(t, "cc0", true, nil)
+	if err := ed.ConnectAssetGenerator(context.Background(), editor.GeneratorServerConfig{Name: "pixel-gen", Kind: editor.AssetGenImages}, transport); err != nil {
+		t.Fatal(err)
+	}
+	params := editor.GenerateAssetParams{TargetPath: "art/generated.png", Generator: "pixel-gen", Prompt: "a blue orb", Count: 1}
+	first, err := ed.GenerateAsset(context.Background(), params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := ed.GenerateAsset(context.Background(), params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.ID != second.ID || len(second.Candidates) != len(first.Candidates) {
+		t.Fatalf("recovered request = %q/%d, first = %q/%d", second.ID, len(second.Candidates), first.ID, len(first.Candidates))
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if got := len(*calls); got != 1 {
+		t.Fatalf("generator calls = %d, want one durable request", got)
+	}
 }
 
 func makePixelSpritePNG(t *testing.T, w, h int, colors []color.RGBA) []byte {
@@ -123,6 +150,7 @@ func startFixtureImageGenerator(t *testing.T, license string, commercial bool, p
 			_ = json.Unmarshal(req.Params.Arguments, &raw)
 		}
 		var rec recordedGenCall
+		rec.args = raw
 		if v, ok := raw["target"].(string); ok {
 			rec.Target = v
 		}
@@ -1331,6 +1359,9 @@ func TestAssetGeneratorComposesPromptOncePerCall(t *testing.T) {
 	for i, c := range got {
 		if c.Prompt != wantSent[i] {
 			t.Errorf("call %d prompt = %q, want %q", i, c.Prompt, wantSent[i])
+		}
+		if id, ok := c.args["request_id"].(string); !ok || !strings.HasPrefix(id, "gen-") {
+			t.Errorf("call %d request_id = %#v, want stable gen-* id", i, c.args["request_id"])
 		}
 	}
 
