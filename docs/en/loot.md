@@ -106,3 +106,7 @@ if err := roller.SetState(save.Pity); err != nil { ... }
 ```
 
 `State` lists only non-zero counters, keyed by table and rule name, and marshals with sorted keys. `SetState` ignores counters for tables or rules the document no longer has, so a save survives edits to the loot file, and refuses negative counters.
+
+## Distinct weighted offers
+
+`random.Stream.SampleWeighted` returns up to `k` distinct indexes by proportional remaining weight, preserving seeded draw order for loot offers.
