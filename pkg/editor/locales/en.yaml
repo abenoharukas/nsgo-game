@@ -3885,13 +3885,12 @@ cmd.debugGame.desc: Launch the game under the Delve debugger with go tool game d
   settings.automations.draftHeading: Describe an automation in words
   settings.automations.draftInputLabel: New automation in words
   settings.automations.draftPlaceholder: e.g. Before export, check frame time on a phone profile
+  settings.automations.draftedByAgent: Drafted by agent
   settings.automations.fileKindPrefab: prefab
   settings.automations.fileKindScene: scene
   settings.automations.heldHelp: They came with the project or changed outside the editor. Read each instruction below before you allow them to run.
   settings.automations.heldTitle: This project's automations are off on this computer
   settings.automations.keepDraft: Keep
-  settings.automations.draftedByAgent: Drafted by agent
-  settings.automations.suggestedByRule: Suggested by rule
   settings.automations.loadErrorTitle: Couldn't load automations.yaml (using defaults)
   settings.automations.metaOn: '{count} on'
   settings.automations.metaPaused: Paused
@@ -3903,6 +3902,7 @@ cmd.debugGame.desc: Launch the game under the Delve debugger with go tool game d
   settings.automations.runThisWeekOne: 1 run this week
   settings.automations.runsThisWeek: '{count} runs this week'
   settings.automations.suggestAdd: 'Add: before export, check frame time on a phone profile'
+  settings.automations.suggestedByRule: Suggested by rule
   settings.automations.whenLabel: WHEN
   settings.brief: Game brief
   settings.briefAddTarget: Add target
