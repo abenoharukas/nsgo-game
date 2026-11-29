@@ -18,14 +18,22 @@ var ErrAmbiguous = errors.New("mcpui: label matches more than one widget")
 
 // Widget is one widget in a UI snapshot. Path is unique within a snapshot; X, Y, Width and Height are the widget's rectangle in the game's virtual coordinates.
 type Widget struct {
-	Path, Kind, Label   string
-	X, Y, Width, Height float32
-	Enabled, Focused    bool
-	Value               string
+	Path    string  `json:"path"`
+	Kind    string  `json:"kind,omitempty"`
+	Label   string  `json:"label,omitempty"`
+	X       float32 `json:"x"`
+	Y       float32 `json:"y"`
+	Width   float32 `json:"width"`
+	Height  float32 `json:"height"`
+	Enabled bool    `json:"enabled"`
+	Focused bool    `json:"focused"`
+	Value   string  `json:"value,omitempty"`
 }
 
 // Snapshot is the game's UI tree flattened in traversal order.
-type Snapshot struct{ Widgets []Widget }
+type Snapshot struct {
+	Widgets []Widget `json:"widgets"`
+}
 
 // Provider is implemented by the game over its own widgets. Activate must run the widget's own handlers, so the same code runs as for a tap or a key press.
 type Provider interface {
