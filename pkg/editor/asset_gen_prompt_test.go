@@ -4,12 +4,23 @@ import "testing"
 
 func TestComposeAssetPromptDeterministicAndFramed(t *testing.T) {
 	brief := AssetStyleBrief{Summary: "watercolor, warm light, bold silhouettes"}
-	want := "slime\n\nwatercolor, warm light, bold silhouettes\n\ntransparent background, full subject with comfortable margin"
-	if got := ComposeAssetPrompt("slime", brief, AssetGenImages); got != want {
-		t.Fatalf("prompt = %q, want %q", got, want)
+	cases := []struct {
+		kind AssetGeneratorKind
+		want string
+	}{
+		{AssetGenImages, "slime\n\nwatercolor, warm light, bold silhouettes\n\ntransparent background, full subject with comfortable margin"},
+		{AssetGenSound, "slime\n\nwatercolor, warm light, bold silhouettes\n\nmatch the brief's tone and audio direction"},
 	}
-	if got := ComposeAssetPrompt("slime", brief, AssetGenImages); got != want {
-		t.Fatalf("second prompt = %q", got)
+	for _, c := range cases {
+		if got := ComposeAssetPrompt("slime", brief, c.kind); got != c.want {
+			t.Fatalf("%s prompt = %q, want %q", c.kind, got, c.want)
+		}
+		if got := ComposeAssetPrompt("slime", brief, c.kind); got != c.want {
+			t.Fatalf("%s second prompt = %q", c.kind, got)
+		}
+	}
+	if got, want := ComposeAssetPrompt("  slime  ", AssetStyleBrief{}, AssetGenImages), "slime\n\ntransparent background, full subject with comfortable margin"; got != want {
+		t.Fatalf("empty summary prompt = %q, want %q", got, want)
 	}
 }
 

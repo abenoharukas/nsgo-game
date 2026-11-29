@@ -1280,3 +1280,69 @@ func TestAssetGeneratorGuardsAndLicenseParseError(t *testing.T) {
 		t.Fatalf("SetGeneratedAssetLicense while playing = %v, want ErrPlaying", err)
 	}
 }
+
+// The person's prompt stays authoritative while each call sends the brief-anchored composition exactly once, so Vary, Refine and Regenerate do not stack the style summary and framing suffix.
+func TestAssetGeneratorComposesPromptOncePerCall(t *testing.T) {
+	ed, dir := newAssetGenTestProject(t)
+	defer ed.DisconnectAllAssetGenerators()
+	styled := ed.AssetStyleBrief()
+	styled.Summary = "watercolor, warm light"
+	ed.SetAssetStyleBrief(styled)
+
+	transport, calls, mu := startFixtureImageGenerator(t, "pixellab-commercial-1.2", true, nil)
+	if err := ed.ConnectAssetGenerator(context.Background(), editor.GeneratorServerConfig{Name: "pixel-gen", Kind: editor.AssetGenImages}, transport); err != nil {
+		t.Fatalf("ConnectAssetGenerator: %v", err)
+	}
+	req, err := ed.GenerateAsset(context.Background(), editor.GenerateAssetParams{
+		TargetPath: "art/characters/slime_frost.png",
+		Generator:  "pixel-gen",
+		Prompt:     "ice slime",
+		Count:      4,
+	})
+	if err != nil {
+		t.Fatalf("GenerateAsset: %v", err)
+	}
+	brief := ed.AssetStyleBrief()
+	want := editor.ComposeAssetPrompt("ice slime", brief, editor.AssetGenImages)
+	if req.Prompt != "ice slime" || req.ComposedPrompt != want {
+		t.Fatalf("request prompt = %q, composed = %q, want %q and %q", req.Prompt, req.ComposedPrompt, "ice slime", want)
+	}
+	if _, err := ed.VaryGeneratedCandidate(context.Background(), req.ID, "A"); err != nil {
+		t.Fatalf("VaryGeneratedCandidate: %v", err)
+	}
+	if _, err := ed.RefineGeneratedAsset(context.Background(), req.ID, "frost on top"); err != nil {
+		t.Fatalf("RefineGeneratedAsset: %v", err)
+	}
+	if _, err := ed.RegenerateAsset(context.Background(), req.ID); err != nil {
+		t.Fatalf("RegenerateAsset: %v", err)
+	}
+	mu.Lock()
+	got := slices.Clone(*calls)
+	mu.Unlock()
+	// Refine replaces the request with the refined prompt, so Regenerate reuses the refined person text, composed once more.
+	refined := editor.ComposeAssetPrompt("ice slime, frost on top", brief, editor.AssetGenImages)
+	wantSent := []string{want, want, refined, refined}
+	if len(got) != len(wantSent) {
+		t.Fatalf("generator call count = %d, want %d", len(got), len(wantSent))
+	}
+	for i, c := range got {
+		if c.Prompt != wantSent[i] {
+			t.Errorf("call %d prompt = %q, want %q", i, c.Prompt, wantSent[i])
+		}
+	}
+
+	if err := ed.PickGeneratedCandidate(req.ID, "A"); err != nil {
+		t.Fatalf("PickGeneratedCandidate: %v", err)
+	}
+	srcBytes, err := os.ReadFile(filepath.Join(dir, "art/characters/slime_frost.png.source.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := importsettings.ParseAssetSource(srcBytes)
+	if err != nil {
+		t.Fatalf("ParseAssetSource: %v", err)
+	}
+	if src.Prompt != "ice slime, frost on top" {
+		t.Fatalf("source.yaml prompt = %q, want the person's refined prompt %q", src.Prompt, "ice slime, frost on top")
+	}
+}
