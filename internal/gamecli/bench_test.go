@@ -210,7 +210,7 @@ func TestBenchErrors(t *testing.T) {
 		{[]string{"bench", "-baseline", missing, "-in", results}, 1, "record a baseline with -update"},
 		{[]string{"bench", "-baseline", empty, "-in", results}, 1, "holds no benchmarks; record them with -update"},
 		{[]string{"bench", "-baseline", results, "-in", results}, 1, results + ":1: "},
-		{[]string{"bench", "-baseline", baseline, "-in", missing}, 1, "no such file or directory"},
+		{[]string{"bench", "-baseline", baseline, "-in", missing}, 1, notExistText(t, missing)},
 	} {
 		a, _, stderr := newTestApp(t)
 		if code := run(tc.args, a); code != tc.code {

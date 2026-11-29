@@ -2,7 +2,10 @@ package gamecli
 
 import (
 	"bytes"
+	"errors"
 	"io"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"runtime/debug"
 	"strings"
@@ -11,6 +14,17 @@ import (
 	"github.com/nsgo-dev/game/pkg/editor"
 	"github.com/nsgo-dev/game/pkg/tooling/audioconv"
 )
+
+// notExistText is the operating system's own message for a missing file, such as "no such file or directory" on Unix and "The system cannot find the file specified." on Windows.
+func notExistText(t *testing.T, name string) string {
+	t.Helper()
+	_, err := os.Stat(name)
+	var pathErr *fs.PathError
+	if !errors.As(err, &pathErr) || !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("stat %s = %v, want a missing file", name, err)
+	}
+	return pathErr.Err.Error()
+}
 
 // newTestApp returns an app writing to buffers it also returns, whose editor launch fails the test: tests that open the editor replace it.
 func newTestApp(t *testing.T) (*app, *bytes.Buffer, *bytes.Buffer) {
