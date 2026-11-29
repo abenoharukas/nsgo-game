@@ -264,6 +264,25 @@ func TestTouchControlsHideOnDesktopUntilTouched(t *testing.T) {
 	}
 }
 
+func TestPauseStopsTheRunAndResumesFromTheHUD(t *testing.T) {
+	app, g := startGame(t)
+	app.KeyDown("escape")
+	app.Advance(frame)
+	app.KeyUp("escape")
+	if !g.paused.GetUntracked() || !app.Exists("id:pause-menu") {
+		t.Fatal("Escape did not open the pause menu")
+	}
+	x, y := g.world.body.Bounds().X, g.world.body.Bounds().Y
+	app.Advance(500 * time.Millisecond)
+	if got := g.world.body.Bounds(); got.X != x || got.Y != y {
+		t.Fatalf("the player moved while paused from (%.1f, %.1f) to (%.1f, %.1f)", x, y, got.X, got.Y)
+	}
+	app.Press("id:resume")
+	if g.paused.GetUntracked() || app.Exists("id:pause-menu") {
+		t.Fatal("Resume did not close the pause menu")
+	}
+}
+
 func TestTouchControlsStayInsideSafeAreaAndOutsideLetterbox(t *testing.T) {
 	t.Run("landscape phone", func(t *testing.T) {
 		safe := core.Edges{Left: 47, Right: 47, Bottom: 21}
