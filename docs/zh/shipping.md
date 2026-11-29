@@ -424,3 +424,7 @@ compliance:
 - 在 App Store Connect 填写[年龄分级问卷](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating)和[应用隐私信息](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy)。加密出口合规问题按上文 [Apple 隐私清单与出口合规](#apple-隐私清单与出口合规)填写。
 - 在 Play Console 填写[数据安全表单](https://support.google.com/googleplay/android-developer/answer/10787469)。仅通过内部测试轨道分发的应用可免填。
 - 在提交游戏审核前，在 Steamworks 填写[内容调查](https://partner.steamgames.com/doc/gettingstarted/contentsurvey)。
+
+## Web 宿主桥接
+
+`pkg/hostbridge.Attach` 为嵌入页面提供稳定的 `pause`、`resume`、`mute` 和 `unmute` 事件。游戏可以通过返回的桥接发送带 `{loaded,total}` 的 `loadingProgress`，以及 `loaded`、`gameplayStart` 和 `gameplayStop`。
