@@ -295,3 +295,7 @@ Text widgets can carry the shared `text.TextEffects` style as backends add outli
 ### Rich labels and links
 
 `RichLabel` parses `[link=id]...[/link]` spans and exposes activation callbacks while reusing the existing rich-text markup parser.
+
+## Pointer filters
+
+`PointerFilter` distinguishes widgets that stop a pointer, report it while allowing propagation, or ignore it entirely. `ResolvePointerFilter` centralizes the hit result used by future tooltips and drag/drop controls.

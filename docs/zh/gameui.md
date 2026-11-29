@@ -295,3 +295,7 @@ screen, err := gameui.BuildScreen(doc, gameui.ScreenBuildOptions{
 ### 富文本标签与链接
 
 `RichLabel` 解析 `[link=id]...[/link]` 区间并提供激活回调，同时复用现有富文本标记解析器。
+
+## 指针过滤器
+
+`PointerFilter` 区分停止指针事件、报告事件并继续传播、以及完全忽略事件的控件。`ResolvePointerFilter` 集中处理未来提示和拖放控件使用的命中结果。
