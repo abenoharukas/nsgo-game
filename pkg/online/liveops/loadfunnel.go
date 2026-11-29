@@ -23,11 +23,18 @@ func (f *LoadFunnel) Mark(stage string) {
 		return
 	}
 	if f.started.IsZero() {
-		f.started = f.now()
+		f.started = f.clock()
 	}
 	if _, ok := f.marks[stage]; !ok {
-		f.marks[stage] = f.now()
+		f.marks[stage] = f.clock()
 	}
+}
+
+func (f *LoadFunnel) clock() time.Time {
+	if f.now != nil {
+		return f.now()
+	}
+	return time.Now()
 }
 
 // Finish emits one load event containing stage durations in milliseconds.
