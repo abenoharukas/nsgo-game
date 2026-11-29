@@ -106,6 +106,12 @@ func (c *Crop) WateredDay(k CropKind) (bool, error) {
 	if c.Kind != k.ID {
 		return false, fmt.Errorf("farming: crop kind %q does not match %q", c.Kind, k.ID)
 	}
+	if c.Stage < 0 || c.Stage >= k.Stages {
+		return false, fmt.Errorf("farming: crop stage %d is out of range", c.Stage)
+	}
+	if c.Days < 0 || c.Days >= k.DaysPerStage {
+		return false, fmt.Errorf("farming: crop days %d is out of range", c.Days)
+	}
 	if c.Stage >= k.Stages-1 {
 		return true, nil
 	}

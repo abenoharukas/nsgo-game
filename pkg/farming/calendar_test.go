@@ -36,3 +36,17 @@ func TestCropAdvancesOnlyWhenWatered(t *testing.T) {
 		t.Fatalf("crop did not ripen: %#v", c)
 	}
 }
+
+func TestWateredDayRejectsInvalidCropProgress(t *testing.T) {
+	kind := farming.CropKind{ID: "turnip", Stages: 3, DaysPerStage: 2}
+	for _, crop := range []farming.Crop{
+		{Kind: "turnip", Stage: -1},
+		{Kind: "turnip", Stage: 3},
+		{Kind: "turnip", Days: -1},
+		{Kind: "turnip", Days: 2},
+	} {
+		if _, err := crop.WateredDay(kind); err == nil {
+			t.Fatalf("WateredDay(%+v) accepted invalid progress", crop)
+		}
+	}
+}
