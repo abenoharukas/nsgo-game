@@ -145,37 +145,42 @@ type Particle3D struct {
 
 // Emitter3DConfig is a serializable, reloadable snapshot of an [Emitter3D]'s configuration.
 type Emitter3DConfig struct {
-	Position           math3d.Vec3
-	Direction          math3d.Vec3
-	Up                 math3d.Vec3
-	Rotation           math3d.Quat
-	Space              SimulationSpace
-	Shape              Shape3D
-	Billboard          BillboardMode3D
-	Blend              ParticleBlendMode
-	StretchFactor      float32
-	Axis               math3d.Vec3
-	Rate               float32
-	MaxParticles       int
-	LifetimeMin        time.Duration
-	LifetimeMax        time.Duration
-	SpeedMin           float32
-	SpeedMax           float32
-	Spread             float32
-	Drag               float32
-	Gravity            math3d.Vec3
-	SizeMin            float32
-	SizeMax            float32
-	InitialRotationMin float32
-	InitialRotationMax float32
-	RotationSpeedMin   float32
-	RotationSpeedMax   float32
-	SizeCurve          FloatCurve
-	AlphaCurve         FloatCurve
-	RotationCurve      FloatCurve
-	ColorCurve         ColorCurve
-	Color              core.Color
-	Seed               uint64
+	// Simulation selects the intended simulator. Empty and "cpu" select the
+	// compatible CPU path. "gpu" is metadata until a compute simulator exists.
+	Simulation string
+	// FallbackMaxParticles caps a future CPU fallback when Simulation is "gpu".
+	FallbackMaxParticles int
+	Position             math3d.Vec3
+	Direction            math3d.Vec3
+	Up                   math3d.Vec3
+	Rotation             math3d.Quat
+	Space                SimulationSpace
+	Shape                Shape3D
+	Billboard            BillboardMode3D
+	Blend                ParticleBlendMode
+	StretchFactor        float32
+	Axis                 math3d.Vec3
+	Rate                 float32
+	MaxParticles         int
+	LifetimeMin          time.Duration
+	LifetimeMax          time.Duration
+	SpeedMin             float32
+	SpeedMax             float32
+	Spread               float32
+	Drag                 float32
+	Gravity              math3d.Vec3
+	SizeMin              float32
+	SizeMax              float32
+	InitialRotationMin   float32
+	InitialRotationMax   float32
+	RotationSpeedMin     float32
+	RotationSpeedMax     float32
+	SizeCurve            FloatCurve
+	AlphaCurve           FloatCurve
+	RotationCurve        FloatCurve
+	ColorCurve           ColorCurve
+	Color                core.Color
+	Seed                 uint64
 }
 
 func (c Emitter3DConfig) clone() Emitter3DConfig {
@@ -201,6 +206,11 @@ func (c Emitter3DConfig) clone() Emitter3DConfig {
 //
 // Two emitters configured with the same fields and Seed and stepped identically produce bit-for-bit identical particles and packed GPU instance bytes.
 type Emitter3D struct {
+	// Simulation records the intended simulator metadata. Empty and "cpu" select
+	// the compatible CPU path.
+	Simulation string
+	// FallbackMaxParticles caps a future CPU fallback when Simulation is "gpu".
+	FallbackMaxParticles int
 	// Position is the emitter's world-space origin.
 	Position math3d.Vec3
 	// Direction is the primary emission axis; zero defaults to +Y (0, 1, 0).
@@ -292,37 +302,39 @@ func NewEmitter3D(cfg Emitter3DConfig) *Emitter3D {
 // Config returns a deep-copied [Emitter3DConfig] reflecting the emitter's current settings.
 func (e *Emitter3D) Config() Emitter3DConfig {
 	return Emitter3DConfig{
-		Position:           e.Position,
-		Direction:          e.Direction,
-		Up:                 e.Up,
-		Rotation:           e.Rotation,
-		Space:              e.Space,
-		Shape:              e.Shape,
-		Billboard:          e.Billboard,
-		Blend:              e.Blend,
-		StretchFactor:      e.StretchFactor,
-		Axis:               e.Axis,
-		Rate:               e.Rate,
-		MaxParticles:       e.MaxParticles,
-		LifetimeMin:        e.LifetimeMin,
-		LifetimeMax:        e.LifetimeMax,
-		SpeedMin:           e.SpeedMin,
-		SpeedMax:           e.SpeedMax,
-		Spread:             e.Spread,
-		Drag:               e.Drag,
-		Gravity:            e.Gravity,
-		SizeMin:            e.SizeMin,
-		SizeMax:            e.SizeMax,
-		InitialRotationMin: e.InitialRotationMin,
-		InitialRotationMax: e.InitialRotationMax,
-		RotationSpeedMin:   e.RotationSpeedMin,
-		RotationSpeedMax:   e.RotationSpeedMax,
-		SizeCurve:          e.SizeCurve,
-		AlphaCurve:         e.AlphaCurve,
-		RotationCurve:      e.RotationCurve,
-		ColorCurve:         e.ColorCurve,
-		Color:              e.Color,
-		Seed:               e.Seed,
+		Simulation:           e.Simulation,
+		FallbackMaxParticles: e.FallbackMaxParticles,
+		Position:             e.Position,
+		Direction:            e.Direction,
+		Up:                   e.Up,
+		Rotation:             e.Rotation,
+		Space:                e.Space,
+		Shape:                e.Shape,
+		Billboard:            e.Billboard,
+		Blend:                e.Blend,
+		StretchFactor:        e.StretchFactor,
+		Axis:                 e.Axis,
+		Rate:                 e.Rate,
+		MaxParticles:         e.MaxParticles,
+		LifetimeMin:          e.LifetimeMin,
+		LifetimeMax:          e.LifetimeMax,
+		SpeedMin:             e.SpeedMin,
+		SpeedMax:             e.SpeedMax,
+		Spread:               e.Spread,
+		Drag:                 e.Drag,
+		Gravity:              e.Gravity,
+		SizeMin:              e.SizeMin,
+		SizeMax:              e.SizeMax,
+		InitialRotationMin:   e.InitialRotationMin,
+		InitialRotationMax:   e.InitialRotationMax,
+		RotationSpeedMin:     e.RotationSpeedMin,
+		RotationSpeedMax:     e.RotationSpeedMax,
+		SizeCurve:            e.SizeCurve,
+		AlphaCurve:           e.AlphaCurve,
+		RotationCurve:        e.RotationCurve,
+		ColorCurve:           e.ColorCurve,
+		Color:                e.Color,
+		Seed:                 e.Seed,
 	}.clone()
 }
 
@@ -330,6 +342,8 @@ func (e *Emitter3D) Config() Emitter3DConfig {
 // If the new MaxParticles is smaller than the live particle count, excess particles are dropped.
 func (e *Emitter3D) ReloadConfig(cfg Emitter3DConfig) {
 	c := cfg.clone()
+	e.Simulation = c.Simulation
+	e.FallbackMaxParticles = c.FallbackMaxParticles
 	e.Position = c.Position
 	e.Direction = c.Direction
 	e.Up = c.Up

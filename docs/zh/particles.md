@@ -347,3 +347,5 @@ go tool nsgo test ./pkg/particles -- -run '^$' -bench BenchmarkEmitter3D10k
 - `BenchmarkEmitter3D10kStepSortAndPack`：约 `0.44 ms/帧`，`0 B/op`，`0 allocs/op`（透明混合 + 从远到近基数排序路径）。
 
 两种路径均仅占用 16.6 ms（60 fps）桌面帧预算的不到 3%，全部 10,000 个实例合并为一次 400 KB 缓冲写入和单次 `DrawIndexedInstanced` 调用。
+
+3D 粒子定义支持 `simulation: cpu|gpu` 与 `fallbackMaxParticles` 元数据，供未来计算着色器模拟器使用，CPU 仍是兼容运行路径。

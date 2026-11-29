@@ -178,6 +178,14 @@ func TestConfig3DYAMLRejectsInvalid(t *testing.T) {
 	if _, err := particles.MarshalConfig3DYAML(bad); err == nil {
 		t.Fatal("MarshalConfig3DYAML(NaN) succeeded, want error")
 	}
+	bad = particles.Emitter3DConfig{Simulation: "nope"}
+	if _, err := particles.MarshalConfig3DYAML(bad); err == nil {
+		t.Fatal("MarshalConfig3DYAML(unknown simulation) succeeded, want error")
+	}
+	bad = particles.Emitter3DConfig{FallbackMaxParticles: -1}
+	if _, err := particles.MarshalConfig3DYAML(bad); err == nil {
+		t.Fatal("MarshalConfig3DYAML(negative fallbackMaxParticles) succeeded, want error")
+	}
 }
 
 func TestEmitter3DNewAndReloadConfig(t *testing.T) {
@@ -196,5 +204,32 @@ func TestEmitter3DNewAndReloadConfig(t *testing.T) {
 	e.ReloadConfig(cfg)
 	if e.Count() != 20 {
 		t.Fatalf("Count after shrinking MaxParticles = %d, want 20", e.Count())
+	}
+}
+
+func TestSimulationMode3D(t *testing.T) {
+	defaultCfg, err := particles.UnmarshalConfig3DYAML([]byte("version: 1\n"))
+	if err != nil || defaultCfg.Simulation != "" {
+		t.Fatalf("empty simulation = (%q, %v), want empty CPU-default metadata", defaultCfg.Simulation, err)
+	}
+	cfg := sampleConfig3D()
+	cfg.Simulation = "gpu"
+	cfg.FallbackMaxParticles = 123
+	data, err := particles.MarshalConfig3DYAML(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := particles.UnmarshalConfig3DYAML(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Simulation != cfg.Simulation || got.FallbackMaxParticles != cfg.FallbackMaxParticles {
+		t.Fatalf("simulation metadata = (%q, %d), want (%q, %d)", got.Simulation, got.FallbackMaxParticles, cfg.Simulation, cfg.FallbackMaxParticles)
+	}
+	if _, err := particles.LoadConfig3DFS(fstest.MapFS{"x.yaml": &fstest.MapFile{Data: []byte("version: 1\nsimulation: gpu\nfallbackMaxParticles: 100\n")}}, "x.yaml"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := particles.LoadConfig3DFS(fstest.MapFS{"x.yaml": &fstest.MapFile{Data: []byte("version: 1\nsimulation: nope\n")}}, "x.yaml"); err == nil {
+		t.Fatal("expected invalid simulation")
 	}
 }
