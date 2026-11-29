@@ -18,11 +18,13 @@ type Calendar struct {
 	Hour    float32
 }
 
+// Season describes one calendar season and its length in days.
 type Season struct {
 	ID   string
 	Days int
 }
 
+// Validate reports whether the calendar's season, day and hour are valid.
 func (c Calendar) Validate() error {
 	if len(c.Seasons) == 0 {
 		return errors.New("farming: calendar needs a season")
@@ -84,6 +86,7 @@ type CropKind struct {
 	DaysPerStage int
 }
 
+// Validate reports whether the crop kind has usable IDs and positive growth values.
 func (k CropKind) Validate() error {
 	if k.ID == "" || k.Stages < 1 || k.DaysPerStage < 1 {
 		return errors.New("farming: invalid crop kind")
