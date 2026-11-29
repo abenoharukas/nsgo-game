@@ -399,10 +399,11 @@ type EnvironmentDoc struct {
 	AutoExposure *AutoExposureDoc `yaml:"autoExposure,omitempty"`
 	SSR          *SSRDoc          `yaml:"ssr,omitempty"`
 
-Exposure     *float32 `yaml:"exposure,omitempty" schema:"minimum=0"`
+	Exposure     *float32 `yaml:"exposure,omitempty" schema:"minimum=0"`
 	Glow         *GlowDoc `yaml:"glow,omitempty"`
 	SSAO         *SSAODoc `yaml:"ssao,omitempty"`
-	Antialiasing string   `yaml:"antialiasing,omitempty" schema:"enum=none|fxaa|msaa2x|msaa4x"`}
+	Antialiasing string   `yaml:"antialiasing,omitempty" schema:"enum=none|fxaa|msaa2x|msaa4x"`
+}
 
 // EffectiveAmbientColor returns e.AmbientColor, defaulting to "#ffffff" when empty.
 func (e *EnvironmentDoc) EffectiveAmbientColor() string {
@@ -474,14 +475,15 @@ func (e *EnvironmentDoc) Clone() *EnvironmentDoc {
 		out.SSR = &ssr
 	}
 
-if e.Glow != nil {
+	if e.Glow != nil {
 		glow := *e.Glow
 		out.Glow = &glow
 	}
 	if e.SSAO != nil {
 		ssao := *e.SSAO
 		out.SSAO = &ssao
-	}	return &out
+	}
+	return &out
 }
 
 // validateEnvironment checks doc.Environment at path ["environment"].
@@ -558,7 +560,7 @@ func validateEnvironment(version int, env *EnvironmentDoc) error {
 		}
 	}
 
-if env.Glow != nil {
+	if env.Glow != nil {
 		for name, value := range map[string]float32{"intensity": env.Glow.Intensity, "threshold": env.Glow.Threshold} {
 			if !isFinite(value) || value < 0 {
 				return fieldErr(at(ep, "glow", name), "sceneformat: glow %s %v must be finite and non-negative", name, value)
@@ -583,7 +585,8 @@ if env.Glow != nil {
 	}
 	if env.Antialiasing != "" && !slices.Contains([]string{"none", "fxaa", "msaa2x", "msaa4x"}, env.Antialiasing) {
 		return fieldErr([]string{"environment", "antialiasing"}, "sceneformat: unknown antialiasing mode %q", env.Antialiasing)
-	}	return nil
+	}
+	return nil
 }
 
 func validateSky(p []string, s *SkyDoc) error {
