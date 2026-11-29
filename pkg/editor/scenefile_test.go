@@ -812,6 +812,8 @@ func TestSearchResultOpensAnotherSceneInATab(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(ed.WaitForProblems)
+	// Under -race the test outlasts DefaultAutoSaveDelay, and autosave would save the edits it checks are still unsaved.
+	_ = ed.SetAutoSave(false)
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return editor.EditorView(cx, ed)
 	}, nsgotest.Size(1400, 900))
@@ -844,6 +846,7 @@ func TestSearchResultOpensAnotherSceneInATab(t *testing.T) {
 // TestCommandPaletteOpensAnotherSceneInATab opens another scene from the Command Palette while the active tab has unsaved edits: the scene opens in a new tab without prompting, keeping the first tab dirty with its OnSave and undo history, and giving the new tab OnSave == nil.
 func TestCommandPaletteOpensAnotherSceneInATab(t *testing.T) {
 	ed, _ := openTestProject(t)
+	_ = ed.SetAutoSave(false)
 	app := startEditorApp(t, ed)
 	app.Post(func() {
 		ed.OnSave = func([]byte) error { return nil }

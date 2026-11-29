@@ -21,7 +21,7 @@ func TestTaskDecisionsStayThePersonsWhileAutomationRuns(t *testing.T) {
 	if err := ed.OpenProject(dir); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 
 	// Two parallel tasks whose runner holds until canceled, finished by hand so they wait in Ready to review.
 	ed.AgentTaskRunner = holdTaskUntilCanceled
@@ -150,7 +150,7 @@ func TestStopTaskRefusesReadyToReview(t *testing.T) {
 	if err := ed.OpenProject(dir); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = ed.Close() })
+	t.Cleanup(func() { ed.RunHeadless(func() { _ = ed.Close() }) })
 	ed.AgentTaskRunner = holdTaskUntilCanceled
 
 	ed.RunHeadless(func() {
