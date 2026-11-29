@@ -180,3 +180,7 @@ Set `RichOptions.Direction` to `DirectionLTR`, `DirectionRTL`, or `DirectionAuto
 ## Text effects
 
 `TextEffects` is the shared style contract for outline, shadow, underline and strike-through settings across text backends. Backends may support a subset while preserving the same style value.
+
+### Wrapping and overrun
+
+`BreakLines` wraps text at whitespace and rune boundaries, while `Ellipsize` supports clipping, character ellipsis and word ellipsis policies.
