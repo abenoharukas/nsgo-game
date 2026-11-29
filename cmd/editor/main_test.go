@@ -3,6 +3,7 @@ package main
 import (
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -24,6 +25,10 @@ func TestEditorArgs(t *testing.T) {
 
 func TestEditorBinaryBuildsAndShowsHelp(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "nsgo-game-editor")
+	if runtime.GOOS == "windows" {
+		// Windows runs only a file whose extension PATHEXT lists, and go build -o writes the name it is given.
+		bin += ".exe"
+	}
 	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
 		t.Fatalf("go build ./cmd/editor: %v\n%s", err, out)
 	}

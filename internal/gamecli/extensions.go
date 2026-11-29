@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"sort"
 	"strings"
@@ -88,7 +89,7 @@ func findExtensions() ([]extension, error) {
 			if !strings.HasPrefix(name, "game-") {
 				continue
 			}
-			short := extensionName(name)
+			short := extensionName(trimExecutableExt(name))
 			if short == "" {
 				continue
 			}
@@ -107,6 +108,24 @@ func findExtensions() ([]extension, error) {
 	}
 	sort.Slice(outExt, func(i, k int) bool { return outExt[i].name < outExt[k].name })
 	return outExt, nil
+}
+
+// trimExecutableExt returns name without the extension that makes it runnable on Windows, one PATHEXT lists such as .exe, .bat or .cmd in any case, so game-bake.CMD is the extension bake there; elsewhere name is returned unchanged, since a Unix executable needs no extension.
+func trimExecutableExt(name string) string {
+	if runtime.GOOS != "windows" {
+		return name
+	}
+	pathext := os.Getenv("PATHEXT")
+	if pathext == "" {
+		pathext = ".com;.exe;.bat;.cmd"
+	}
+	ext := filepath.Ext(name)
+	for _, e := range filepath.SplitList(pathext) {
+		if e != "" && strings.EqualFold(e, ext) {
+			return strings.TrimSuffix(name, ext)
+		}
+	}
+	return name
 }
 
 func findExtension(name string) (extension, bool, error) {
