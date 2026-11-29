@@ -77,25 +77,39 @@ type Runtime struct {
 	Memory *RuntimeMemory `yaml:"memory,omitempty"`
 }
 
-// RuntimeMemory configures memory per target platform. LimitMB keys use the
-// platform names accepted by project export presets.
+// RuntimeMemory configures the Go garbage collector per target platform.
 type RuntimeMemory struct {
-	LimitMB   map[string]int64 `yaml:"limitMB,omitempty"`
-	GCPercent *int             `yaml:"gcPercent,omitempty"`
+	// LimitMB maps a platform name of Platforms, such as macos, ios or web, to the Go soft memory limit in megabytes that ApplyRuntime sets on it.
+	LimitMB map[string]int64 `yaml:"limitMB,omitempty"`
+	// GCPercent is the Go GC target percentage, from 0 to 1000, that ApplyRuntime sets on every platform; nil leaves the runtime's.
+	GCPercent *int `yaml:"gcPercent,omitempty"`
 }
 
-// ApplyRuntime applies runtime settings for the current GOOS. A missing
-// platform entry leaves the memory limit unchanged.
-func (f *File) ApplyRuntime() {
+// ApplyRuntime applies the runtime settings for the platform the game runs on: the LimitMB entry of that platform (macos on darwin, web on js, otherwise the GOOS name) as the Go soft memory limit, and GCPercent. A missing platform entry leaves the memory limit unchanged.
+func (f *File) ApplyRuntime() { f.applyRuntime(runtimePlatform(goruntime.GOOS)) }
+
+func (f *File) applyRuntime(platform string) {
 	if f == nil || f.Runtime == nil || f.Runtime.Memory == nil {
 		return
 	}
 	m := f.Runtime.Memory
-	if limit, ok := m.LimitMB[goruntime.GOOS]; ok && limit > 0 {
-		rdebug.SetMemoryLimit(limit * 1024 * 1024)
+	if limit, ok := m.LimitMB[platform]; ok && limit > 0 {
+		rdebug.SetMemoryLimit(limit << 20)
 	}
 	if m.GCPercent != nil {
 		rdebug.SetGCPercent(*m.GCPercent)
+	}
+}
+
+// runtimePlatform maps a GOOS value to the name Platforms gives it.
+func runtimePlatform(goos string) string {
+	switch goos {
+	case "darwin":
+		return "macos"
+	case "js":
+		return "web"
+	default:
+		return goos
 	}
 }
 
@@ -465,15 +479,20 @@ type Budgets struct {
 
 // Preset is the export preset of one platform.
 type Preset struct {
-	Name     string   `yaml:"name,omitempty"`
-	Features []string `yaml:"features,omitempty,flow"`
-	Tags     []string `yaml:"tags,omitempty,flow"`
-	Include  []string `yaml:"include,omitempty,flow"`
-	Exclude  []string `yaml:"exclude,omitempty,flow"`
+	// Name is an optional name for the preset, such as steam-demo, unique among the presets and without spaces or control characters.
+	Name string `yaml:"name,omitempty"`
 	// Platform is one of Platforms, such as "web" or "macos".
 	Platform string `yaml:"platform" schema:"required,enum=macos|windows|linux|ios|tvos|watchos|android|harmonyos|web|miniprogram"`
 	// Targets are the NSGo build targets of the platform to build, such as macos_arm64; empty builds the platform name itself, which NSGo expands to its default targets.
 	Targets []string `yaml:"targets,omitempty,flow"`
+	// Features are the preset's custom feature tags, such as demo or mobile, each listed once and without spaces or control characters. Only recorded and checked so far: nothing reads them at build or run time yet.
+	Features []string `yaml:"features,omitempty,flow"`
+	// Tags are the Go build tags the preset builds with, each listed once and made of letters, digits, underscores and dots. Only recorded and checked so far: game release does not pass them to the build yet.
+	Tags []string `yaml:"tags,omitempty,flow"`
+	// Include lists slash-separated path.Match patterns, relative to the project root, of the assets the preset ships. Only recorded and checked so far: game release and game assets do not filter by them yet.
+	Include []string `yaml:"include,omitempty,flow"`
+	// Exclude lists slash-separated path.Match patterns, relative to the project root, of the assets the preset leaves out. Only recorded and checked so far: game release and game assets do not filter by them yet.
+	Exclude []string `yaml:"exclude,omitempty,flow"`
 	// Delivery places named asset groups into the main package, named subpackages or the remote origin, and sets the package caps; nil keeps every asset in the single package the platform builds.
 	Delivery *AssetDelivery `yaml:"delivery,omitempty"`
 }
@@ -699,10 +718,7 @@ func (f *File) Clone() *File {
 	if f.Runtime != nil {
 		c.Runtime = &Runtime{}
 		if f.Runtime.Memory != nil {
-			c.Runtime.Memory = &RuntimeMemory{LimitMB: map[string]int64{}, GCPercent: clonePtr(f.Runtime.Memory.GCPercent)}
-			for k, v := range f.Runtime.Memory.LimitMB {
-				c.Runtime.Memory.LimitMB[k] = v
-			}
+			c.Runtime.Memory = &RuntimeMemory{LimitMB: maps.Clone(f.Runtime.Memory.LimitMB), GCPercent: clonePtr(f.Runtime.Memory.GCPercent)}
 		}
 	}
 	if f.Display != nil {
@@ -784,7 +800,7 @@ func (f *File) Clone() *File {
 		if f.Export.Presets != nil {
 			e.Presets = make([]Preset, len(f.Export.Presets))
 			for i, p := range f.Export.Presets {
-				e.Presets[i] = Preset{Platform: p.Platform, Targets: append([]string(nil), p.Targets...), Delivery: cloneAssetDelivery(p.Delivery)}
+				e.Presets[i] = Preset{Name: p.Name, Platform: p.Platform, Targets: append([]string(nil), p.Targets...), Features: slices.Clone(p.Features), Tags: slices.Clone(p.Tags), Include: slices.Clone(p.Include), Exclude: slices.Clone(p.Exclude), Delivery: cloneAssetDelivery(p.Delivery)}
 			}
 		}
 		c.Export = &e
@@ -989,12 +1005,13 @@ func validateRuntime(r *Runtime) error {
 	if r == nil || r.Memory == nil {
 		return nil
 	}
-	for platform, mb := range r.Memory.LimitMB {
+	for _, platform := range slices.Sorted(maps.Keys(r.Memory.LimitMB)) {
+		mb := r.Memory.LimitMB[platform]
 		if !slices.Contains(Platforms, platform) {
 			return loaderr.Errorf("runtime.memory.limitMB."+platform, "use a supported platform name", "project: runtime memory platform %q is unknown", platform)
 		}
-		if mb <= 0 {
-			return loaderr.Errorf("runtime.memory.limitMB."+platform, "set limitMB to an integer > 0", "project: runtime memory limitMB for %q must be > 0", platform)
+		if mb <= 0 || mb > math.MaxInt64>>20 {
+			return loaderr.Errorf("runtime.memory.limitMB."+platform, "set limitMB to an integer > 0", "project: runtime memory limitMB for %q must be > 0 and fit in an int64 byte count", platform)
 		}
 	}
 	if r.Memory.GCPercent != nil && (*r.Memory.GCPercent < 0 || *r.Memory.GCPercent > 1000) {
@@ -1461,6 +1478,7 @@ func validateExport(e *Export) error {
 		}
 	}
 	platforms := make(map[string]struct{}, len(e.Presets))
+	names := make(map[string]int, len(e.Presets))
 	for i, p := range e.Presets {
 		prefix := fmt.Sprintf("export.presets[%d]", i)
 		if !slices.Contains(Platforms, p.Platform) {
@@ -1486,6 +1504,50 @@ func validateExport(e *Export) error {
 				return err
 			}
 		}
+		if p.Name != "" {
+			if strings.IndexFunc(p.Name, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+				return loaderr.Errorf(prefix+".name", "use a preset name without spaces or control characters, such as steam-demo", "project: export preset name %q has spaces or control characters", p.Name)
+			}
+			if prior, dup := names[p.Name]; dup {
+				return loaderr.Errorf(prefix+".name", "give each export preset a different name", "project: export preset name %q is also used by export.presets[%d]", p.Name, prior)
+			}
+			names[p.Name] = i
+		}
+		if err := validatePresetWords(prefix+".features", "feature", p.Features, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }); err != nil {
+			return err
+		}
+		if err := validatePresetWords(prefix+".tags", "build tag", p.Tags, func(r rune) bool {
+			return r > 0x7f || !isASCIILetter(byte(r)) && (r < '0' || r > '9') && r != '_' && r != '.'
+		}); err != nil {
+			return err
+		}
+		for _, list := range []struct {
+			name     string
+			patterns []string
+		}{{"include", p.Include}, {"exclude", p.Exclude}} {
+			for j, pat := range list.patterns {
+				field := fmt.Sprintf("%s.%s[%d]", prefix, list.name, j)
+				if _, err := path.Match(pat, ""); err != nil || !fs.ValidPath(pat) || pat == "." {
+					return loaderr.Errorf(field, "write a slash-separated path.Match pattern relative to the project root, such as levels/act2/*", "project: export preset %s pattern %q must be a valid slash-separated pattern inside the project", list.name, pat)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// validatePresetWords refuses an empty or repeated entry in an export preset's features or tags, and one with a rune bad reports.
+func validatePresetWords(field, what string, words []string, bad func(rune) bool) error {
+	seen := make(map[string]struct{}, len(words))
+	for i, w := range words {
+		f := fmt.Sprintf("%s[%d]", field, i)
+		if w == "" || strings.IndexFunc(w, bad) >= 0 {
+			return loaderr.Errorf(f, "write each "+what+" as one word, such as demo", "project: export preset %s %q is empty or has characters it may not hold", what, w)
+		}
+		if _, dup := seen[w]; dup {
+			return loaderr.Errorf(f, "list each "+what+" once", "project: export preset lists %s %q twice", what, w)
+		}
+		seen[w] = struct{}{}
 	}
 	return nil
 }

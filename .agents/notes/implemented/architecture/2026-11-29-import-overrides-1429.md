@@ -8,7 +8,7 @@ Image sidecars could not select newer KTX2 formats or express target-specific co
 
 ## Decision
 
-Expand the validated format vocabulary and add `maxSize` plus per-target `ImageOverride` fields.
+Expand the validated format vocabulary and add `maxSize` plus per-target `ImageOverride` fields. `Validate` keys `targets` by `project.Platforms`, checks each override's filter and format against the same lists as the image's, and keeps `maxSize` in [0, 16384]; map keys are checked in sorted order so the reported error is the same on every run. Two branches implemented this slice of #1429; the second note was archived and the two changelog lines merged. Folder defaults and the per-target build in `game assets` are not implemented, so the fields are recorded and checked only.
 
 ## Consequences
 

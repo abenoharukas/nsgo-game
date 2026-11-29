@@ -201,6 +201,37 @@ batches:
 
 `project.ParseAssetsPlan` refuses unknown fields, duplicate IDs, absolute targets and unsupported priorities or media kinds. `project.EncodeAssetsPlan` writes the canonical form and the published schema header.
 
+### Runtime memory
+
+`runtime.memory.limitMB` maps platform names (`macos`, `ios`, `android`, `web` and the other export platforms) to the Go soft memory limit in megabytes, and `runtime.memory.gcPercent` sets the Go GC target percentage, from 0 to 1000:
+
+```yaml
+runtime:
+  memory:
+    limitMB:
+      ios: 512
+      android: 768
+    gcPercent: 80
+```
+
+Call `File.ApplyRuntime()` at startup, before loading heavy resources, to apply them: it sets the limit of the platform the game runs on (`macos` on `darwin`, `web` on `js`, otherwise the `GOOS` name) and leaves the limit unchanged when that platform has no entry. `Parse` refuses an unknown platform, a limit of 0 or less, and a `gcPercent` out of range.
+
+### Export preset features
+
+A preset may also have a `name`, unique among the presets, custom `features`, Go build `tags`, and `include` and `exclude` lists of slash-separated `path.Match` patterns relative to the project root:
+
+```yaml
+export:
+  presets:
+    - name: steam-demo
+      platform: macos
+      features: [demo, desktop]
+      tags: [demo]
+      exclude: [levels/act2/*]
+```
+
+`Parse` refuses a name with spaces or a name two presets share, a repeated or empty feature or tag, a tag with characters other than letters, digits, underscores and dots, and a pattern that is malformed or leaves the project. These fields are only recorded and checked so far: `game release` refuses a preset that sets them, nothing passes the tags to the build or filters assets by the patterns, and there is still one preset per platform.
+
 ## Reading it in a game
 
 A game embeds its `game.yaml` and parses it once:

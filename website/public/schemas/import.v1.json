@@ -319,7 +319,7 @@
       "additionalProperties": false
     },
     "Image": {
-      "description": "Image holds how an image is imported. A texture target reads Filter, Format, Mipmaps and SRGB; an atlas target reads Slice, Pivot, Collision, Points and CellPoints. Each field left out keeps the target's setting in game.yaml.",
+      "description": "Image holds how an image is imported. A texture target reads Filter, Format, Mipmaps and SRGB; an atlas target reads Slice, Pivot, Collision, Points and CellPoints. MaxSize and Targets are recorded and checked but not applied by game assets yet. Each field left out keeps the target's setting in game.yaml.",
       "type": "object",
       "properties": {
         "filter": {
@@ -331,7 +331,7 @@
           ]
         },
         "format": {
-          "description": "Format is the KTX2 compression format: \"rgba8\", \"bc1\", \"bc3\" or \"etc2\".",
+          "description": "Format is the KTX2 compression format, one of project.TextureFormats: \"rgba8\", \"bc1\", \"bc3\", \"bc7\", \"etc2\", \"etc2-rgba\", \"astc4x4\" or \"uastc\".",
           "type": "string",
           "enum": [
             "rgba8",
@@ -353,11 +353,13 @@
           "type": "boolean"
         },
         "maxSize": {
+          "description": "MaxSize is the longest side in pixels, from 1 to MaxImageSize, the image is to be downscaled to before encoding; 0 keeps its size.",
           "type": "integer",
-          "minimum": -9223372036854776000,
-          "maximum": 9223372036854776000
+          "minimum": 0,
+          "maximum": 16384
         },
         "targets": {
+          "description": "Targets maps an export platform name of project.Platforms, such as ios or web, to the settings that replace these on that platform.",
           "type": "object",
           "additionalProperties": {
             "$ref": "#/definitions/ImageOverride"
@@ -408,24 +410,43 @@
       "additionalProperties": false
     },
     "ImageOverride": {
-      "description": "ImageOverride changes image import settings for one export target.",
+      "description": "ImageOverride changes image import settings for one export platform. Each field left out keeps the image's setting.",
       "type": "object",
       "properties": {
         "filter": {
-          "type": "string"
+          "description": "Filter replaces Image.Filter: \"linear\" or \"nearest\".",
+          "type": "string",
+          "enum": [
+            "linear",
+            "nearest"
+          ]
         },
         "format": {
-          "type": "string"
+          "description": "Format replaces Image.Format, one of project.TextureFormats.",
+          "type": "string",
+          "enum": [
+            "rgba8",
+            "bc1",
+            "bc3",
+            "bc7",
+            "etc2",
+            "etc2-rgba",
+            "astc4x4",
+            "uastc"
+          ]
         },
         "maxSize": {
+          "description": "MaxSize replaces Image.MaxSize.",
           "type": "integer",
-          "minimum": -9223372036854776000,
-          "maximum": 9223372036854776000
+          "minimum": 0,
+          "maximum": 16384
         },
         "mipmaps": {
+          "description": "Mipmaps replaces Image.Mipmaps.",
           "type": "boolean"
         },
         "srgb": {
+          "description": "SRGB replaces Image.SRGB.",
           "type": "boolean"
         }
       },
@@ -477,23 +498,27 @@
           "maximum": 0.5
         },
         "fps": {
+          "description": "FPS is the frame rate that ModelSlice.Start and End count frames at; 0 leaves it unset. Clips, Materials, SkipNodes and FPS are recorded and checked but not applied by game assets or scenemodel yet.",
           "type": "number",
           "minimum": 0,
           "maximum": 3.4028234663852886e+38
         },
         "clips": {
+          "description": "Clips renames, sets the loop mode of, or slices the model's animations, each naming its source animation once.",
           "type": "array",
           "items": {
             "$ref": "#/definitions/ModelClip"
           }
         },
         "materials": {
+          "description": "Materials maps a glTF material name to the slash-separated path, relative to the project root, of the material file that replaces it.",
           "type": "object",
           "additionalProperties": {
             "type": "string"
           }
         },
         "skipNodes": {
+          "description": "SkipNodes names the glTF nodes to leave out, each once.",
           "type": "array",
           "items": {
             "type": "string"
@@ -507,15 +532,19 @@
       "type": "object",
       "properties": {
         "from": {
+          "description": "From names the source animation in the glTF file.",
           "type": "string"
         },
         "name": {
+          "description": "Name renames the animation; empty keeps From. A clip with Slices produces the slices' clips instead and may not set Name or Loop.",
           "type": "string"
         },
         "loop": {
+          "description": "Loop sets whether the clip loops; nil keeps the player's default.",
           "type": "boolean"
         },
         "slices": {
+          "description": "Slices cuts the source animation into clips by frame range, in ascending, non-overlapping order.",
           "type": "array",
           "items": {
             "$ref": "#/definitions/ModelSlice"
@@ -556,23 +585,27 @@
       "additionalProperties": false
     },
     "ModelSlice": {
-      "description": "ModelSlice cuts a named clip from the frames Start to End of a source animation, looping when Loop is true.",
+      "description": "ModelSlice cuts a named clip from the frames Start to End (both included) of a source animation, looping when Loop is true.",
       "type": "object",
       "properties": {
         "name": {
+          "description": "Name names the clip the slice produces.",
           "type": "string"
         },
         "start": {
+          "description": "Start is the first frame of the slice, 0 or more.",
           "type": "integer",
           "minimum": -9223372036854776000,
           "maximum": 9223372036854776000
         },
         "end": {
+          "description": "End is the last frame of the slice, after Start.",
           "type": "integer",
           "minimum": -9223372036854776000,
           "maximum": 9223372036854776000
         },
         "loop": {
+          "description": "Loop sets whether the slice loops; nil keeps the player's default.",
           "type": "boolean"
         }
       },

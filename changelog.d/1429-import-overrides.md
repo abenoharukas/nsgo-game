@@ -1,4 +1,3 @@
 ### Added
 
-- Added image import max-size and per-target override metadata.
-- Expand image import KTX2 formats and add size and per-target override fields.
+- Image import sidecars accept every KTX2 format, a `maxSize` and per-platform `targets` overrides, which are validated but not yet applied by `game assets`.

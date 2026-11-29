@@ -1,6 +1,7 @@
 # Agent Note: Asset loading byte totals
 
 Status: implemented
+Archived: 2026-11-30
 
 ## Problem
 
