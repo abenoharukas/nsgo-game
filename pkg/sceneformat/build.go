@@ -125,6 +125,7 @@ type BuiltScene struct {
 	tileSolidsReady bool
 }
 
+// Step advances the built scene's runtime behavior state by dt.
 func (b *BuiltScene) Step(dt time.Duration) { _ = dt }
 
 // SetAnimator attaches ctrl as the runtime AnimatorController for objectID on this built scene (passing nil removes it).

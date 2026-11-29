@@ -19,6 +19,7 @@ import (
 	"time"
 )
 
+// OIDC verifies OpenID Connect identity tokens against the issuer's signing keys.
 type OIDC struct {
 	Issuer    string
 	JWKSURL   string
@@ -31,6 +32,7 @@ type OIDC struct {
 	fetched   time.Time
 }
 
+// VerifyIdentity validates credential and returns its subject identifier.
 func (o *OIDC) VerifyIdentity(ctx context.Context, credential string) (string, error) {
 	if o.Client == nil {
 		o.Client = http.DefaultClient

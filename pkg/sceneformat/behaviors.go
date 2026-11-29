@@ -30,10 +30,12 @@ func RegisterBehaviorComponents(reg *ComponentRegistry) error {
 	return nil
 }
 
+// BehaviorComponentNames returns the names of the built-in behavior components.
 func BehaviorComponentNames() []string {
 	return []string{"platform", "eight_direction", "tile_movement", "car", "drag_drop", "turret", "line_of_sight", "path_agent"}
 }
 
+// BehaviorComponentRegistry returns a registry containing all built-in behavior components.
 func BehaviorComponentRegistry() *ComponentRegistry {
 	r := NewComponentRegistry()
 	_ = RegisterBehaviorComponents(r)
