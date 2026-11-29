@@ -42,6 +42,28 @@ type AdHost interface {
 	Show(kind AdKind, placement string, done func(ended bool, err error)) error
 }
 
+// AdsOptions wires an AdHost to the game lifecycle. Config supplies the
+// interstitial cap and interval declared in ads.yaml.
+type AdsOptions struct {
+	Host       AdHost
+	Config     *AdsConfig
+	Disabled   func() bool
+	Now        func() time.Time
+	Pause      func(bool)
+	Mute       func(bool)
+	ResetInput func()
+}
+
+// NewAds constructs an Ads lifecycle wrapper from a validated configuration.
+func NewAds(options AdsOptions) *Ads {
+	a := &Ads{Host: options.Host, Disabled: options.Disabled, Now: options.Now, Pause: options.Pause, Mute: options.Mute, ResetInput: options.ResetInput}
+	if options.Config != nil {
+		a.InterstitialInterval = options.Config.InterstitialInterval
+		a.InterstitialCap = options.Config.InterstitialCap
+	}
+	return a
+}
+
 // Ads enforces reward correctness and interstitial frequency limits around a host ad API. Only one ad shows at a time: a show requested while another is active reports AdFailed and returns ErrAdBusy.
 type Ads struct {
 	Host                 AdHost
@@ -50,6 +72,7 @@ type Ads struct {
 	Disabled             func() bool
 	Now                  func() time.Time
 	Pause                func(bool)
+	Mute                 func(bool)
 	ResetInput           func()
 	mu                   sync.Mutex
 	shown                int
@@ -116,6 +139,31 @@ func (a *Ads) ShowInterstitial(placement string, done func(AdResult)) error {
 	return a.show(Interstitial, placement, done)
 }
 
+// ShowBanner asks the host to show a banner placement. Banners do not consume
+// the interstitial frequency budget, but share the same pause/mute/overlap
+// lifecycle while the host reports the show operation.
+func (a *Ads) ShowBanner(placement string, done func(AdResult)) error {
+	if a == nil || a.Host == nil {
+		return errNilAdHost
+	}
+	if done == nil {
+		done = func(AdResult) {}
+	}
+	if a.Disabled != nil && a.Disabled() {
+		done(AdCapped)
+		return nil
+	}
+	a.mu.Lock()
+	if a.active {
+		a.mu.Unlock()
+		done(AdFailed)
+		return ErrAdBusy
+	}
+	a.active = true
+	a.mu.Unlock()
+	return a.show(Banner, placement, done)
+}
+
 // show runs one host show with a.active already set, pausing the game and resetting input around it and reporting exactly one result.
 func (a *Ads) show(kind AdKind, placement string, done func(AdResult)) error {
 	var once sync.Once
@@ -127,11 +175,17 @@ func (a *Ads) show(kind AdKind, placement string, done func(AdResult)) error {
 			if a.Pause != nil {
 				a.Pause(false)
 			}
+			if a.Mute != nil {
+				a.Mute(false)
+			}
 			done(r)
 		})
 	}
 	if a.Pause != nil {
 		a.Pause(true)
+	}
+	if a.Mute != nil {
+		a.Mute(true)
 	}
 	if a.ResetInput != nil {
 		a.ResetInput()
