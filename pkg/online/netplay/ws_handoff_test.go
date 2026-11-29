@@ -1,33 +1,74 @@
-package netplay
+//go:build !js
+
+package netplay_test
 
 import (
+	"bytes"
 	"net"
 	"testing"
+	"time"
+
+	"github.com/nsgo-dev/game/pkg/online/netplay"
 )
 
-func TestServeWebSocketUsesInheritedListenerAndStopsAccepting(t *testing.T) {
+// A client connected before StopAccepting keeps its session and exchanges packets afterwards, while a new client is refused because the listener is closed.
+func TestServeWebSocketStopAcceptingKeepsSessions(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := ServeWebSocket(ln, 1, Auth{})
+	srv, err := netplay.ServeWebSocket(ln, 0, netplay.Auth{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Addr().String() != ln.Addr().String() {
-		t.Fatalf("addr = %s, want %s", s.Addr(), ln.Addr())
+	defer func() { _ = srv.Close() }()
+	if srv.Addr().String() != ln.Addr().String() {
+		t.Fatalf("Addr = %s, want %s", srv.Addr(), ln.Addr())
 	}
-	if err := s.StopAccepting(); err != nil {
-		t.Fatal(err)
+	if srv.LocalID() != 1 {
+		t.Fatalf("LocalID = %d, want the default server ID 1", srv.LocalID())
 	}
-	if _, err := ln.Accept(); err == nil {
-		t.Fatal("Accept succeeded after StopAccepting")
+
+	url := "ws://" + srv.Addr().String() + "/game"
+	cli, err := netplay.DialWebSocket(url, nil)
+	if err != nil {
+		t.Fatalf("DialWebSocket: %v", err)
 	}
-	_ = s.Close()
+	defer func() { _ = cli.Close() }()
+	waitPeers(t, srv, 1, 2*time.Second)
+
+	if err := srv.StopAccepting(); err != nil {
+		t.Fatalf("StopAccepting: %v", err)
+	}
+	if err := srv.StopAccepting(); err != nil {
+		t.Fatalf("second StopAccepting: %v", err)
+	}
+	if late, err := netplay.DialWebSocket(url, nil); err == nil {
+		_ = late.Close()
+		t.Fatal("DialWebSocket succeeded after StopAccepting")
+	}
+
+	want := []byte("still-here")
+	if err := cli.Send(1, netplay.ChannelReliableOrdered, want); err != nil {
+		t.Fatalf("cli.Send: %v", err)
+	}
+	if pkt := waitPacket(t, srv, 2*time.Second); pkt.From != cli.LocalID() || !bytes.Equal(pkt.Payload, want) {
+		t.Fatalf("client->server after StopAccepting: from=%d payload=%q", pkt.From, pkt.Payload)
+	}
+	if err := srv.Send(cli.LocalID(), netplay.ChannelReliableOrdered, want); err != nil {
+		t.Fatalf("srv.Send: %v", err)
+	}
+	if pkt := waitPacket(t, cli, 2*time.Second); !bytes.Equal(pkt.Payload, want) {
+		t.Fatalf("server->client after StopAccepting: payload=%q", pkt.Payload)
+	}
+
+	if err := srv.Close(); err != nil {
+		t.Fatalf("Close after StopAccepting: %v", err)
+	}
 }
 
 func TestServeWebSocketRejectsNilListener(t *testing.T) {
-	if _, err := ServeWebSocket(nil, 1, Auth{}); err == nil {
+	if _, err := netplay.ServeWebSocket(nil, 1, netplay.Auth{}); err == nil {
 		t.Fatal("nil listener accepted")
 	}
 }

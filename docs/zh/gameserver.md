@@ -295,7 +295,7 @@ ENTRYPOINT ["/server"]
 
 ### WebSocket 平滑交接
 
-由父进程或服务管理器打开监听器，再把它传给 `netplay.ServeWebSocket`。替换进程可以继承同一个描述符，通过自己的交接协议报告已就绪；随后旧进程调用 `StopAccepting`，现有会话继续排空，排空期限到达后再用 `Close` 结束。systemd socket activation 与父子进程描述符传递都适用此 API。UDP 不包含在内，因为两个进程读取同一个数据报 socket 会不可预测地分割数据包。本包不支持 Windows 交接。
+要在重启服务器时不拒绝新玩家，由父进程或 systemd socket activation 打开 TCP 监听器，让服务这个端口的每个服务器进程都用 `netplay.ServeWebSocket`（而不是 `ListenWebSocket`）在同一个 socket 上服务。替换进程开始在该 socket 上接受连接后，旧进程调用 `StopAccepting`：新客户端只会连到替换进程，旧进程继续服务已有的客户端，直到它们的房间结束，再调用 `Close`。`ServeWebSocket` 接管监听器，所以 `StopAccepting` 和 `Close` 都会关闭旧进程持有的那一份；要服务 `wss://`，先用 `tls.NewListener` 包装监听器。目前把描述符传给新进程、等待它就绪，由部署方自己完成。旧进程的客户端无法在新进程中恢复会话，因为会话密钥只存在于进程内存中；它会作为新对端重新连接。UDP socket 不能这样共享，因为两个进程读取同一个数据报 socket 会随机分走其中的数据包：新进程的 UDP 服务器改用新端口，并把新房间分配到那里。
 
 ## 玩家令牌
 
