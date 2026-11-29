@@ -2,7 +2,6 @@ package sceneformat
 
 import (
 	"reflect"
-	"slices"
 )
 
 // ObjectChangeKind identifies how an object changed between two scenes.
@@ -25,22 +24,10 @@ type ObjectChange struct {
 // DiffObjects compares scene objects by ID, including nested children, and
 // returns changes sorted in document traversal order.
 func DiffObjects(before, after *SceneDoc) []ObjectChange {
-	left := flattenObjects(before)
-	right := flattenObjects(after)
+	left, leftOrder := flattenObjects(before)
+	right, rightOrder := flattenObjects(after)
 	var out []ObjectChange
-	if before != nil {
-		for _, o := range before.Layers {
-			_ = o
-		}
-	}
-	ids := slices.Sorted(func(yield func(string) bool) {
-		for id := range left {
-			if !yield(id) {
-				return
-			}
-		}
-	})
-	for _, id := range ids {
+	for _, id := range leftOrder {
 		obj := left[id]
 		if next, ok := right[id]; !ok {
 			copy := obj
@@ -50,14 +37,7 @@ func DiffObjects(before, after *SceneDoc) []ObjectChange {
 			out = append(out, ObjectChange{ID: id, Kind: ObjectChanged, Before: &b, After: &a})
 		}
 	}
-	ids = slices.Sorted(func(yield func(string) bool) {
-		for id := range right {
-			if !yield(id) {
-				return
-			}
-		}
-	})
-	for _, id := range ids {
+	for _, id := range rightOrder {
 		obj := right[id]
 		if _, ok := left[id]; !ok {
 			copy := obj
@@ -67,13 +47,20 @@ func DiffObjects(before, after *SceneDoc) []ObjectChange {
 	return out
 }
 
-func flattenObjects(doc *SceneDoc) map[string]ObjectDoc {
+func flattenObjects(doc *SceneDoc) (map[string]ObjectDoc, []string) {
 	out := map[string]ObjectDoc{}
 	if doc == nil {
-		return out
+		return out, nil
 	}
+	var order []string
 	for _, layer := range doc.Layers {
-		WalkObjects(layer.Objects, func(o, _ *ObjectDoc) bool { out[o.ID] = *o; return true })
+		WalkObjects(layer.Objects, func(o, _ *ObjectDoc) bool {
+			if _, exists := out[o.ID]; !exists {
+				order = append(order, o.ID)
+			}
+			out[o.ID] = *o
+			return true
+		})
 	}
-	return out
+	return out, order
 }
