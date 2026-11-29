@@ -1,3 +1,3 @@
-# Realtime notifications
+# Social groups
 
-`online/realtime.Store` models persistent and online-only notifications. Persistent notifications remain in history while offline, and online subscribers receive live events.
+The current online layer has no persistent group or clan store. Match rooms and matchmaking parties are session-scoped. A future `online/social` service can add groups with owner/admin/member roles, open or approval-only joins, bans, limits and cursor-paged search on the account stores.
