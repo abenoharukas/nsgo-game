@@ -101,6 +101,15 @@ func (e *Editor) FindResolvedObject(id string) (*sceneformat.ObjectDoc, string) 
 	return nil, ""
 }
 
+// ObjectParentID returns the resolved parent object ID for id, or an empty string when id is top-level or absent.
+func (e *Editor) ObjectParentID(id string) string {
+	path := e.resolvedObjectPath(id)
+	if len(path) < 2 {
+		return ""
+	}
+	return path[len(path)-2].ID
+}
+
 // resolvedObjectPath returns the ancestor chain from top-level object down to id in the resolved scene,
 // falling back to e.Doc.
 func (e *Editor) resolvedObjectPath(id string) []*sceneformat.ObjectDoc {

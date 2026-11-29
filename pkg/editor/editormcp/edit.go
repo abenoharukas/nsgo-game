@@ -121,6 +121,8 @@ type EditResult struct {
 	Objects []string `json:"added,omitempty"`
 	// Revision is the editor's revision after the edits.
 	Revision uint64 `json:"revision"`
+	// Changed reports whether any edit changed the resolved scene.
+	Changed bool `json:"changed"`
 	// Changes are the fields the edits set, one per field in edit order, each read back from the resolved scene before and after its edit. add, remove, reparent and move_to_layer edits report none.
 	Changes []FieldChange `json:"changes,omitempty"`
 	// Version is the open scene's version after the edits, which a following write passes as baseVersion.
@@ -214,6 +216,13 @@ func sceneEdit(ctx context.Context, c *Call) (*Result, error) {
 					if err != nil {
 						return editError(name, i+1, e, err)
 					}
+					if e.Op == "add" && id != "" {
+						for j := range before {
+							if before[j].spec.field == "object" {
+								before[j].spec.id = id
+							}
+						}
+					}
 					if id != "" {
 						res.Objects = append(res.Objects, id)
 						if w := strings.TrimSpace(e.Why); w != "" {
@@ -249,6 +258,7 @@ func sceneEdit(ctx context.Context, c *Call) (*Result, error) {
 			title = label
 		}
 		var editedIDs, changedIDs, removedIDs []string
+		historyBefore := ed.History.Len()
 		err := ed.RecordAgentTurn(editor.AgentTurnOptions{
 			Title:       title,
 			UndoLabel:   label,
@@ -260,6 +270,13 @@ func sceneEdit(ctx context.Context, c *Call) (*Result, error) {
 				id, err := applyEdit(ed, e)
 				if err != nil {
 					return editError(name, i+1, e, err)
+				}
+				if e.Op == "add" && id != "" {
+					for j := range before {
+						if before[j].spec.field == "object" {
+							before[j].spec.id = id
+						}
+					}
 				}
 				if id != "" {
 					res.Objects = append(res.Objects, id)
@@ -278,6 +295,10 @@ func sceneEdit(ctx context.Context, c *Call) (*Result, error) {
 		if err != nil {
 			return err
 		}
+		res.Changed = changesChanged(res.Changes)
+		if !res.Changed && ed.History.Len() > historyBefore {
+			ed.History.Undo()
+		}
 		if len(editedIDs) > 0 {
 			ed.NoteAgentEditedObjects(editedIDs, []string{scenePath(ed, root)}, label)
 		}
@@ -289,6 +310,9 @@ func sceneEdit(ctx context.Context, c *Call) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !res.Changed {
+		res.Changed = changesChanged(res.Changes)
+	}
 	committed = true
 	if c.taskID != "" {
 		c.s.recordTaskEdits(c.taskID, res.File, args.Edits, res.Objects)
@@ -296,6 +320,9 @@ func sceneEdit(ctx context.Context, c *Call) (*Result, error) {
 	err = c.Editor(ctx, func(ed *editor.Editor) error {
 		if !inTurn {
 			res.Undo = ed.History.UndoLabel()
+			if !res.Changed {
+				res.Undo = ""
+			}
 		}
 		res.Revision = ed.Revision()
 		version, verr := sceneVersion(ed)
@@ -479,7 +506,7 @@ func applyEdit(ed *editor.Editor, e editArgs) (string, error) {
 		if err := need("id", e.ID); err != nil {
 			return "", err
 		}
-		if obj, _, _ := ed.FindObject(e.ID); obj == nil {
+		if obj, _ := ed.FindResolvedObject(e.ID); obj == nil {
 			return "", refuse("", "the open scene has no object "+quote(e.ID), "use an ID scene_read or selection_get shows")
 		}
 	}

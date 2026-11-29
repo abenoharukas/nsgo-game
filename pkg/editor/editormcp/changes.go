@@ -18,10 +18,18 @@ type fieldSpec struct {
 	renameTo string
 }
 
-// editFieldSpecs lists the fields a scene_edit edit touches, sorted by field name within the edit. Ops that add, remove or move objects between parents and layers report no field changes.
+// editFieldSpecs lists the fields a scene_edit edit touches, sorted by field name within the edit.
 func editFieldSpecs(e editArgs) []fieldSpec {
 	var out []fieldSpec
 	switch e.Op {
+	case "add":
+		var obj struct {
+			ID string `json:"id"`
+		}
+		_ = json.Unmarshal(e.Object, &obj)
+		out = append(out, fieldSpec{id: obj.ID, field: "object"})
+	case "remove":
+		out = append(out, fieldSpec{id: e.ID, field: "object"})
 	case "set", "add_component":
 		rename := ""
 		if e.Op == "set" && e.Component == "" {
@@ -34,6 +42,12 @@ func editFieldSpecs(e editArgs) []fieldSpec {
 		out = append(out, fieldSpec{id: e.ID, field: "x"}, fieldSpec{id: e.ID, field: "y"})
 	case "set_property", "remove_property":
 		out = append(out, fieldSpec{id: e.ID, property: true, field: e.Key})
+	case "remove_component":
+		out = append(out, fieldSpec{id: e.ID, component: e.Component, field: "component"})
+	case "reparent":
+		out = append(out, fieldSpec{id: e.ID, field: "parent"})
+	case "move_to_layer":
+		out = append(out, fieldSpec{id: e.ID, field: "layer"})
 	}
 	return out
 }
@@ -72,6 +86,15 @@ func finishEditChanges(ed *editor.Editor, pending []pendingChange) []FieldChange
 	return out
 }
 
+func changesChanged(changes []FieldChange) bool {
+	for _, change := range changes {
+		if change.Changed {
+			return true
+		}
+	}
+	return false
+}
+
 // makeFieldChange reads spec's value after an edit and reports it with before, whether the two differ, and where an inherited or instanced object's value was recorded.
 func makeFieldChange(ed *editor.Editor, spec fieldSpec, before any) FieldChange {
 	id := spec.id
@@ -94,6 +117,23 @@ func editorFieldValue(ed *editor.Editor, objectID, component string, property bo
 	}
 	var v any
 	switch {
+	case field == "object":
+		v, _ = ed.FindResolvedObject(objectID)
+		if v != nil {
+			v = objectID
+		}
+	case field == "parent":
+		v = ed.ObjectParentID(objectID)
+	case field == "layer":
+		_, v = ed.FindResolvedObject(objectID)
+	case component != "" && field == "component":
+		obj, _ := ed.FindResolvedObject(objectID)
+		if obj != nil {
+			_, v = obj.Components[component]
+			if v != nil {
+				v = true
+			}
+		}
 	case property:
 		v = obj.Properties[field]
 	case component != "":
