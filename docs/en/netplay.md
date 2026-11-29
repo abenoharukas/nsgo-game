@@ -416,28 +416,9 @@ go tool game net stats session.capture.jsonl
 ### Live network debug overlay
 
 For live in-game inspection without per-frame allocations, wrap your transport with `gamedebug.NewNetMonitor` and pass `mon.Snapshot` to `gamedebug.Options.Net`. The overlay panel displays bytes/s and packets/s per channel and per peer, `InboxStats` counters (queued, dropped, refused, warnings), and the most recent decoded message types using reused `wire` codec buffers. See [gamedebug](gamedebug.md#network-inspector).
-<<<<<<< HEAD
-<<<<<<< HEAD
-`ReconnectSupervisor` retries connection attempts with bounded exponential backoff off the game goroutine and exposes connected, reconnecting and failed states.
-
-Netplay exposes capped deflate payload helpers for opt-in transport compression. `CompressionConfig` sets the minimum size, level, and inflated-output cap to bound decompression work.
-
-`ReplicatorConfig` provides a validated prefab-kind table and spawn limit for world replication bridges, allowing server and client mappings to be checked before entity traffic begins.
-
-`EntitySpawn` is a transport-neutral contract for spawning a registered prefab kind with initial component payloads on replicated clients.
-
-LAN discovery integrations can use `lan.Game` advertisements with deterministic TXT metadata for name, version, player count and password presence.
-
-`netplay.Authority` provides a small server-or-peer ownership contract for validating client-owned updates before they enter replication state.
-||||||| f1ccf152d
-=======
 
 ## Replication entity layout files
 
 `pkg/online/netplay` validates version 1 `LayoutDocument` YAML files with named entity layouts and per-field `sync`, `every`, `interpolate`, and optional quantization settings. `ParseLayoutYAML` rejects unknown fields, duplicate names or kinds, and invalid quantization ranges before a future codec generator consumes the document.
->>>>>>> refs/remotes/origin/pr/2326
-||||||| f1ccf152d
-=======
 
 `EntityLayout` and `FieldLayout` describe per-field synchronization and interpolation intent, including spawn-only fields and periodic updates for generated replication codecs.
->>>>>>> refs/remotes/origin/pr/2325
