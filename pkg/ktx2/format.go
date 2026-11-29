@@ -90,7 +90,7 @@ const (
 	FormatETC1S    Format = "etc1s"
 )
 
-// ParseFormat parses a format name as game tex's -format flag and an image sidecar spell it (rgba8, bc1/dxt1, bc3/dxt5 or etc2), the formats the asset pipeline writes. The other formats this package encodes and decodes, such as [FormatBC7], [FormatETC2RGBA], [FormatASTC4x4] and [FormatUASTC], are set through [Options].Format from Go.
+// ParseFormat parses a format name as game tex's -format flag, game.yaml's texture targets and an image sidecar spell it: rgba8, bc1/dxt1, bc3/dxt5, bc7, etc2, etc2-rgba, astc4x4 or uastc. [FormatETC1S] is set through [Options].Format from Go.
 func ParseFormat(s string) (Format, error) {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "", "rgba8", "rgba":
@@ -99,10 +99,18 @@ func ParseFormat(s string) (Format, error) {
 		return FormatBC1, nil
 	case "bc3", "dxt5":
 		return FormatBC3, nil
+	case "bc7":
+		return FormatBC7, nil
 	case "etc2", "etc2_rgb8", "etc2-rgb8":
 		return FormatETC2, nil
+	case "etc2-rgba", "etc2_rgba", "etc2_rgba8", "etc2-rgba8":
+		return FormatETC2RGBA, nil
+	case "astc4x4", "astc-4x4", "astc_4x4":
+		return FormatASTC4x4, nil
+	case "uastc":
+		return FormatUASTC, nil
 	default:
-		return "", fmt.Errorf("ktx2: unsupported format %q (want rgba8, bc1, bc3, or etc2)", s)
+		return "", fmt.Errorf("ktx2: unsupported format %q (want rgba8, bc1, bc3, bc7, etc2, etc2-rgba, astc4x4, or uastc)", s)
 	}
 }
 

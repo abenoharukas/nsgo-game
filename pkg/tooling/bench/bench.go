@@ -448,6 +448,8 @@ type Result struct {
 	Name string
 	// Missing reports that the benchmark is in the baseline but was not measured.
 	Missing bool
+	// Unbaselined reports that the benchmark was measured but the baseline does not hold it; only [EvaluateStrict] lists such a benchmark in Results, as a failure.
+	Unbaselined bool
 	// Baseline and Measured are the stored and the measured metrics.
 	Baseline, Measured Metrics
 	// Delta is each metric's change from the baseline in percent; +Inf when the baseline is 0 and the measurement is not.
@@ -456,16 +458,16 @@ type Result struct {
 	Regressions []string
 }
 
-// Passed reports whether the benchmark was measured and no metric grew past its limit.
-func (r Result) Passed() bool { return !r.Missing && len(r.Regressions) == 0 }
+// Passed reports whether the benchmark was measured, is in the baseline and no metric grew past its limit.
+func (r Result) Passed() bool { return !r.Missing && !r.Unbaselined && len(r.Regressions) == 0 }
 
 // Report is a benchmark run compared with a Baseline.
 type Report struct {
 	// Limits are the limits the run was held to.
 	Limits Limits
-	// Results are the baseline's benchmarks in name order.
+	// Results are the baseline's benchmarks in name order; a strict report also lists each benchmark of New, as an unbaselined failure.
 	Results []Result
-	// New are the measured benchmarks the baseline does not hold, in name order; they neither pass nor fail.
+	// New are the measured benchmarks the baseline does not hold, in name order; they neither pass nor fail unless Strict is set.
 	New []string
 	// Strict marks unbaselined measured benchmarks as failures.
 	Strict bool
@@ -481,22 +483,16 @@ func (r Report) Passed() bool {
 			return false
 		}
 	}
-	if r.Strict && len(r.New) > 0 {
-		return false
-	}
 	return true
 }
 
-// Failed returns the number of baseline benchmarks that regressed or were not measured.
+// Failed returns the number of benchmarks that regressed or were not measured and, in a strict report, the measured benchmarks the baseline does not hold.
 func (r Report) Failed() int {
 	n := 0
 	for _, res := range r.Results {
 		if !res.Passed() {
 			n++
 		}
-	}
-	if r.Strict {
-		n += len(r.New)
 	}
 	return n
 }
@@ -506,8 +502,7 @@ func Evaluate(b *Baseline, measured map[string]Metrics) Report {
 	return evaluate(b, measured, false)
 }
 
-// EvaluateStrict compares measured benchmarks and fails when any measured
-// benchmark is absent from the baseline.
+// EvaluateStrict is [Evaluate] that also fails every measured benchmark the baseline does not hold, listing each in Results as unbaselined, so a CI job that adds a benchmark must add its baseline in the same change.
 func EvaluateStrict(b *Baseline, measured map[string]Metrics) Report {
 	return evaluate(b, measured, true)
 }
@@ -563,6 +558,12 @@ func evaluate(b *Baseline, measured map[string]Metrics, strict bool) Report {
 		}
 	}
 	slices.Sort(rep.New)
+	if strict {
+		for _, name := range rep.New {
+			rep.Results = append(rep.Results, Result{Name: name, Unbaselined: true, Measured: measured[name]})
+		}
+		slices.SortFunc(rep.Results, func(a, b Result) int { return strings.Compare(a.Name, b.Name) })
+	}
 	return rep
 }
 
@@ -601,6 +602,10 @@ func (r Report) String() string {
 			fmt.Fprintf(&b, "  [%s] %s: not measured\n", status, res.Name)
 			continue
 		}
+		if res.Unbaselined {
+			fmt.Fprintf(&b, "  [%s] %s: not in the baseline\n", status, res.Name)
+			continue
+		}
 		fmt.Fprintf(&b, "  [%s] %-40s ns/op: %11.1f (base %11.1f, %7s) | B/op: %9.1f (base %9.1f, %7s) | allocs/op: %7.1f (base %7.1f, %7s)\n",
 			status, res.Name,
 			res.Measured.NsPerOp, res.Baseline.NsPerOp, formatPct(res.Delta.NsPerOp),
@@ -610,12 +615,10 @@ func (r Report) String() string {
 			fmt.Fprintf(&b, "         -> %s\n", msg)
 		}
 	}
-	for _, name := range r.New {
-		status := "NEW "
-		if r.Strict {
-			status = "FAIL"
+	if !r.Strict {
+		for _, name := range r.New {
+			fmt.Fprintf(&b, "  [NEW ] %s: not in the baseline\n", name)
 		}
-		fmt.Fprintf(&b, "  [%s] %s: not in the baseline\n", status, name)
 	}
 	return b.String()
 }

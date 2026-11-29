@@ -117,8 +117,12 @@ func (l *Library) Reload(path string, data []byte) (bool, error) {
 		*dst = *r.(*BusLayout)
 	case *PhysicsMaterial:
 		*dst = *r.(*PhysicsMaterial)
+	case *AnimGraph:
+		*dst = *r.(*AnimGraph)
 	case *Sound:
 		*dst = *r.(*Sound)
+	case *Music:
+		*dst = *r.(*Music)
 	}
 	l.revision++
 	return true, nil

@@ -10,21 +10,21 @@ import (
 	"github.com/nsgo-dev/game/pkg/ktx2"
 )
 
-// texCommand encodes PNG and JPEG textures into KTX2 v2.0 containers, with optional mipmaps, sRGB metadata and BC1, BC3, ETC2 or RGBA8 encoding, taking the settings of the import settings sidecar beside the input under the flags given.
+// texCommand encodes PNG and JPEG textures into KTX2 v2.0 containers, with optional mipmaps, sRGB metadata and BC1, BC3, BC7, ETC2, ETC2 RGBA, ASTC 4x4, UASTC or RGBA8 encoding, taking the settings of the import settings sidecar beside the input under the flags given.
 var texCommand = &command{
 	name:    "tex",
 	args:    "[input.png|input.jpg]",
-	summary: "Encode a PNG or JPEG texture into a KTX2 container as BC1, BC3, ETC2 or RGBA8, with optional mipmaps",
+	summary: "Encode a PNG or JPEG texture into a KTX2 container as BC1, BC3, BC7, ETC2, ETC2 RGBA, ASTC 4x4, UASTC or RGBA8, with optional mipmaps",
 	define:  defineTex,
 	complete: map[string]completion{
-		"format": oneOf(string(ktx2.FormatBC1), string(ktx2.FormatBC3), string(ktx2.FormatETC2), string(ktx2.FormatRGBA8)),
+		"format": oneOf(string(ktx2.FormatBC1), string(ktx2.FormatBC3), string(ktx2.FormatBC7), string(ktx2.FormatETC2), string(ktx2.FormatETC2RGBA), string(ktx2.FormatASTC4x4), string(ktx2.FormatUASTC), string(ktx2.FormatRGBA8)),
 		"o":      filePaths,
 		"":       filePaths,
 	},
 }
 
 func defineTex(a *app, fs *flag.FlagSet) func() error {
-	formatFlag := fs.String("format", "rgba8", "output format: bc1, bc3, etc2, or rgba8")
+	formatFlag := fs.String("format", "rgba8", "output format: bc1, bc3, bc7, etc2, etc2-rgba, astc4x4, uastc, or rgba8")
 	mipmaps := fs.Bool("mipmaps", false, "generate full mipmap chain down to 1x1")
 	srgb := fs.Bool("srgb", false, "encode as sRGB with linear-light mipmap filtering")
 	inArg := inFlag(fs, "", "input PNG/JPEG file path (alternative to the positional argument)")
