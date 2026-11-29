@@ -265,6 +265,7 @@ func New(ed *editor.Editor, opts Options) *Server {
 			return next(ctx, method, req)
 		}
 	})
+	s.sdk.AddReceivingMiddleware(gateMCPApps)
 	for _, t := range builtinTools() {
 		if err := s.registerTool(t); err != nil {
 			panic(err)
@@ -880,7 +881,13 @@ func (s *Server) handler(t Tool) mcp.ToolHandler {
 		var sess *mcp.ServerSession
 		var rawArgs json.RawMessage
 		if req != nil {
-			sess = req.Session
+			// GetSession is the SDK's canonical accessor. The request's Session field
+			// is not populated for every transport, which would skip per-client
+			// capability gates such as MCP Apps widget metadata.
+			sess, _ = req.GetSession().(*mcp.ServerSession)
+			if sess == nil {
+				sess = req.Session
+			}
 			if req.Params != nil {
 				rawArgs = req.Params.Arguments
 			}

@@ -82,6 +82,18 @@ func resourceURIs(t *testing.T, cs *mcp.ClientSession) []string {
 	return uris
 }
 
+func resourceTemplateURIs(t *testing.T, cs *mcp.ClientSession) []string {
+	t.Helper()
+	var uris []string
+	for r, err := range cs.ResourceTemplates(context.Background(), nil) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		uris = append(uris, r.URITemplate)
+	}
+	return uris
+}
+
 // widgetURI is the _meta.ui.resourceUri of a tool result, or "" when it has none.
 func widgetURI(res *mcp.CallToolResult) string {
 	ui, _ := res.Meta["ui"].(map[string]any)
@@ -96,6 +108,9 @@ func TestMCPAppsWidgetsAreNegotiatedAndGated(t *testing.T) {
 	t.Cleanup(func() { _ = s.Close() })
 
 	apps := connect(t, s, mcpAppsClient())
+	if got := resourceTemplateURIs(t, apps); !slices.Contains(got, "ui://nsgo-game/{+widget}") {
+		t.Fatalf("MCP Apps resource templates = %v", got)
+	}
 	if uris := resourceURIs(t, apps); !slices.Contains(uris, editormcp.PlaytestWidgetURI) || !slices.Contains(uris, editormcp.ViewportWidgetURI) {
 		t.Fatalf("MCP Apps client resources = %v", uris)
 	}
@@ -111,11 +126,22 @@ func TestMCPAppsWidgetsAreNegotiatedAndGated(t *testing.T) {
 	}
 	res := call(t, apps, editormcp.ToolViewportImage, map[string]any{})
 	mustOK(t, res)
-	if got := widgetURI(res); got != editormcp.ViewportWidgetURI {
+	if got := widgetURI(res); !strings.HasPrefix(got, editormcp.ViewportWidgetURI+"?") {
 		t.Fatalf("viewport_image widget = %q, meta %+v", got, res.Meta)
+	}
+	firstURI := widgetURI(res)
+	if read, err := apps.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: firstURI}); err != nil || len(read.Contents) != 1 {
+		t.Fatalf("read per-result widget %q = %+v, err=%v", firstURI, read, err)
+	}
+	res = call(t, apps, editormcp.ToolViewportImage, map[string]any{})
+	if secondURI := widgetURI(res); secondURI == firstURI || !strings.HasPrefix(secondURI, editormcp.ViewportWidgetURI+"?") {
+		t.Fatalf("viewport_image widget URI did not change per result: first=%q second=%q", firstURI, secondURI)
 	}
 
 	plain := connect(t, s, nil)
+	if got := resourceTemplateURIs(t, plain); slices.Contains(got, "ui://nsgo-game/{+widget}") {
+		t.Fatalf("plain client resource templates = %v", got)
+	}
 	if uris := resourceURIs(t, plain); slices.Contains(uris, editormcp.PlaytestWidgetURI) || slices.Contains(uris, editormcp.ViewportWidgetURI) || !slices.Contains(uris, editormcp.SceneURI) {
 		t.Fatalf("plain client resources = %v", uris)
 	}

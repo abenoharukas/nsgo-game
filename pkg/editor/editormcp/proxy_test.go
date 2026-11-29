@@ -181,7 +181,7 @@ func TestProxyForwardsMCPApps(t *testing.T) {
 	}
 	res := call(t, apps, editormcp.ToolViewportImage, map[string]any{})
 	mustOK(t, res)
-	if got := widgetURI(res); got != editormcp.ViewportWidgetURI {
+	if got := widgetURI(res); !strings.HasPrefix(got, editormcp.ViewportWidgetURI+"?") {
 		t.Fatalf("viewport_image widget through the proxy = %q, meta %+v", got, res.Meta)
 	}
 

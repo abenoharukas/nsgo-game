@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -27,6 +29,8 @@ const (
 const widgetCSP = "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'"
 
 const widgetStyle = `<style>body{font:14px system-ui;color:#e5e7eb;background:#111827;padding:16px}h1{font-size:18px}</style>`
+
+var widgetResultID atomic.Uint64
 
 const playtestWidgetHTML = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="` + widgetCSP + `"><title>NSGo playtest report</title>` + widgetStyle + `<h1>Playtest report</h1>`
 
@@ -75,7 +79,7 @@ func forwardedCapabilities(caps *mcp.ClientCapabilities) *mcp.ClientCapabilities
 // gateMCPApps hides the widget resources from resources/list and refuses to read them for a session whose client did not declare MCP Apps support.
 func gateMCPApps(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
-		if method != "resources/list" && method != "resources/read" {
+		if method != "resources/list" && method != "resources/read" && method != "resources/templates/list" {
 			return next(ctx, method, req)
 		}
 		ss, _ := req.GetSession().(*mcp.ServerSession)
@@ -89,6 +93,11 @@ func gateMCPApps(next mcp.MethodHandler) mcp.MethodHandler {
 		if listed, ok := res.(*mcp.ListResourcesResult); ok && listed != nil {
 			listed.Resources = slices.DeleteFunc(listed.Resources, func(r *mcp.Resource) bool {
 				return r != nil && strings.HasPrefix(r.URI, widgetURIPrefix)
+			})
+		}
+		if listed, ok := res.(*mcp.ListResourceTemplatesResult); ok && listed != nil {
+			listed.ResourceTemplates = slices.DeleteFunc(listed.ResourceTemplates, func(r *mcp.ResourceTemplate) bool {
+				return r != nil && strings.HasPrefix(r.URITemplate, widgetURIPrefix)
 			})
 		}
 		return res, err
@@ -112,6 +121,7 @@ func withMCPAppsWidget(tool string, r *mcp.CallToolResult, ss *mcp.ServerSession
 	if r.Meta == nil {
 		r.Meta = mcp.Meta{}
 	}
-	r.Meta["ui"] = map[string]any{"resourceUri": uri}
+	id := widgetResultID.Add(1)
+	r.Meta["ui"] = map[string]any{"resourceUri": uri + "?session=" + strconv.FormatUint(id, 10) + "&tool=" + tool}
 	return r
 }
