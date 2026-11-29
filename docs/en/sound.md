@@ -384,4 +384,6 @@ The sound effect contract includes portable compressor, limiter and EQ construct
 
 ## Accessibility captions
 
+### Captions for positional sounds
+
 Use `a11y.CaptionBridge.ShowSFXAt` immediately after a positional sound succeeds. Pass the same pan calculated for the listener and a `minInterval` for repeated effects such as footsteps. This keeps directional captions aligned with playback while preventing a burst from filling the track.

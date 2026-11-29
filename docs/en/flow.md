@@ -264,6 +264,8 @@ opened := vars.Self("chest_01").Bool("opened")
 
 ## Map events (`ParseMapEvent`, `EventRunner`)
 
+### Map events (ParseMapEvent, EventRunner)
+
 A map event is a chest, sign, door or one-time trigger written as YAML instead of Go: an ordered list of pages, each with conditions, a trigger and a list of commands.
 
 ```yaml
