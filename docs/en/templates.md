@@ -86,7 +86,7 @@ Without `-template`, `game new` uses `starter`. A name that is not in the list i
 
 ### Copy an existing project
 
-`game new -from <directory> <dir>` starts a project from a copy of another game project instead of a template: an example such as `examples/caverun` in a checkout of this repository, a game of your own, or a template pack. The source must hold `go.mod`, `nsgo.yaml` and `game.yaml`; `-from` and `-template` cannot be used together.
+`game new -from <directory> <dir>` starts a project from a copy of another game project instead of a template: an example such as `examples/caverun` in a checkout of this repository, a game of your own, or a template pack. The source must hold `go.mod`, `nsgo.yaml` and `game.yaml`; `-from` and `-template` cannot be used together. The resulting `origin.digest` is the SHA-256 digest of the copied, rendered files using the same listing algorithm as `game library digest`.
 
 The copy gets the new project's module, name and id: `go.mod` names the module from `-module` (or the name), every import of the source module's packages is changed to the new module, `go.mod` loses the `replace` directives that point at a local directory (an example's `replace github.com/nsgo-dev/game => ../..`), and the `name` and `id` of `game.yaml` and `nsgo.yaml` are set as for a template. A file ending in `.tmpl` is rendered as a template's is.
 

@@ -20,6 +20,7 @@ import (
 	"github.com/nsgo-dev/game/internal/gotoolchain"
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/project"
+	"github.com/nsgo-dev/game/pkg/tooling/library"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -233,6 +234,13 @@ func copySource(from string, data newData) ([]projectFile, project.Origin, error
 	case strings.HasPrefix(oldModule, gameModule+"/examples/"):
 		origin.Kind = "example"
 	}
+	contents := make(map[string][]byte)
+	for _, f := range files {
+		if !f.dir {
+			contents[f.name] = f.content
+		}
+	}
+	origin.Digest = library.Digest(contents)
 	return files, origin, nil
 }
 

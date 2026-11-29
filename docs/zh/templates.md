@@ -86,7 +86,7 @@ go run github.com/nsgo-dev/game/cmd/game@latest new -template starter mygame
 
 ### 复制已有项目
 
-`game new -from <directory> <dir>` 从另一个游戏项目的副本而不是模板开始新项目：可以是本仓库检出中的示例，例如 `examples/caverun`，也可以是你自己的游戏或模板包。来源目录必须包含 `go.mod`、`nsgo.yaml` 和 `game.yaml`；`-from` 与 `-template` 不能同时使用。
+`game new -from <directory> <dir>` 从另一个游戏项目的副本而不是模板开始新项目：可以是本仓库检出中的示例，例如 `examples/caverun`，也可以是你自己的游戏或模板包。来源目录必须包含 `go.mod`、`nsgo.yaml` 和 `game.yaml`；`-from` 与 `-template` 不能同时使用。生成的 `origin.digest` 使用与 `game library digest` 相同的文件列表算法，记录复制并渲染后的文件的 SHA-256 摘要。
 
 副本会换成新项目的模块、名称和 id：`go.mod` 写入 `-module`（或由名称推出）的模块，对来源模块中各个包的导入都改成新模块，`go.mod` 去掉指向本地目录的 `replace` 指令（例如示例中的 `replace github.com/nsgo-dev/game => ../..`），`game.yaml` 和 `nsgo.yaml` 的 `name` 与 `id` 按模板的方式设置。以 `.tmpl` 结尾的文件按模板文件的方式渲染。
 

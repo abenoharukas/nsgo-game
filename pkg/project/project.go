@@ -119,6 +119,8 @@ type Origin struct {
 	Kind string `yaml:"kind"`
 	// Source names the source: the Go module of a template, or the module path in the go.mod of the directory a copy was made from (the directory's name when it has none). The path the copy was made from is not recorded, as it belongs to one machine.
 	Source string `yaml:"source"`
+	// Digest is the SHA-256 digest of the copied source files, using the library listing algorithm.
+	Digest string `yaml:"digest,omitempty"`
 	// Path is the template's name, such as cards2d, when Kind is template.
 	Path string `yaml:"path,omitempty"`
 	// Keep lists the template residue warnings game check leaves out for a deliberate as-is copy: rules, data, name, readme or credits.
@@ -860,6 +862,9 @@ func Validate(f *File) error {
 	if f.Origin != nil {
 		if f.Origin.Kind == "" || f.Origin.Source == "" || strings.IndexFunc(f.Origin.Kind, unicode.IsSpace) >= 0 || strings.IndexFunc(f.Origin.Source, unicode.IsControl) >= 0 {
 			return loaderr.Errorf("origin", "set origin.kind and origin.source to non-empty values without spaces or control characters", "project: origin is invalid")
+		}
+		if f.Origin.Digest != "" && (len(f.Origin.Digest) != 64 || strings.Trim(f.Origin.Digest, "0123456789abcdef") != "") {
+			return loaderr.Errorf("origin.digest", "set origin.digest to a lowercase SHA-256", "project: origin.digest must be 64 lowercase hexadecimal characters")
 		}
 		for i, keep := range f.Origin.Keep {
 			if !slices.Contains(OriginKeep, keep) {
