@@ -196,7 +196,7 @@ var (
 // hud shows the sparks collected and the lives left in the top left corner, letting touches through to the game.
 func (g *platformerGame) hud() core.Node {
 	return core.View{
-		PointerEvents: core.PointerEventsNone,
+		PointerEvents: core.PointerEventsBoxNone,
 		Style: core.Style{
 			Position:   core.Absolute,
 			Top:        core.Pt(0),
