@@ -369,3 +369,5 @@ go tool nsgo test ./pkg/placeholder/internal/samplegltf -update
 ### Basis Universal 纹理
 
 glTF 读取器会保留 `KHR_texture_basisu` 纹理条目。使用 `Texture.ImageIndex()` 选择扩展中的 KTX2 图像，再通过 `Document.ImageKTX2` 取得字节并传给 `render3d.LoadKTX2`。读取器接受必需的 `KHR_texture_basisu`，格式错误的源索引会被拒绝。
+
+模型 sidecar 可以通过 `model.clips`、`model.materials` 与 `model.skipNodes` 声明命名动画切片、循环偏好、材质重映射和要跳过的辅助节点。

@@ -126,3 +126,5 @@ pass.End()
 ## 示例
 
 [Lantern 3D](https://github.com/nsgo-dev/game/tree/main/examples/lantern3d) 从 `assets/shrine.scene.yaml` 加载关卡，该文件指定了它的 glTF 场景模型；示例用 `Build` 构建关卡，通过 `Build` 为模型的两个节点创建的 `scene3d` 节点来驱动动画，并用它自己带雾效的着色器绘制这些部件。
+
+动画切片与材质重映射的导入元数据保存在 glTF 模型旁的版本化 sidecar 中。
