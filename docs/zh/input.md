@@ -526,4 +526,4 @@ devices:
       glyph: A
 ```
 
-`input.ParseGlyphSet` 读取该文件，并拒绝缺失或未知的 `version`、未知字段、尾随的 YAML 文档、没有设备的字形集、没有条目的设备，以及 `label`、`icon`、`glyph` 全为空的条目。`input.EncodeGlyphSet` 按同样规则校验，以两格缩进、键名排序的形式写出，因此按此形式保存的文件加载后再保存不会有任何变化。`PromptTable` 仍是运行时覆盖与回退层；按玩家当前绑定经字形集解析提示尚未包含在内。
+`input.ParseGlyphSet` 读取该文件，并拒绝缺失或未知的 `version`、未知字段、尾随的 YAML 文档、没有设备的字形集、没有条目的设备，以及 `label`、`icon`、`glyph` 全为空的条目。错误为 `*loaderr.Error`，标明字段、行号、列号和修正建议。`input.EncodeGlyphSet` 按同样规则校验，以两格缩进、键名排序的形式写出，因此按此形式保存的文件加载后再保存不会有任何变化。`PromptTable` 仍是运行时覆盖与回退层；按玩家当前绑定经字形集解析提示尚未包含在内。

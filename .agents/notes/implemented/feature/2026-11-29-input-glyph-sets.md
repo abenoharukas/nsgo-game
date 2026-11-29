@@ -8,7 +8,7 @@ Button prompts had fixed built-in labels and icon keys, but no reviewable format
 
 ## Decision
 
-`GlyphSet` defines strict version-1 YAML mapping device families and input tokens to `Prompt` labels, glyphs, and icons. Unknown fields, missing version, trailing documents, and empty entries are refused. Runtime `PromptTable` remains the override and fallback mechanism.
+`GlyphSet` defines strict version-1 YAML mapping device families and input tokens to `Prompt` labels, glyphs, and icons. Unknown fields, missing version, trailing documents, and empty entries are refused. Errors are `*loaderr.Error` values with the field path and line, as the other YAML formats report them, and the format runs `formattest.Run` with an `input#glyphs` entry on the File Formats page, so its example and fixture must round-trip byte for byte. Runtime `PromptTable` remains the override and fallback mechanism.
 
 ## Alternatives considered
 

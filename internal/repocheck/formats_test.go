@@ -158,6 +158,7 @@ var formatVersions = map[string]string{
 	"idle.LocaleVersion":                            "idle",
 	"importsettings.AssetSourceVersion":             "importsettings#source",
 	"importsettings.CurrentVersion":                 "importsettings",
+	"input.GlyphSetVersion":                         "input#glyphs",
 	"input.TouchLayoutVersion":                      "input#touch",
 	"placeholder/internal/samplegltf.GLBVersion":    "",
 	"inventory.CurrentVersion":                      "inventory",
