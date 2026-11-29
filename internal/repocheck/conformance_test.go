@@ -31,6 +31,7 @@ var notFormats = map[string]string{
 	"jsonschema":           "validates documents of other formats against their schemas",
 	"loaderr":              "decodes a document only to find a field's line and column for an error",
 	"tooling/assetcheck":   "scans other formats' documents for asset references without loading them",
+	"tooling/genjob":        "reads program-written .game/generated job caches, with codec validation covered by package-specific tests",
 	"match3":               "decodes match-3 YAML levels, whose examples are covered by package-specific tests",
 	"mergegame":            "decodes merge-game YAML formats, whose examples are covered by package-specific tests",
 	"progression":          "decodes progression YAML packs, whose examples are covered by package-specific tests",

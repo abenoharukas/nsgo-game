@@ -17,3 +17,5 @@ Keeping records as an editor-private struct would couple the on-disk format to U
 ## Consequences
 
 The durable schema has a stable foundation for job persistence, candidate integrity checks, and restart recovery. This slice does not yet connect the codec to the editor's generation calls or recovery rail.
+
+The records are generated cache state under `.game/generated`, so the package is explicitly exempt from the authored-format conformance scan. Its strict codec and validation behavior remain covered by package-specific tests.
