@@ -55,6 +55,35 @@ type SuiteReport struct {
 	AverageScore float64      `json:"average_score"`
 	Passed       bool         `json:"passed"`
 	Tasks        []TaskReport `json:"tasks"`
+	CommitSHA    string       `json:"commit_sha,omitempty"`
+	ContextHash  string       `json:"context_hash,omitempty"`
+}
+
+// AggregateTaskReports combines repeated independent trials for one task.
+func AggregateTaskReports(trials []TaskReport) TaskReport {
+	if len(trials) == 0 {
+		return TaskReport{}
+	}
+	out := trials[0]
+	out.Trials = len(trials)
+	var sum, pass float64
+	for _, t := range trials {
+		sum += float64(t.Score)
+		if t.Passed {
+			pass++
+		}
+	}
+	out.MeanScore = sum / float64(len(trials))
+	out.PassRate = pass / float64(len(trials))
+	var variance float64
+	for _, t := range trials {
+		d := float64(t.Score) - out.MeanScore
+		variance += d * d
+	}
+	out.StdDev = math.Sqrt(variance / float64(len(trials)))
+	out.Score = int(math.Round(out.MeanScore))
+	out.Passed = out.PassRate >= 1
+	return out
 }
 
 // AggregateTaskReports combines repeated independent trials of one task into one report. The criteria, agent output and agent error come from the first failing trial (or the first trial when all pass), so a failed task shows the evidence of a failure; duration, turns, tool calls and tokens are summed over every trial. The task passes only when every trial passed.
