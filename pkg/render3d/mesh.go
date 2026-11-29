@@ -338,6 +338,26 @@ func (g *GPUMesh) Draw(pass *gpu.RenderPass) {
 	pass.Draw(g.vertexCount, 0)
 }
 
+// DrawInstanced binds the mesh at slot 0 and an [InstanceBuffer] at slot 1,
+// then draws count instances starting at first. The pass must already have a
+// pipeline whose vertex layouts are [MeshVertexLayout] and [InstancedMeshLayout].
+// Invalid or empty resources record no draw.
+func (g *GPUMesh) DrawInstanced(pass *gpu.RenderPass, instances *InstanceBuffer, first, count uint32) {
+	if pass == nil || !g.Valid() || instances == nil || !instances.Valid() || count == 0 {
+		return
+	}
+	if first >= instances.count || count > instances.count-first {
+		return
+	}
+	g.Bind(pass)
+	pass.SetVertexBuffer(1, instances.buf, 0)
+	if g.indices != nil {
+		pass.DrawIndexedInstanced(g.indexCount, count, 0, 0, first)
+		return
+	}
+	pass.DrawInstanced(g.vertexCount, count, 0, first)
+}
+
 // Close releases the mesh's buffers now instead of when their scope is disposed. It is safe to call more than once.
 func (g *GPUMesh) Close() error {
 	if g == nil {

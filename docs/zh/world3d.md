@@ -189,3 +189,7 @@ streamer.Update(origin.LocalToWorld(playerLocalPos))
 ## CSG 灰盒记录
 
 场景对象支持带 union、intersection 或 subtraction 操作、基本形状尺寸及可选碰撞烘焙的 `csg` 记录。该格式保持文本化和确定性，未来 `world3d/csg` 烘焙器可直接生成网格与 `TriMeshCollider` 数据。
+
+## 为实例化渲染提供数据
+
+`FoliageField.CollectVisible` 和 `GridMap.BuildInstances` 返回分组变换。将每组数据写入 `render3d.InstanceBuffer`，再为对应的 `GPUMesh` 绘制一次。植被的 `Fade` 可写入实例自定义 `vec4`，材质无需逐对象更新 uniform 就能淡出远处实例。

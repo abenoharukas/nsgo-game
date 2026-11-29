@@ -189,3 +189,7 @@ streamer.Update(origin.LocalToWorld(playerLocalPos))
 ## CSG blockout records
 
 Scene objects accept a typed `csg` record with union, intersection or subtraction operations, primitive shape dimensions and optional collision baking. The format is text-first and deterministic so a future `world3d/csg` baker can produce meshes and `TriMeshCollider` data without changing the scene.
+
+## Feeding instanced rendering
+
+`FoliageField.CollectVisible` and `GridMap.BuildInstances` return grouped transforms. Pass each group to a `render3d.InstanceBuffer` and draw the matching `GPUMesh` once. Foliage's `Fade` belongs in the instance custom `vec4`, so a material can fade distant copies without a per-object uniform update.

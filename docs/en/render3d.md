@@ -1462,3 +1462,9 @@ Scene light files can carry `shadow.bias`, `normalBias`, `opacity`, `softness`, 
 ## Advanced PBR feature contract
 
 `render3d.Material.Features` carries optional rim, backlight, anisotropy, detail, height/parallax, distance fade, proximity fade, alpha hash and stencil outline/x-ray settings. `MaterialFeatures.Validate` rejects invalid ranges and stale GPU handles, while the zero value keeps every feature disabled. Shader and pipeline variants can use `Enabled` to keep the default material path unchanged.
+
+## Instanced meshes and MultiMesh
+
+`InstanceBuffer` stores a growable instance-step vertex buffer. Each 84-byte record contains a column-major model matrix, an RGBA8 color and four custom float values. Fill it with `Write(transforms, colors, custom)` and draw a prefix with `GPUMesh.DrawInstanced(pass, instances, first, count)`. Use `InstancedMeshLayout` at vertex slot 1 beside `MeshVertexLayout` at slot 0. Empty color and custom slices use white and zero defaults, and uploads reuse scratch storage in steady state.
+
+`MultiMesh` groups a mesh, transforms, optional per-instance colors and custom values, and a visible prefix. `WriteMultiMesh` converts it to an `InstanceBuffer`, allowing foliage, grid tiles and repeated props to share one mesh draw.
