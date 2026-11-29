@@ -305,6 +305,8 @@ approvedBy: kim
 <!-- format: tooling/refs -->
 ### 项目索引
 
+合并游戏的链数据可以使用 `pkg/mergegame` 的版本化 YAML 文档。它以规范形式保存每条链的有序层级和数值，并拒绝未知字段，使模板能在工具和运行时之间共享格式。
+
 | 文件 | 版本 | 读写函数 | 字段 |
 | --- | --- | --- | --- |
 | `game.yaml` 旁边的 `game.index.yaml`，由 `game index`、`game mv` 和编辑器维护 | `version: 1` | `refs.ParseIndex`、`refs.EncodeIndex` | [稳定引用](project.md#稳定引用) |
