@@ -509,4 +509,21 @@ When `key` is absent, both `Load` and `LoadReplace` return `(false, nil)` and le
 
 ## Glyph sets and prompts
 
-`GlyphSet` loads strict version-1 YAML maps from device families and input tokens to `Prompt` labels, glyphs, and icons. `PromptTable` remains the runtime override and fallback layer, while glyph files provide reviewable, deterministic platform art metadata.
+A glyph set is a version 1 YAML file that maps a device family and an input token, such as a key name or a gamepad button, to a `Prompt` with a `label`, an `icon` key and a `glyph`:
+
+```yaml
+version: 1
+devices:
+  keyboard:
+    Space:
+      label: '[Space]'
+      icon: key_space
+      glyph: Space
+  xbox:
+    A:
+      label: '[A]'
+      icon: gamepad_xbox_a
+      glyph: A
+```
+
+`input.ParseGlyphSet` reads it and refuses a missing or unknown `version`, unknown fields, a trailing YAML document, a set with no devices, a device with no entries, and an entry whose `label`, `icon` and `glyph` are all empty. `input.EncodeGlyphSet` validates the set the same way and writes it with two-space indentation and sorted keys, so loading and saving a file in that form changes nothing. `PromptTable` stays the runtime override and fallback layer; resolving a prompt from the player's bindings through a glyph set is not part of it yet.

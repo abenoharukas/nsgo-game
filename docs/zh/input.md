@@ -509,4 +509,21 @@ _ = found
 
 ## 字形集与提示
 
-`GlyphSet` 读取严格的版本 1 YAML，将设备族与输入标记映射到 `Prompt` 标签、字形和图标。`PromptTable` 仍负责运行时覆盖与回退，字形文件提供可审查、确定性的各平台资源元数据。
+字形集是版本 1 的 YAML 文件，把设备族和输入标记（例如键名或手柄按键）映射到一个 `Prompt`，包含 `label`、`icon` 键和 `glyph`：
+
+```yaml
+version: 1
+devices:
+  keyboard:
+    Space:
+      label: '[Space]'
+      icon: key_space
+      glyph: Space
+  xbox:
+    A:
+      label: '[A]'
+      icon: gamepad_xbox_a
+      glyph: A
+```
+
+`input.ParseGlyphSet` 读取该文件，并拒绝缺失或未知的 `version`、未知字段、尾随的 YAML 文档、没有设备的字形集、没有条目的设备，以及 `label`、`icon`、`glyph` 全为空的条目。`input.EncodeGlyphSet` 按同样规则校验，以两格缩进、键名排序的形式写出，因此按此形式保存的文件加载后再保存不会有任何变化。`PromptTable` 仍是运行时覆盖与回退层；按玩家当前绑定经字形集解析提示尚未包含在内。
