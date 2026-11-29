@@ -136,7 +136,7 @@ func TestSceneV4ValidationErrors(t *testing.T) {
 		{"persp_near_zero", "version: 4\nlayers:\n  - name: a\n    objects:\n      - id: c\n        camera:\n          near: 0\n", "camera near"},
 		{"cam_far_le_near", "version: 4\nlayers:\n  - name: a\n    objects:\n      - id: c\n        camera:\n          near: 10\n          far: 5\n", "camera far"},
 		{"two_current_cameras", "version: 4\nlayers:\n  - name: a\n    objects:\n      - id: c1\n        camera:\n          current: true\n      - id: c2\n        camera:\n          current: true\n", "second current 3D camera"},
-		{"bad_sky_kind", "version: 4\nenvironment:\n  sky:\n    kind: procedural\n", "sky kind"},
+		{"bad_sky_kind", "version: 4\nenvironment:\n  sky:\n    kind: plasma\n", "sky kind"},
 		{"sky_color_on_gradient", "version: 4\nenvironment:\n  sky:\n    kind: gradient\n    color: \"#000000\"\n", "sky color is only valid"},
 		{"sky_zenith_on_color", "version: 4\nenvironment:\n  sky:\n    kind: color\n    zenith: \"#000000\"\n", "sky zenith is only valid"},
 		{"sky_hdr_missing_path", "version: 4\nenvironment:\n  sky:\n    kind: hdr\n", "requires hdr path"},

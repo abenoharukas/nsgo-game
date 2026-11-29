@@ -492,6 +492,12 @@ func (m *sceneMerger) mergeEnvironment(st *sideTracker, base, ours, theirs *Envi
 		Fog:              m.mergeFog(st, b.Fog, ours.Fog, theirs.Fog),
 		Tonemapping:      mergeScalar(m, st, ctx, "environment.tonemapping", b.Tonemapping, ours.Tonemapping, theirs.Tonemapping),
 		Exposure:         mergePtr(m, st, ctx, "environment.exposure", b.Exposure, ours.Exposure, theirs.Exposure),
+		Adjustments:      mergePtr(m, st, ctx, "environment.adjustments", b.Adjustments, ours.Adjustments, theirs.Adjustments),
+		AutoExposure:     mergePtr(m, st, ctx, "environment.autoExposure", b.AutoExposure, ours.AutoExposure, theirs.AutoExposure),
+		SSR:              mergePtr(m, st, ctx, "environment.ssr", b.SSR, ours.SSR, theirs.SSR),
+		Glow:             mergePtr(m, st, ctx, "environment.glow", b.Glow, ours.Glow, theirs.Glow),
+		SSAO:             mergePtr(m, st, ctx, "environment.ssao", b.SSAO, ours.SSAO, theirs.SSAO),
+		Antialiasing:     mergeScalar(m, st, ctx, "environment.antialiasing", b.Antialiasing, ours.Antialiasing, theirs.Antialiasing),
 	}
 }
 
@@ -544,12 +550,18 @@ func (m *sceneMerger) mergeSky(st *sideTracker, base, ours, theirs *SkyDoc) *Sky
 	}
 	ctx := conflictCtx{scope: "scene"}
 	return &SkyDoc{
-		Kind:    ours.Kind,
-		Color:   mergeScalar(m, st, ctx, "environment.sky.color", b.Color, ours.Color, theirs.Color),
-		Zenith:  mergeScalar(m, st, ctx, "environment.sky.zenith", b.Zenith, ours.Zenith, theirs.Zenith),
-		Horizon: mergeScalar(m, st, ctx, "environment.sky.horizon", b.Horizon, ours.Horizon, theirs.Horizon),
-		Ground:  mergeScalar(m, st, ctx, "environment.sky.ground", b.Ground, ours.Ground, theirs.Ground),
-		HDR:     mergeScalar(m, st, ctx, "environment.sky.hdr", b.HDR, ours.HDR, theirs.HDR),
+		Kind:         ours.Kind,
+		Color:        mergeScalar(m, st, ctx, "environment.sky.color", b.Color, ours.Color, theirs.Color),
+		Zenith:       mergeScalar(m, st, ctx, "environment.sky.zenith", b.Zenith, ours.Zenith, theirs.Zenith),
+		Horizon:      mergeScalar(m, st, ctx, "environment.sky.horizon", b.Horizon, ours.Horizon, theirs.Horizon),
+		Ground:       mergeScalar(m, st, ctx, "environment.sky.ground", b.Ground, ours.Ground, theirs.Ground),
+		HDR:          mergeScalar(m, st, ctx, "environment.sky.hdr", b.HDR, ours.HDR, theirs.HDR),
+		Top:          mergeScalar(m, st, ctx, "environment.sky.top", b.Top, ours.Top, theirs.Top),
+		HorizonCurve: mergeScalar(m, st, ctx, "environment.sky.horizonCurve", b.HorizonCurve, ours.HorizonCurve, theirs.HorizonCurve),
+		Rotation:     mergeScalar(m, st, ctx, "environment.sky.rotation", b.Rotation, ours.Rotation, theirs.Rotation),
+		Update:       mergeScalar(m, st, ctx, "environment.sky.update", b.Update, ours.Update, theirs.Update),
+		RadianceSize: mergeScalar(m, st, ctx, "environment.sky.radianceSize", b.RadianceSize, ours.RadianceSize, theirs.RadianceSize),
+		SunDiskScale: mergeScalar(m, st, ctx, "environment.sky.sunDiskScale", b.SunDiskScale, ours.SunDiskScale, theirs.SunDiskScale),
 	}
 }
 
@@ -1045,6 +1057,10 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 		Camera:          m.mergeCamera3D(st, ctx, fn("camera"), b.Camera, o.Camera, t.Camera),
 		ReflectionProbe: m.mergeReflectionProbe(st, ctx, fn("reflectionProbe"), b.ReflectionProbe, o.ReflectionProbe, t.ReflectionProbe),
 		LightProbeGrid:  m.mergeLightProbeGrid(st, ctx, fn("lightProbeGrid"), b.LightProbeGrid, o.LightProbeGrid, t.LightProbeGrid),
+		CSG:             mergePtr(m, st, ctx, fn("csg"), b.CSG, o.CSG, t.CSG),
+		Sound:           mergePtr(m, st, ctx, fn("sound"), b.Sound, o.Sound, t.Sound),
+		SoundZone:       mergePtr(m, st, ctx, fn("soundZone"), b.SoundZone, o.SoundZone, t.SoundZone),
+		Lightmap:        mergePtr(m, st, ctx, fn("lightmap"), b.Lightmap, o.Lightmap, t.Lightmap),
 		Decal:           mergeScene3DPtr(m, st, ctx, fn("decal"), b.Decal, o.Decal, t.Decal),
 		Particles3D:     mergeScene3DPtr(m, st, ctx, fn("particles3d"), b.Particles3D, o.Particles3D, t.Particles3D),
 		Label3D:         mergeScene3DPtr(m, st, ctx, fn("label3d"), b.Label3D, o.Label3D, t.Label3D),
@@ -1266,6 +1282,10 @@ func (m *sceneMerger) mergeLight(st *sideTracker, ctx conflictCtx, prefix string
 		InnerCone: mergeScalar(m, st, ctx, prefix+".innerCone", b.InnerCone, ours.InnerCone, theirs.InnerCone),
 		OuterCone: mergePtr(m, st, ctx, prefix+".outerCone", b.OuterCone, ours.OuterCone, theirs.OuterCone),
 		Shadows:   mergeScalar(m, st, ctx, prefix+".shadows", b.Shadows, ours.Shadows, theirs.Shadows),
+		Bake:      mergeScalar(m, st, ctx, prefix+".bake", b.Bake, ours.Bake, theirs.Bake),
+		Shadow:    mergeScalar(m, st, ctx, prefix+".shadow", b.Shadow, ours.Shadow, theirs.Shadow),
+		Fade:      mergeScalar(m, st, ctx, prefix+".fade", b.Fade, ours.Fade, theirs.Fade),
+		Projector: mergeScalar(m, st, ctx, prefix+".projector", b.Projector, ours.Projector, theirs.Projector),
 	}
 }
 
@@ -1329,6 +1349,7 @@ func (m *sceneMerger) mergeCamera3D(st *sideTracker, ctx conflictCtx, prefix str
 		Near:        mergePtr(m, st, ctx, prefix+".near", b.Near, ours.Near, theirs.Near),
 		Far:         mergePtr(m, st, ctx, prefix+".far", b.Far, ours.Far, theirs.Far),
 		Current:     mergeScalar(m, st, ctx, prefix+".current", b.Current, ours.Current, theirs.Current),
+		DOF:         mergePtr(m, st, ctx, prefix+".dof", b.DOF, ours.DOF, theirs.DOF),
 	}
 }
 
@@ -2031,6 +2052,10 @@ func (m *sceneMerger) mergeObjectFields(st *sideTracker, ctx conflictCtx, b, o, 
 		Camera:          m.mergeCamera3D(st, ctx, "camera", b.Camera, o.Camera, t.Camera),
 		ReflectionProbe: m.mergeReflectionProbe(st, ctx, "reflectionProbe", b.ReflectionProbe, o.ReflectionProbe, t.ReflectionProbe),
 		LightProbeGrid:  m.mergeLightProbeGrid(st, ctx, "lightProbeGrid", b.LightProbeGrid, o.LightProbeGrid, t.LightProbeGrid),
+		CSG:             mergePtr(m, st, ctx, "csg", b.CSG, o.CSG, t.CSG),
+		Sound:           mergePtr(m, st, ctx, "sound", b.Sound, o.Sound, t.Sound),
+		SoundZone:       mergePtr(m, st, ctx, "soundZone", b.SoundZone, o.SoundZone, t.SoundZone),
+		Lightmap:        mergePtr(m, st, ctx, "lightmap", b.Lightmap, o.Lightmap, t.Lightmap),
 		Decal:           mergeScene3DPtr(m, st, ctx, "decal", b.Decal, o.Decal, t.Decal),
 		Particles3D:     mergeScene3DPtr(m, st, ctx, "particles3d", b.Particles3D, o.Particles3D, t.Particles3D),
 		Label3D:         mergeScene3DPtr(m, st, ctx, "label3d", b.Label3D, o.Label3D, t.Label3D),
@@ -2344,7 +2369,13 @@ func environmentEqual(a, b *EnvironmentDoc) bool {
 		ptrEqual(a.IBLIntensity, b.IBLIntensity) &&
 		fogEqual(a.Fog, b.Fog) &&
 		a.Tonemapping == b.Tonemapping &&
-		ptrEqual(a.Exposure, b.Exposure)
+		ptrEqual(a.Exposure, b.Exposure) &&
+		ptrEqual(a.Adjustments, b.Adjustments) &&
+		ptrEqual(a.AutoExposure, b.AutoExposure) &&
+		ptrEqual(a.SSR, b.SSR) &&
+		ptrEqual(a.Glow, b.Glow) &&
+		ptrEqual(a.SSAO, b.SSAO) &&
+		a.Antialiasing == b.Antialiasing
 }
 
 func skyEqual(a, b *SkyDoc) bool {
@@ -2380,7 +2411,11 @@ func lightEqual(a, b *LightDoc) bool {
 		a.Range == b.Range &&
 		a.InnerCone == b.InnerCone &&
 		ptrEqual(a.OuterCone, b.OuterCone) &&
-		a.Shadows == b.Shadows
+		a.Shadows == b.Shadows &&
+		a.Bake == b.Bake &&
+		a.Shadow == b.Shadow &&
+		a.Fade == b.Fade &&
+		a.Projector == b.Projector
 }
 
 func camera3DEqual(a, b *Camera3DDoc) bool {
@@ -2392,7 +2427,8 @@ func camera3DEqual(a, b *Camera3DDoc) bool {
 		ptrEqual(a.OrthoHeight, b.OrthoHeight) &&
 		ptrEqual(a.Near, b.Near) &&
 		ptrEqual(a.Far, b.Far) &&
-		a.Current == b.Current
+		a.Current == b.Current &&
+		ptrEqual(a.DOF, b.DOF)
 }
 
 func reflectionProbeEqual(a, b *ReflectionProbeDoc) bool {
@@ -2532,6 +2568,10 @@ func objectOverrideEqual(a, b ObjectOverride) bool {
 		camera3DEqual(a.Camera, b.Camera) &&
 		reflectionProbeEqual(a.ReflectionProbe, b.ReflectionProbe) &&
 		lightProbeGridEqual(a.LightProbeGrid, b.LightProbeGrid) &&
+		ptrEqual(a.CSG, b.CSG) &&
+		ptrEqual(a.Sound, b.Sound) &&
+		ptrEqual(a.SoundZone, b.SoundZone) &&
+		ptrEqual(a.Lightmap, b.Lightmap) &&
 		reflect.DeepEqual(a.Decal, b.Decal) &&
 		reflect.DeepEqual(a.Particles3D, b.Particles3D) &&
 		reflect.DeepEqual(a.Label3D, b.Label3D) &&
@@ -2579,6 +2619,10 @@ func objectOwnEqual(a, b *ObjectDoc) bool {
 		camera3DEqual(a.Camera, b.Camera) &&
 		reflectionProbeEqual(a.ReflectionProbe, b.ReflectionProbe) &&
 		lightProbeGridEqual(a.LightProbeGrid, b.LightProbeGrid) &&
+		ptrEqual(a.CSG, b.CSG) &&
+		ptrEqual(a.Sound, b.Sound) &&
+		ptrEqual(a.SoundZone, b.SoundZone) &&
+		ptrEqual(a.Lightmap, b.Lightmap) &&
 		reflect.DeepEqual(a.Decal, b.Decal) &&
 		reflect.DeepEqual(a.Particles3D, b.Particles3D) &&
 		reflect.DeepEqual(a.Label3D, b.Label3D) &&
@@ -2715,6 +2759,10 @@ func cloneObjectOverride(o ObjectOverride) ObjectOverride {
 		Camera:          o.Camera.Clone(),
 		ReflectionProbe: o.ReflectionProbe.Clone(),
 		LightProbeGrid:  o.LightProbeGrid.Clone(),
+		CSG:             clonePtr(o.CSG),
+		Sound:           clonePtr(o.Sound),
+		SoundZone:       clonePtr(o.SoundZone),
+		Lightmap:        clonePtr(o.Lightmap),
 		Decal:           cloneScene3D(o.Decal),
 		Particles3D:     cloneScene3D(o.Particles3D),
 		Label3D:         cloneScene3D(o.Label3D),
@@ -2753,6 +2801,10 @@ func cloneObjectOwn(o *ObjectDoc) *ObjectDoc {
 	cp.Camera = o.Camera.Clone()
 	cp.ReflectionProbe = o.ReflectionProbe.Clone()
 	cp.LightProbeGrid = o.LightProbeGrid.Clone()
+	cp.CSG = clonePtr(o.CSG)
+	cp.Sound = clonePtr(o.Sound)
+	cp.SoundZone = clonePtr(o.SoundZone)
+	cp.Lightmap = clonePtr(o.Lightmap)
 	cp.Decal = cloneScene3D(o.Decal)
 	cp.Particles3D = cloneScene3D(o.Particles3D)
 	cp.Label3D = cloneScene3D(o.Label3D)
