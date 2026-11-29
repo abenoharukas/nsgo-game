@@ -158,17 +158,6 @@ func (h *Haptics) SetEnabled(enabled bool) {
 	}
 }
 
-// SetPaused suppresses feedback while paused and stops any active rumble.
-func (h *Haptics) SetPaused(paused bool) {
-	if h == nil {
-		return
-	}
-	h.paused = paused
-	if paused {
-		h.StopRumble()
-	}
-}
-
 // Save writes h.Enabled into store under key. It fails with *core.StorageFullError when storage is full.
 func (h *Haptics) Save(store core.Storage, key string) error {
 	return store.SetItem(key, strconv.FormatBool(h.Enabled))
