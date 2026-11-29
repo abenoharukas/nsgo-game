@@ -27,8 +27,8 @@ body:
     id: game_version
     attributes:
       label: nsgo-dev/game version or commit
-      description: Module version from go.mod or git commit SHA.
-      placeholder: e.g. main (abc1234) or v0.1.0
+      description: Paste the output of `go tool game version` or `nsgo game version`.
+      placeholder: e.g. game v0.4.0 (github.com/nsgo-dev/game)
     validations:
       required: true
 
@@ -36,8 +36,8 @@ body:
     id: nsgo_version
     attributes:
       label: NSGo version
-      description: Version of github.com/nsgo-dev/nsgo in go.mod.
-      placeholder: e.g. v0.2.0
+      description: Include the NSGo line from the version command output.
+      placeholder: e.g. nsgo v0.3.4 (github.com/nsgo-dev/nsgo)
     validations:
       required: true
 
@@ -45,8 +45,8 @@ body:
     id: go_version
     attributes:
       label: Go version
-      description: Output of `go version`.
-      placeholder: e.g. go1.27.4 darwin/arm64
+      description: Include the Go line from the version command output.
+      placeholder: e.g. go go1.27.4 darwin/arm64
     validations:
       required: true
 
