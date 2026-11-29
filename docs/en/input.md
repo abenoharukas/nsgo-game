@@ -547,3 +547,7 @@ v := actions.Vector("move")
 ```
 
 A vector longer than 1, such as two digital axes held at once, is scaled back to length 1 so a diagonal is no faster than a straight line; a shorter one, such as a partly tilted stick, is returned as read. Set `Raw: true` to get the two axis values as read. `BindVector` with empty `X` and `Y` unbinds the vector, and `VectorBinding(name)` returns its binding.
+
+## Contexts, vectors and trigger descriptors
+
+`Actions.PushContext` installs prioritized binding layers with physical-input consumption, and `Vector` normalizes paired axes by default. `TriggerSpec` provides a strict, serializable vocabulary for hold, tap, double-tap, chord and repeat adapters; validate it before installing a fixed-step trigger implementation.

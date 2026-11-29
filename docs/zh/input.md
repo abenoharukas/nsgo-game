@@ -547,3 +547,7 @@ v := actions.Vector("move")
 ```
 
 长度大于 1 的向量（例如同时按住两个数字轴）会缩放回长度 1，使斜向移动不会比直线更快；较短的向量（例如摇杆只推了一部分）按原值返回。设置 `Raw: true` 可得到两条轴的原始值。以空的 `X` 和 `Y` 调用 `BindVector` 会解除该向量的绑定，`VectorBinding(name)` 返回其绑定。
+
+## 上下文、向量与触发器描述
+
+`Actions.PushContext` 安装带优先级的绑定层，并消费已被高层绑定的物理输入；`Vector` 默认规范化成对轴。`TriggerSpec` 提供 hold、tap、double-tap、chord 和 repeat 适配器的严格可序列化词汇，在安装固定步长触发器实现前先验证它。
