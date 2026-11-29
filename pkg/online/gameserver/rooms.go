@@ -417,7 +417,6 @@ func (rs *Rooms) join(r *Room, peer netplay.PeerID, details ...any) (Join, error
 	}
 	// The busy callback runs before r.mu is taken so it can call back into Rooms; it only refuses new members below.
 	overloaded := rs.overloaded()
-	_ = overloaded
 	r.mu.Lock()
 	if r.closed {
 		r.mu.Unlock()
@@ -443,6 +442,10 @@ func (rs *Rooms) join(r *Room, peer netplay.PeerID, details ...any) (Join, error
 		}
 	}
 	if _, exists := r.members[peer]; !exists {
+		if overloaded {
+			r.mu.Unlock()
+			return Join{}, ErrServerBusy
+		}
 		now := rs.now()
 		for account, exp := range r.reservations {
 			if !now.Before(exp) {
@@ -452,6 +455,17 @@ func (rs *Rooms) join(r *Room, peer netplay.PeerID, details ...any) (Join, error
 		if len(r.members)+len(r.reservations) >= r.capacity {
 			r.mu.Unlock()
 			return Join{}, ErrRoomFull
+		}
+		rs.admitMu.Lock()
+		maxMembers := rs.capacity.MaxMembers
+		full := maxMembers > 0 && rs.members >= maxMembers
+		if !full {
+			rs.members++
+		}
+		rs.admitMu.Unlock()
+		if full {
+			r.mu.Unlock()
+			return Join{}, fmt.Errorf("%w: %d members admitted", ErrServerBusy, maxMembers)
 		}
 		r.members[peer] = struct{}{}
 		r.order = append(r.order, peer)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto"
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -12,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
 	"net/http"
 	"strings"
@@ -19,22 +21,29 @@ import (
 	"time"
 )
 
+// OIDC verifies a signed OpenID Connect ID token: an RS256, ES256 or EdDSA (Ed25519) JWT whose issuer is Issuer, whose audience is one of ClientIDs, and which has a subject and has not expired. Keys come from JWKSURL, or from Issuer's /.well-known/jwks.json when JWKSURL is empty; they are cached for an hour, and an unknown key ID refreshes the cache at most once every five minutes. The default HTTP client is used when Client is nil.
 type OIDC struct {
 	Issuer    string
 	JWKSURL   string
 	ClientIDs []string
 	Client    *http.Client
-	Clock     func() time.Time
-	Now       func() time.Time
-	mu        sync.Mutex
-	keys      map[string]any
-	fetched   time.Time
+	// Clock and Now both override the current time; Now wins when both are set.
+	Clock func() time.Time
+	Now   func() time.Time
+	// Leeway allows for clock skew in the expiry and not-before checks.
+	Leeway  time.Duration
+	mu      sync.Mutex
+	keys    map[string]crypto.PublicKey
+	fetched time.Time
 }
 
+// Apple returns an OIDC verifier configured for Sign in with Apple.
+func Apple(clientIDs ...string) *OIDC {
+	return &OIDC{Issuer: "https://appleid.apple.com", JWKSURL: "https://appleid.apple.com/auth/keys", ClientIDs: clientIDs}
+}
+
+// VerifyIdentity checks credential's signature and claims and returns its subject.
 func (o *OIDC) VerifyIdentity(ctx context.Context, credential string) (string, error) {
-	if o.Client == nil {
-		o.Client = http.DefaultClient
-	}
 	parts := strings.Split(credential, ".")
 	if len(parts) != 3 {
 		return "", errors.New("identity: malformed OIDC token")
@@ -47,6 +56,7 @@ func (o *OIDC) VerifyIdentity(ctx context.Context, credential string) (string, e
 		Iss, Sub string
 		Aud      json.RawMessage
 		Exp      int64 `json:"exp"`
+		Nbf      int64 `json:"nbf"`
 		Nonce    string
 	}
 	if err := decode(parts[0], &h); err != nil {
@@ -55,7 +65,9 @@ func (o *OIDC) VerifyIdentity(ctx context.Context, credential string) (string, e
 	if err := decode(parts[1], &c); err != nil {
 		return "", err
 	}
-	if c.Iss != o.Issuer || c.Sub == "" || c.Exp <= o.now().Unix() {
+	now := o.now().Unix()
+	leeway := int64(max(o.Leeway, 0) / time.Second)
+	if o.Issuer == "" || c.Iss != o.Issuer || c.Sub == "" || c.Exp == 0 || now > c.Exp+leeway || c.Nbf > 0 && now+leeway < c.Nbf {
 		return "", errors.New("identity: invalid OIDC claims")
 	}
 	if !audOK(c.Aud, o.ClientIDs) {
@@ -69,21 +81,39 @@ func (o *OIDC) VerifyIdentity(ctx context.Context, credential string) (string, e
 	if err != nil {
 		return "", err
 	}
-	digest := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
+	input := []byte(parts[0] + "." + parts[1])
+	digest := sha256.Sum256(input)
+	invalid := errors.New("identity: invalid OIDC signature")
 	switch h.Alg {
 	case "RS256":
-		if rsa.VerifyPKCS1v15(key.(*rsa.PublicKey), crypto.SHA256, digest[:], sig) != nil {
-			return "", errors.New("identity: invalid OIDC signature")
+		k, ok := key.(*rsa.PublicKey)
+		if !ok || rsa.VerifyPKCS1v15(k, crypto.SHA256, digest[:], sig) != nil {
+			return "", invalid
 		}
 	case "ES256":
-		if !ecdsa.VerifyASN1(key.(*ecdsa.PublicKey), digest[:], sig) {
-			return "", errors.New("identity: invalid OIDC signature")
+		k, ok := key.(*ecdsa.PublicKey)
+		if !ok {
+			return "", invalid
+		}
+		// JWS carries the raw 64-byte r||s form; an ASN.1 DER signature is accepted too.
+		if len(sig) == 64 {
+			if !ecdsa.Verify(k, digest[:], new(big.Int).SetBytes(sig[:32]), new(big.Int).SetBytes(sig[32:])) {
+				return "", invalid
+			}
+		} else if !ecdsa.VerifyASN1(k, digest[:], sig) {
+			return "", invalid
+		}
+	case "EdDSA":
+		k, ok := key.(ed25519.PublicKey)
+		if !ok || !ed25519.Verify(k, input, sig) {
+			return "", invalid
 		}
 	default:
 		return "", fmt.Errorf("identity: unsupported OIDC algorithm %q", h.Alg)
 	}
 	return c.Sub, nil
 }
+
 func (o *OIDC) now() time.Time {
 	if o.Now != nil {
 		return o.Now()
@@ -93,6 +123,7 @@ func (o *OIDC) now() time.Time {
 	}
 	return time.Now()
 }
+
 func decode(s string, v any) error {
 	b, e := base64.RawURLEncoding.DecodeString(s)
 	if e != nil {
@@ -100,6 +131,7 @@ func decode(s string, v any) error {
 	}
 	return json.Unmarshal(b, v)
 }
+
 func audOK(raw json.RawMessage, want []string) bool {
 	var s string
 	if json.Unmarshal(raw, &s) == nil {
@@ -121,55 +153,102 @@ func audOK(raw json.RawMessage, want []string) bool {
 	}
 	return false
 }
-func (o *OIDC) key(ctx context.Context, kid string) (any, error) {
+
+func (o *OIDC) key(ctx context.Context, kid string) (crypto.PublicKey, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.keys == nil || o.now().Sub(o.fetched) > time.Hour {
-		url := o.JWKSURL
-		if url == "" {
-			url = strings.TrimRight(o.Issuer, "/") + "/.well-known/jwks.json"
-		}
-		req, e := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-		if e != nil {
-			return nil, e
-		}
-		resp, e := o.Client.Do(req)
-		if e != nil {
-			return nil, e
-		}
-		defer resp.Body.Close()
-		var doc struct {
-			Keys []struct {
-				Kid string `json:"kid"`
-				Kty string `json:"kty"`
-				Alg string `json:"alg"`
-				N   string `json:"n"`
-				E   string `json:"e"`
-				Crv string `json:"crv"`
-				X   string `json:"x"`
-				Y   string `json:"y"`
-			} `json:"keys"`
-		}
-		if e = json.NewDecoder(resp.Body).Decode(&doc); e != nil {
-			return nil, e
-		}
-		o.keys = map[string]any{}
-		for _, k := range doc.Keys {
-			if k.Kty == "RSA" {
-				n, _ := base64.RawURLEncoding.DecodeString(k.N)
-				e, _ := base64.RawURLEncoding.DecodeString(k.E)
-				o.keys[k.Kid] = &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: int(new(big.Int).SetBytes(e).Int64())}
-			} else if k.Kty == "EC" && k.Crv == "P-256" {
-				xb, _ := base64.RawURLEncoding.DecodeString(k.X)
-				yb, _ := base64.RawURLEncoding.DecodeString(k.Y)
-				o.keys[k.Kid] = &ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(xb), Y: new(big.Int).SetBytes(yb)}
-			}
-		}
-		o.fetched = o.now()
-	}
+	age := o.now().Sub(o.fetched)
 	k, ok := o.keys[kid]
+	if o.keys == nil || age > time.Hour || !ok && age > 5*time.Minute {
+		if err := o.fetchLocked(ctx); err != nil {
+			return nil, err
+		}
+		k, ok = o.keys[kid]
+	}
 	if !ok {
 		return nil, errors.New("identity: unknown OIDC key")
 	}
 	return k, nil
+}
+
+func (o *OIDC) fetchLocked(ctx context.Context) error {
+	url := o.JWKSURL
+	if url == "" {
+		url = strings.TrimRight(o.Issuer, "/") + "/.well-known/jwks.json"
+	}
+	client := o.Client
+	if client == nil {
+		client = http.DefaultClient
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("identity: JWKS returned %s", resp.Status)
+	}
+	var doc struct {
+		Keys []json.RawMessage `json:"keys"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&doc); err != nil {
+		return errors.New("identity: invalid JWKS")
+	}
+	keys := map[string]crypto.PublicKey{}
+	for _, raw := range doc.Keys {
+		if k, kid, err := parseJWK(raw); err == nil && kid != "" {
+			keys[kid] = k
+		}
+	}
+	o.keys, o.fetched = keys, o.now()
+	return nil
+}
+
+func parseJWK(raw []byte) (crypto.PublicKey, string, error) {
+	var v map[string]string
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil, "", err
+	}
+	kid := v["kid"]
+	dec := base64.RawURLEncoding.DecodeString
+	switch v["kty"] {
+	case "RSA":
+		n, err := dec(v["n"])
+		if err != nil {
+			return nil, "", err
+		}
+		e, err := dec(v["e"])
+		if err != nil {
+			return nil, "", err
+		}
+		return &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: int(new(big.Int).SetBytes(e).Int64())}, kid, nil
+	case "EC":
+		if v["crv"] != "P-256" {
+			return nil, "", errors.New("identity: unsupported curve")
+		}
+		x, err := dec(v["x"])
+		if err != nil {
+			return nil, "", err
+		}
+		y, err := dec(v["y"])
+		if err != nil {
+			return nil, "", err
+		}
+		return &ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(x), Y: new(big.Int).SetBytes(y)}, kid, nil
+	case "OKP":
+		if v["crv"] != "Ed25519" {
+			return nil, "", errors.New("identity: unsupported curve")
+		}
+		x, err := dec(v["x"])
+		if err != nil || len(x) != ed25519.PublicKeySize {
+			return nil, "", errors.New("identity: invalid Ed25519 key")
+		}
+		return ed25519.PublicKey(x), kid, nil
+	default:
+		return nil, "", errors.New("identity: unsupported key type")
+	}
 }

@@ -71,10 +71,7 @@ func jsonSafePanic(v any) any {
 	return v
 }
 
-// Fingerprint returns a stable identifier for the panic's top application
-// frames. File paths, line numbers, goroutine IDs and runtime/testing frames
-// are omitted so line shifts and scheduling details do not split one bug into
-// multiple groups.
+// Fingerprint returns a stable "sha256:" grouping key for the panic's top application frames. File paths, line numbers, argument addresses, goroutine IDs and runtime/testing frames are omitted so line shifts and scheduling details do not split one bug into multiple groups.
 func (r CrashReport) Fingerprint() string {
 	frames := strings.Split(r.Stack, "\n")
 	var names []string
@@ -87,12 +84,25 @@ func (r CrashReport) Fingerprint() string {
 			continue
 		}
 		if strings.HasPrefix(frames[i+1], "\t") {
-			names = append(names, fn)
+			names = append(names, frameName(fn))
 		}
 	}
 	if len(names) == 0 {
 		names = []string{r.Message}
 	}
 	h := sha256.Sum256([]byte(strings.Join(names, "\n")))
-	return hex.EncodeToString(h[:])
+	return "sha256:" + hex.EncodeToString(h[:])
+}
+
+// frameName drops the parts of a stack function line that change between runs of the same bug: the argument list, whose words are runtime addresses ("main.step(0xc000012345, 0x1)"), and the creating goroutine's ID in a "created by f in goroutine N" line.
+func frameName(fn string) string {
+	if i := strings.Index(fn, " in goroutine "); i >= 0 {
+		return fn[:i]
+	}
+	if strings.HasSuffix(fn, ")") {
+		if i := strings.LastIndexByte(fn, '('); i > 0 {
+			return fn[:i]
+		}
+	}
+	return fn
 }
