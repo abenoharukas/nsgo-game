@@ -424,3 +424,5 @@ For live in-game inspection without per-frame allocations, wrap your transport w
 `EntityLayout` and `FieldLayout` describe per-field synchronization and interpolation intent, including spawn-only fields and periodic updates for generated replication codecs.
 
 `ChannelUnreliableSequenced` is available for snapshots and other best-effort streams where older packets should be discarded after a newer packet arrives.
+
+`netplay.LinkStats` is the stable transport-quality shape for RTT, variance, loss and packet counters. `LossFraction` keeps loss calculations consistent across transport implementations.
