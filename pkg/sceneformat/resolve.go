@@ -442,6 +442,7 @@ func (ov *ObjectOverride) applyTo(o *ObjectDoc) {
 	setValue(&o.ModelNode, ov.ModelNode)
 	setValue(&o.ModelMesh, ov.ModelMesh)
 	setValue(&o.GridMap, ov.GridMap)
+	setValue(&o.Terrain, ov.Terrain)
 	if ov.Occluder != nil {
 		o.Occluder = cloneOccluder(ov.Occluder)
 	}
