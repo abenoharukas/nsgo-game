@@ -136,3 +136,7 @@ A step that crosses the end of a looping clip, whether passed as wrapped times (
 ### Modifier stacks
 
 `ModifierStack` applies deterministic post-animation pose modifiers in order with per-modifier influence weights. The stack is allocation-free after construction for callers that reuse poses; look-at, IK, limits and foot-placement modifiers can plug into this contract.
+
+### Animation graph resources
+
+`resource.AnimGraph` files describe 3D animation layers, state machines, one-shots, bone-name masks and one-dimensional blend samples in deterministic YAML.

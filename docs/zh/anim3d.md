@@ -136,3 +136,7 @@ characterTransform = anim3d.ApplyRootMotion(characterTransform, rm)
 ### 修改器栈
 
 `ModifierStack` 按顺序应用确定性的动画后姿态修改器，并为每个修改器提供 influence 权重。调用方复用姿态后可避免稳态分配，look-at、IK、关节限制和脚部贴地修改器均可接入此契约。
+
+### 动画图资源
+
+`resource.AnimGraph` 文件以确定性的 YAML 描述 3D 动画层、状态机、one-shot、骨骼名称遮罩和一维 blend 样本。
