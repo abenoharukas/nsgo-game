@@ -1,6 +1,7 @@
 package editor_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -134,29 +135,74 @@ func TestBuiltInAgentUsesConfiguredEndpointAndModel(t *testing.T) {
 	}
 }
 
-// Until the OpenAI-compatible adapter lands, the runner refuses openai instead of sending Anthropic Messages requests to it.
-func TestBuiltInAgentRefusesUnsupportedFormat(t *testing.T) {
+func TestBuiltInAgentUsesOpenAICompatibleEndpointAndTools(t *testing.T) {
 	var hits atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
-		w.WriteHeader(http.StatusInternalServerError)
+		var body struct {
+			Model    string `json:"model"`
+			Messages []struct {
+				Role      string `json:"role"`
+				ToolCalls []struct {
+					ID       string `json:"id"`
+					Function struct {
+						Name string `json:"name"`
+					} `json:"function"`
+				} `json:"tool_calls"`
+			} `json:"messages"`
+			Tools []struct {
+				Type     string `json:"type"`
+				Function struct {
+					Name string `json:"name"`
+				} `json:"function"`
+			} `json:"tools"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode request: %v", err)
+		}
+		if r.URL.Path != "/v1/chat/completions" {
+			t.Errorf("path = %q", r.URL.Path)
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer local-key" {
+			t.Errorf("authorization = %q", got)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if hits.Load() == 1 {
+			if body.Model != "local-main" || len(body.Tools) != 1 || body.Tools[0].Function.Name != "scene_edit" {
+				t.Errorf("request = %+v", body)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{"role": "assistant", "tool_calls": []any{map[string]any{"id": "call-1", "type": "function", "function": map[string]any{"name": "scene_edit", "arguments": `{"op":"set"}`}}}}}}})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]any{"role": "assistant", "content": "Done."}, "finish_reason": "stop"}}, "usage": map[string]int{"prompt_tokens": 10, "completion_tokens": 2}})
 	}))
 	defer srv.Close()
 
 	ed := newTestEditor(t)
-	ed.AgentSecretStore = editor.NewMemorySecretStore(map[string]string{
-		editor.AgentAPIKeySecretAccount: "sk-ant-provider-format-secret",
-	})
+	ed.AgentSecretStore = editor.NewMemorySecretStore(map[string]string{editor.AgentAPIKeySecretAccount: "local-key"})
+	ed.AgentTools = &fakeProviderTools{}
 	ed.BuiltInHTTPClient = srv.Client()
 	s := ed.Settings()
-	s.Agent = &editor.AgentSettings{BuiltInFormat: editor.BuiltInFormatOpenAI, BuiltInEndpoint: srv.URL + "/v1"}
+	s.Agent = &editor.AgentSettings{BuiltInFormat: editor.BuiltInFormatOpenAI, BuiltInEndpoint: srv.URL + "/v1", BuiltInModel: "local-main"}
 	if err := ed.ApplySettings(s); err != nil {
 		t.Fatal(err)
 	}
-	if err := ed.SubmitAgentTaskPrompt(editor.AgentTaskPlaytest, "test"); !errors.Is(err, editor.ErrBuiltInFormatUnsupported) {
-		t.Fatalf("SubmitAgentTaskPrompt = %v, want ErrBuiltInFormatUnsupported", err)
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node { return editor.EditorView(cx, ed) }, nsgotest.Size(1280, 800))
+	if err := ed.SubmitAgentTaskPrompt(editor.AgentTaskSceneEdit, "test"); err != nil {
+		t.Fatalf("SubmitAgentTaskPrompt = %v", err)
 	}
-	if hits.Load() != 0 {
-		t.Fatalf("endpoint received %d requests, want 0", hits.Load())
+	app.WaitUntil(5*time.Second, func() bool { return !ed.AgentWorking() })
+	app.Settle()
+	if hits.Load() != 2 {
+		t.Fatalf("endpoint received %d requests, want tool call and final response", hits.Load())
 	}
+}
+
+type fakeProviderTools struct{}
+
+func (*fakeProviderTools) ListTools(context.Context) ([]editor.AgentToolSpec, error) {
+	return []editor.AgentToolSpec{{Name: "scene_edit", InputSchema: json.RawMessage(`{"type":"object"}`)}}, nil
+}
+func (*fakeProviderTools) CallTool(context.Context, string, json.RawMessage) (editor.AgentToolCallResult, error) {
+	return editor.AgentToolCallResult{Text: "ok"}, nil
 }
