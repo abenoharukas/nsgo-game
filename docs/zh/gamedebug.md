@@ -191,3 +191,5 @@ overlay := gamedebug.New(gamedebug.Options{
 ```
 
 `NetMonitor` 使用 `pkg/online/netplay/wire` 生成的编解码器解码到复用的结构体缓冲区中，因此稳态下的收发观测、速率采样以及 `Overlay.RecordFrame` 均为零堆分配。在 `-tags release` 构建下，`NewNetMonitor` 返回空实现，`Wrap` 直接返回原始传输。
+
+浮层包装循环后，`SetPaused`、`Step` 和 `SetTimeScale` 可供键盘或触摸面板使用相同的控制。暂停时 `Step` 排队一个固定更新，发布构建会将这些方法编译为空操作。
