@@ -34,9 +34,11 @@ jobs:
       - name: Scan tracked files
         run: go tool nsgo test ./internal/repocheck -- -run 'TestNoPrivateFindings|TestPrivacy'
 
+  # Classifies the pull request once (internal/ciscope); the lanes below keep their jobs, so their check names always report, and skip only their heavy steps when the change cannot affect them.
   scope:
     name: Classify change scope
     runs-on: depot-ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       full: ${{ steps.scope.outputs.full }}
       docs: ${{ steps.scope.outputs.docs }}
@@ -51,8 +53,7 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
-          cache-dependency-path: go.sum
+          cache: false
       - name: Classify changed files
         id: scope
         env:
@@ -72,6 +73,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Go
+        if: needs.scope.outputs.full == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -86,7 +88,6 @@ jobs:
             exit 1
           fi
       - name: Run every job on Depot's runners
-        if: needs.scope.outputs.full == 'true'
         run: |
           # Every job runs on Depot (AGENTS.md); a GitHub-hosted label slipping in fails here.
           bad=$(grep -nE '^\s*(runs-on:|-)\s*(ubuntu|macos|windows)-' .github/workflows/*.yml || true)
@@ -123,6 +124,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Go
+        if: needs.scope.outputs.full == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -132,14 +134,23 @@ jobs:
         if: needs.scope.outputs.full == 'true'
         run: go tool nsgo check -target ios,ios_simulator
 
+  # The one check to require in branch protection: it fails unless the classifier succeeded and every lane passed.
   required:
     name: Required CI
     if: always()
     needs: [scope, check, apple]
     runs-on: depot-ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - name: Require every lane to pass or be skipped
+      - name: Require every lane to pass
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          CHECK: ${{ needs.check.result }}
+          APPLE: ${{ needs.apple.result }}
         run: |
-          for result in "${{ needs.scope.result }}" "${{ needs.check.result }}" "${{ needs.apple.result }}"; do
-            case "$result" in success|skipped) ;; *) echo "lane result: $result"; exit 1 ;; esac
+          status=0
+          for lane in "scope=$SCOPE" "check=$CHECK" "apple=$APPLE"; do
+            echo "$lane"
+            [ "${lane#*=}" = success ] || status=1
           done
+          exit "$status"
