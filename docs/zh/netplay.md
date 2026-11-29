@@ -421,3 +421,5 @@ go tool game net stats session.capture.jsonl
 Netplay 提供带上限的 deflate 负载辅助函数用于可选传输压缩。`CompressionConfig` 设置最小尺寸、压缩级别和解压输出上限，以限制解压工作量。
 
 `ReplicatorConfig` 为世界复制桥提供经过校验的 prefab 类型表和生成上限，可在实体流量开始前检查服务器与客户端映射。
+
+`EntitySpawn` 为复制客户端生成已注册 prefab 类型及其初始组件负载提供传输无关的契约。

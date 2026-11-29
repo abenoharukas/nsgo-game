@@ -421,3 +421,5 @@ For live in-game inspection without per-frame allocations, wrap your transport w
 Netplay exposes capped deflate payload helpers for opt-in transport compression. `CompressionConfig` sets the minimum size, level, and inflated-output cap to bound decompression work.
 
 `ReplicatorConfig` provides a validated prefab-kind table and spawn limit for world replication bridges, allowing server and client mappings to be checked before entity traffic begins.
+
+`EntitySpawn` is a transport-neutral contract for spawning a registered prefab kind with initial component payloads on replicated clients.
