@@ -185,3 +185,7 @@ if rebased, shift := origin.Update(playerLocalPos); rebased {
 }
 streamer.Update(origin.LocalToWorld(playerLocalPos))
 ```
+
+## CSG 灰盒记录
+
+场景对象支持带 union、intersection 或 subtraction 操作、基本形状尺寸及可选碰撞烘焙的 `csg` 记录。该格式保持文本化和确定性，未来 `world3d/csg` 烘焙器可直接生成网格与 `TriMeshCollider` 数据。

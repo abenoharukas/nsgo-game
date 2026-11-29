@@ -213,3 +213,36 @@ func TestSceneV4ResolveInheritanceAndOverrides(t *testing.T) {
 		t.Fatalf("resolved cam = %+v", got)
 	}
 }
+
+func TestCSGSceneRecordRoundTrip(t *testing.T) {
+	data := []byte("version: 4\nlayers:\n  - name: world\n    objects:\n      - id: room\n        csg: {op: union, collision: true}\n        children:\n          - id: shell\n            csg: {shape: box, size: [10, 4, 8]}\n")
+	doc, err := sceneformat.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Layers[0].Objects[0].CSG.Op != "union" || !doc.Layers[0].Objects[0].CSG.Collision {
+		t.Fatal("CSG not decoded")
+	}
+	if _, err := sceneformat.Encode(doc); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCSGValidationRejectsInvalidMetadata(t *testing.T) {
+	tests := []struct {
+		name string
+		yaml string
+	}{
+		{"unknown operation", "version: 4\nlayers: [{name: world, objects: [{id: x, csg: {op: xor, shape: box, size: [1, 1, 1]}}]}]"},
+		{"empty combiner", "version: 4\nlayers: [{name: world, objects: [{id: x, csg: {op: union}}]}]"},
+		{"primitive children", "version: 4\nlayers: [{name: world, objects: [{id: x, csg: {shape: box, size: [1, 1, 1]}, children: [{id: y}]}]}]"},
+		{"zero dimensions", "version: 4\nlayers: [{name: world, objects: [{id: x, csg: {shape: box, size: [1, 0, 1]}}]}]"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := sceneformat.Parse([]byte(tc.yaml)); err == nil {
+				t.Fatal("invalid CSG metadata accepted")
+			}
+		})
+	}
+}

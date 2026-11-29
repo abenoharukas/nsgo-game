@@ -209,6 +209,43 @@
       },
       "additionalProperties": false
     },
+    "CSGDoc": {
+      "description": "ObjectDoc is one entity or visual object placed on a layer. CSGDoc describes one constructive-solid-geometry node or primitive.",
+      "type": "object",
+      "properties": {
+        "op": {
+          "type": "string"
+        },
+        "shape": {
+          "type": "string"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "radius": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "height": {
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "collision": {
+          "type": "boolean"
+        },
+        "useCollision": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
     "CameraDoc": {
       "description": "CameraDoc describes a 2D camera transform for world-space layers.",
       "type": "object",
@@ -689,7 +726,6 @@
       "additionalProperties": false
     },
     "ObjectDoc": {
-      "description": "ObjectDoc is one entity or visual object placed on a layer.",
       "type": "object",
       "properties": {
         "id": {
@@ -857,6 +893,9 @@
               "$ref": "#/definitions/ParticlesRef"
             }
           ]
+        },
+        "csg": {
+          "$ref": "#/definitions/CSGDoc"
         },
         "components": {
           "description": "Components holds structured component data keyed by component type name.",
@@ -1155,6 +1194,9 @@
               "$ref": "#/definitions/ParticlesRef"
             }
           ]
+        },
+        "csg": {
+          "$ref": "#/definitions/CSGDoc"
         },
         "components": {
           "description": "Components replaces the object's components key by key, keeping the others.",
