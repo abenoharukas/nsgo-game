@@ -186,3 +186,7 @@ if err := entities.LoadWorld(store, "slot1", fresh); err != nil {
 # 条件系统
 
 向 `Scheduler.AddSystem` 传入 `RunIf(func(*World) bool)`，即可在不改变确定性顺序的情况下按条件运行系统。
+
+## 排除过滤器
+
+`Each1Without[A, X]` 会遍历带有 `A` 的实体，同时跳过带有排除组件 `X` 的实体，保留确定性的稠密迭代且不分配内存。系统可用它排除死亡或休眠实体，无需在每个查询回调中重复判断。

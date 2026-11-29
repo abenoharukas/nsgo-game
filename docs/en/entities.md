@@ -186,3 +186,7 @@ if err := entities.LoadWorld(store, "slot1", fresh); err != nil {
 # Conditional systems
 
 Pass `RunIf(func(*World) bool)` to `Scheduler.AddSystem` to gate a system without changing its deterministic resolved order.
+
+## Exclusion filters
+
+`Each1Without[A, X]` visits entities carrying `A` while skipping entities carrying exclusion component `X`, preserving deterministic dense iteration without allocations. This is useful for systems that omit dead or sleeping entities without adding a branch to every caller's query loop.

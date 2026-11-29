@@ -12,6 +12,31 @@ func Each1[A any](w *World, fn func(Entity, *A) bool) {
 	sa.Each(fn)
 }
 
+// Each1Without visits entities carrying A but skips any that also carry X.
+// It keeps the allocation-free dense iteration and deterministic order of Each1.
+func Each1Without[A, X any](w *World, fn func(Entity, *A) bool) {
+	sa := existingStore[A](w)
+	if sa == nil || len(sa.dense) == 0 {
+		return
+	}
+	sx := existingStore[X](w)
+	for i := 0; i < len(sa.dense); {
+		e := sa.dense[i]
+		if sx == nil {
+			if !fn(e, &sa.values[i]) {
+				return
+			}
+		} else if _, ok := sx.denseIndex(e); !ok {
+			if !fn(e, &sa.values[i]) {
+				return
+			}
+		}
+		if i < len(sa.dense) && sa.dense[i] == e {
+			i++
+		}
+	}
+}
+
 // Each2 visits every live entity in w carrying both A and B until fn returns false.
 // It drives iteration from the smaller sparse set and checks membership in the other in O(1) time, with deterministic order, no reflection and zero heap allocations.
 //
