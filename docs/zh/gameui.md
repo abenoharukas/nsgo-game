@@ -267,3 +267,7 @@ screen, err := gameui.BuildScreen(doc, gameui.ScreenBuildOptions{
 设置菜单的 Text Scale 行目前还不会驱动 `Root.TextScale`，也没有读取 `core.Env().FontScale()`；需要由游戏自己把玩家的设置接进来（#1772）。
 
 `Credits` 提供可复用的关于/鸣谢模型，包含版本、构建信息以及本地化资源和第三方致谢。
+
+## 自定义控件
+
+游戏可以实现 `CustomWidget`，并将其放入 `gameui.Custom`，参与测量、布局、绘制、焦点顺序和命中测试。可选的 `Focusable` 与 `HitTest` 方法可以接入交互，无需复制 `gameui`。
