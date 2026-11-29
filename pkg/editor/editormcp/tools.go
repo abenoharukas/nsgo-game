@@ -764,7 +764,7 @@ func viewportImage(ctx context.Context, c *Call) (*Result, error) {
 	var (
 		drawing *core.Drawing
 		w, h    float32
-		info ViewportImage
+		info    ViewportImage
 	)
 	if err := c.Editor(ctx, func(ed *editor.Editor) error {
 		w, h = ed.CanvasSize()

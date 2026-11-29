@@ -1779,3 +1779,10 @@ Every color, type size, spacing step, corner radius, height, and motion duration
 
 New project asset helpers create and save skeletal rigs and GridMaps with canonical extensions beneath the open project.
 
+## Editor diagnostics
+
+Diagnostics logs live in `nsgo-game-editor/logs` under the user cache directory (`os.UserCacheDir`): `~/Library/Caches/nsgo-game-editor/logs` on macOS, `$XDG_CACHE_HOME/nsgo-game-editor/logs` (by default `~/.cache/nsgo-game-editor/logs`) on Linux and `%LocalAppData%\nsgo-game-editor\logs` on Windows; `Editor.DiagnosticsLogDir` overrides it. A `diaglog.Writer` keeps one stream per file, such as `editor.log` or `agent.log`, as JSON lines with `time`, `stream` and `msg`. It cuts a line at 64 KiB (`diaglog.MaxLineBytes`) and rotates a file at 4 MiB into `<stream>.log.1` and `<stream>.log.2`, keeping three files (`diaglog.DefaultMaxBytes`, `diaglog.DefaultMaxFiles`). As an `io.Writer` it splits a child process's output into lines. The editor's child processes are not routed into these streams yet, so the log directory holds only what a `diaglog.Writer` has written.
+
+Every line is redacted before it is written, and again on export (`diaglog.Redactor`). The home directory, the open project's root and the editor's data directory become `<home>`, `<project>` and `<data>`, and the built-in agent's stored API key becomes `<redacted>`. PEM private keys, bearer tokens, `Authorization` and `Cookie` header values, environment values whose names contain `KEY`, `SECRET`, `TOKEN` or `PASSWORD`, common API-key prefixes (`sk-`, `ghp_`, `github_pat_`, `xox…-`, `AKIA`, `AIza`) and email addresses are masked. URLs keep only their scheme and host.
+
+Help → Export Diagnostics (`help.exportDiagnostics`) opens the system's save dialog for `nsgo-game-editor-diagnostics-<UTC date and time>.zip`, which holds the redacted log files and a versioned `manifest.yaml` ([format](formats.md#editor-diagnostics-manifest)). Nothing is uploaded. `Editor.WriteDiagnostics` writes the same zip to any `io.Writer`.
