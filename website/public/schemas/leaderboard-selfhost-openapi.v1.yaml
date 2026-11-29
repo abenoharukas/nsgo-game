@@ -101,6 +101,7 @@ paths:
                       - bad_request
                       - invalid_account
                       - score_out_of_range
+                      - invalid_metadata
         "401":
           $ref: "#/components/responses/InvalidToken"
         "403":
@@ -431,6 +432,14 @@ components:
           minimum: -9007199254740991
           maximum: 9007199254740991
           description: Score value within the board's configured bounds (at most ±(2^53 - 1)).
+        subscore:
+          type: integer
+          format: int64
+          description: Tie-break score, ranked higher first when scores are equal.
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Optional JSON metadata retained with the entry.
         proof:
           type: string
           description: >-
@@ -494,6 +503,14 @@ components:
           minimum: -9007199254740991
           maximum: 9007199254740991
           description: Account's best score in the period.
+        subscore:
+          type: integer
+          format: int64
+          description: Tie-break score.
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Optional JSON metadata retained with the entry.
         achieved:
           type: string
           format: date-time
@@ -527,7 +544,20 @@ components:
             - allTime
             - daily
             - weekly
+            - monthly
           description: Reset cadence in UTC.
+        operator:
+          type: string
+          enum:
+            - best
+            - set
+            - increment
+            - decrement
+          description: Submission operator. Omitted means best.
+        metadataMaxBytes:
+          type: integer
+          minimum: 0
+          maximum: 4096
         validation:
           type: string
           enum:

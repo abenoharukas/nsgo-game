@@ -48,13 +48,18 @@ type EventPage struct {
 	Commands []EventCommand  `yaml:"commands,omitempty"`
 }
 
+// ParseEvent is ParseMapEvent returning a pointer to the document.
 func ParseEvent(data []byte) (*MapEventDoc, error) { d, err := ParseMapEvent(data); return &d, err }
+
+// EncodeEvent is EncodeMapEvent for a document pointer; it refuses a nil document.
 func EncodeEvent(d *MapEventDoc) ([]byte, error) {
 	if d == nil {
 		return nil, errors.New("flow: nil event")
 	}
 	return EncodeMapEvent(*d)
 }
+
+// SelectPage returns the last page whose conditions hold for switches, with no self switches or variables set, and false when none does.
 func (d *MapEventDoc) SelectPage(switches map[string]bool) (EventPage, bool) {
 	i := d.ActivePage(nil, switches, nil)
 	if i < 0 {
