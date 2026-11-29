@@ -16,7 +16,8 @@
 | `VisibleOnScreenNotifier2D`、`VisibleOnScreenEnabler2D` | 场景对象的内置 `on_screen` 组件（`entered`/`exited` 事件与 `pause` 列表），或 Go 中的 `scene.ScreenNotifier` | [scene](scene.md#场景文件中的在屏通知器) |
 | `Node3D` 树、分组 | `scene3d.Node` 树、`FindByTag` | [scene3d](scene3d.md) |
 | `CSGBox3D`、`CSGCombiner3D`、`CSGPolygon3D` | 用于确定性网格与碰撞烘焙的场景 `csg` 记录 | [3D 世界](world3d.md) |
-| `Control`、`TextureProgressBar` | [gameui](gameui.md) 控件；`gameui.ImageProgress` 用 under/progress/over 三层图像按方向或径向填充进度 | [gameui](gameui.md) |
+
+| `LightmapGI`、`LightmapGIData` | 场景 `lightmap` 参与和光源 `bake` 模式字段 | [3D 渲染](render3d.md) || `Control`、`TextureProgressBar` | [gameui](gameui.md) 控件；`gameui.ImageProgress` 用 under/progress/over 三层图像按方向或径向填充进度 | [gameui](gameui.md) |
 | 把场景当模板实例化 | `entities.Prefab`，或场景对象的 `prefab` 字段 | [实体](entities.md) |
 | `Resource`、`.tres`、`ResourceLoader` | 放进 `resource.Library` 的 YAML 资源文件；`resources/` 下的图像和声音；数据通过带 `WithFS` 的 `assets.Manager` 读取 | [resource](resources.md)、[assets](assets.md) |
 | 信号、`connect`、`emit` | `flow.Bus` 的 `Subscribe` 与 `Publish`；界面状态用 `core.Signal` | [flow](flow.md) |

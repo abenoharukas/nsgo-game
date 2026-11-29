@@ -36,7 +36,8 @@ type LightDoc struct {
 	// OuterCone is a spot light's outer cone half-angle in degrees, in (0, 90]; nil defaults to 45 for spot lights. Refused on non-spot lights.
 	OuterCone *float32 `yaml:"outerCone,omitempty" schema:"exclusiveMinimum=0,maximum=90"`
 	// Shadows enables shadow casting for this light.
-	Shadows bool `yaml:"shadows,omitempty"`
+	Shadows bool   `yaml:"shadows,omitempty"`
+	Bake    string `yaml:"bake,omitempty" schema:"enum=static|dynamic|off"`
 }
 
 // EffectiveIntensity returns l.Intensity, defaulting to 1 when nil.
@@ -566,6 +567,9 @@ func validateLight(version int, p []string, where string, l *LightDoc) error {
 		}
 	} else if l.InnerCone >= l.EffectiveOuterCone() {
 		return fieldErr(at(lp, "innerCone"), "sceneformat: %s spot light innerCone %v must be less than outerCone %v", where, l.InnerCone, l.EffectiveOuterCone())
+	}
+	if l.Bake != "" && !slices.Contains([]string{"static", "dynamic", "off"}, l.Bake) {
+		return fieldErr(at(lp, "bake"), "sceneformat: light bake mode %q is unknown", l.Bake)
 	}
 	return nil
 }

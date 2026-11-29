@@ -466,6 +466,12 @@ type SoundZoneDoc struct {
 	ReverbSend float32 `yaml:"reverbSend,omitempty"`
 }
 
+// LightmapDoc marks static geometry for baked lightmap sampling.
+type LightmapDoc struct {
+	Static     bool    `yaml:"static,omitempty"`
+	TexelScale float32 `yaml:"texelScale,omitempty"`
+}
+
 type ObjectDoc struct {
 	// ID uniquely identifies the object across the entire scene.
 	ID string `yaml:"id" schema:"required,minLength=1"`
@@ -531,6 +537,7 @@ type ObjectDoc struct {
 	CSG            *CSGDoc            `yaml:"csg,omitempty"`
 	Sound          *SoundEmitterDoc   `yaml:"sound,omitempty"`
 	SoundZone      *SoundZoneDoc      `yaml:"soundZone,omitempty"`
+	Lightmap       *LightmapDoc       `yaml:"lightmap,omitempty"`
 	// Components holds structured component data keyed by component type name.
 	Components map[string]any `yaml:"components,omitempty"`
 	// Properties holds arbitrary custom metadata for gameplay scripts or editors. Encode writes a whole-number float with a decimal point (2.0), so that every value reads back with the kind it was written with.
@@ -614,6 +621,7 @@ type ObjectOverride struct {
 	CSG            *CSGDoc            `yaml:"csg,omitempty"`
 	Sound          *SoundEmitterDoc   `yaml:"sound,omitempty"`
 	SoundZone      *SoundZoneDoc      `yaml:"soundZone,omitempty"`
+	Lightmap       *LightmapDoc       `yaml:"lightmap,omitempty"`
 	// Components replaces the object's components key by key, keeping the others.
 	Components map[string]any `yaml:"components,omitempty"`
 	// Properties replaces the object's custom properties key by key, keeping the others.
