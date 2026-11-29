@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -909,7 +910,8 @@ func TestApplyStopsAtAnExistingDestination(t *testing.T) {
 		t.Fatal("Apply wrote into a directory that does not exist")
 	}
 	info, err := os.Stat(filepath.Join(dir, "game.yaml"))
-	if err != nil || info.Mode().Perm() != 0o600 || read(t, dir, "game.yaml") != "x\n" {
+	// Windows has no POSIX permission bits (os.Stat reports 0666 or 0444), so only the content is checked there.
+	if err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 || read(t, dir, "game.yaml") != "x\n" {
 		t.Fatalf("game.yaml: %v %v %q", info.Mode(), err, read(t, dir, "game.yaml"))
 	}
 	entries, _ := os.ReadDir(dir)
