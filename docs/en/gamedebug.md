@@ -173,7 +173,7 @@ vlog.Snapshot(step, "enemy-3", statsCategory) // any gamedebug.Category
 ```
 
 - **`Category`** is the interface a system implements to describe one entity: `Name()` and `Snapshot(entity) []Field`. `Snapshot` records the fields as an `info` entry under the category's name.
-- **`Entries(entity, category, from, to)`** and **`Shapes(entity, from, to)`** return records in recorded order; an empty entity or category matches any, and `to == 0` means no upper bound.
+- **`Entries(entity, category, from, to)`** and **`Shapes(entity, from, to)`** return records in recorded order; an empty entity or category matches any, and `to == 0` means no upper bound. When the log is attached to `mcp.Config.VLog`, the `game_vlog_read` tool exposes the same entity and step filters for an editor or remote agent to scrub the timeline without changing game state.
 - **`WriteJSONL(w)`** saves the log as JSON Lines: a header `{"format":"gamedebug.vlog","version":1}`, then one `{"type":"entry",...}` line per entry and one `{"type":"shape",...}` line per shape. The output is deterministic, so saving a log read back from a file gives the same bytes. **`ReadVLog(r)`** reads it back and refuses a missing or unknown header, an unknown record type or level, and unknown fields.
 
 A `VLog` is safe for concurrent use. Under `-tags release` every `VLog` method is a no-op, `Snapshot` does not call the category, and `ReadVLog` returns an error. The overlay does not draw the log or show categories yet.
