@@ -62,6 +62,9 @@ func TestSceneEditReportsStructuralChangesAndNoOp(t *testing.T) {
 	if noop.Changed || len(noop.Changes) != 1 || noop.Changes[0].Changed {
 		t.Fatalf("no-op receipt = %+v", noop)
 	}
+	if noop.Undo != "" {
+		t.Fatalf("no-op scene receipt has undo %q", noop.Undo)
+	}
 	if f.ed.History.CanUndo() && f.ed.History.UndoLabel() == "Agent: set hero" {
 		t.Fatal("no-op scene_edit recorded an undo step")
 	}

@@ -292,6 +292,9 @@ func objectSetField(ctx context.Context, c *Call) (*Result, error) {
 	if err := c.Editor(ctx, func(ed *editor.Editor) error {
 		if !inTurn {
 			res.Undo = ed.History.UndoLabel()
+			if !res.Changed {
+				res.Undo = ""
+			}
 		}
 		res.Revision = ed.Revision()
 		version, verr := sceneVersion(ed)
