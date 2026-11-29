@@ -45,6 +45,10 @@ type Mesh struct {
 	Normals   []math3d.Vec3
 	UVs       []math3d.Vec2
 	Indices   []uint32
+	// Colors, Tangents and UV2s are optional per-vertex data for CPU mesh generation and future extended layouts.
+	Colors   []core.Color
+	Tangents []math3d.Vec4
+	UV2s     []math3d.Vec2
 }
 
 // Validate reports whether m can be uploaded: at least one triangle, normals and UVs that are empty or match the position count, finite attribute values, an index count (or, without indices, a vertex count) that is a multiple of three, and every index in range. Every error wraps [ErrInvalidMesh].
@@ -61,6 +65,15 @@ func (m Mesh) Validate() error {
 	}
 	if len(m.UVs) != 0 && len(m.UVs) != n {
 		return fmt.Errorf("%w: %d UVs for %d positions", ErrInvalidMesh, len(m.UVs), n)
+	}
+	if len(m.Colors) != 0 && len(m.Colors) != n {
+		return fmt.Errorf("%w: %d colors for %d positions", ErrInvalidMesh, len(m.Colors), n)
+	}
+	if len(m.Tangents) != 0 && len(m.Tangents) != n {
+		return fmt.Errorf("%w: %d tangents for %d positions", ErrInvalidMesh, len(m.Tangents), n)
+	}
+	if len(m.UV2s) != 0 && len(m.UV2s) != n {
+		return fmt.Errorf("%w: %d UV2s for %d positions", ErrInvalidMesh, len(m.UV2s), n)
 	}
 	for i, p := range m.Positions {
 		if !finite3(p) {

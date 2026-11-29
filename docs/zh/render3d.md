@@ -1430,3 +1430,7 @@ terrainMesh.Draw(pass)
 ## 场景光照贴图设置
 
 场景对象可用 `lightmap.static` 与 `texelScale` 选择烘焙光照贴图，光源可设置 `bake: static`、`dynamic` 或 `off`。这些字段保存烘焙器意图，供后续图集 sidecar 与渲染器光照贴图绑定使用。
+
+## 代码生成的网格属性
+
+`Mesh` 支持可选的每顶点颜色、切线和第二 UV 集。`GenerateNormals(smooth, angle)` 计算三角形法线，`GenerateTangents()` 根据 UV 构建正交切线框，让程序生成的几何体在上传 GPU 前即可使用法线贴图材质。

@@ -1430,3 +1430,7 @@ terrainMesh.Draw(pass)
 ## Scene lightmap settings
 
 A scene object can opt into baked lightmaps with `lightmap.static` and `texelScale`; lights carry `bake: static`, `dynamic` or `off`. These fields preserve the baker's intent for future atlas sidecars and renderer lightmap bindings.
+
+## Code-built mesh attributes
+
+`Mesh` accepts optional per-vertex colors, tangents and a second UV set. `GenerateNormals(smooth, angle)` computes triangle normals and `GenerateTangents()` builds an orthogonal tangent frame from UVs, so procedural geometry can feed normal-mapped materials before GPU upload.
