@@ -37,7 +37,7 @@ go tool nsgo test ./ch05-rules
 go tool nsgo test ./...
 ```
 
-`nsgo dev` runs a chapter on this machine and reloads it when you save; add `-target web`, `-target ios_simulator` or `-target android` to run it elsewhere. `nsgo test` runs a chapter's tests, or every chapter's with `./...`.
+`nsgo dev` runs a chapter on this machine and reloads it when you save; add `-target web`, `-target ios_simulator` or `-target android` to run it elsewhere. `nsgo test` runs a chapter's tests, or every chapter's with `./...`. [Testing games](testing.md) collects the loop, replay and golden-image patterns used throughout the tutorial.
 
 ## How the game is built
 

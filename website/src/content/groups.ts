@@ -56,6 +56,7 @@ const SIDEBAR_GROUPS: readonly { key: Exclude<GroupKey, 'other'>; slugs: readonl
       'playtest',
       'statedump',
       'gametest',
+      'testing',
     ],
   },
   {

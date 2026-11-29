@@ -108,7 +108,11 @@
 | `game/pkg/gameplugin/manifest` | 实验性 | [Plugins](plugins.md) |
 | `game/pkg/gametest` | 实验性 | [gametest](gametest.md) |
 | `game/pkg/gametime` | 实验性 | [gametime](gametime.md) |
-| `game/pkg/gameui` | 实验性 | [gameui](gameui.md) |
+
+| `game/pkg/gameplugin` | 实验性 | [插件](plugins.md) |
+| `game/pkg/gameplugin/devplugin` | 实验性 | [插件](plugins.md) |
+| `game/pkg/gameplugin/manifest` | 实验性 | [插件](plugins.md) |
+| `game/pkg/gametest` | 实验性 | [测试游戏](testing.md) || `game/pkg/gameui` | 实验性 | [gameui](gameui.md) |
 | `game/pkg/gltf` | 实验性 | [3D Models from Blender](3d-models-blender.md) |
 | `game/pkg/hostbridge` | 实验性 | [shipping](shipping.md) |
 | `game/pkg/idle` | 实验性 | [idle](idle.md) |
