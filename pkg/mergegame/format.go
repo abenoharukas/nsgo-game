@@ -14,23 +14,28 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// FormatVersion is the current merge-chain YAML schema version.
 const FormatVersion = 1
 
+// Document is a versioned collection of merge chains.
 type Document struct {
 	Version int     `yaml:"version"`
 	Chains  []Chain `yaml:"chains"`
 }
 
+// Chain describes the ordered tiers in one progression path.
 type Chain struct {
 	ID    string `yaml:"id"`
 	Tiers []Tier `yaml:"tiers"`
 }
 
+// Tier is one merge progression level and its value.
 type Tier struct {
 	ID    string `yaml:"id"`
 	Value int    `yaml:"value"`
 }
 
+// Parse decodes and validates one canonical merge-chain YAML document.
 func Parse(data []byte) (Document, error) {
 	if len(bytes.TrimSpace(data)) == 0 {
 		return Document{}, loaderr.Errorf("", "write a versioned merge chains document", "mergegame: empty document")
@@ -51,6 +56,7 @@ func Parse(data []byte) (Document, error) {
 	return d, nil
 }
 
+// Validate reports whether d has a supported version and unique valid chains and tiers.
 func (d Document) Validate() error {
 	if d.Version != FormatVersion {
 		return fmt.Errorf("mergegame: unsupported version %d, want %d", d.Version, FormatVersion)
@@ -87,6 +93,7 @@ func (d Document) Validate() error {
 	return nil
 }
 
+// Encode validates d and writes its deterministic YAML representation.
 func Encode(d Document) ([]byte, error) {
 	if err := d.Validate(); err != nil {
 		return nil, err
