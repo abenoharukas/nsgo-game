@@ -422,3 +422,5 @@ For live in-game inspection without per-frame allocations, wrap your transport w
 `pkg/online/netplay` validates version 1 `LayoutDocument` YAML files with named entity layouts and per-field `sync`, `every`, `interpolate`, and optional quantization settings. `ParseLayoutYAML` rejects unknown fields, duplicate names or kinds, and invalid quantization ranges before a future codec generator consumes the document.
 
 `EntityLayout` and `FieldLayout` describe per-field synchronization and interpolation intent, including spawn-only fields and periodic updates for generated replication codecs.
+
+`ChannelUnreliableSequenced` is available for snapshots and other best-effort streams where older packets should be discarded after a newer packet arrives.

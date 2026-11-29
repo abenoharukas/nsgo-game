@@ -422,3 +422,5 @@ go tool game net stats session.capture.jsonl
 `pkg/online/netplay` 会校验版本 1 的 `LayoutDocument` YAML 文件，其中包含命名实体布局以及每个字段的 `sync`、`every`、`interpolate` 和可选量化设置。`ParseLayoutYAML` 在未来的编解码器生成器读取文件前拒绝未知字段、重复名称或类型编号以及无效量化范围。
 
 `EntityLayout` 与 `FieldLayout` 描述逐字段同步和插值意图，包括仅生成时发送的字段及周期更新字段，供生成的复制编解码器使用。
+
+`ChannelUnreliableSequenced` 适用于快照等尽力而为的数据流，在更新数据到达后会丢弃更旧的数据包。
