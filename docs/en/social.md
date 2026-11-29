@@ -1,3 +1,3 @@
-# Social groups
+# Social parties
 
-The current online layer has no persistent group or clan store. Match rooms and matchmaking parties are session-scoped. A future `online/social` service can add groups with owner/admin/member roles, open or approval-only joins, bans, limits and cursor-paged search on the account stores.
+The current gameserver matchmaking ticket can carry a party member list, but party lifecycle, leader transfer, invites and queue continuity remain game-owned. A future `online/social` service can add those ephemeral semantics over the realtime socket without changing match tickets.
