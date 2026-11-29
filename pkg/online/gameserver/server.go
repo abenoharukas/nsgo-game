@@ -27,16 +27,19 @@ type Match struct {
 	OnStop func()
 	// Mailbox bounds the callbacks queued by Post and Call that have not run
 	// yet, 1024 when 0 or negative.
-	Mailbox        int
-	MaxPending     int
+	Mailbox int
+	// PendingTimeout bounds how long Runner.Run waits for asynchronous jobs submitted through Go or Serial after the context ends. Five seconds when zero. Jobs that remain at the deadline receive context.DeadlineExceeded.
 	PendingTimeout time.Duration
+	// MaxPending caps asynchronous jobs submitted through Go or Serial. The default is DefaultMaxPending.
+	MaxPending int
 
 	mailboxMu sync.Mutex
-	jobsMu    sync.Mutex
 	mailbox   []func()
-	jobs      *jobManager
 	stopped   bool
 	stopc     chan struct{}
+
+	jobsMu sync.Mutex
+	jobs   *jobManager
 }
 
 var (
@@ -256,6 +259,12 @@ func (r *Runner) Run(ctx context.Context) error {
 
 func (r *Runner) runMatch(ctx context.Context, m *Match, cancel context.CancelFunc, ps *panicState) {
 	defer m.stopMailbox()
+	jobs := m.ensureJobs()
+	// Deferred after stopMailbox so it runs first: pending job callbacks run on this goroutine before the mailbox closes and before Run calls OnStop.
+	defer jobs.wait(m.PendingTimeout, func(fn func()) {
+		defer func() { _ = recover() }()
+		fn()
+	})
 	step := m.interval()
 	next := time.Now().Add(step)
 	timer := time.NewTimer(step)
@@ -271,7 +280,7 @@ func (r *Runner) runMatch(ctx context.Context, m *Match, cancel context.CancelFu
 			return
 		}
 		tick++
-		m.ensureJobs().drain(func(fn func()) {
+		jobs.drain(func(fn func()) {
 			defer func() { _ = recover() }()
 			fn()
 		})
