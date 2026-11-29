@@ -526,10 +526,8 @@ NSGo 的 `automation` 只在 `nsgo dev -automation` 和测试构建中注册应�
 
 编辑器服务器和 `go tool game mcp` 代理还会提供其二进制内置的 `nsgo-game` 智能体技能，每个文件一个 `text/markdown` 资源：`skill://nsgo-game/SKILL.md` 与 `skill://nsgo-game/references/<file>`（`packages.md`、`cli-and-formats.md`、`gates.md` 与 `mcp-tools.md`）。代理从自身内置的副本读取，因此在编辑器打开项目之前也能读取。由于它们来自响应工具调用的同一个二进制，描述的就是该版本的工具，并优先于通过 `bunx skills add` 安装的较旧副本。无法读取资源的客户端可调用只读工具 `skill_get`，传入 `file` 和 `section` 中按原文书写的标题。
 
-## 设置提示
+## 发布 MCP 自检
 
-`go tool game mcp prompt -host claude|codex|other` 会为智能体输出保留现有 MCP 配置的引导说明，并要求先执行一次真实的只读 `selection_get` 调用，之后才能声称编辑器已连接；[插件](agent-skill.md#安装)附带的 `nsgo-game-onboarding` 技能给出相同的步骤。
+`go tool game mcp selftest -project <dir>` 会以私有的端点目录在项目上启动无范围编辑器，在同一进程中对它运行 `game mcp` 代理，并通过内存中的 MCP 客户端驱动它，因此不需要显示器、网络或模型服务商。它检查每个文档中的工具都已列出（`game_check`、`game_playtest`、`playtest_define`、`scene_edit`、`scene_read`、`selection_get`、`states_test`、`states_write`、`tileset_edit`、`tileset_read` 与 `viewport_image`），调用 `game_check` 和 `scene_read`，完成一次 `scene_edit` 往返（添加一个对象、读回、撤销、再读回未改变的场景），要求 `viewport_image` 返回可解码且非空的 PNG，并在项目有 `playtest.yaml` 时运行一次单局 `game_playtest`。任一检查失败时命令以非零状态退出。`-output` 选择报告路径（默认 `release-check.yaml`），viewport PNG 写在其旁边，名为 `release-check-viewport.png`。
 
-远程拾取集成可以按距离排序 `PickHit` 结果并稳定处理平局，再连接脱离的调试摄像机。
-
-热重载集成可以使用 `sceneformat.DiffScenes` 在应用前检查已保存的场景变更。
+报告是 YAML，包含 `version: 1`、`tag`（运行的 `game` 的模块版本，或 `devel`）、`os`、`template`（项目目录名）、`passed` 和有序的 `checks`。每项检查包含 `name`、`status`（`pass`、`fail`，或项目没有场景时场景类检查的 `skip`）、`duration_ms`，失败时还有 `error`。失败时同样写出报告；读回时拒绝未知字段，解码后重新编码得到相同字节。发布完成后，发布工作流会用已发布的 `game new` 从每个模板创建项目，在其中运行已发布的 `game mcp selftest`，并把报告和 PNG 作为工作流产物上传。
