@@ -303,3 +303,7 @@ screen, err := gameui.BuildScreen(doc, gameui.ScreenBuildOptions{
 ## 文本输入校验
 
 `NormalizeTextInput` 在文本交给原生或输入法字段前按 Unicode 安全地限制字符数并过滤控制字符。`KeyboardKind` 提供可移植的键盘提示。
+
+## 网格布局
+
+`GridRects` 按固定列数和确定性间距计算行优先的单元格边界，适用于背包和徽章布局。

@@ -303,3 +303,7 @@ Text widgets can carry the shared `text.TextEffects` style as backends add outli
 ## Text input validation
 
 `NormalizeTextInput` applies Unicode-safe rune limits and printable filtering before text reaches a native or IME-backed field. `KeyboardKind` provides portable keyboard hints.
+
+## Grid layout
+
+`GridRects` computes fixed-column, row-major cell bounds with deterministic spacing for inventory and badge layouts.
