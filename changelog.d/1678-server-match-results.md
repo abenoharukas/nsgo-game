@@ -1,3 +1,3 @@
-# Server match result commits
+### Added
 
-Added an idempotent match-results commit contract with conflict detection for records, wallet grants and scores.
+- Added an idempotent match-results commit contract with conflict detection for records, wallet grants and scores.
