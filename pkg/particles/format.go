@@ -617,10 +617,32 @@ func configFromDoc(doc *configDoc, depth int, at string) (Config, error) {
 		return Config{}, err
 	}
 	cfg := Config{
-		Space:   space,
-		Shape:   shape,
-		Bursts:  bursts,
-		Damping: doc.Damping, RadialAccel: doc.RadialAccel, TangentialAccel: doc.TangentialAccel, InitialRotationMin: doc.InitialRotationMin,
+		X:                  doc.X,
+		Y:                  doc.Y,
+		Rotation:           doc.Rotation,
+		Space:              space,
+		Shape:              shape,
+		Rate:               doc.Rate,
+		Bursts:             bursts,
+		MaxParticles:       int(doc.MaxParticles),
+		LifetimeMin:        time.Duration(doc.LifetimeMin),
+		LifetimeMax:        time.Duration(doc.LifetimeMax),
+		SpeedMin:           doc.SpeedMin,
+		SpeedMax:           doc.SpeedMax,
+		AngleMin:           doc.AngleMin,
+		AngleMax:           doc.AngleMax,
+		GravityX:           doc.GravityX,
+		GravityY:           doc.GravityY,
+		DampingMin:         doc.DampingMin,
+		DampingMax:         doc.DampingMax,
+		RadialAccelMin:     doc.RadialAccelMin,
+		RadialAccelMax:     doc.RadialAccelMax,
+		TangentialAccelMin: doc.TangentialAccelMin,
+		TangentialAccelMax: doc.TangentialAccelMax,
+		Damping:            doc.Damping,
+		RadialAccel:        doc.RadialAccel,
+		TangentialAccel:    doc.TangentialAccel,
+		InitialRotationMin: doc.InitialRotationMin,
 		InitialRotationMax: doc.InitialRotationMax,
 		RotationSpeedMin:   doc.RotationSpeedMin,
 		RotationSpeedMax:   doc.RotationSpeedMax,
@@ -958,6 +980,9 @@ func (e *Emitter) ReloadConfig(cfg Config) {
 	e.RadialAccelMax = cloned.RadialAccelMax
 	e.TangentialAccelMin = cloned.TangentialAccelMin
 	e.TangentialAccelMax = cloned.TangentialAccelMax
+	e.Damping = cloned.Damping
+	e.RadialAccel = cloned.RadialAccel
+	e.TangentialAccel = cloned.TangentialAccel
 	e.InitialRotationMin = cloned.InitialRotationMin
 	e.InitialRotationMax = cloned.InitialRotationMax
 	e.RotationSpeedMin = cloned.RotationSpeedMin
