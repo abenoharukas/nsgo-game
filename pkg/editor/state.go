@@ -3594,3 +3594,10 @@ func isFiniteFloat32(v float32) bool {
 	f := float64(v)
 	return !math.IsNaN(f) && !math.IsInf(f, 0)
 }
+
+func (e *Editor) specPalette(cx *core.Scope) theme.Palette {
+	if e != nil && e.SpecPalette != nil {
+		return e.SpecPalette(cx)
+	}
+	return theme.Palette{}
+}
