@@ -556,6 +556,12 @@ func TestAssetGeneratorPickRecordsHashParametersAndLineage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateAsset: %v", err)
 	}
+	// Reference hashes describe the bytes sent with the request, even if a project file changes before Pick.
+	refPath := filepath.Join(dir, "art", "characters", "slime.png")
+	requestRefHash := sha256File(t, refPath)
+	if err := os.WriteFile(refPath, []byte("changed after generation"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := ed.PickGeneratedCandidate(req.ID, "B"); err != nil {
 		t.Fatalf("PickGeneratedCandidate: %v", err)
 	}
@@ -567,7 +573,7 @@ func TestAssetGeneratorPickRecordsHashParametersAndLineage(t *testing.T) {
 		t.Fatalf("parameters = %v, want %v", src.Parameters, want)
 	}
 	wantRefs := map[string]string{
-		"art/characters/slime.png": sha256File(t, filepath.Join(dir, "art", "characters", "slime.png")),
+		"art/characters/slime.png": requestRefHash,
 		"brief.yaml#art":           sha256File(t, filepath.Join(dir, "brief.yaml")),
 	}
 	if !maps.Equal(src.ReferenceHashes, wantRefs) {
