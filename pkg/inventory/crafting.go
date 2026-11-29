@@ -4,8 +4,11 @@ import "errors"
 
 // Recipe exchanges input stacks for output stacks atomically.
 type Recipe struct {
-	ID      string  `yaml:"id"`
-	Inputs  []Stack `yaml:"inputs"`
+	// ID is the stable recipe identifier.
+	ID string `yaml:"id"`
+	// Inputs are the item stacks consumed by the recipe.
+	Inputs []Stack `yaml:"inputs"`
+	// Outputs are the item stacks produced by the recipe.
 	Outputs []Stack `yaml:"outputs"`
 }
 
