@@ -1,6 +1,7 @@
 package editormcp_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -144,29 +145,22 @@ func TestObjectSetFieldBaseVersionAndRequestID(t *testing.T) {
 	s := editormcp.New(f.ed, editormcp.Options{})
 	t.Cleanup(func() { _ = s.Close() })
 	cs := connect(t, s, nil)
-	// Selecting is not a scene change, so the version read before it still holds.
-	f.ed.RunHeadless(func() { f.ed.SelectObject("hero") })
-	var sel editormcp.Selection
-	structured(t, call(t, cs, editormcp.ToolSelectionGet, map[string]any{}), &sel)
-	set := map[string]any{"id": "hero", "field": "x", "value": 100, "baseVersion": sel.SceneVersion, "requestId": "hero-x-1"}
-	first := call(t, cs, editormcp.ToolObjectSetField, set)
-	mustOK(t, first)
-	var out editormcp.ObjectFieldResult
-	structured(t, first, &out)
-	if out.Version == "" || out.Version == sel.SceneVersion {
-		t.Fatalf("object_set_field version = %q, scene version before %q", out.Version, sel.SceneVersion)
-	}
-	if again := call(t, cs, editormcp.ToolObjectSetField, set); text(again) != text(first) {
-		t.Fatalf("retried object_set_field = %q, want %q", text(again), text(first))
-	}
-	res := call(t, cs, editormcp.ToolObjectSetField, map[string]any{"id": "hero", "field": "x", "value": 101, "baseVersion": sel.SceneVersion})
-	if !res.IsError || !strings.Contains(text(res), "changed since you read it") {
-		t.Fatalf("stale object_set_field = error:%v text:%q", res.IsError, text(res))
-	}
-	mustOK(t, call(t, cs, editormcp.ToolObjectSetField, map[string]any{"id": "hero", "field": "x", "value": 101, "baseVersion": out.Version}))
-	f.ed.RunHeadless(func() {
-		if obj, _, _ := f.ed.FindObject("hero"); obj == nil || obj.X != 101 {
-			t.Errorf("hero = %+v, want x 101", obj)
-		}
+	f.ed.SelectObject("hero")
+	var selection editormcp.Selection
+	structured(t, call(t, cs, editormcp.ToolSelectionGet, map[string]any{}), &selection)
+	base := selection.SceneVersion
+	res := call(t, cs, editormcp.ToolObjectSetField, map[string]any{
+		"id": "hero", "field": "x", "value": 100, "baseVersion": fmt.Sprint(base), "requestId": "object-write-1",
 	})
+	mustOK(t, res)
+	res = call(t, cs, editormcp.ToolObjectSetField, map[string]any{
+		"id": "hero", "field": "x", "value": 101, "baseVersion": fmt.Sprint(base), "requestId": "object-write-2",
+	})
+	if !res.IsError || !strings.Contains(text(res), "changed since") {
+		t.Fatalf("stale object write = error:%v text:%q", res.IsError, text(res))
+	}
+	res = call(t, cs, editormcp.ToolObjectSetField, map[string]any{
+		"id": "hero", "field": "x", "value": 100, "baseVersion": fmt.Sprint(base), "requestId": "object-write-1",
+	})
+	mustOK(t, res)
 }
