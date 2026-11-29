@@ -73,6 +73,7 @@ entities.Each2[Position, Velocity](world, func(e entities.Entity, p *Position, v
 - `Build()` validates constraints and resolves execution order with Kahn's algorithm, breaking ties by registration order. Unknown targets return `ErrUnknownSystem` and cycles return `ErrSystemCycle`.
 - `Order()` returns the resolved names and `String()` formats them as `"a -> b -> c"` for debug overlays.
 - `Step(w, dt)` resolves if needed and runs each system in order with zero steady-state allocations.
+- `Every(n)` runs a system on its first step and then every `n`th step, in its usual place in the order. Each run receives the `dt` summed over the steps since its previous run, so a system that integrates over `dt` covers the same simulated time as one that runs every step. The cadence is a counter on the scheduler, never randomness or entity order, so replays match; `n <= 1` runs every step.
 - For reusable plugins, `game/pkg/gameplugin` adds four standard stage anchor pairs (`StageInput` -> `StageUpdate` -> `StagePhysics` -> `StageLate`) once per scheduler so plugin systems can attach to a stage without knowing the game's system names; see [Plugins](plugins.md#standard-scheduler-stages).
 
 ```go
@@ -202,7 +203,3 @@ entities.Each2[Position, entities.LOD](world, func(e entities.Entity, p *Positio
 	return true
 })
 ```
-
-## Deterministic system cadence
-
-`Scheduler.Every(n)` runs a system on its first step and then every `n`th scheduler step, preserving registration and dependency order without randomness or allocations in the step path. This is the foundation for time-sliced simulation systems.

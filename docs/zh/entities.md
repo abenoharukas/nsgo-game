@@ -73,6 +73,7 @@ entities.Each2[Position, Velocity](world, func(e entities.Entity, p *Position, v
 - `Build()` 校验约束并通过 Kahn 算法解析顺序，无约束冲突时按注册顺序决胜；引用不存在的目标返回 `ErrUnknownSystem`，存在环路返回 `ErrSystemCycle`。
 - `Order()` 返回解析后的系统名称列表，`String()` 将其格式化为 `"a -> b -> c"`，便于调试叠层显示。
 - `Step(w, dt)` 在必要时完成解析并按顺序执行所有系统，稳态运行零分配。
+- `Every(n)` 让系统在首个步进运行，之后每第 `n` 步运行一次，仍处在原有的执行顺序位置。每次运行收到的 `dt` 是自上次运行以来各步 `dt` 之和，因此按 `dt` 积分的系统与每步都运行的系统推进相同的模拟时间。频率由调度器上的计数器决定，不依赖随机数或实体顺序，回放结果一致；`n <= 1` 时每步运行。
 - 对于可复用插件，`game/pkg/gameplugin` 会为每个调度器一次性添加四组标准阶段锚点（`StageInput` -> `StageUpdate` -> `StagePhysics` -> `StageLate`），让插件系统无需知晓游戏内部系统名即可挂载到对应阶段；见[插件](plugins.md#标准调度阶段)。
 
 ```go
@@ -202,7 +203,3 @@ entities.Each2[Position, entities.LOD](world, func(e entities.Entity, p *Positio
 	return true
 })
 ```
-
-## 确定性的系统频率
-
-`Scheduler.Every(n)` 在首次步进运行系统，之后每第 `n` 个调度步运行一次，同时保持注册与依赖顺序，不在步进路径中引入随机性或分配。这是时间切片模拟系统的基础。

@@ -20,7 +20,7 @@ var (
 	ErrSystemCycle = errors.New("entities: cyclic system dependency")
 )
 
-// SystemOption declares an ordering constraint on a system added to a Scheduler.
+// SystemOption declares an ordering constraint or a run cadence on a system added to a Scheduler.
 type SystemOption func(*systemEntry)
 
 // Before constrains the system to run before the system named other.
@@ -32,10 +32,12 @@ func Before(other string) SystemOption {
 
 // After constrains the system to run after the system named other.
 func After(other string) SystemOption {
-	return func(s *systemEntry) { s.after = append(s.after, other) }
+	return func(s *systemEntry) {
+		s.after = append(s.after, other)
+	}
 }
 
-// Every runs a system once every n scheduler steps. n<=1 runs every step.
+// Every runs a system on its first scheduler step and then once every n steps, passing it the sum of the dt of every step since its previous run (including the current one), so a system that integrates over dt advances by the same total time as one that runs every step. n <= 1 runs the system every step.
 func Every(n int) SystemOption {
 	return func(s *systemEntry) {
 		if n > 1 {
@@ -50,7 +52,9 @@ type systemEntry struct {
 	before []string
 	after  []string
 	every  int
-	step   int
+	// wait counts the steps left before the system runs again; pending sums the dt of the steps it skipped.
+	wait    int
+	pending time.Duration
 }
 
 // Scheduler runs named systems over a World in a deterministic topological order derived from Before and After constraints.
@@ -217,7 +221,7 @@ func (s *Scheduler) String() string {
 	return strings.Join(s.Order(), " -> ")
 }
 
-// Step resolves the schedule if needed and runs every system on w with dt in exact resolved order.
+// Step resolves the schedule if needed and runs the systems due this step on w in exact resolved order. A system added with Every(n) receives the dt accumulated since its previous run; every other system receives dt.
 // Once built, Step performs zero heap allocations of its own.
 func (s *Scheduler) Step(w *World, dt time.Duration) error {
 	if s.dirty {
@@ -227,11 +231,19 @@ func (s *Scheduler) Step(w *World, dt time.Duration) error {
 	}
 	for _, idx := range s.order {
 		sys := &s.systems[idx]
-		sys.step++
-		if sys.every > 1 && (sys.step-1)%sys.every != 0 {
+		if sys.every <= 1 {
+			sys.fn(w, dt)
 			continue
 		}
-		sys.fn(w, dt)
+		sys.pending += dt
+		if sys.wait > 0 {
+			sys.wait--
+			continue
+		}
+		elapsed := sys.pending
+		sys.pending = 0
+		sys.wait = sys.every - 1
+		sys.fn(w, elapsed)
 	}
 	return nil
 }
