@@ -18,3 +18,15 @@ func TestRotatedFootprintAndOccupancy(t *testing.T) {
 		t.Fatal("overlap accepted")
 	}
 }
+
+func TestNilGridOperationsAreSafe(t *testing.T) {
+	var g *placement.Grid[string]
+	f := placement.Footprint{ID: "cell", Cells: []placement.Cell{{0, 0}}}
+	if got := g.CanPlace(f, placement.Cell{}); len(got) != 1 || got[0].Reason != "nil grid" {
+		t.Fatalf("CanPlace(nil) = %#v", got)
+	}
+	if _, ok := g.At(placement.Cell{}); ok {
+		t.Fatal("At(nil) reported a value")
+	}
+	g.Remove(f, placement.Cell{})
+}

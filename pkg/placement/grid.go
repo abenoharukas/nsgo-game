@@ -22,6 +22,9 @@ func New[T comparable](width, height int) *Grid[T] {
 }
 
 func (g *Grid[T]) CanPlace(f Footprint, at Cell) []Failure {
+	if g == nil {
+		return []Failure{{Cell: at, Reason: "nil grid"}}
+	}
 	var out []Failure
 	if len(f.Cells) == 0 {
 		return []Failure{{Cell: at, Reason: "empty footprint"}}
@@ -47,11 +50,21 @@ func (g *Grid[T]) Place(f Footprint, at Cell, value T) error {
 	return nil
 }
 func (g *Grid[T]) Remove(f Footprint, at Cell) {
+	if g == nil {
+		return
+	}
 	for _, r := range f.Cells {
 		delete(g.cells, Cell{at.X + r.X, at.Y + r.Y})
 	}
 }
-func (g *Grid[T]) At(c Cell) (T, bool) { v, ok := g.cells[c]; return v, ok }
+func (g *Grid[T]) At(c Cell) (T, bool) {
+	if g == nil {
+		var zero T
+		return zero, false
+	}
+	v, ok := g.cells[c]
+	return v, ok
+}
 
 // Rotate rotates a footprint clockwise in 90-degree increments around its origin.
 func Rotate(f Footprint, quarterTurns int) Footprint {
