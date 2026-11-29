@@ -452,7 +452,7 @@ func (m *Tilemap) drawProjectedLayer(d *core.Drawing, layer *TileLayer, cam *Cam
 		if ts == nil {
 			return
 		}
-		_, sx, sy, sw, sh, ox, oy, tw, th, ok := ts.tileSource(localID)
+		img, sx, sy, sw, sh, ox, oy, tw, th, ok := ts.tileSource(localID)
 		if !ok {
 			return
 		}
@@ -473,7 +473,7 @@ func (m *Tilemap) drawProjectedLayer(d *core.Drawing, layer *TileLayer, cam *Cam
 		if m.atlasBatching {
 			m.queueLayerTile(d, layer, ts, localID, sx, sy, sw, sh, ox, oy, dstX, dstY, tw, th, gid&FlipMask)
 		} else {
-			drawPlacedTile(d, ts.Image, layer.TintColor, layer.Tinted, sx, sy, sw, sh, ox, oy, dstX, dstY, tw, th, gid&FlipMask)
+			drawPlacedTile(d, img, layer.TintColor, layer.Tinted, sx, sy, sw, sh, ox, oy, dstX, dstY, tw, th, gid&FlipMask)
 		}
 	}
 

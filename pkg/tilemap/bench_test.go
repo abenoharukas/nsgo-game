@@ -33,6 +33,7 @@ func buildBenchTilemap1000() *tilemap.Tilemap {
 		tilemap.NewTileLayer("props", size, size, props),
 	}
 	m.SetFlags(9, tilemap.TileSolid)
+	m.SetAtlasBatching(true)
 	return m
 }
 

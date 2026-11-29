@@ -175,6 +175,37 @@ func TestDrawLayerAtlasDenseChunkedAndProjected(t *testing.T) {
 	}
 }
 
+func TestProjectedCollectionTilesetUsesTileImageWithoutBatching(t *testing.T) {
+	tile := core.ImageSource{URI: "asset:collection-tile.png"}
+	ts := &tilemap.Tileset{
+		FirstGID: 1,
+		TileImages: map[uint32]tilemap.TileImage{
+			0: {Image: tile, Width: 16, Height: 16},
+		},
+	}
+	m := tilemap.New(1, 1, 16, 16, ts)
+	m.Orientation = tilemap.OrientationIsometric
+	m.Layers = []tilemap.TileLayer{tilemap.NewTileLayer("world", 1, 1, []uint32{1})}
+
+	var d core.Drawing
+	m.DrawLayer(&d, &m.Layers[0], nil)
+	if len(d.Ops) != 1 || d.Ops[0].Kind != core.DrawImage {
+		t.Fatalf("projected collection tile ops = %+v, want one DrawImage", d.Ops)
+	}
+	if got := d.Image(&d.Ops[0]); got == nil || got.URI != tile.URI {
+		t.Fatalf("projected collection tile image = %+v, want %q", got, tile.URI)
+	}
+	m.SetAtlasBatching(true)
+	d.Ops = nil
+	m.DrawLayer(&d, &m.Layers[0], nil)
+	if len(d.Ops) != 1 || d.Ops[0].Kind != core.DrawImage {
+		t.Fatalf("projected collection batched ops = %+v, want one DrawImage for a single tile", d.Ops)
+	}
+	if got := d.Image(&d.Ops[0]); got == nil || got.URI != tile.URI {
+		t.Fatalf("projected collection batched image = %+v, want %q", got, tile.URI)
+	}
+}
+
 func TestDrawLayerAtlasGoldenMatchesSeparateDraws(t *testing.T) {
 	sheet := image.NewRGBA(image.Rect(0, 0, 32, 16))
 	for y := range 16 {
