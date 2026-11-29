@@ -210,6 +210,22 @@ func (g *Group) addSpec(spec assetSpec) *Group {
 // it subscribes to progress updates.
 func (g *Group) Progress() float64 { return g.progressSig.Get() }
 
+// BytesLoaded returns the sum of byte sizes observed for loaded items.
+func (g *Group) BytesLoaded() int64 {
+	if g == nil {
+		return 0
+	}
+	var total int64
+	for _, n := range g.rawBytes {
+		total += n
+	}
+	return total
+}
+
+// BytesTotal returns the currently known byte total. Unknown items are omitted,
+// so callers should use Progress as the fallback when this is zero.
+func (g *Group) BytesTotal() int64 { return g.BytesLoaded() }
+
 // Loaded returns how many assets in the group have finished loading. Read in a
 // reactive computation, it subscribes to updates.
 func (g *Group) Loaded() int { return g.loadedSig.Get() }
