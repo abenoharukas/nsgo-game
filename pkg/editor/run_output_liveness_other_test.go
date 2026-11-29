@@ -1,4 +1,4 @@
-//go:build !((darwin || linux || freebsd || openbsd || netbsd) && !android && !ios)
+//go:build !((darwin || linux || freebsd || openbsd || netbsd) && !android && !ios) && !windows
 
 package editor_test
 
