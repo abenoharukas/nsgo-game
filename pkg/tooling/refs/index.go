@@ -41,6 +41,95 @@ type IndexEntry struct {
 	SHA256 string `yaml:"sha256,omitempty"`
 }
 
+// IndexMergeConflict describes a path whose two sides changed the project
+// index differently from the common base. The merged index keeps the ours
+// entry for the path so callers can present the conflict and let game index
+// rebuild the authoritative value.
+type IndexMergeConflict struct {
+	Path   string
+	Reason string
+}
+
+// MergeIndex performs a deterministic three-way merge of project indexes.
+// Entries are matched by path. An entry changed on only one side wins, entries
+// added independently are joined, and a same-path add or edit on both sides
+// is reported as a conflict while retaining ours. A nil base represents an
+// empty index. The returned index is valid and sorted even when conflicts are
+// present.
+func MergeIndex(base, ours, theirs *Index) (*Index, []IndexMergeConflict, error) {
+	if base == nil {
+		base = &Index{Version: IndexVersion}
+	}
+	for name, ix := range map[string]*Index{"base": base, "ours": ours, "theirs": theirs} {
+		if ix == nil {
+			return nil, nil, fmt.Errorf("refs: merge %s index is nil", name)
+		}
+		if err := ix.Validate(); err != nil {
+			return nil, nil, fmt.Errorf("refs: merge %s index: %w", name, err)
+		}
+	}
+	if ours.Version != theirs.Version || ours.Version != base.Version {
+		return nil, nil, fmt.Errorf("refs: merge indexes have incompatible versions %d, %d, %d", base.Version, ours.Version, theirs.Version)
+	}
+	b, o, t := indexEntries(base), indexEntries(ours), indexEntries(theirs)
+	paths := make([]string, 0, len(b)+len(o)+len(t))
+	seen := make(map[string]bool, cap(paths))
+	for p := range b {
+		seen[p] = true
+		paths = append(paths, p)
+	}
+	for p := range o {
+		if !seen[p] {
+			seen[p] = true
+			paths = append(paths, p)
+		}
+	}
+	for p := range t {
+		if !seen[p] {
+			seen[p] = true
+			paths = append(paths, p)
+		}
+	}
+	slices.Sort(paths)
+	merged := &Index{Version: ours.Version, Files: make([]IndexEntry, 0, len(paths))}
+	var conflicts []IndexMergeConflict
+	for _, p := range paths {
+		bv, bok := b[p]
+		ov, ook := o[p]
+		tv, tok := t[p]
+		chosen, present := ov, ook
+		switch {
+		case equalIndexEntry(ov, ook, tv, tok):
+			chosen, present = ov, ook
+		case equalIndexEntry(ov, ook, bv, bok):
+			chosen, present = tv, tok
+		case equalIndexEntry(tv, tok, bv, bok):
+			chosen, present = ov, ook
+		default:
+			conflicts = append(conflicts, IndexMergeConflict{Path: p, Reason: "both sides changed the entry differently"})
+		}
+		if present {
+			merged.Files = append(merged.Files, chosen)
+		}
+	}
+	if err := merged.Validate(); err != nil {
+		return nil, conflicts, fmt.Errorf("refs: merge result: %w", err)
+	}
+	return merged, conflicts, nil
+}
+
+func indexEntries(ix *Index) map[string]IndexEntry {
+	out := make(map[string]IndexEntry, len(ix.Files))
+	for _, e := range ix.Files {
+		out[e.Path] = e
+	}
+	return out
+}
+
+func equalIndexEntry(a IndexEntry, aOK bool, b IndexEntry, bOK bool) bool {
+	return aOK == bOK && (!aOK || a == b)
+}
+
 // ParseIndex decodes a YAML project index and validates it. Unknown fields and trailing YAML documents are refused.
 func ParseIndex(data []byte) (*Index, error) {
 	if len(bytes.TrimSpace(data)) == 0 {
