@@ -243,6 +243,7 @@ func (g *caveRun) resetLevel() error {
 			g.music.Stop(300 * time.Millisecond)
 			g.phase.Set(phaseVictory)
 			g.paused.Set(false)
+			g.loop.Immersive = false
 			g.clearHeldInputs()
 			g.scenes.Switch(g.victoryController(), scene.Fade(sceneFadeDuration, core.RGB(0x0b0d17)))
 		},
@@ -251,6 +252,7 @@ func (g *caveRun) resetLevel() error {
 			g.music.Stop(250 * time.Millisecond)
 			g.phase.Set(phaseGameOver)
 			g.paused.Set(false)
+			g.loop.Immersive = false
 			g.clearHeldInputs()
 			g.scenes.Switch(g.gameOverController(), scene.Fade(sceneFadeDuration, core.RGB(0x1a0810)))
 		},
@@ -303,6 +305,7 @@ func (g *caveRun) startGame() {
 	}
 	g.clearHeldInputs()
 	g.paused.Set(false)
+	g.loop.Immersive = true
 	g.phase.Set(phasePlaying)
 	g.scenes.Switch(g.playingController(), scene.Fade(sceneFadeDuration, core.RGB(0x0b0d17)))
 	g.music.Play(g.assets.musicCave, 300*time.Millisecond)
@@ -315,6 +318,7 @@ func (g *caveRun) restartGame() {
 	}
 	g.clearHeldInputs()
 	g.paused.Set(false)
+	g.loop.Immersive = true
 	g.phase.Set(phasePlaying)
 	g.scenes.Switch(g.playingController(), scene.Fade(sceneFadeDuration, core.RGB(0x0b0d17)))
 	g.music.Play(g.assets.musicCave, 200*time.Millisecond)
@@ -326,6 +330,7 @@ func (g *caveRun) pauseGame() {
 		return
 	}
 	g.paused.Set(true)
+	g.loop.Immersive = false
 	g.clearHeldInputs()
 	g.music.Stop(150 * time.Millisecond)
 }
@@ -434,6 +439,7 @@ func (g *caveRun) sampleInput() stepInput {
 
 // update runs one fixed step: it samples input once, acts on the menu actions, and advances the current scene.
 func (g *caveRun) update(dt time.Duration) {
+	defer g.syncImmersive()
 	g.actions.Step()
 	g.touch.Update(dt)
 	if g.settingsOpen.Get() {
@@ -444,6 +450,12 @@ func (g *caveRun) update(dt time.Duration) {
 	}
 	g.handleMenuActions()
 	g.scenes.Update(dt)
+}
+
+// syncImmersive keeps the phone system bars hidden only during active play.
+// Menus, pause and the end screens leave them visible for their controls.
+func (g *caveRun) syncImmersive() {
+	g.loop.Immersive = g.phase.Get() == phasePlaying && !g.paused.Get() && !g.settingsOpen.Get()
 }
 
 func (g *caveRun) onLoopDraw(alpha float64) {
