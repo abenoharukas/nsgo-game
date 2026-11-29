@@ -73,6 +73,14 @@ func TestGroupStatsAndReloadAsset(t *testing.T) {
 	if stats[1].Name != "level2" || stats[1].State != assets.StateUnloaded || stats[1].Bytes != 0 {
 		t.Fatalf("stats[1] = %+v", stats[1])
 	}
+	var loadedBytes, totalBytes int64
+	app.Post(func() {
+		loadedBytes, totalBytes = mgr.Group("level1").ByteProgress()
+	})
+	app.Settle()
+	if loadedBytes <= 0 || totalBytes < loadedBytes {
+		t.Fatalf("byte progress = loaded %d, total %d", loadedBytes, totalBytes)
+	}
 
 	// Update hero.json on disk and reload by name.
 	held := mustAtlas(t, app, mgr)
