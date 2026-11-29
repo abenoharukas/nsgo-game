@@ -30,6 +30,8 @@ type Ticket struct {
 	// EnqueuedAt is when the ticket started waiting; zero uses the time it was
 	// enqueued.
 	EnqueuedAt time.Time
+	// Deadline is when the ticket stops waiting. A zero deadline never expires.
+	Deadline time.Time
 }
 
 // Match is a set of tickets assigned to one room.
@@ -37,6 +39,8 @@ type Matchup struct {
 	Mode, Region string
 	TicketIDs    []uint64
 	Players      []string
+	// Teams contains the deterministic team split when Matchmaker.Teams > 1.
+	Teams [][]string
 }
 
 // Rule chooses matches from a group of tickets that share a mode and region.
@@ -58,6 +62,10 @@ type Matchmaker struct {
 	MaxWindow float64
 	// Now is the clock used for waiting time; nil uses time.Now.
 	Now func() time.Time
+	// Teams is the number of balanced teams. Zero or one keeps a flat match.
+	Teams int
+	// TicketTTL sets a deadline for tickets whose Deadline is zero. Zero disables expiry.
+	TicketTTL time.Duration
 	// Rule replaces the default matching rule when set.
 
 	Rule  Rule
@@ -90,11 +98,17 @@ func (m *Matchmaker) Enqueue(t Ticket) error {
 	if len(t.Party) == 0 {
 		return fmt.Errorf("%w: ticket %d has no players", ErrInvalidTicket, t.ID)
 	}
+	if m.Teams < 0 || (m.Teams > 1 && m.RoomSize%m.Teams != 0) || (m.Teams > 1 && len(t.Party) > m.RoomSize/m.Teams) {
+		return fmt.Errorf("%w: ticket %d does not fit %d teams", ErrInvalidTicket, t.ID, m.Teams)
+	}
 	if _, ok := m.queue[t.ID]; ok {
 		return fmt.Errorf("%w: %d", ErrDuplicateTicket, t.ID)
 	}
 	if t.EnqueuedAt.IsZero() {
 		t.EnqueuedAt = m.now()
+	}
+	if t.Deadline.IsZero() && m.TicketTTL > 0 {
+		t.Deadline = t.EnqueuedAt.Add(m.TicketTTL)
 	}
 	if t.Rating != t.Rating { // NaN can never enter a window
 		return fmt.Errorf("%w: ticket %d has a NaN rating", ErrInvalidTicket, t.ID)
@@ -106,6 +120,38 @@ func (m *Matchmaker) Enqueue(t Ticket) error {
 	cp.Party = append([]string(nil), t.Party...)
 	m.queue[t.ID] = &cp
 	return nil
+}
+
+// Expired reports whether t has reached its non-zero deadline at now.
+func (t Ticket) Expired(now time.Time) bool {
+	return !t.Deadline.IsZero() && !now.Before(t.Deadline)
+}
+
+// Expire removes and returns expired tickets in deadline, enqueue time and ID order.
+func (m *Matchmaker) Expire() []Ticket {
+	if m == nil {
+		return nil
+	}
+	now := m.now()
+	var expired []Ticket
+	for id, t := range m.queue {
+		if t.Expired(now) {
+			cp := *t
+			cp.Party = append([]string(nil), t.Party...)
+			expired = append(expired, cp)
+			delete(m.queue, id)
+		}
+	}
+	sort.Slice(expired, func(i, j int) bool {
+		if !expired[i].Deadline.Equal(expired[j].Deadline) {
+			return expired[i].Deadline.Before(expired[j].Deadline)
+		}
+		if !expired[i].EnqueuedAt.Equal(expired[j].EnqueuedAt) {
+			return expired[i].EnqueuedAt.Before(expired[j].EnqueuedAt)
+		}
+		return expired[i].ID < expired[j].ID
+	})
+	return expired
 }
 
 // Cancel removes ticket id and reports whether it was waiting.
@@ -147,6 +193,7 @@ func (m *Matchmaker) Match() []Matchup {
 		return nil
 	}
 	now := m.now()
+	m.Expire()
 	window := func(t *Ticket) float64 {
 		wait := now.Sub(t.EnqueuedAt).Seconds()
 		if wait < 0 {
@@ -185,6 +232,19 @@ func (m *Matchmaker) Match() []Matchup {
 			rule = defaultRule
 		}
 		for _, room := range rule(groups[key], m.RoomSize, window) {
+			if m.Teams > 1 {
+				byID := make(map[uint64]*Ticket, len(groups[key]))
+				for _, ticket := range groups[key] {
+					byID[ticket.ID] = ticket
+				}
+				selected := make([]*Ticket, 0, len(room.TicketIDs))
+				for _, id := range room.TicketIDs {
+					if ticket := byID[id]; ticket != nil {
+						selected = append(selected, ticket)
+					}
+				}
+				room.Teams = splitTicketTeams(selected, m.Teams, m.RoomSize/m.Teams)
+			}
 			out = append(out, room)
 			for _, id := range room.TicketIDs {
 				delete(m.queue, id)
@@ -262,6 +322,48 @@ func combineMatchup(room []*Ticket) Matchup {
 		result.Players = append(result.Players, t.Party...)
 	}
 	return result
+}
+
+func splitTicketTeams(tickets []*Ticket, teamCount, teamSize int) [][]string {
+	if teamCount <= 1 || teamSize <= 0 {
+		return nil
+	}
+	type party struct {
+		ticket *Ticket
+		index  int
+	}
+	parties := make([]party, len(tickets))
+	for i, ticket := range tickets {
+		parties[i] = party{ticket: ticket, index: i}
+	}
+	sort.SliceStable(parties, func(i, j int) bool {
+		a, b := parties[i].ticket, parties[j].ticket
+		if len(a.Party) != len(b.Party) {
+			return len(a.Party) > len(b.Party)
+		}
+		if a.Rating != b.Rating {
+			return a.Rating > b.Rating
+		}
+		return a.ID < b.ID
+	})
+	teams := make([][]string, teamCount)
+	ratings := make([]float64, teamCount)
+	counts := make([]int, teamCount)
+	for _, p := range parties {
+		best := 0
+		for team := 1; team < teamCount; team++ {
+			if counts[team] <= teamSize-len(p.ticket.Party) && (ratings[team] < ratings[best] || (ratings[team] == ratings[best] && counts[team] < counts[best])) {
+				best = team
+			}
+		}
+		if counts[best]+len(p.ticket.Party) > teamSize {
+			continue
+		}
+		teams[best] = append(teams[best], p.ticket.Party...)
+		counts[best] += len(p.ticket.Party)
+		ratings[best] += p.ticket.Rating
+	}
+	return teams
 }
 
 func (m *Matchmaker) now() time.Time {
