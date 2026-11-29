@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/editor/editorcmd"
 	"github.com/nsgo-dev/game/pkg/tooling/assetcheck"
+	"github.com/nsgo-dev/game/pkg/tooling/credits"
 )
 
 // checkCommand checks the scenes, maps and atlases under a directory and the references between them, printing each problem with its file and line. When the directory is a project with its own editor command (a main package in cmd/editor importing editorcmd, or a main built with the gameeditor tag), it runs that command with -check so the project's component types, events, handlers and handler arguments are checked too.
@@ -47,6 +48,19 @@ func defineCheck(a *app, fs *flag.FlagSet) func() error {
 		if !info.IsDir() {
 			return fmt.Errorf("%s is not a directory", dir)
 		}
+		generated, err := credits.ScanGeneratedLicenses(dir)
+		if err != nil {
+			return err
+		}
+		var generatedProblems []string
+		for _, item := range generated {
+			if item.EditedAfterGeneration {
+				generatedProblems = append(generatedProblems, fmt.Sprintf("%s: generated asset was edited after generation", filepath.Join(dir, filepath.FromSlash(item.Asset))))
+			}
+		}
+		for _, problem := range generatedProblems {
+			fmt.Fprintln(a.stderr, problem)
+		}
 		var nonEditorCmdNote bool
 		if root, inProject := editorcmd.ProjectRoot(dir); inProject {
 			run, ok, err := projectEditor(root)
@@ -56,7 +70,17 @@ func defineCheck(a *app, fs *flag.FlagSet) func() error {
 			if ok {
 				err := runOwnEditorCheck(a, root, run, dir)
 				printTemplateResidue(a, dir, templateResidue(os.DirFS(dir)))
-				return err
+				if err != nil {
+					return err
+				}
+				switch len(generatedProblems) {
+				case 0:
+					return nil
+				case 1:
+					return errors.New("1 generated asset problem")
+				default:
+					return fmt.Errorf("%d generated asset problems", len(generatedProblems))
+				}
 			}
 			if p, err := build.ImportDir(filepath.Join(root, "cmd", "editor"), 0); err == nil && p.Name == "main" {
 				nonEditorCmdNote = true
@@ -77,7 +101,8 @@ func defineCheck(a *app, fs *flag.FlagSet) func() error {
 		if !nonEditorCmdNote && report.Connections > 0 {
 			fmt.Fprintln(a.stderr, "check: note: connection events and handlers were not checked without a project editor command; run `game generate editor` to enable it")
 		}
-		switch n := len(report.Problems); n {
+		problemCount := len(report.Problems) + len(generatedProblems)
+		switch n := problemCount; n {
 		case 0:
 		case 1:
 			return errors.New("1 problem")
