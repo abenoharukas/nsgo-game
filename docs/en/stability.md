@@ -32,6 +32,8 @@ It does not cover:
 
 ## Deprecation
 
+The `check` workflow compares deterministic `apidiff` export artifacts from the pull request base and head. Stable incompatible changes fail CI. Experimental incompatible changes require a `### Changed` or `### Removed` changelog bullet naming the package. Release checks use the same explicit baseline command against the previous tag. Package moves are recorded in `internal/repocheck/api-moves.yaml`.
+
 When a stable package replaces or removes part of its API:
 
 1. The release that deprecates it adds a paragraph starting `Deprecated:` to the identifier's doc comment, naming what to use instead, as Go's [deprecation convention](https://go.dev/wiki/Deprecated) describes, so gopls, staticcheck and pkg.go.dev flag its uses:

@@ -47,6 +47,7 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Resolve release mode and version
         id: resolve
@@ -133,6 +134,29 @@ jobs:
           set -euo pipefail
           go run ./tools/changelog check
           go run ./tools/changelog verify-release "$TAG"
+      - name: Compare exported API with the previous release
+        if: steps.resolve.outputs.mode == 'release'
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+          APIDIFF_VERSION: v0.0.0-20261128033645-f63ec7c7eed0
+        run: |
+          set -euo pipefail
+          previous=$(git tag --sort=-version:refname | awk -v tag="$TAG" '$0 != tag { print; exit }')
+          if [ -z "$previous" ]; then
+            echo "No previous release tag, so no API baseline is available." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          go install "golang.org/x/exp/cmd/apidiff@$APIDIFF_VERSION"
+          base="$RUNNER_TEMP/game-api-previous"
+          git worktree add --detach "$base" "$previous"
+          report="$RUNNER_TEMP/api-report.md"
+          go run ./tools/apidiffcheck -base "$base" -head "$GITHUB_WORKSPACE" -apidiff "$(go env GOPATH)/bin/apidiff" -out "$report"
+          {
+            echo
+            echo '## Exported API compatibility'
+            cat "$report"
+          } >> release-notes.md
+          git worktree remove --force "$base"
       - name: Extract release notes from CHANGELOG.md
         env:
           MODE: ${{ steps.resolve.outputs.mode }}

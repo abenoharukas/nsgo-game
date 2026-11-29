@@ -32,6 +32,8 @@
 
 ## 弃用
 
+`check` 工作流比较拉取请求基线与头部的确定性 `apidiff` API 导出文件。稳定包的不兼容改动会使 CI 失败。实验性包的不兼容改动必须有一条写明包名的 `### Changed` 或 `### Removed` 变更日志。发布检查使用同一条显式基线命令与上一个标签比较。包移动记录在 `internal/repocheck/api-moves.yaml` 中。
+
 稳定包替换或删除 API 的某一部分时：
 
 1. 弃用它的版本在该标识符的文档注释中加入以 `Deprecated:` 开头的段落，写明改用什么，遵循 Go 的[弃用约定](https://go.dev/wiki/Deprecated)，这样 gopls、staticcheck 和 pkg.go.dev 都会标出对它的使用：
