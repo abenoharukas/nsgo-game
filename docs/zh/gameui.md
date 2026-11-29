@@ -285,3 +285,7 @@ screen, err := gameui.BuildScreen(doc, gameui.ScreenBuildOptions{
 ### 无障碍语义
 
 `AccessibleNode` 提供稳定的角色、名称、描述、值、选中/勾选状态及隐藏标记，供未来将画布映射到屏幕阅读器使用。
+
+### 主题样式框
+
+主题资源可定义命名 `styleBoxes`、按控件划分的 `types` 和可复用的 `variations`，以确定性的 YAML 保存各状态值。

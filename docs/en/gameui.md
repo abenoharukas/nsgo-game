@@ -285,3 +285,7 @@ Custom controls can use `l10n.MirrorRect` for RTL coordinates and `l10n.ReadingO
 ### Accessibility semantics
 
 `AccessibleNode` provides stable roles, names, descriptions, values, checked/selected state, and hidden markers for future canvas-to-screen-reader mappings.
+
+### Theme style boxes
+
+Theme resources can define named `styleBoxes`, per-widget `types` and reusable `variations`, preserving state-specific values in deterministic YAML.

@@ -22,7 +22,30 @@ type Theme struct {
 	// FocusWidth is the focus outline stroke width in points.
 	FocusWidth *float32 `yaml:"focusWidth,omitempty"`
 	// Font is the default font of text-bearing widgets.
-	Font *ThemeFont `yaml:"font,omitempty"`
+	Font       *ThemeFont                `yaml:"font,omitempty"`
+	StyleBoxes map[string]StyleBox       `yaml:"styleBoxes,omitempty"`
+	Types      map[string]WidgetStyle    `yaml:"types,omitempty"`
+	Variations map[string]ThemeVariation `yaml:"variations,omitempty"`
+}
+
+// StyleBox describes a named flat, image or line widget frame.
+type StyleBox struct {
+	Kind   string  `yaml:"kind"`
+	Fill   string  `yaml:"fill,omitempty"`
+	Border string  `yaml:"border,omitempty"`
+	Radius float32 `yaml:"radius,omitempty"`
+	Image  string  `yaml:"image,omitempty"`
+}
+type WidgetStyle struct {
+	Normal   map[string]any `yaml:"normal,omitempty"`
+	Hover    map[string]any `yaml:"hover,omitempty"`
+	Pressed  map[string]any `yaml:"pressed,omitempty"`
+	Disabled map[string]any `yaml:"disabled,omitempty"`
+	Font     *ThemeFont     `yaml:"font,omitempty"`
+}
+type ThemeVariation struct {
+	Base   string         `yaml:"base"`
+	Normal map[string]any `yaml:"normal,omitempty"`
 }
 
 // ThemeColors holds a Theme's colors, one per gameui.Theme color field; an empty one keeps the base theme's.
