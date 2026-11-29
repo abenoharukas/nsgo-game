@@ -30,7 +30,20 @@ var (
 	ErrMissingMigration = errors.New("save: missing migration")
 	// ErrCorrupt reports that a save's stored payload is not a valid save envelope.
 	ErrCorrupt = errors.New("save: corrupt data")
+	// ErrStorageFull reports that the backend could not persist the save because storage is full.
+	ErrStorageFull = errors.New("save: storage full")
 )
+
+func normalizeStorageFull(err error) error {
+	if err == nil || errors.Is(err, ErrStorageFull) {
+		return err
+	}
+	var full *core.StorageFullError
+	if errors.As(err, &full) {
+		return fmt.Errorf("%w: %w", ErrStorageFull, err)
+	}
+	return err
+}
 
 // Migration converts a save's raw JSON data from one schema version to the next (v to v+1).
 type Migration func(data json.RawMessage) (json.RawMessage, error)
@@ -144,7 +157,10 @@ func (s *Store) write(slot string, header json.RawMessage, value any) error {
 	if err != nil {
 		return fmt.Errorf("save: encode %q: %w", slot, err)
 	}
-	return s.backend.Write(slot, payload)
+	if err := s.backend.Write(slot, payload); err != nil {
+		return normalizeStorageFull(err)
+	}
+	return nil
 }
 
 // Headers returns the header of every slot saved with SaveWithHeader, keyed by slot name, without unmarshaling any slot's data into a Go value. A slot saved with Save, or by a build that predates headers, has no header and is left out; Slots still lists it.

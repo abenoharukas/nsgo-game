@@ -574,6 +574,9 @@ func TestFailedWriteLeavesPreviousSaveIntact(t *testing.T) {
 		// Try to save a payload that exceeds the 240-byte quota.
 		huge := playerState{Name: strings.Repeat("X", 400), Level: 99}
 		err := store.Save("slot1", huge)
+		if !errors.Is(err, save.ErrStorageFull) {
+			t.Fatalf("Save oversized err = %v, want save.ErrStorageFull", err)
+		}
 		var fullErr *core.StorageFullError
 		if !errors.As(err, &fullErr) {
 			t.Fatalf("Save oversized err = %v, want *core.StorageFullError", err)

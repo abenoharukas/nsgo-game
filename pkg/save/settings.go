@@ -1147,11 +1147,11 @@ func (b *storageSettingsBackend) write(data []byte) error {
 	backup := b.backupKey()
 	if prev, ok := b.store.GetItem(primary); ok && isValidEnvelope([]byte(prev)) {
 		if err := b.store.SetItem(backup, prev); err != nil {
-			return fmt.Errorf("save: write backup for %q: %w", settingsKey, err)
+			return normalizeStorageFull(fmt.Errorf("save: write backup for %q: %w", settingsKey, err))
 		}
 	}
 	if err := b.store.SetItem(primary, string(data)); err != nil {
-		return fmt.Errorf("save: write %q: %w", settingsKey, err)
+		return normalizeStorageFull(fmt.Errorf("save: write %q: %w", settingsKey, err))
 	}
 	return nil
 }

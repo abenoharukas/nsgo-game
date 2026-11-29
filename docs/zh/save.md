@@ -221,3 +221,4 @@ func TestSaveRoundTrip(t *testing.T) {
 
 `MigrationRegistry` 会校验相邻的 Schema 步骤，为完整版本范围生成计划，并按顺序执行迁移，同时检查每一步结果是否为有效 JSON。请显式注册内容或存档结构迁移，并保留缺少步骤时的严格拒绝行为。
 
+可用 `errors.Is(err, save.ErrStorageFull)` 在所有存储后端统一显示“释放空间后重试”的提示。

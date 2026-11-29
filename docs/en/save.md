@@ -221,3 +221,4 @@ Passing a fresh factory saves `g` to a temporary store, loads it into the fresh 
 
 `MigrationRegistry` validates adjacent schema steps, plans a complete version range, and applies migrations in order while checking each result as valid JSON. Register content or save-shape migrations explicitly and keep the strict missing-step refusal.
 
+Use `errors.Is(err, save.ErrStorageFull)` to show one “free space and try again” message across storage backends.
