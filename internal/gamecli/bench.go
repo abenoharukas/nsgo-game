@@ -114,9 +114,9 @@ func defineBench(a *app, fs *flag.FlagSet) func() error {
 		if len(b.Benchmarks) == 0 {
 			return fmt.Errorf("%s holds no benchmarks; record them with -update", *baselinePath)
 		}
-		rep := bench.EvaluateStrict(b, measured)
-		if !*strict {
-			rep = bench.Evaluate(b, measured)
+		rep := bench.Evaluate(b, measured)
+		if *strict {
+			rep = bench.EvaluateStrict(b, measured)
 		}
 		if *inPath == "" && onlyTimingRegressions(rep) {
 			fmt.Fprint(a.stdout, rep)
