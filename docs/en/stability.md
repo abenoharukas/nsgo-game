@@ -82,6 +82,8 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/cards/deck` | Experimental | [cards](cards.md) |
 | `game/pkg/cues` | Experimental | [cues](cues.md) |
 | `game/pkg/cutscene` | Experimental | [cutscene](cutscene.md) |
+| `game/pkg/datatable` | Experimental |  |
+| `game/pkg/datatable/datatablewatch` | Experimental |  |
 | `game/pkg/dialogue` | Stable | [dialogue](dialogue.md) |
 | `game/pkg/editor` | Experimental | [editor](editor.md) |
 | `game/pkg/editor/diaglog` | Experimental | [editor](editor.md) |
@@ -108,6 +110,7 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/input` | Stable | [input](input.md) |
 | `game/pkg/inventory` | Experimental | [inventory](inventory.md) |
 | `game/pkg/jsonschema` | Experimental | [Schemas for YAML files](schemas.md) |
+| `game/pkg/ktx2` | Experimental |  |
 | `game/pkg/l10n` | Experimental | [l10n](l10n.md) |
 | `game/pkg/lights2d` | Experimental | [lights2d](lights2d.md) |
 | `game/pkg/loaderr` | Stable | [Errors](errors.md) |
@@ -214,10 +217,15 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/tilemap/tileshape` | Experimental | [tileshape](tileshape.md) |
 | `game/pkg/tooling/assetbuild` | Experimental | [Command Line](cli.md) |
 | `game/pkg/tooling/assetcheck` | Experimental | [Command Line](cli.md) |
+| `game/pkg/tooling/atlaspack` | Experimental |  |
+| `game/pkg/tooling/audioconv` | Experimental |  |
 | `game/pkg/tooling/bench` | Experimental | [Command Line](cli.md) |
 | `game/pkg/tooling/credits` | Experimental | [Command Line](cli.md) |
+| `game/pkg/tooling/devstate` | Experimental |  |
 | `game/pkg/tooling/gamedebug` | Experimental | [gamedebug](gamedebug.md) |
+| `game/pkg/tooling/hotreload` | Experimental |  |
 | `game/pkg/tooling/library` | Experimental | [Asset and Plugin Library](library.md) |
+| `game/pkg/tooling/manifest` | Experimental |  |
 | `game/pkg/tooling/playtest` | Experimental | [playtest](playtest.md) |
 | `game/pkg/tooling/refs` | Experimental | [Project File](project.md) |
 | `game/pkg/tooling/sizecheck` | Experimental | [Package Size Budgets](package-size-budgets.md) |
@@ -231,11 +239,3 @@ Paths are relative to `github.com/nsgo-dev`. The table is checked by a test in t
 | `game/pkg/world3d` | Experimental | [world3d](world3d.md) |
 | `game/pkg/worldmap` | Experimental | [worldmap](worldmap.md) |
 | `game/skills` | Experimental | [Agent Skill](agent-skill.md) |
-| `game/pkg/datatable` | Experimental |  |
-| `game/pkg/datatable/datatablewatch` | Experimental |  |
-| `game/pkg/ktx2` | Experimental |  |
-| `game/pkg/tooling/atlaspack` | Experimental |  |
-| `game/pkg/tooling/audioconv` | Experimental |  |
-| `game/pkg/tooling/devstate` | Experimental |  |
-| `game/pkg/tooling/hotreload` | Experimental |  |
-| `game/pkg/tooling/manifest` | Experimental |  |
