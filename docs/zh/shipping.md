@@ -72,6 +72,8 @@ build:
 
 发布构建前，`game release` 和编辑器就绪检查会拒绝 `resources/` 中的符号链接、点文件与点目录，以及 `.env`、`.npmrc`、`.ssh`、`*.p12`、`*.pem` 等凭据名称、不超过 1 MiB 的文件中的私钥或服务账号内容，以及命名管道等非普通文件。确实需要发布的点文件可在 `game.yaml` 的 `export.allowResources` 中列出，但仍会作为警告要求人员复核，并且不会输出文件内容。
 
+在 `game assets` 完成后，从相同的已编码 `resources/` 输出构建可下载资源包。将包定义和生成的 `manifest.json` 与发布产物一起保存，上传 ZIP 前运行 `game dlc verify`，并将 `GAME_PACK_KEY` 放在 CI 的机密存储中。
+
 ## 应用图标
 
 把默认图标放到 `assets/` 目录下，`nsgo build` 无需额外配置即可自动识别：

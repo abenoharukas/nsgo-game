@@ -114,6 +114,23 @@ For an atlas the game loads itself, such as one embedded with `go:embed`, `w.Wat
 
 ## Downloadable packs (DLC)
 
+Build a pack from the encoded asset directory with a versioned definition. The builder sorts paths and fixes ZIP timestamps, so repeated builds are byte-identical. Set `GAME_PACK_KEY` to an Ed25519 private key in hex or base64 to sign the archive digest. `game dlc verify` checks the local archives, hashes and signatures before upload.
+
+```yaml
+version: 1
+id: forest
+group: forest
+packVersion: 1.2.0
+minBuild: 42
+include: [levels/forest/**, music/forest/**]
+exclude: ["**/*.psd"]
+```
+
+```sh
+go tool game dlc build packs/forest.pack.yaml -root resources -out dist/packs -url https://cdn.example.com/packs/
+go tool game dlc verify dist/packs/manifest.json -key "$GAME_PACK_PUBLIC_KEY"
+```
+
 `assets.NewDLCManager(assets.DLCOptions{...})` downloads ZIP packs described by a `PackSpec` (usually parsed from a manifest with `ParsePackManifest`), resumes interrupted downloads with HTTP Range requests, verifies size, SHA-256 and an Ed25519 signature, and caches them in a `PackCache`. `Fetch` returns the verified pack as an `fs.FS`; `FetchGroup` also mounts it into a `Group` and loads it.
 
 ```go

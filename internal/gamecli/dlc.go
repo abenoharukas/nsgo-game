@@ -1,0 +1,86 @@
+package gamecli
+
+import (
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/tooling/dlc"
+)
+
+var dlcCommand = &command{
+	name: "dlc", summary: "Build and verify signed downloadable-content packs", args: "build|verify [flags] file", define: defineDLC,
+}
+
+func defineDLC(a *app, fs *flag.FlagSet) func() error {
+	root := fs.String("root", "resources", "directory of built assets to include")
+	out := fs.String("out", "dist/packs", "directory for the ZIP and manifest")
+	url := fs.String("url", "", "base URL written into manifest entries")
+	key := fs.String("key", "", "Ed25519 public key for verify, as hex or base64")
+	return func() error {
+		if fs.NArg() < 2 {
+			return usagef("expected build or verify and a definition or manifest path")
+		}
+		switch fs.Arg(0) {
+		case "build":
+			if fs.NArg() != 2 {
+				return usagef("usage: game dlc build [flags] definition.yaml")
+			}
+			data, err := os.ReadFile(fs.Arg(1))
+			if err != nil {
+				return err
+			}
+			d, err := dlc.ParseDefinition(data)
+			if err != nil {
+				return err
+			}
+			var private ed25519.PrivateKey
+			if encoded := os.Getenv("GAME_PACK_KEY"); encoded != "" {
+				private, err = parseKey(encoded, ed25519.PrivateKeySize)
+				if err != nil {
+					return fmt.Errorf("GAME_PACK_KEY: %w", err)
+				}
+			}
+			r, err := dlc.Build(d, dlc.BuildOptions{Root: *root, OutputDir: *out, BaseURL: *url, PrivateKey: private})
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(a.stdout, "%s\n%s\n", r.PackPath, r.ManifestPath)
+			return nil
+		case "verify":
+			if fs.NArg() != 2 {
+				return usagef("usage: game dlc verify [flags] manifest.json")
+			}
+			var public ed25519.PublicKey
+			if *key != "" {
+				b, err := parseKey(*key, ed25519.PublicKeySize)
+				if err != nil {
+					return fmt.Errorf("-key: %w", err)
+				}
+				public = b
+			}
+			return dlc.Verify(fs.Arg(1), public)
+		default:
+			return usagef("unknown dlc action %q (want build or verify)", fs.Arg(0))
+		}
+	}
+}
+
+func parseKey(encoded string, size int) ([]byte, error) {
+	b, err := hex.DecodeString(strings.TrimSpace(encoded))
+	if err != nil {
+		b, err = base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
+	}
+	if err != nil {
+		return nil, errors.New("expected hex or base64")
+	}
+	if len(b) != size {
+		return nil, fmt.Errorf("expected %d bytes", size)
+	}
+	return b, nil
+}

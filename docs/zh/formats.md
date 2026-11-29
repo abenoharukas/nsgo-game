@@ -3225,6 +3225,15 @@ runs:
 {"packs": [{"id": "forest", "url": "https://cdn.example.com/forest.zip", "version": "1.0.0", "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}]}
 ```
 
+<!-- format: assets#pack-definition -->
+### DLC 包定义
+
+| 文件 | 版本 | 读写方 | 字段 |
+| --- | --- | --- | --- |
+| 传给 `game dlc build` 的 `.pack.yaml` | `version: 1` | `tooling/dlc.ParseDefinition`、`EncodeDefinition` | `id`、`group`、`packVersion`、构建范围以及 include/exclude glob |
+
+定义从已构建资源目录选择文件。未知字段和额外的 YAML 文档都会被拒绝。
+
 <!-- format: assets#remote -->
 ### 远程资源清单
 

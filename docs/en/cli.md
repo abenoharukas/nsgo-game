@@ -308,6 +308,10 @@ go tool game assets
 go tool game assets -check
 ```
 
+### `dlc`
+
+`go tool game dlc build definition.yaml` creates a deterministic ZIP from the built asset directory and updates `manifest.json`. Use `-root`, `-out` and `-url` to select the input, output and CDN URL. `GAME_PACK_KEY` signs the archive digest. `go tool game dlc verify manifest.json -key <public-key>` verifies every local archive before publishing it.
+
 Builds every asset target that `game.yaml` (or the file `-in` names) declares, in one run: it packs the atlases, encodes the textures and converts the audio as `pack`, `tex` and `audio` do, bakes the fonts into bitmap fonts and packs the models into single GLB files, then regenerates the manifest as `manifest` does. Each target is rebuilt only when it changed: a second run with nothing changed writes no file, and changing one image repacks only the atlas it belongs to. It prints a line for each target it built and then the counts, such as `1 built, 4 up to date`.
 
 The targets are the `assets` section of `game.yaml`, the project file, which the command reads through package `project` as the game and the editor do, and which `release` accepts too, so one `game.yaml` holds them beside the window, input, autoload and export settings ([Project File](project.md)). The file is versioned YAML and the command refuses a field it does not know, a file without an `assets` section, and a file the project schema refuses. The section's paths are slash-separated, relative to the file's directory, and may not leave it:
