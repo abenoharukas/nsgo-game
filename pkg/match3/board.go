@@ -3,18 +3,22 @@ package match3
 
 import "sort"
 
+// Point identifies a cell by its column and row.
 type Point struct{ X, Y int }
 
+// Board is a rectangular deterministic match-3 grid. Zero cells are empty.
 type Board struct {
 	Width, Height int
 	Cells         []int
 }
 
+// New returns a board with a copy of cells.
 func New(width, height int, cells []int) Board {
 	b := Board{Width: width, Height: height, Cells: append([]int(nil), cells...)}
 	return b
 }
 
+// At returns the cell at x,y, or zero outside the board.
 func (b Board) At(x, y int) int {
 	if x < 0 || y < 0 || x >= b.Width || y >= b.Height {
 		return 0
