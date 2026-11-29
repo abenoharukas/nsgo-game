@@ -17,9 +17,36 @@ permissions:
   issues: read
 
 jobs:
+  # Classifies the pull request once (internal/ciscope), the same classifier the Check workflow runs; the jobs below keep their names so their checks always report, and skip only their heavy steps when the change cannot affect them.
+  scope:
+    name: Classify change scope
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      docs: ${{ steps.scope.outputs.docs }}
+      mobile: ${{ steps.scope.outputs.mobile }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Classify changed files
+        id: scope
+        env:
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: go run ./internal/ciscope
   # pkg/editor's tests run one at a time and take about 40 minutes under -race, so its test binary is split by test name across shards: each shard is one test binary that must finish inside go test's -timeout, which nsgo test forwards after --. The last shard skips what the others run, so a test whose name fits no range still runs.
   race-linux:
     name: Race detector (Linux, ${{ matrix.shard.name }})
+    needs: scope
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +83,7 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
       - name: Race test the root module
+        if: needs.scope.outputs.full == 'true'
         env:
           SHARD_PACKAGES: ${{ matrix.shard.packages }}
           SHARD_FLAGS: ${{ matrix.shard.flags }}
@@ -71,6 +99,7 @@ jobs:
 
   test:
     name: Test (${{ matrix.os }})
+    needs: scope
     strategy:
       fail-fast: false
       matrix:
@@ -102,17 +131,36 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fish
       - name: Test
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./...
         env:
           GAME_CHECK_ISSUE_LINKS: "1"
           GITHUB_TOKEN: ${{ github.token }}
       # The tools module (changelog, agenteval, gameschema, gameapi) is its own module, which ./... from the root does not reach; go tool nsgo test takes one directory, so it tests the module root.
       - name: Test the tools module
+        if: needs.scope.outputs.full == 'true'
         working-directory: tools
         run: go tool nsgo test ./...
 
+      # The light lane: a documentation-only change still checks what docs can break (the repocheck suite covers the README, catalogs, formats, skills and the docs parity), and git diff --check catches whitespace the prose edit introduced.
+      - name: Test the repository checks
+        if: needs.scope.outputs.full != 'true' && runner.os == 'Linux'
+        run: go tool nsgo test ./internal/repocheck
+      - name: Check the changed files for whitespace errors
+        if: needs.scope.outputs.full != 'true' && runner.os == 'Linux'
+        env:
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$CI_BASE_SHA" ]; then
+            # The checkout is shallow, so fetch the base commit the diff needs.
+            git fetch -q --no-tags origin "$CI_BASE_SHA"
+            git diff --check "$CI_BASE_SHA"...HEAD
+          else
+            git diff --check
+          fi
   wire-ts:
     name: Test (TypeScript wire codecs & golden vectors)
+    needs: scope
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -127,12 +175,15 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
       - name: Set up Bun
+        if: needs.scope.outputs.full == 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.4"
       - name: Test TypeScript wire codecs against shared golden vectors
+        if: needs.scope.outputs.full == 'true'
         run: bun test pkg/online/netplay/wire/testdata/ts examples/ts-replication-client
       - name: Run Go ServerWorld to TypeScript decoder E2E test
+        if: needs.scope.outputs.full == 'true'
         env:
           REQUIRE_BUN_E2E: "1"
         run: go test -v -run TestServerWorldTypeScriptE2E ./pkg/online/netplay
@@ -140,6 +191,7 @@ jobs:
   # The Postgres stores' tests skip without a database, so this job gives them one.
   postgres:
     name: Test (Postgres store)
+    needs: scope
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -166,10 +218,12 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
       - name: Test the Postgres store
+        if: needs.scope.outputs.full == 'true'
         env:
           ACCOUNTS_POSTGRES_DSN: postgres://postgres:accounts-ci@127.0.0.1:5432/postgres?sslmode=disable
         run: go tool nsgo test ./pkg/online/accounts/pgstore/...
       - name: Test the cloud save Postgres store
+        if: needs.scope.outputs.full == 'true'
         env:
           CLOUDSAVE_POSTGRES_DSN: postgres://postgres:accounts-ci@127.0.0.1:5432/postgres?sslmode=disable
         run: go tool nsgo test ./pkg/online/cloudsave/pgstore/...
@@ -177,6 +231,7 @@ jobs:
   # Lists one matrix entry per template game new offers, from the template directories on disk: starter in template/template and every other template in template/<name>/template, which TestTemplatesMatchTemplateModules keeps the same as the registry in internal/gamecli/templates.go. Adding a template therefore needs no edit here.
   template-list:
     name: List the templates
+    needs: scope
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -188,6 +243,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: template
       - name: List the template directories
+        if: needs.scope.outputs.full == 'true'
         id: list
         run: |
           {
@@ -204,7 +260,7 @@ jobs:
   # One entry per template from template-list; dir is the template directory of the template's module.
   templates:
     name: Test the ${{ matrix.template }} template against its pinned modules
-    needs: template-list
+    needs: [template-list, scope]
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.template-list.outputs.matrix) }}
@@ -223,6 +279,7 @@ jobs:
           cache-dependency-path: ${{ matrix.dir }}/go.sum
       # A game made with nsgo init -template builds against the game module version go.mod.tmpl pins, not this checkout.
       - name: Test a game made from the template
+        if: needs.scope.outputs.full == 'true'
         env:
           GOWORK: "off"
           TEMPLATE: ${{ matrix.template }}
@@ -235,6 +292,7 @@ jobs:
           cd "$dir"
           go tool nsgo test ./...
       - name: Run game playtest on templates that ship playtest.yaml
+        if: needs.scope.outputs.full == 'true'
         env:
           TEMPLATE: ${{ matrix.template }}
         run: |
@@ -252,6 +310,7 @@ jobs:
   # Verifies that a template's .gitattributes keeps canonical YAML files on LF when checked out on Windows with Git for Windows' default core.autocrlf=true.
   templates-windows:
     name: Test platformer2d template (Windows CRLF checkout)
+    needs: scope
     runs-on: depot-windows-2025-4
     timeout-minutes: 20
     steps:
@@ -270,6 +329,7 @@ jobs:
           cache-dependency-path: template/platformer2d/template/go.sum
       # Commit the template into a fresh Git repository and clone it with core.autocrlf=true, matching a Windows teammate cloning a project created with game new.
       - name: Test a template cloned on Windows with core.autocrlf=true
+        if: needs.scope.outputs.full == 'true'
         shell: bash
         env:
           GOWORK: "off"
@@ -288,3 +348,23 @@ jobs:
           git -c core.autocrlf=true clone "$src" "$clone"
           cd "$clone"
           go tool nsgo test ./...
+
+  # The one check to require for this workflow: it fails unless the classifier and every lane above passed, so branch protection needs only this check.
+  required:
+    name: Test Required CI
+    if: always()
+    needs: [scope, race-linux, test, wire-ts, postgres, template-list, templates, templates-windows]
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every lane to pass
+        env:
+          NEEDS: ${{ toJson(needs) }}
+        run: |
+          # Every lane this workflow carries must have succeeded; a skip is a failure, because only the classifier decides what skips.
+          failed=0
+          while IFS= read -r lane; do
+            echo "$lane"
+            [ "${lane#*=}" = success ] || failed=1
+          done < <(jq -r 'to_entries[] | "\(.key)=\(.value.result)"' <<<"$NEEDS")
+          exit "$failed"

@@ -16,8 +16,35 @@ permissions:
   contents: read
 
 jobs:
+  # Classifies the pull request once (internal/ciscope), the same classifier the Check workflow runs; the jobs below keep their names so their checks always report, and skip only their heavy steps when the change cannot affect them.
+  scope:
+    name: Classify change scope
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      docs: ${{ steps.scope.outputs.docs }}
+      mobile: ${{ steps.scope.outputs.mobile }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Classify changed files
+        id: scope
+        env:
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: go run ./internal/ciscope
   golden:
     name: Golden rendering tests
+    needs: scope
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 15
     steps:
@@ -32,10 +59,12 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
       - name: Run golden tests
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/gametest
 
   benchmarks:
     name: Performance baselines
+    needs: scope
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 15
     steps:
@@ -50,14 +79,18 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
       - name: Run benchmarks and check baselines
+        if: needs.scope.outputs.full == 'true'
         run: go tool game bench -baseline benchmarks/baseline.yaml ./pkg/sprite ./pkg/tilemap ./pkg/bullets ./pkg/rts ./pkg/pathfind3d/navbake3d ./pkg/physics
       - name: Check A* and HPA* search baselines
+        if: needs.scope.outputs.full == 'true'
         run: go tool game bench -baseline benchmarks/hpa-baseline.yaml -bench 'Benchmark(AStar|HPA)1024$' ./pkg/pathfind
       - name: Check the self-hosted leaderboard's 50 ms query budget on a million entries
+        if: needs.scope.outputs.full == 'true'
         run: go test -run='^$' -bench='Top|Around|Friends' -benchtime=50x ./pkg/online/leaderboard/selfhost
 
   replays:
     name: Input recordings
+    needs: scope
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 15
     steps:
@@ -72,10 +105,12 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
       - name: Play the recordings headless
+        if: needs.scope.outputs.full == 'true'
         run: go tool game replay ./pkg/replay
 
   web-size-budget:
     name: WebAssembly size budget
+    needs: scope
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 15
     steps:
@@ -90,12 +125,14 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
       - name: Check wasm size against budget
+        if: needs.scope.outputs.full == 'true'
         run: |
           set -o pipefail
           go tool game size -kind wasm -budget benchmarks/web-budget.json -markdown | tee -a "$GITHUB_STEP_SUMMARY"
 
   caverun-web-size-budget:
     name: Cave Run WebAssembly size budget
+    needs: scope
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 20
     steps:
@@ -112,6 +149,7 @@ jobs:
             examples/caverun/go.sum
             go.sum
       - name: Build Cave Run web bundle and check size budget
+        if: needs.scope.outputs.full == 'true'
         run: |
           set -euo pipefail
           trap 'rm -rf examples/caverun/.sizecheck-web' EXIT
@@ -125,6 +163,7 @@ jobs:
 
   caverun-android-size-budget:
     name: Cave Run Android AAB size budget
+    needs: scope
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 25
     steps:
@@ -141,6 +180,7 @@ jobs:
             examples/caverun/go.sum
             go.sum
       - name: Build Cave Run Android AAB and check size budget
+        if: needs.scope.outputs.full == 'true'
         working-directory: examples/caverun
         run: |
           set -euo pipefail
@@ -152,6 +192,7 @@ jobs:
 
   android-size-budget:
     name: Android AAB size budget
+    needs: scope
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 20
     steps:
@@ -166,6 +207,7 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
       - name: Build Android AAB and check size budget
+        if: needs.scope.outputs.full == 'true'
         run: |
           set -euo pipefail
           trap 'rm -rf ./internal/sizeprobe/.sizecheck-android' EXIT
@@ -179,6 +221,7 @@ jobs:
 
   ios-size-budget:
     name: iOS IPA size budget
+    needs: scope
     runs-on: depot-macos-15
     timeout-minutes: 20
     steps:
@@ -193,6 +236,7 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
       - name: Build iOS IPA and check size budget
+        if: needs.scope.outputs.full == 'true'
         run: |
           set -euo pipefail
           trap 'rm -rf ./internal/sizeprobe/.sizecheck-ios' EXIT
@@ -206,6 +250,7 @@ jobs:
 
   fuzz:
     name: Fuzz file loaders
+    needs: scope
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 15
     steps:
@@ -220,54 +265,100 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
       - name: Fuzz LoadAtlas
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/sprite -- -run=^$ -fuzz=^FuzzLoadAtlas$ -fuzztime=10s
       - name: Fuzz LoadTiled
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/tilemap -- -run=^$ -fuzz=^FuzzLoadTiled$ -fuzztime=10s
       - name: Fuzz LoadTiled TMX
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/tilemap -- -run=^$ -fuzz=^FuzzLoadTiledTMX$ -fuzztime=10s
       - name: Fuzz LoadTiled compressed data
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/tilemap -- -run=^$ -fuzz=^FuzzLoadTiledCompressed$ -fuzztime=10s
       - name: Fuzz LoadLDtk
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/tilemap -- -run=^$ -fuzz=^FuzzLoadLDtk$ -fuzztime=10s
       - name: Fuzz replay Decode
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/replay -- -run=^$ -fuzz=^FuzzDecode$ -fuzztime=10s
       - name: Fuzz ParseManifest
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/modding -- -run=^$ -fuzz=^FuzzParseManifest$ -fuzztime=10s
       - name: Fuzz LoadSDFFont
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/text -- -run=^$ -fuzz=^FuzzLoadSDFFont$ -fuzztime=10s
       - name: Fuzz LoadBMFont
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/text -- -run=^$ -fuzz=^FuzzLoadBMFont$ -fuzztime=10s
       - name: Fuzz fog snapshots
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/fog -- -run=^$ -fuzz=^FuzzUnmarshalJSON$ -fuzztime=10s
       - name: Fuzz framedata Parse
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/framedata -- -run=^$ -fuzz=^FuzzParse$ -fuzztime=10s
       - name: Fuzz bullet pattern Parse
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/bullets -- -run=^$ -fuzz=^FuzzParse$ -fuzztime=10s
       - name: Fuzz ParseBoardDoc
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/cards -- -run=^$ -fuzz=^FuzzParseBoardDoc$ -fuzztime=10s
       - name: Fuzz ParseRules
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/procgen -- -run=^$ -fuzz=^FuzzParseRules$ -fuzztime=10s
       - name: Fuzz bench baseline Decode
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/tooling/bench -- -run=^$ -fuzz=^FuzzDecode$ -fuzztime=10s
       - name: Fuzz game check on scenes
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/tooling/assetcheck -- -run=^$ -fuzz=^FuzzCheckScene$ -fuzztime=10s
       - name: Fuzz game check on Tiled maps
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/tooling/assetcheck -- -run=^$ -fuzz=^FuzzCheckTiledMap$ -fuzztime=10s
       - name: Fuzz glTF Load
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/gltf -- -run=^$ -fuzz=^FuzzLoad$ -fuzztime=10s
       - name: Fuzz DecodeKTX2
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/ktx2 -- -run=^$ -fuzz=^FuzzDecodeKTX2$ -fuzztime=10s
       - name: Fuzz DecodeHDR
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/render3d -- -run=^$ -fuzz=^FuzzDecodeHDR$ -fuzztime=10s
       - name: Fuzz DecodeWAV
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/tooling/audioconv -- -run=^$ -fuzz=^FuzzDecodeWAV$ -fuzztime=10s
       - name: Fuzz netplay hello decoder
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/online/netplay -- -run=^$ -fuzz=^FuzzDecodeHello$ -fuzztime=10s
       - name: Fuzz netplay server handshake decoder
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/online/netplay -- -run=^$ -fuzz=^FuzzDecodeServerHandshake$ -fuzztime=10s
       - name: Fuzz netplay relay transport
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/online/netplay -- -run=^$ -fuzz=^FuzzRelayTransportIngest$ -fuzztime=10s
       - name: Fuzz account token verification
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/online/accounts/authtoken -- -run=^$ -fuzz=^FuzzVerify$ -fuzztime=10s
       - name: Fuzz cloud save decode
+        if: needs.scope.outputs.full == 'true'
         run: go tool nsgo test ./pkg/online/liveops -- -run=^$ -fuzz=^FuzzDecodeCloudSave$ -fuzztime=10s
+
+  # The one check to require for this workflow: it fails unless the classifier and every lane above passed, so branch protection needs only this check.
+  required:
+    name: Quality Required CI
+    if: always()
+    needs: [scope, golden, benchmarks, replays, web-size-budget, caverun-web-size-budget, caverun-android-size-budget, android-size-budget, ios-size-budget, fuzz]
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every lane to pass
+        env:
+          NEEDS: ${{ toJson(needs) }}
+        run: |
+          # Every lane this workflow carries must have succeeded; a skip is a failure, because only the classifier decides what skips.
+          failed=0
+          while IFS= read -r lane; do
+            echo "$lane"
+            [ "${lane#*=}" = success ] || failed=1
+          done < <(jq -r 'to_entries[] | "\(.key)=\(.value.result)"' <<<"$NEEDS")
+          exit "$failed"
