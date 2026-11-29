@@ -216,6 +216,13 @@ func sceneEdit(ctx context.Context, c *Call) (*Result, error) {
 					if err != nil {
 						return editError(name, i+1, e, err)
 					}
+					if e.Op == "add" && id != "" {
+						for j := range before {
+							if before[j].spec.field == "object" {
+								before[j].spec.id = id
+							}
+						}
+					}
 					if id != "" {
 						res.Objects = append(res.Objects, id)
 						if w := strings.TrimSpace(e.Why); w != "" {
@@ -263,6 +270,13 @@ func sceneEdit(ctx context.Context, c *Call) (*Result, error) {
 				id, err := applyEdit(ed, e)
 				if err != nil {
 					return editError(name, i+1, e, err)
+				}
+				if e.Op == "add" && id != "" {
+					for j := range before {
+						if before[j].spec.field == "object" {
+							before[j].spec.id = id
+						}
+					}
 				}
 				if id != "" {
 					res.Objects = append(res.Objects, id)
