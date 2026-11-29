@@ -919,7 +919,9 @@ func (e *Editor) StartExportBuild(opts ExportBuildOptions) error {
 
 	runner := e.ExportCommandRunner
 	if runner == nil {
-		runner = defaultExportCommandRunner
+		runner = func(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+			return defaultExportCommandRunner(ctx, args, e.childTee(ChildLogExport, stdout), e.childTee(ChildLogExport, stderr))
+		}
 	}
 	opener := e.OpenOutputFolder
 	if opener == nil {

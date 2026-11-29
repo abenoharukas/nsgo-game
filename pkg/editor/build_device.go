@@ -1555,7 +1555,7 @@ func (e *Editor) RunBuildOnAndroidDevice() error {
 	runner := e.DeviceCommandRunner
 	if runner == nil {
 		runner = func(ctx context.Context, req DeviceCommandRequest, stdout, stderr io.Writer) error {
-			return defaultDeviceCommandRunner(ctx, req, stdout, stderr)
+			return defaultDeviceCommandRunner(ctx, req, e.childTee(ChildLogDeviceBuild, stdout), e.childTee(ChildLogDeviceBuild, stderr))
 		}
 	}
 

@@ -1183,7 +1183,7 @@ func (e *Editor) defaultFirstRunConnectAgent(ctx context.Context, kind, _ string
 
 	runner := e.AgentRunner
 	if runner == nil {
-		runner = defaultCLIAgentRunner()
+		runner = defaultCLIAgentRunner(e.childLogWriter(ChildLogAgent))
 	}
 	var streamErr string
 	runErr := runner.Run(ctx, AgentRequest{
@@ -1588,7 +1588,7 @@ func (e *Editor) resolveFirstRunRunner() (AgentRunner, AgentModelRoute, External
 	if kind != "" || e.AgentRunner != nil {
 		runner := e.AgentRunner
 		if runner == nil {
-			runner = defaultCLIAgentRunner()
+			runner = defaultCLIAgentRunner(e.childLogWriter(ChildLogAgent))
 		}
 		extKind := ExternalAgentAuto
 		switch kind {
@@ -2988,7 +2988,9 @@ func (e *Editor) defaultFirstRunBuilder(ctx context.Context, req FirstRunBuildRe
 	})
 	playtestRunner := e.FirstRunPlaytest
 	if playtestRunner == nil {
-		playtestRunner = runFirstRunPlaytestCommand
+		playtestRunner = func(ctx context.Context, projectDir string) (*playtest.Report, error) {
+			return runFirstRunPlaytestCommand(ctx, projectDir, e.childLogWriter(ChildLogPlaytest))
+		}
 	}
 	rep, ptErr := playtestRunner(ctx, req.ProjectDir)
 	switch {

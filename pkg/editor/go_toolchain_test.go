@@ -179,7 +179,7 @@ func TestGoToolchainExecSitesReceiveResolvedEnv(t *testing.T) {
 	crRes, crErr := runDefaultCodeReviewChecks(ctx, CodeReviewCheckRequest{
 		ProjectDir: projDir,
 		Packages:   []string{"."},
-	}, nil)
+	}, io.Discard, nil)
 	if crErr != nil || !crRes.CheckPassed || !crRes.TestPassed {
 		t.Fatalf("runDefaultCodeReviewChecks = (%+v, %v), want both passed", crRes, crErr)
 	}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -320,7 +321,9 @@ func gamePlaytest(ctx context.Context, c *Call) (*Result, error) {
 
 	runner := c.s.runPlaytest
 	if runner == nil {
-		runner = defaultRunPlaytest
+		runner = func(ctx context.Context, req PlaytestRunRequest) (*playtest.Report, error) {
+			return defaultRunPlaytest(ctx, req, c.s.ed.ChildLogWriter(editor.ChildLogPlaytest))
+		}
 	}
 	playActivity := "playing " + sceneTitle + " headless"
 	if err := c.Editor(ctx, func(ed *editor.Editor) error {
@@ -376,7 +379,7 @@ func gamePlaytest(ctx context.Context, c *Call) (*Result, error) {
 	return &Result{Text: rep.Summary(), Structured: res}, nil
 }
 
-func defaultRunPlaytest(ctx context.Context, req PlaytestRunRequest) (*playtest.Report, error) {
+func defaultRunPlaytest(ctx context.Context, req PlaytestRunRequest, log io.Writer) (*playtest.Report, error) {
 	if err := os.MkdirAll(filepath.Dir(req.OutPath), 0o755); err != nil {
 		return nil, err
 	}
@@ -410,8 +413,8 @@ func defaultRunPlaytest(ctx context.Context, req PlaytestRunRequest) (*playtest.
 	cmd.Dir = req.ProjectRoot
 	cmd.Env = gotoolchain.Env(env)
 	var output bytes.Buffer
-	cmd.Stdout = &output
-	cmd.Stderr = &output
+	cmd.Stdout = io.MultiWriter(&output, log)
+	cmd.Stderr = io.MultiWriter(&output, log)
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("go tool nsgo test -run %q failed: %w\n%s", req.Pattern, err, strings.TrimSpace(output.String()))
 	}

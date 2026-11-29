@@ -1412,8 +1412,8 @@ func TestBuildReleaseDefaultUploaderSurfacesFailureAndRedactsSecrets(t *testing.
 	if len(finalRev.Items) != 1 || finalRev.Items[0].Status != editor.UploadStatusFailed {
 		t.Fatalf("expected failed web upload item: %+v", finalRev.Items)
 	}
-	if !strings.Contains(finalRev.Items[0].Err, "set itch.project in nsgo.yaml") || !strings.Contains(finalRev.Items[0].Err, "[redacted]") {
-		t.Fatalf("failed item Err = %q, want failure message with [redacted]", finalRev.Items[0].Err)
+	if !strings.Contains(finalRev.Items[0].Err, "set itch.project in nsgo.yaml") || !strings.Contains(finalRev.Items[0].Err, "<redacted>") {
+		t.Fatalf("failed item Err = %q, want failure message with <redacted>", finalRev.Items[0].Err)
 	}
 	if strings.Contains(finalRev.Items[0].Err, secret) {
 		t.Fatalf("failed item Err leaked secret: %q", finalRev.Items[0].Err)

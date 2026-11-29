@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/nsgo-dev/game/pkg/editor/diaglog"
 	"github.com/nsgo-dev/game/pkg/editor/keychain"
 )
 
@@ -552,7 +553,7 @@ func (e *Editor) resolveRouteAndRunner(task AgentTaskKind) (route AgentModelRout
 			e.OpenConnectDialog()
 			return route, nil, "", "", errors.New("editor: no agent connected")
 		}
-		runner = defaultCLIAgentRunner()
+		runner = defaultCLIAgentRunner(e.childLogWriter(ChildLogAgent))
 	}
 	if c, ok := e.AgentPrimaryClient(); ok {
 		agentName = c.DisplayName
@@ -1139,11 +1140,12 @@ func formatModelErrorHeadline(provider string, statusCode int, errType, msg stri
 	return fmt.Sprintf("%s request failed", provider)
 }
 
+// redactSecret replaces the built-in agent's one secret through the shared diagnostics redactor's secret list.
 func redactSecret(s, secret string) string {
 	if secret == "" || s == "" {
 		return s
 	}
-	return strings.ReplaceAll(s, secret, "[REDACTED]")
+	return diaglog.Redactor{Secrets: []string{secret}}.RedactSecrets(s)
 }
 
 func (r *builtInAgentRunner) Run(ctx context.Context, req AgentRequest, emit func(AgentEvent)) error {

@@ -245,10 +245,10 @@ func (e *Editor) startAssetsBuild(assetRel string, opts AssetsBuildOptions) erro
 	e.setStatusWithoutLogging(statusMsg)
 	e.notify()
 
-	stdoutWriter := newOutputStreamWriter(func(line string) {
+	stdoutWriter := e.childOutputStreamWriter(ChildLogAssetBuild, func(line string) {
 		e.appendAssetBuildOutput(OutputStdout, OutputInfo, line, projectDir)
 	})
-	stderrWriter := newOutputStreamWriter(func(line string) {
+	stderrWriter := e.childOutputStreamWriter(ChildLogAssetBuild, func(line string) {
 		e.appendAssetBuildOutput(OutputStderr, OutputError, line, projectDir)
 	})
 

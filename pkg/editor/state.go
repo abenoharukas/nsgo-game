@@ -25,6 +25,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/a11y"
 	"github.com/nsgo-dev/game/pkg/animclip"
 	"github.com/nsgo-dev/game/pkg/datatable"
+	"github.com/nsgo-dev/game/pkg/editor/diaglog"
 	"github.com/nsgo-dev/game/pkg/editor/internal/profiler"
 	"github.com/nsgo-dev/game/pkg/editor/keychain"
 	"github.com/nsgo-dev/game/pkg/editor/theme"
@@ -465,6 +466,9 @@ type Editor struct {
 	SyncMCPConfig func(root string, servers []AgentMCPServer, removed []string) error
 	// DiagnosticsLogDir is the directory of the editor's diagnostics logs that Export Diagnostics packages; empty means DefaultDiagnosticsLogDir.
 	DiagnosticsLogDir string
+	// childLogs holds the diagnostics writers of the editor's child processes, one per stream, created on demand by childLogWriter and closed on Close.
+	childLogs   map[string]*diaglog.Writer
+	childLogsMu sync.Mutex
 	// OpenOutputFolder opens the release output directory in the OS file manager after a successful non-dry-run build; when nil the editor uses the host platform's default opener.
 	OpenOutputFolder func(dir string) error
 	// OpenBrowserURL opens a local/LAN web build URL in this computer's browser from the Build and Release screen's RUN ON DEVICE list; when nil the editor uses the host platform's default browser opener.

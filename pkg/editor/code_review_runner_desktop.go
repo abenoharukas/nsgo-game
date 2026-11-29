@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path"
@@ -224,7 +225,7 @@ type goTestJSONEvent struct {
 	Output  string  `json:"Output"`
 }
 
-func runDefaultCodeReviewChecks(ctx context.Context, req CodeReviewCheckRequest, onProgress func(CodeReviewCheckProgress)) (CodeReviewCheckResult, error) {
+func runDefaultCodeReviewChecks(ctx context.Context, req CodeReviewCheckRequest, checkLog io.Writer, onProgress func(CodeReviewCheckProgress)) (CodeReviewCheckResult, error) {
 	started := time.Now()
 	pkgs := req.Packages
 	if len(pkgs) == 0 {
@@ -263,8 +264,8 @@ func runDefaultCodeReviewChecks(ctx context.Context, req CodeReviewCheckRequest,
 		cmd.Env = env
 		configureCodeReviewCmd(cmd)
 		cmdBuf := &codeReviewBoundedBuf{limit: maxCodeReviewCheckOutputBytes}
-		cmd.Stdout = cmdBuf
-		cmd.Stderr = cmdBuf
+		cmd.Stdout = io.MultiWriter(cmdBuf, checkLog)
+		cmd.Stderr = io.MultiWriter(cmdBuf, checkLog)
 		err := cmd.Run()
 		if cmdBuf.Len() > 0 {
 			if checkOutBuf.Len() > 0 {
@@ -307,7 +308,7 @@ func runDefaultCodeReviewChecks(ctx context.Context, req CodeReviewCheckRequest,
 		cmd.Env = env
 		configureCodeReviewCmd(cmd)
 		stderr := &codeReviewBoundedBuf{limit: maxCodeReviewStderrBytes}
-		cmd.Stderr = stderr
+		cmd.Stderr = io.MultiWriter(stderr, checkLog)
 		stdout, err := cmd.StdoutPipe()
 		if err != nil {
 			res.TestPassed = false
