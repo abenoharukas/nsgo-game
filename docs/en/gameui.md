@@ -299,3 +299,7 @@ Text widgets can carry the shared `text.TextEffects` style as backends add outli
 ## Pointer filters
 
 `PointerFilter` distinguishes widgets that stop a pointer, report it while allowing propagation, or ignore it entirely. `ResolvePointerFilter` centralizes the hit result used by future tooltips and drag/drop controls.
+
+## Text input validation
+
+`NormalizeTextInput` applies Unicode-safe rune limits and printable filtering before text reaches a native or IME-backed field. `KeyboardKind` provides portable keyboard hints.

@@ -299,3 +299,7 @@ screen, err := gameui.BuildScreen(doc, gameui.ScreenBuildOptions{
 ## 指针过滤器
 
 `PointerFilter` 区分停止指针事件、报告事件并继续传播、以及完全忽略事件的控件。`ResolvePointerFilter` 集中处理未来提示和拖放控件使用的命中结果。
+
+## 文本输入校验
+
+`NormalizeTextInput` 在文本交给原生或输入法字段前按 Unicode 安全地限制字符数并过滤控制字符。`KeyboardKind` 提供可移植的键盘提示。
