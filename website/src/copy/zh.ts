@@ -28,6 +28,7 @@ export const zh: Copy = {
     groups: {
       guides: '指南',
       tutorial: '教程',
+      comingFrom: '从其他引擎迁移',
       core2d: '2D 核心包',
       extended2d: '2D 扩展与系统',
       multiplayerModding: '多人与模组',

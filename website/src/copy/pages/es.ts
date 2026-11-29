@@ -98,6 +98,7 @@ export const esPages: PagesCopy = {
       "Cambia a otro destino"
     ],
     "requirements": "Requiere Go 1.27+ y NSGo v0.4.0+. Compilar para iOS requiere macOS y Xcode.",
+    "migrate": "¿Vienes de otro motor?",
     "finalTitle": "v0.1.0 ya está aquí. Crea y publica tu juego en Go puro.",
     "finalLead": "Cada paquete tiene su guía y está marcado como estable o experimental en la política de estabilidad de la API. Empieza desde una plantilla o explora la galería.",
     "finalStart": "Leer la guía de inicio",

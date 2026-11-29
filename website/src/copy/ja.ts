@@ -26,6 +26,7 @@ export const ja: Copy = {
     groups: {
       guides: 'ガイド',
       tutorial: 'チュートリアル',
+      comingFrom: '他エンジンからの移行',
       core2d: '2D コア',
       extended2d: '2D システム',
       multiplayerModding: 'マルチプレイ・MOD',

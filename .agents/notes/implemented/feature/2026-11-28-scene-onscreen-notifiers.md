@@ -27,4 +27,4 @@ Rectangles stay axis-aligned on both sides: an object's local rectangle is compo
 - `BuiltScene` grows `Notifiers`, `ScreenSignals` and the unexported `notifierByObject` index; `Update` is unchanged for scenes without `on_screen` components (the notifier block is skipped when the slice is empty).
 - Pausing skips `Update` entirely rather than freezing output, so an emitter or rig resumes exactly where it stopped (covered by `TestOnScreenUpdatePausesEmitter`, which checks particle ages across a pause/resume cycle).
 - Tests cover enter/exit order, first-step-inside enter, margin hysteresis in both directions, zoomed and rotated cameras, multiple views with any-view-wins, empty rectangles, and connection-delivered events; the 5000-notifier benchmark guards the no-grid decision.
-- Docs: `docs/en/scene.md` and `docs/zh/scene.md` gain an "On-screen notifiers in scene files" section.
+- Docs: `docs/en/scene.md` and `docs/zh/scene.md` gain an "On-screen notifiers in scene files" section; `from-godot.md` maps `VisibleOnScreenNotifier2D`/`VisibleOnScreenEnabler2D` to the component.
