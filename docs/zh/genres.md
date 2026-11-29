@@ -1,0 +1,83 @@
+# 游戏类型
+
+从最接近目标游戏的模板开始，再组合下列包。模板是完整、经过测试的项目，示例展示相同系统在运行中的样子。没有专用模板的类型代表贡献机会，不代表引擎内置了完整套件。
+
+## 平台跳跃与银河恶魔城
+
+从 [platformer2d](template-platformer2d.md) 或 [Cave Run](https://github.com/nsgo-dev/game/tree/main/examples/caverun) 开始。[`platformer`](platformer.md) 提供土狼时间和蹬墙跳，[`rooms`](rooms.md) 处理房间切换，[`worldmap`](worldmap.md) 管理发现，[`save`](save.md) 保存检查点，[`undo`](undo.md) 支持可逆地图操作。银河恶魔城仍需自己实现能力门、战斗和内容管线。
+
+## 俯视角 RPG
+
+从 [rpg2d](template-rpg2d.md) 开始。组合 [`scene`](scene.md)、[`dialogue`](dialogue.md)、[`inventory`](inventory.md)、[`quest`](quest.md)、[`fighting`](fighting.md)、[`save`](save.md) 和 [`l10n`](l10n.md)。模板只提供起始切片，队伍、商店和更多内容属于游戏代码。
+
+## Roguelike
+
+从 [roguelike2d](template-roguelike2d.md) 开始。[`procgen`](procgen.md) 生成带种子的房间和洞穴，[`loot`](loot.md) 处理掉落，[`stats`](stats.md) 应用修饰，[`ability`](ability.md) 管理冷却，[`replay`](replay.md) 让运行可重现。遭遇、元进度和运行规则由项目决定。
+
+## 射击与弹幕
+
+从 [shmup2d](templates.md#shmup2d) 或 [Starburst](https://github.com/nsgo-dev/game/tree/main/examples/starburst) 开始。[`bullets`](bullets.md)、[`particles`](particles.md)、[`pixelfx`](pixelfx.md)、[`ai`](ai.md) 和 [`replay`](replay.md) 覆盖弹道、特效、敌人和确定性测试。多人、制作工具和大量关卡仍需自己实现。
+
+## Survivors-like
+
+以 [Starburst](https://github.com/nsgo-dev/game/tree/main/examples/starburst) 作为小型竞技场参考。组合 [`bullets`](bullets.md)、[`particles`](particles.md)、[`stats`](stats.md)、[`loot`](loot.md)、[`ability`](ability.md)、[`procgen`](procgen.md) 和 [`save`](save.md)。波次节奏、目标选择和元进度属于项目设计。
+
+## 塔防
+
+从 [towerdefense2d](template-towerdefense2d.md) 开始。使用 [`pathfind`](pathfind.md)、[`rts`](rts.md)、[`bullets`](bullets.md)、[`stats`](stats.md) 和 [`procgen`](procgen.md) 处理路线、波次、攻击和地图。模板没有任意塔目录或多人编辑工具。
+
+## RTS
+
+从 [rts2d](template-rts2d.md) 开始。[`rts`](rts.md) 提供流场、群组、编队和控制组，[`fog`](fog.md)、[`pathfind`](pathfind.md)、[`worldmap`](worldmap.md) 和 [`save`](save.md) 处理视野、导航、地图和持久化。联网和经济模拟仍需自己实现。
+
+## 益智与消除
+
+从 [puzzle2d](templates.md#puzzle2d) 或 [Slide Gem](https://github.com/nsgo-dev/game/tree/main/examples/slidegem) 开始。组合 [`undo`](undo.md)、[`tween`](tween.md)、[`input`](input.md)、[`gameui`](gameui.md)、[`save`](save.md) 和 [`datatable`](datatable.md)。消除棋盘、求解器和关卡规则仍属于项目。
+
+## 卡牌与构筑
+
+从 [cards2d](template-cards2d.md) 开始。[`cards`](cards.md) 负责卡牌布局和拖拽，[`random`](determinism.md#2-use-seeded-randomstream-per-purpose) 提供确定性发牌，[`stats`](stats.md) 与 [`ability`](ability.md) 表达效果，[`save`](save.md) 保存运行。规则、牌组经济和对手逻辑在游戏中实现。
+
+## 放置
+
+从 [idle](template-idle.md) 开始。组合 [`stats`](stats.md)、[`save`](save.md)、[`l10n`](l10n.md) 和 [`gameui`](gameui.md)。模板展示离线进度和转生，平衡、云同步和变现不内置。
+
+## 合成、农场与生活模拟
+
+目前没有专用模板。组合 [`datatable`](datatable.md)、[`dialogue`](dialogue.md)、[`inventory`](inventory.md)、[`quest`](quest.md)、[`worldmap`](worldmap.md)、[`save`](save.md) 和 [`gameui`](gameui.md)，俯视视角可从 [rpg2d](template-rpg2d.md) 开始。
+
+## 生存与制作
+
+目前没有专用模板。可从 [rpg2d](template-rpg2d.md) 开始，组合 [`inventory`](inventory.md)、[`stats`](stats.md)、[`procgen`](procgen.md)、[`loot`](loot.md)、[`worldmap`](worldmap.md) 和 [`save`](save.md)。配方、采集和持久化策略由项目决定。
+
+## 城市建造
+
+目前没有专用模板。[`rts`](rts.md)、[`worldmap`](worldmap.md)、[`pathfind`](pathfind.md)、[`datatable`](datatable.md)、[`fog`](fog.md) 和 [`undo`](undo.md) 提供有用部件。建造规则、分区和模拟调度需要项目架构。
+
+## 赛车
+
+从 [racing3d](template-racing3d.md) 开始。[`vehicle3d`](vehicle3d.md) 提供射线车辆和幽灵圈，[`physics3d`](physics3d.md) 提供碰撞，[`scene3d`](scene3d.md) 提供相机和场景对象。赛道制作、对手和在线比赛仍需自己实现。
+
+## 格斗
+
+从 [fighting2d](template-fighting2d.md) 开始。[`fighting`](fighting.md) 识别动作和连段，[`framedata`](framedata.md) 处理判定框和帧数据，[`replay`](replay.md) 支持确定性输入。模板支持本地对战，没有回滚联网或角色编辑器。
+
+## 音游
+
+从 [rhythm](templates.md#rhythm) 开始。[`rhythm`](rhythm.md) 用音频时钟保持谱面，[`input`](input.md) 读取轨道，[`save`](save.md) 保存通关，[`l10n`](l10n.md) 本地化界面。谱面制作、授权和在线排行榜属于项目工作。
+
+## 视觉小说
+
+从 [visualnovel](templates.md#visualnovel) 或 [Observatory](https://github.com/nsgo-dev/game/tree/main/examples/observatory) 开始。组合 [`vn`](vn.md)、[`dialogue`](dialogue.md)、[`l10n`](l10n.md)、[`save`](save.md) 和 [`gameui`](gameui.md)。肖像和配音管线取决于项目资产与内容工具。
+
+## 本地派对游戏
+
+从 [coop2d](template-coop2d.md) 或 [fighting2d](template-fighting2d.md) 开始。[`input`](input.md) 与 [`gameui`](gameui.md) 处理共享控制和菜单，[`rts`](rts.md) 处理选择和编组，[`save`](save.md) 保存本地进度。联网传输和匹配属于 [`netplay`](netplay.md) 的独立范围。
+
+## 超休闲
+
+从 [starter](templates.md) 或触控优先的 [Slide Gem](https://github.com/nsgo-dev/game/tree/main/examples/slidegem) 开始。[`input`](input.md)、[`gameui`](gameui.md)、[`tween`](tween.md)、[`save`](save.md) 和 [`screen`](screen.md) 覆盖手势、反馈、菜单、持久化和手机布局。单触 endless 模板见 [#1529](https://github.com/nsgo-dev/game/issues/1529)。
+
+## 下一步
+
+完整模板列表见[模板](templates.md)，项目设置和协作流程见[开始使用](getting-started.md)与[开始使用](getting-started.md)。上面的每个包链接都会进入对应的 API 和格式指南。

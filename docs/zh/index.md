@@ -4,6 +4,7 @@ game 是用纯 Go 编写的 [NSGo](https://nsgo.dev/zh/) 应用 2D 与 3D 游戏
 
 > NSGo Game `v0.1.0` 需要 Go 1.27+ 与 NSGo `v0.4.0+`。可以在[API 稳定性](stability.md)中查看哪些包已稳定、哪些仍属实验性。从[快速开始](getting-started.md)创建并运行你的第一个游戏，选择一套[入门模板](templates.md)，或跟着[教程](tutorial.md)完成一款完整游戏。
 
+> NSGo Game `v0.1.0` 需要 Go 1.27+ 与 NSGo `v0.3.4+`。可以在[API 稳定性](stability.md)中查看哪些包已稳定、哪些仍属实验性。从[快速开始](getting-started.md)创建并运行你的第一个游戏，选择一套[入门模板](templates.md)，浏览[游戏类型指南](genres.md)把游戏想法对应到包和示例，或跟着[教程](tutorial.md)完成一款完整游戏。
 ## 2D 与 3D
 
 1. **2D**：固定步长循环、输入动作、精灵、瓦片地图、场景、物理、光照、粒子、UI 和声音，以 60 fps 或显示器的刷新率绘制。

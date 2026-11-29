@@ -2,6 +2,8 @@
 
 A new project starts from a template: a small, complete game that builds, runs and passes its tests before you change a line. `game new` writes one into a new directory, and NSGo's `nsgo init -template` writes the same files from the template's Go module. When growing a template into a shippable game, follow the [Accessibility Guide](accessibility-guide.md) to wire `gameui.SettingsMenu`, `a11y.Assist`, captions, and effects end to end (shipping a ready Accessibility settings screen in every template is tracked in [#1783](https://github.com/nsgo-dev/game/issues/1783)).
 
+Choose a starting point by genre in the [genre guide](genres.md), which maps each template to the packages and examples it uses.
+
 ## The templates
 
 | Template | What it is | `nsgo init -template` module |
