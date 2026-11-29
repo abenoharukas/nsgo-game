@@ -2,6 +2,8 @@ package text
 
 import (
 	"math"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -181,11 +183,18 @@ func buildTypewriterUnits(rt RichText) []typewriterUnit {
 			if tok.Rune == '\r' || tok.Rune == '\n' {
 				continue
 			}
-			units = append(units, typewriterUnit{
-				runeVal:     tok.Rune,
-				pauseBefore: pendingPause,
-			})
-			pendingPause = 0
+			var b strings.Builder
+			j := i
+			for j < len(rt.Tokens) && rt.Tokens[j].Kind == TokenGlyph && rt.Tokens[j].Rune != '\r' && rt.Tokens[j].Rune != '\n' {
+				b.WriteRune(rt.Tokens[j].Rune)
+				j++
+			}
+			for _, cluster := range GraphemeClusters(b.String()) {
+				r, _ := utf8.DecodeRuneInString(cluster)
+				units = append(units, typewriterUnit{runeVal: r, pauseBefore: pendingPause})
+				pendingPause = 0
+			}
+			i = j - 1
 		case TokenIcon:
 			units = append(units, typewriterUnit{
 				isIcon:      true,

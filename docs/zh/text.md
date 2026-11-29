@@ -168,3 +168,9 @@ _ = boxSize
 ```
 
 `PlatformStyle` 支持 `Font`、`Color`（`0` 表示沿用画布当前填充色）、`Alpha`（`0` 表示 `1`）、`Align`、`Baseline`（默认 `core.BaselineAlphabetic`）、`MaxWidth`、`LineHeight`（`<= 0` 时使用 `d.TextMetrics` 测量的行高）以及 `LineSpacing`。
+
+## 富文本、字素簇与 RTL
+
+富文本布局和打字机显示会把 Unicode 扩展字素簇视为一个可见单位。组合标记、emoji 修饰符、旗帜和 ZWJ emoji 会与基字符保持在一起。自定义逐字显示或动画代码可以使用 `GraphemeClusters` 获取相同的分段结果。
+
+`RichOptions.Direction` 可设为 `DirectionLTR`、`DirectionRTL` 或默认的 `DirectionAuto`。每个富文本换行会在换行后按照 Unicode 双向规则重排，同时保留稳定的字素簇索引，供打字机显示限制和逐簇效果使用。平台文本仍会以完整文本运行交给 `FillText`，让平台 shaping 处理阿拉伯语连接和其他复杂脚本字形。

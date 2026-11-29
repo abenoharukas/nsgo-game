@@ -11,7 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
+	"github.com/nsgo-dev/game/pkg/l10n"
 	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -253,7 +255,19 @@ type RichOptions struct {
 	// Platform optionally supplies platform text rendering settings when drawing
 	// via DrawRich with a nil bitmap Font.
 	Platform *PlatformStyle
+	// Direction selects the base direction for rich layout. DirectionAuto
+	// resolves it from the first strong character in each line.
+	Direction RichDirection
 }
+
+// RichDirection controls bidirectional ordering in rich layout.
+type RichDirection uint8
+
+const (
+	DirectionAuto RichDirection = iota
+	DirectionLTR
+	DirectionRTL
+)
 
 // RichPlacement is one laid-out visible glyph or inline icon in a RichLayout.
 // Positions are relative to the layout's origin (0, 0).
@@ -915,10 +929,97 @@ func indexRichTokens(rt RichText) (items []indexedRichToken, totalUnits int) {
 				continue
 			}
 		}
-		items = append(items, indexedRichToken{token: tok, index: totalUnits})
-		totalUnits++
+		items = append(items, indexedRichToken{token: tok, index: -1})
 	}
+	assignGraphemeIndices(items, &totalUnits)
 	return items, totalUnits
+}
+
+func assignGraphemeIndices(items []indexedRichToken, totalUnits *int) {
+	for i := 0; i < len(items); {
+		if items[i].token.Kind == TokenIcon {
+			items[i].index = *totalUnits
+			*totalUnits = *totalUnits + 1
+			i++
+			continue
+		}
+		if items[i].token.Kind != TokenGlyph || items[i].token.Rune == '\n' {
+			i++
+			continue
+		}
+		start := i
+		var b strings.Builder
+		for i < len(items) && items[i].token.Kind == TokenGlyph && items[i].token.Rune != '\n' {
+			b.WriteRune(items[i].token.Rune)
+			i++
+		}
+		clusters := GraphemeClusters(b.String())
+		for _, cluster := range clusters {
+			n := utf8.RuneCountInString(cluster)
+			for j := 0; j < n && start < i; j++ {
+				items[start].index = *totalUnits
+				start++
+			}
+			*totalUnits = *totalUnits + 1
+		}
+	}
+}
+
+func reorderRichLine(line []indexedRichToken, direction RichDirection) []indexedRichToken {
+	if len(line) < 2 {
+		return line
+	}
+	var b strings.Builder
+	for _, it := range line {
+		if it.token.Kind != TokenGlyph {
+			return line
+		}
+		b.WriteRune(it.token.Rune)
+	}
+	base := l10n.DirLTR
+	switch direction {
+	case DirectionRTL:
+		base = l10n.DirRTL
+	case DirectionAuto:
+		base = l10n.TextDirection(b.String())
+	}
+	groups := make([][]indexedRichToken, 0, len(line))
+	for i := 0; i < len(line); {
+		idx := line[i].index
+		j := i + 1
+		for j < len(line) && line[j].index == idx {
+			j++
+		}
+		groups = append(groups, line[i:j])
+		i = j
+	}
+	texts := make([]string, len(groups))
+	for i, group := range groups {
+		var text strings.Builder
+		for _, it := range group {
+			text.WriteRune(it.token.Rune)
+		}
+		texts[i] = text.String()
+	}
+	visual := GraphemeClusters(l10n.VisualOrder(strings.Join(texts, ""), base))
+	byText := make(map[string][]int, len(texts))
+	for i, text := range texts {
+		byText[text] = append(byText[text], i)
+	}
+	ordered := make([]indexedRichToken, 0, len(line))
+	for _, text := range visual {
+		queue := byText[text]
+		if len(queue) == 0 {
+			return line
+		}
+		idx := queue[0]
+		byText[text] = queue[1:]
+		ordered = append(ordered, groups[idx]...)
+	}
+	if len(ordered) != len(line) {
+		return line
+	}
+	return ordered
 }
 
 type richWrapSegment struct {
@@ -1191,6 +1292,9 @@ func LayoutRich(font *Font, rt RichText, opts RichOptions) RichLayout {
 	}
 
 	wrapped := wrapRichTokens(items, opts.MaxWidth, measureSeq)
+	for i := range wrapped {
+		wrapped[i] = reorderRichLine(wrapped[i], opts.Direction)
+	}
 	if len(wrapped) == 0 {
 		return RichLayout{TotalUnits: totalUnits}
 	}
@@ -1479,6 +1583,9 @@ func LayoutRichPlatform(d *core.Drawing, rt RichText, style PlatformStyle, opts 
 	}
 
 	wrapped := wrapRichTokens(items, maxWidth, measureSeq)
+	for i := range wrapped {
+		wrapped[i] = reorderRichLine(wrapped[i], opts.Direction)
+	}
 	if len(wrapped) == 0 {
 		return RichLayout{TotalUnits: totalUnits, isPlatform: true}
 	}
