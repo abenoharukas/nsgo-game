@@ -45,9 +45,15 @@ func (*Overlay) RecordFrame(time.Duration, time.Duration, time.Duration) {}
 func (*Overlay) NoteFrameCause(string) {}
 
 // WrapLoop is a no-op in release builds.
-func (*Overlay) WrapLoop(*game.Loop)  {}
-func (*Overlay) SetPaused(bool)       {}
-func (*Overlay) Step()                {}
+func (*Overlay) WrapLoop(*game.Loop) {}
+
+// SetPaused is a no-op in release builds.
+func (*Overlay) SetPaused(bool) {}
+
+// Step is a no-op in release builds.
+func (*Overlay) Step() {}
+
+// SetTimeScale is a no-op in release builds.
 func (*Overlay) SetTimeScale(float64) {}
 
 // Stats returns a no-op FrameStats in release builds.
