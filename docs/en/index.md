@@ -4,6 +4,7 @@ game is a pure-Go 2D and 3D game layer for [NSGo](https://nsgo.dev) apps. A game
 
 > NSGo Game `v0.1.0` requires Go 1.27+ and NSGo `v0.4.0+`. [API Stability](stability.md) says which packages are stable and which are experimental. Start with [Getting Started](getting-started.md) to build and run a game, pick one of the [starter templates](templates.md), or follow the [tutorial](tutorial.md) to build a complete game.
 
+> NSGo Game `v0.1.0` requires Go 1.27+ and NSGo `v0.3.4+`. [API Stability](stability.md) says which packages are stable and which are experimental. Start with [Getting Started](getting-started.md) to build and run a game, pick one of the [starter templates](templates.md), follow the [tutorial](tutorial.md) to build a complete game, or use the [Teaching and game jams](teaching-and-jams.md) checklist.
 > NSGo Game `v0.1.0` requires Go 1.27+ and NSGo `v0.3.4+`. [API Stability](stability.md) says which packages are stable and which are experimental. Start with [Getting Started](getting-started.md) to build and run a game, pick one of the [starter templates](templates.md), browse the [genre guide](genres.md) to map a game idea to packages and examples, or follow the [tutorial](tutorial.md) to build a complete game.
 ## 2D and 3D
 

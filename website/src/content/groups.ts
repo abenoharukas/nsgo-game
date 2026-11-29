@@ -8,6 +8,7 @@ const SIDEBAR_GROUPS: readonly { key: Exclude<GroupKey, 'other'>; slugs: readonl
     slugs: [
       'index',
       'getting-started',
+      'teaching-and-jams',
       'templates',
       'template-puzzle2d',
       'template-rhythm',
