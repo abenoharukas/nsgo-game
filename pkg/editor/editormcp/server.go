@@ -250,6 +250,7 @@ func New(ed *editor.Editor, opts Options) *Server {
 			Resources: &mcp.ResourceCapabilities{Subscribe: true, ListChanged: true},
 		},
 	})
+	s.sdk.AddReceivingMiddleware(gateMCPApps)
 	s.sdk.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 			if method == "tools/call" {
@@ -936,7 +937,7 @@ func (s *Server) handler(t Tool) mcp.ToolHandler {
 				})
 			})
 		}
-		return sdkResult(res, err), nil
+		return withMCPAppsWidget(t.Name, sdkResult(res, err), sess), nil
 	}
 }
 

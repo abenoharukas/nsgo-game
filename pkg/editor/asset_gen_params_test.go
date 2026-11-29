@@ -132,8 +132,9 @@ func TestGenerateAssetValidatesAgainstToolSchema(t *testing.T) {
 	if args["negative_prompt"] != "mud, dirt" {
 		t.Errorf("negative prompt = %v, want it under negative_prompt", args["negative_prompt"])
 	}
-	if args["prompt"] != "ice slime, 16 px pixel art" {
-		t.Errorf("prompt = %v", args["prompt"])
+	// The mapped tool receives the brief-anchored composition under its prompt property, as a legacy server does.
+	if want := editor.ComposeAssetPrompt("ice slime, 16 px pixel art", ed.AssetStyleBrief(), editor.AssetGenImages); args["prompt"] != want || req.ComposedPrompt != want {
+		t.Errorf("prompt = %v, composed = %q, want %q", args["prompt"], req.ComposedPrompt, want)
 	}
 	if args["target"] != "art/characters/slime_frost.png" {
 		t.Errorf("target = %v, want the declared private property", args["target"])

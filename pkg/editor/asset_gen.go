@@ -288,11 +288,11 @@ type GenerateAssetParams struct {
 	// VaryFromSeed optionally requests variations anchored on an earlier candidate's seed.
 	VaryFromSeed *int64
 	// Refine optionally adds refinement words while keeping the same references.
-	Refine      string
+	Refine string
+	// DerivedFrom optionally names the asset bytes this request varies or refines; Pick records it in the .source.yaml sidecar.
 	DerivedFrom *importsettings.AssetSourceParent
 	// ExtraParams holds the schema-declared generation parameters the fixed fields above do not carry, keyed by canonical key (for example "aspectRatio", "background", "duration"); a key the connected tool's schema does not declare is refused before any call.
 	ExtraParams map[string]any
-	Params      map[string]any
 }
 
 type assetGenServerConn struct {
@@ -304,7 +304,6 @@ type assetGenServerConn struct {
 	// tool advertises no argument schema, which leaves the legacy private
 	// argument set unvalidated.
 	params *genparams.Map
-	schema GeneratorParameterSchema
 }
 
 type assetGenState struct {
@@ -799,24 +798,6 @@ func (e *Editor) ConnectAssetGenerator(ctx context.Context, cfg GeneratorServerC
 			return fmt.Errorf("editor: MCP generator %q advertises no tools", cfg.Name)
 		}
 	}
-	var toolSchema GeneratorParameterSchema
-	for _, tool := range tools {
-		if tool == nil || tool.Name != toolName || tool.InputSchema == nil {
-			continue
-		}
-		raw, marshalErr := json.Marshal(tool.InputSchema)
-		if marshalErr != nil {
-			_ = cs.Close()
-			return fmt.Errorf("editor: encode schema for MCP generator %q: %w", cfg.Name, marshalErr)
-		}
-		toolSchema, marshalErr = ParseGeneratorParameterSchema(raw)
-		if marshalErr != nil {
-			_ = cs.Close()
-			return fmt.Errorf("editor: parse schema for MCP generator %q: %w", cfg.Name, marshalErr)
-		}
-		break
-	}
-
 	// Resolve the tool's schema onto the canonical vocabulary, so requests
 	// are validated before any paid call. A schema that is absent or empty
 	// maps nothing, which keeps the legacy private argument set unvalidated.
@@ -836,7 +817,6 @@ func (e *Editor) ConnectAssetGenerator(ctx context.Context, cfg GeneratorServerC
 		config:  cfg,
 		session: cs,
 		tool:    toolName,
-		schema:  toolSchema,
 		params:  params,
 	})
 	e.assetGen.rev++
@@ -1390,33 +1370,12 @@ func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAsset
 	if r := strings.TrimSpace(params.Refine); r != "" {
 		args["refine"] = r
 	}
-	canonical := map[string]any{string(ParamPrompt): prompt, string(ParamCount): count}
-	if len(params.References) > 0 {
-		canonical[string(ParamReferenceImages)] = slices.Clone(params.References)
-	}
-	if params.BaseSeed != nil {
-		canonical[string(ParamSeed)] = *params.BaseSeed
-	}
-	canonical = mergeAnyMaps(canonical, params.Params)
-	if len(canonical) > 0 {
-		mapped, mapErr := MapGeneratorParameters(conn.schema, canonical, conn.config.Params)
-		if mapErr != nil {
-			return nil, mapErr
-		}
-		for key, value := range mapped {
-			args[key] = value
-		}
-	}
-	if err := ValidateGeneratorArguments(conn.schema, args); err != nil {
-		return nil, err
-	}
-
 	// A schema-declaring tool is called through the canonical vocabulary:
 	// the request is validated against the tool's own schema before any
 	// paid call, and the tool receives its own wire spelling. A tool whose
 	// schema is absent keeps the private argument set above, unchanged.
 	if mapped := conn.params; mapped != nil && len(mapped.CanonicalKeys()) > 0 {
-		wire, record, err := emitGeneratorRequest(mapped, prompt, count, params)
+		wire, record, err := emitGeneratorRequest(mapped, composedPrompt, count, params)
 		if err != nil {
 			return nil, err
 		}
@@ -1444,6 +1403,7 @@ func (e *Editor) prepareAssetGenCall(params GenerateAssetParams) (*preparedAsset
 		params:      params,
 		target:      target,
 		prompt:      prompt,
+		composed:    composedPrompt,
 		kind:        kind,
 		session:     session,
 		toolName:    toolName,
@@ -1529,20 +1489,21 @@ func executeAssetGenCall(ctx context.Context, prep *preparedAssetGenCall) (*Asse
 
 	// Keep the user's requested prompt authoritative so an untrusted server cannot rewrite .source.yaml prompts.
 	req := &AssetGenerationRequest{
-		TargetPath:    prep.target,
-		Kind:          prep.kind,
-		Generator:     prep.genName,
-		Model:         firstNonEmpty(sanitizeSingleLineMeta(payload.Model), sanitizeSingleLineMeta(prep.params.Model)),
-		Prompt:        prep.prompt,
-		UserPrompt:    firstNonEmpty(strings.TrimSpace(prep.params.UserPrompt), prep.prompt),
-		References:    slices.Clone(prep.params.References),
-		Count:         len(payload.Candidates),
-		Elapsed:       elapsed,
-		License:       sanitizeSingleLineMeta(payload.License),
-		CommercialUse: payload.CommercialUse,
-		Status:        AssetGenPending,
-		Parameters:    assetGenParameterRecord(prep),
-		DerivedFrom:   cloneAssetSourceParent(prep.params.DerivedFrom),
+		TargetPath:     prep.target,
+		Kind:           prep.kind,
+		Generator:      prep.genName,
+		Model:          firstNonEmpty(sanitizeSingleLineMeta(payload.Model), sanitizeSingleLineMeta(prep.params.Model)),
+		Prompt:         prep.prompt,
+		ComposedPrompt: prep.composed,
+		UserPrompt:     firstNonEmpty(strings.TrimSpace(prep.params.UserPrompt), prep.prompt),
+		References:     slices.Clone(prep.params.References),
+		Count:          len(payload.Candidates),
+		Elapsed:        elapsed,
+		License:        sanitizeSingleLineMeta(payload.License),
+		CommercialUse:  payload.CommercialUse,
+		Status:         AssetGenPending,
+		Parameters:     assetGenParameterRecord(prep),
+		DerivedFrom:    cloneAssetSourceParent(prep.params.DerivedFrom),
 	}
 	loadRequestReferenceFromDir(prep.projectDir, req)
 	req.ReferenceHashes = hashRequestReferences(prep.projectDir, req.Kind, req.References)
@@ -3623,15 +3584,4 @@ func relativeLuminance(r, g, b float64) float64 {
 		return math.Pow((c+0.055)/1.055, 2.4)
 	}
 	return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b)
-}
-
-func mergeAnyMaps(a, b map[string]any) map[string]any {
-	out := map[string]any{}
-	for k, v := range a {
-		out[k] = v
-	}
-	for k, v := range b {
-		out[k] = v
-	}
-	return out
 }
