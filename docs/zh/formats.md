@@ -310,6 +310,8 @@ credit:
   source: https://kenney.nl/assets/kenney-fonts
 ```
 
+图像的 `format` 可以是 `project.TextureFormats` 中的任意格式（`rgba8`、`bc1`、`bc3`、`bc7`、`etc2`、`etc2-rgba`、`astc4x4`、`uastc`），`maxSize` 是 1 到 16384 像素的最长边（0 保持原尺寸），`targets` 把导出平台名映射到在该平台上替换图像设置的 `filter`、`format`、`maxSize`、`mipmaps` 和 `srgb`。模型可以列出 `clips`（每个源动画列一次，可以重命名，或按帧切成多个命名且互不重叠的 `slices`，并设置 `loop`）、`fps`、把 glTF 材质名映射到材质文件的 `materials`，以及 `skipNodes`。`Parse` 会拒绝未知平台或格式、超出范围的尺寸、为空或重叠的切片、重复使用的动画名，以及指向项目之外的材质路径。这些图像和模型字段目前只做记录和校验：`game assets` 与 `scenemodel` 尚不会应用它们。
+
 <!-- format: importsettings#source -->
 ### 生成资源来源旁注文件
 
@@ -3634,5 +3636,3 @@ Ren: The sky is the same size. #line:obs_06
 ## 保持本页与代码一致
 
 每个条目以一行 `<!-- format: <包>[#<名称>] -->` 开始。每种 YAML 格式的一致性测试（`internal/formattest`）以此指明它的条目，并检查其中的每个 YAML 示例（本页和英文页）加载再保存后字节不变。其余由 `internal/repocheck` 中的 `TestFormatsPage` 检查：两种语言列出相同的条目且顺序相同；其他每个条目都在该测试中登记了读取其格式的声明，该包必须仍有这个声明，且条目中的 JSON 和 Yarn 示例能被该格式的读取函数加载；每个解码 JSON 的包都有条目，除非测试说明了它为何不需要；每个名称以 `Version` 结尾的导出整数常量都是本页所列某种格式的版本。这些检查都发现不了的格式仍可能漏掉，例如某个已有条目的包中一种没有版本的文本格式，所以新增格式时在同一次改动中把条目加到本页。
-
-图像导入设置支持工具链提供的 KTX2 格式，包括 BC7、ETC2 RGBA、ASTC 4x4 与 UASTC，并支持可选 `maxSize` 与按目标覆盖格式。

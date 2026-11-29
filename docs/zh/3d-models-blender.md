@@ -370,6 +370,6 @@ go tool nsgo test ./pkg/placeholder/internal/samplegltf -update
 
 glTF 读取器会保留 `KHR_texture_basisu` 纹理条目。使用 `Texture.ImageIndex()` 选择扩展中的 KTX2 图像，再通过 `Document.ImageKTX2` 取得字节并传给 `render3d.LoadKTX2`。读取器接受必需的 `KHR_texture_basisu`，格式错误的源索引会被拒绝。
 
-模型 sidecar 可以通过 `model.clips`、`model.materials` 与 `model.skipNodes` 声明命名动画切片、循环偏好、材质重映射和要跳过的辅助节点。
+模型 sidecar 可以通过 `model.clips`、`model.materials` 与 `model.skipNodes` 声明命名动画切片、循环偏好、材质重映射和要跳过的辅助节点（[文件格式](formats.md#导入设置旁注文件)）。目前它们只做记录和校验：`game assets` 尚不会切分动画或跳过节点，`scenemodel` 也尚不会重映射材质，在此之前请在 Go 中设置循环标志。
 
 在名称不同的骨骼之间共享动画时，请将审核后的 `boneMap` YAML 与骨架放在一起。
