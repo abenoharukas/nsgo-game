@@ -45,14 +45,14 @@ const (
 var assetReadMatte = color.RGBA{R: 0x80, G: 0x80, B: 0x80, A: 0xff}
 
 func assetTools() []Tool {
-	return []Tool{{
+	return append([]Tool{{
 		Name:        ToolAssetRead,
 		Title:       "Read project images",
 		Description: "Read 1 to 12 project images, named by their paths from the project root, as one PNG contact sheet: row-major cells, each labeled with its number and file name and drawn on a neutral gray matte, never upscaled, no side longer than maxEdge (128 to 1024, default 512). The structured result lists each cell's label, path, source sha256 and size, and the sheet's size. Refused while art and audio files may not leave this computer.",
 		InputSchema: []byte(`{"type":"object","additionalProperties":false,"required":["paths"],"properties":{"paths":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"string"},"description":"Image files by their paths from the project root, such as art/hero.png."},"maxEdge":{"type":"integer","minimum":128,"maximum":1024,"description":"The longest side of the sheet in pixels; default 512."}}}`),
 		Action:      ActionRead,
 		Handler:     assetRead,
-	}}
+	}}, assetGenerationTools()...)
 }
 
 // assetReadItem is one cell of an asset_read contact sheet.
