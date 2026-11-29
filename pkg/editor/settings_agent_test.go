@@ -481,3 +481,19 @@ func TestAgentUsageWeeklyRolloverAndLimitDraftPreservedAcrossNotifications(t *te
 		t.Fatalf("WeeklyRequestLimit after unrelated rev bump = %d, want 450 (draft was clobbered)", got)
 	}
 }
+
+func TestAgentSpendRecordsCachedTokensAndWeeklyCap(t *testing.T) {
+	ed, err := editor.New(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ed.Close() })
+	ed.RecordAgentSpend(120, 80, 40, 0.75)
+	u := ed.AgentUsage()
+	if u.InputTokens != 120 || u.CachedInputTokens != 80 || u.OutputTokens != 40 || u.EstimatedCostUSD != 0.75 {
+		t.Fatalf("usage = %+v", u)
+	}
+	if ed.AgentSpendCapReached() {
+		t.Fatal("spend cap reached without a configured cap")
+	}
+}
