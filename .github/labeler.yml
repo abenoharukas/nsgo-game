@@ -527,3 +527,8 @@ pkg/progression:
   - changed-files:
       - any-glob-to-any-file:
           - pkg/progression/**
+
+pkg/spawn:
+  - changed-files:
+      - any-glob-to-any-file:
+          - pkg/spawn/**
