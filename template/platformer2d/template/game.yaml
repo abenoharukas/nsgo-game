@@ -40,6 +40,14 @@ input:
           code: KeyW
         - kind: gamepadButton
           button: south
+    - name: pause
+      bindings:
+        - kind: key
+          key: escape
+        - kind: key
+          key: p
+        - kind: gamepadButton
+          button: start
     - name: restart
       bindings:
         - kind: key
