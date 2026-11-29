@@ -1,6 +1,7 @@
 package input_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -345,5 +346,26 @@ func TestKeyBindingsSaveAndLoad(t *testing.T) {
 		if ok, err := c.Load(app.Storage(), "bad"); ok || err == nil {
 			t.Fatalf("Load(%s) = (%v, %v), want an error", name, ok, err)
 		}
+	}
+}
+
+func TestWatchLifecycleReleasesHeldKeysWhenTheAppLeavesActive(t *testing.T) {
+	for _, lc := range []core.Lifecycle{core.LifecycleInactive, core.LifecycleBackground} {
+		t.Run(fmt.Sprint(lc), func(t *testing.T) {
+			h := startHarness(t, []string{"jump"}, func(cx *core.Scope, a *input.Actions, _ *core.View) {
+				a.Bind("jump", input.Key("Space"))
+				a.WatchKeys(cx)
+				a.WatchLifecycle(cx)
+			}, desktop)
+			h.app.KeyDown("space")
+			h.step()
+			expectState(t, "held while active", h.last("jump"), stepState{pressed: true, justPressed: true})
+			// A backgrounded loop stops stepping, so read the actions themselves: Reset clears them as the lifecycle changes.
+			h.app.SetEnvironment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Lifecycle: lc})
+			h.app.Settle()
+			if h.actions.Pressed("jump") {
+				t.Fatal("jump still pressed after the app left the active state")
+			}
+		})
 	}
 }
