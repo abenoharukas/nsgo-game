@@ -4,6 +4,8 @@
 
 每个生成的项目都包含 [`AGENTS.md`](../../template/AGENTS.md)，其中是项目规则，还包含供 Claude Code 使用、导入它的 [`CLAUDE.md`](../../template/CLAUDE.md)。编辑前先阅读这些文件。运行一次 `go tool game mcp install`，即可在项目级 Claude Code 和 Codex 配置文件中注册编辑器与运行中游戏的 MCP 服务器，然后使用 `go tool nsgo dev -automation` 在游戏运行时公开桥接。
 
+首次启动门是最小但完整的无障碍切片。应在启动音频前把 `gameui.FirstLaunchSettings.View` 挂到标题画面上方，让 `gameui.SettingsMenu` 与 `a11y.NewAssistFromSettings` 共用同一个 `save.DefaultSettingsStore`，并把**更多选项**连接到设置菜单的无障碍标签页。继续操作会开启字幕并记录完成标记，后续启动即可直接进入标题画面。每个模板都应从暂停菜单提供同一个入口，并保证键盘、手柄和触摸都能一键完成该流程。
+
 ## 现有模板
 
 | 模板 | 内容 | `nsgo init -template` 模块 |

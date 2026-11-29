@@ -4,6 +4,8 @@ A new project starts from a template: a small, complete game that builds, runs a
 
 Every generated project includes [`AGENTS.md`](../../template/AGENTS.md) with the project rules and [`CLAUDE.md`](../../template/CLAUDE.md), which imports it for Claude Code. Read those files before editing. Run `go tool game mcp install` once to register the editor and running-game MCP servers in the project-level Claude Code and Codex configuration files, then use `go tool nsgo dev -automation` to expose the bridge while the game runs.
 
+The first-launch gate is the smallest complete accessibility slice. Mount `gameui.FirstLaunchSettings.View` above the title screen before starting audio, use the same `save.DefaultSettingsStore` for `gameui.SettingsMenu` and `a11y.NewAssistFromSettings`, and route **More options** to the menu's Accessibility tab. Continue enables captions and records a completion marker, so a later launch can start directly at the title screen. Templates should expose the same entry point from their pause menu and keep the gate's one-action keyboard, gamepad, and touch path.
+
 ## The templates
 
 | Template | What it is | `nsgo init -template` module |
