@@ -530,6 +530,9 @@ jobs:
             cp -- "$file" "$out/"
           done
           ls -lh "$out"
+      # Scans the packages this runner built before they leave the runner, so a build step that picked up a local credential fails here rather than shipping.
+      - name: Scan the packages for private data
+        run: go run ./internal/pkgscan "$RUNNER_TEMP"/out/*
       - name: Upload editor packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -569,6 +572,15 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
       - name: Download release notes
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -598,6 +610,9 @@ jobs:
             fi
           done
           ls -lh "$assets"
+      # The second, publishing-side scan: the packages are unpacked again here, after the checksums are verified and before anything is uploaded, so an artifact that changed between the two runners still cannot publish.
+      - name: Scan the packages for private data
+        run: go run ./internal/pkgscan "$RUNNER_TEMP"/assets/*
       - name: Prepend platform downloads table to GitHub release notes
         env:
           TAG: ${{ needs.meta.outputs.tag }}
