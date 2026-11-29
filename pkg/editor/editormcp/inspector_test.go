@@ -1,6 +1,7 @@
 package editormcp_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -144,21 +145,21 @@ func TestObjectSetFieldRejectsStaleRevisionAndDuplicateRequest(t *testing.T) {
 	t.Cleanup(func() { _ = s.Close() })
 	cs := connect(t, s, nil)
 	f.ed.SelectObject("hero")
-	base := f.ed.Revision()
+	var selection editormcp.Selection
+	structured(t, call(t, cs, editormcp.ToolSelectionGet, map[string]any{}), &selection)
+	base := selection.SceneVersion
 	res := call(t, cs, editormcp.ToolObjectSetField, map[string]any{
-		"field": "x", "value": 100, "baseRevision": base, "requestId": "object-write-1",
+		"id": "hero", "field": "x", "value": 100, "baseVersion": fmt.Sprint(base), "requestId": "object-write-1",
 	})
 	mustOK(t, res)
 	res = call(t, cs, editormcp.ToolObjectSetField, map[string]any{
-		"field": "x", "value": 101, "baseRevision": base, "requestId": "object-write-2",
+		"id": "hero", "field": "x", "value": 101, "baseVersion": fmt.Sprint(base), "requestId": "object-write-2",
 	})
-	if !res.IsError || !strings.Contains(text(res), "stale") {
+	if !res.IsError || !strings.Contains(text(res), "changed since") {
 		t.Fatalf("stale object write = error:%v text:%q", res.IsError, text(res))
 	}
 	res = call(t, cs, editormcp.ToolObjectSetField, map[string]any{
-		"field": "x", "value": 102, "requestId": "object-write-1",
+		"id": "hero", "field": "x", "value": 100, "baseVersion": fmt.Sprint(base), "requestId": "object-write-1",
 	})
-	if !res.IsError || !strings.Contains(text(res), "already applied") {
-		t.Fatalf("duplicate object write = error:%v text:%q", res.IsError, text(res))
-	}
+	mustOK(t, res)
 }

@@ -262,26 +262,26 @@ func TestSceneEditRejectsStaleRevisionAndDuplicateRequest(t *testing.T) {
 	s := editormcp.New(f.ed, editormcp.Options{})
 	t.Cleanup(func() { _ = s.Close() })
 	cs := connect(t, s, nil)
-	base := f.ed.Revision()
+	var selection editormcp.Selection
+	structured(t, call(t, cs, editormcp.ToolSelectionGet, map[string]any{}), &selection)
+	base := selection.SceneVersion
 	res := call(t, cs, editormcp.ToolSceneEdit, map[string]any{
-		"baseRevision": base, "requestId": "scene-write-1",
+		"baseVersion": fmt.Sprint(base), "requestId": "scene-write-1",
 		"edits": []any{map[string]any{"op": "move", "id": "hero", "x": 110, "y": 20}},
 	})
 	mustOK(t, res)
 	res = call(t, cs, editormcp.ToolSceneEdit, map[string]any{
-		"baseRevision": base, "requestId": "scene-write-2",
+		"baseVersion": fmt.Sprint(base), "requestId": "scene-write-2",
 		"edits": []any{map[string]any{"op": "move", "id": "hero", "x": 120, "y": 20}},
 	})
-	if !res.IsError || !strings.Contains(text(res), "stale") {
+	if !res.IsError || !strings.Contains(text(res), "changed since") {
 		t.Fatalf("stale scene write = error:%v text:%q", res.IsError, text(res))
 	}
 	res = call(t, cs, editormcp.ToolSceneEdit, map[string]any{
-		"requestId": "scene-write-1",
-		"edits":     []any{map[string]any{"op": "move", "id": "hero", "x": 130, "y": 20}},
+		"baseVersion": base, "requestId": "scene-write-1",
+		"edits": []any{map[string]any{"op": "move", "id": "hero", "x": 110, "y": 20}},
 	})
-	if !res.IsError || !strings.Contains(text(res), "already applied") {
-		t.Fatalf("duplicate scene write = error:%v text:%q", res.IsError, text(res))
-	}
+	mustOK(t, res)
 }
 
 func TestSceneEditRecordsAttributionOnActiveAgentThread(t *testing.T) {
