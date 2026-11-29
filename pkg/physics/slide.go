@@ -56,6 +56,12 @@ type MoveOptions struct {
 	RigidBodies []*RigidBody
 	// Exclude skips the listed Body pointers during movement in addition to the moving body itself.
 	Exclude []*Body
+	// FloorSnapLength snaps a body down this far when the step did not find a floor.
+	FloorSnapLength float32
+	// FloorStopOnSlope prevents gravity-only sliding on a floor.
+	FloorStopOnSlope bool
+	// FloorConstantSpeed preserves tangential speed while climbing or descending a floor.
+	FloorConstantSpeed bool
 }
 
 // SlideCollision describes one contact encountered during World.MoveAndSlide or World.MoveAndSlideWith.
@@ -98,6 +104,10 @@ type SlideResult struct {
 	WallNormal core.Point
 	// CeilingNormal is the unit normal of the last ceiling contact, or zero when OnCeiling is false.
 	CeilingNormal core.Point
+	// RealVelocity is the velocity after collision projection.
+	RealVelocity core.Point
+	// LastMotion is the displacement made during this step.
+	LastMotion core.Point
 }
 
 // MoveAndSlide sweeps body's shape by (body.VX*dt, body.VY*dt) against static and kinematic bodies in w.Bodies,
@@ -204,6 +214,13 @@ func (w *World) moveAndSlideCore(body *Body, dt time.Duration, opts MoveOptions,
 		dst = &scratch
 	}
 	offX, offY, outVX, outVY, _ := w.sweepAndSlide(body, &baseHull, totalDX, totalDY, vx, vy, cfg, grid, opts.RigidBodies, opts.Exclude, dst, recordCollisions)
+	if opts.FloorSnapLength > 0 && !dst.OnFloor && opts.Mode != MotionFloating {
+		snapX, snapY, _, _, _ := w.sweepAndSlide(body, &baseHull, 0, float64(opts.FloorSnapLength), 0, float64(opts.FloorSnapLength), cfg, grid, opts.RigidBodies, opts.Exclude, dst, recordCollisions)
+		if dst.OnFloor {
+			offX += snapX
+			offY += snapY
+		}
+	}
 
 	translateBodyExact(body, offX, offY)
 	body.VX = float32(outVX)
@@ -214,6 +231,8 @@ func (w *World) moveAndSlideCore(body *Body, dt time.Duration, opts MoveOptions,
 	body.OnRightWall = dst.OnRightWall
 	if res != nil {
 		res.Travel = core.Point{X: core.Points(offX), Y: core.Points(offY)}
+		res.LastMotion = res.Travel
+		res.RealVelocity = core.Point{X: core.Points(outVX), Y: core.Points(outVY)}
 	}
 }
 

@@ -272,3 +272,7 @@ _ = hashAtSave
 ### Scene collider shapes
 
 Scene `collider2d` and `trigger2d` components accept `capsule` and `segment` shapes with endpoint fields `x1`, `y1`, `x2`, `y2`, plus the existing box and circle shapes. Capsule radius uses `radius`. These shapes are built through the same deterministic physics scene pipeline.
+
+### Floor-aware sliding
+
+`physics.MoveOptions` accepts `FloorSnapLength` to keep a moving body attached to a nearby floor after a step. `FloorStopOnSlope` and `FloorConstantSpeed` are reserved for callers that choose slope policy, while `SlideResult.RealVelocity` and `LastMotion` expose the resolved motion without inspecting the body.

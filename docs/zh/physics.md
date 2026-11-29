@@ -272,3 +272,7 @@ _ = hashAtSave
 ### 场景碰撞形状
 
 场景 `collider2d` 与 `trigger2d` 组件现在接受 `capsule` 和 `segment`，通过 `x1`、`y1`、`x2`、`y2` 指定端点，保留现有 box 与 circle。胶囊使用 `radius`，并通过同一确定性的场景物理构建流程生成。
+
+### 地面滑动
+
+`physics.MoveOptions` 提供 `FloorSnapLength`，让移动体在一步后保持贴近附近地面。`FloorStopOnSlope` 与 `FloorConstantSpeed` 为调用方提供坡面策略，`SlideResult.RealVelocity` 与 `LastMotion` 返回碰撞解析后的运动结果。
