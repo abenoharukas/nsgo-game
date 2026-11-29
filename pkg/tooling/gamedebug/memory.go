@@ -70,6 +70,7 @@ func (m *MemoryTracker) Track(group, name string, kind AssetKind, bytes int64) {
 	if totalCrossed {
 		m.totalOver = true
 	}
+	totalSnapshot := GroupMemory{Group: "", TotalBytes: m.totalBytes, Budget: m.totalBudget, OverBudget: m.totalBudget > 0 && m.totalBytes > m.totalBudget}
 	callback := m.OnBudget
 	m.mu.Unlock()
 	if callback != nil {
@@ -77,7 +78,7 @@ func (m *MemoryTracker) Track(group, name string, kind AssetKind, bytes int64) {
 			callback(snapshot)
 		}
 		if totalCrossed {
-			callback(GroupMemory{Group: "", TotalBytes: m.TotalBytes(), Budget: m.TotalBudget(), OverBudget: true})
+			callback(totalSnapshot)
 		}
 	}
 }
@@ -111,6 +112,8 @@ func (m *MemoryTracker) Untrack(group, name string) {
 		if m.budgets[group] == 0 || m.groupBytesLocked(group) <= m.budgets[group] {
 			m.groupOver[group] = false
 		}
+	} else {
+		m.groupOver[group] = false
 	}
 	m.mu.Unlock()
 }
@@ -127,6 +130,7 @@ func (m *MemoryTracker) ReleaseGroup(group string) {
 		}
 		delete(m.groups, group)
 	}
+	m.groupOver[group] = false
 	if m.totalBytes < 0 {
 		m.totalBytes = 0
 	}
@@ -141,6 +145,7 @@ func (m *MemoryTracker) SetBudget(group string, maxBytes int64) {
 	m.mu.Lock()
 	if maxBytes <= 0 {
 		delete(m.budgets, group)
+		m.groupOver[group] = false
 	} else {
 		m.budgets[group] = maxBytes
 	}
@@ -155,6 +160,7 @@ func (m *MemoryTracker) SetTotalBudget(maxBytes int64) {
 	m.mu.Lock()
 	if maxBytes <= 0 {
 		m.totalBudget = 0
+		m.totalOver = false
 	} else {
 		m.totalBudget = maxBytes
 	}
