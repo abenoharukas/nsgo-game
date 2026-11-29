@@ -34,7 +34,8 @@ func TestIndexMvAndCheck(t *testing.T) {
 	if code := run([]string{"index", "-dry-run"}, a); code != 0 {
 		t.Fatalf("index -dry-run exit %d (stderr: %s)", code, stderr)
 	}
-	if want := "../materials/stone.material.yaml: add a uid\ncave.scene.yaml: add a uid\nwrite ../game.index.yaml\nwrite ../materials/stone.material.yaml\nwrite cave.scene.yaml\n"; stdout.String() != want {
+	// The messages name files with the operating system's separator, as the person would type them.
+	if want := filepath.FromSlash("../materials/stone.material.yaml: add a uid\ncave.scene.yaml: add a uid\nwrite ../game.index.yaml\nwrite ../materials/stone.material.yaml\nwrite cave.scene.yaml\n"); stdout.String() != want {
 		t.Fatalf("index -dry-run stdout = %q, want %q", stdout, want)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "game.index.yaml")); !os.IsNotExist(err) {
@@ -57,7 +58,7 @@ func TestIndexMvAndCheck(t *testing.T) {
 	if code := run([]string{"mv", "../materials/stone.material.yaml", "../materials/rock.material.yaml"}, a); code != 0 {
 		t.Fatalf("mv exit %d (stderr: %s)", code, stderr)
 	}
-	if want := "move ../materials/stone.material.yaml to ../materials/rock.material.yaml\ncave.scene.yaml:7: update material \"materials/stone.material.yaml\"\nwrite ../game.index.yaml\nwrite cave.scene.yaml\n"; stdout.String() != want {
+	if want := filepath.FromSlash("move ../materials/stone.material.yaml to ../materials/rock.material.yaml\n") + "cave.scene.yaml:7: update material \"materials/stone.material.yaml\"\n" + filepath.FromSlash("write ../game.index.yaml\nwrite cave.scene.yaml\n"); stdout.String() != want {
 		t.Fatalf("mv stdout = %q, want %q", stdout, want)
 	}
 	if got := readPath(t, "cave.scene.yaml"); !strings.HasSuffix(got, "        material: materials/rock.material.yaml\n") {
