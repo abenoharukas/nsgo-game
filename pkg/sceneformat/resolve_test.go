@@ -587,10 +587,11 @@ func TestObjectOverrideCoversEveryObjectField(t *testing.T) {
 
 	// Setting every override field changes every overridable field of a zero object. The 3D look fields exclude each other (a primitive, a model narrowed to a node or to a mesh, or a grid map), so each variant sets one valid combination of them, and together they set them all.
 	variants := []map[string]string{
-		{"mesh": "box", "model": "", "modelNode": "", "modelMesh": "", "gridMap": ""},
-		{"mesh": "", "model": "m.glb", "modelNode": "n", "modelMesh": "", "gridMap": ""},
-		{"mesh": "", "model": "m.glb", "modelNode": "", "modelMesh": "m", "gridMap": ""},
-		{"mesh": "", "model": "", "modelNode": "", "modelMesh": "", "gridMap": "levels/keep.gridmap.yaml"},
+		{"mesh": "box", "model": "", "modelNode": "", "modelMesh": "", "gridMap": "", "terrain": ""},
+		{"mesh": "", "model": "m.glb", "modelNode": "n", "modelMesh": "", "gridMap": "", "terrain": ""},
+		{"mesh": "", "model": "m.glb", "modelNode": "", "modelMesh": "m", "gridMap": "", "terrain": ""},
+		{"mesh": "", "model": "", "modelNode": "", "modelMesh": "", "gridMap": "levels/keep.gridmap.yaml", "terrain": ""},
+		{"mesh": "", "model": "", "modelNode": "", "modelMesh": "", "gridMap": "", "terrain": "terrain/island.terrain.yaml"},
 	}
 	set := make(map[string]bool)
 	for _, look := range variants {

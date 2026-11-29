@@ -980,6 +980,7 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 		ModelNode:       mergePtr(m, st, ctx, fn("modelNode"), b.ModelNode, o.ModelNode, t.ModelNode),
 		ModelMesh:       mergePtr(m, st, ctx, fn("modelMesh"), b.ModelMesh, o.ModelMesh, t.ModelMesh),
 		GridMap:         mergePtr(m, st, ctx, fn("gridMap"), b.GridMap, o.GridMap, t.GridMap),
+		Terrain:         mergePtr(m, st, ctx, fn("terrain"), b.Terrain, o.Terrain, t.Terrain),
 		Occluder:        m.mergeOccluder(st, ctx, fn("occluder"), b.Occluder, o.Occluder, t.Occluder),
 		FlipX:           mergePtr(m, st, ctx, fn("flipX"), b.FlipX, o.FlipX, t.FlipX),
 		FlipY:           mergePtr(m, st, ctx, fn("flipY"), b.FlipY, o.FlipY, t.FlipY),
@@ -1959,6 +1960,7 @@ func (m *sceneMerger) mergeObjectFields(st *sideTracker, ctx conflictCtx, b, o, 
 		ModelNode:       mergeScalar(m, st, ctx, "modelNode", b.ModelNode, o.ModelNode, t.ModelNode),
 		ModelMesh:       mergeScalar(m, st, ctx, "modelMesh", b.ModelMesh, o.ModelMesh, t.ModelMesh),
 		GridMap:         mergeScalar(m, st, ctx, "gridMap", b.GridMap, o.GridMap, t.GridMap),
+		Terrain:         mergeScalar(m, st, ctx, "terrain", b.Terrain, o.Terrain, t.Terrain),
 		Occluder:        m.mergeOccluder(st, ctx, "occluder", b.Occluder, o.Occluder, t.Occluder),
 		FlipX:           mergeScalar(m, st, ctx, "flipX", b.FlipX, o.FlipX, t.FlipX),
 		FlipY:           mergeScalar(m, st, ctx, "flipY", b.FlipY, o.FlipY, t.FlipY),
@@ -2453,6 +2455,7 @@ func objectOverrideEqual(a, b ObjectOverride) bool {
 		ptrEqual(a.ModelNode, b.ModelNode) &&
 		ptrEqual(a.ModelMesh, b.ModelMesh) &&
 		ptrEqual(a.GridMap, b.GridMap) &&
+		ptrEqual(a.Terrain, b.Terrain) &&
 		occluderEqual(a.Occluder, b.Occluder) &&
 		ptrEqual(a.FlipX, b.FlipX) &&
 		ptrEqual(a.FlipY, b.FlipY) &&
@@ -2494,6 +2497,7 @@ func objectOwnEqual(a, b *ObjectDoc) bool {
 		a.ModelNode == b.ModelNode &&
 		a.ModelMesh == b.ModelMesh &&
 		a.GridMap == b.GridMap &&
+		a.Terrain == b.Terrain &&
 		occluderEqual(a.Occluder, b.Occluder) &&
 		a.FlipX == b.FlipX &&
 		a.FlipY == b.FlipY &&
@@ -2624,6 +2628,7 @@ func cloneObjectOverride(o ObjectOverride) ObjectOverride {
 		ModelNode:       clonePtr(o.ModelNode),
 		ModelMesh:       clonePtr(o.ModelMesh),
 		GridMap:         clonePtr(o.GridMap),
+		Terrain:         clonePtr(o.Terrain),
 		Occluder:        cloneOccluder(o.Occluder),
 		FlipX:           clonePtr(o.FlipX),
 		FlipY:           clonePtr(o.FlipY),

@@ -150,3 +150,7 @@ decalRenderer.DrawWithCamera(pass, camBuf.BindGroup())
 - **非集群 `render3d.LightRig`**（`Built.LightRig()` / `Built.LightRigNear`）：最多 `4` 个方向光、`16` 个点光与 `8` 个聚光；超出时保留 0 号阴影光源并优先选取距相机最近的光源。
 
 运行 `game check` 会在场景无阴影局部光源数量超过 16 光源回退上限时报告文件、行号与被舍弃的光源数。
+
+## 地形对象引用
+
+3D 场景对象可以用 `terrain` 指向相对路径的 `.terrain.yaml` 或 `.terrain.yml` 文件。它不能与基础网格、glTF 模型或网格地图同时设置，场景校验器会在渲染前发现几何来源冲突。
