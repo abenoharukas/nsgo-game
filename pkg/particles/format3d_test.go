@@ -178,6 +178,14 @@ func TestConfig3DYAMLRejectsInvalid(t *testing.T) {
 	if _, err := particles.MarshalConfig3DYAML(bad); err == nil {
 		t.Fatal("MarshalConfig3DYAML(NaN) succeeded, want error")
 	}
+	bad = particles.Emitter3DConfig{Simulation: "nope"}
+	if _, err := particles.MarshalConfig3DYAML(bad); err == nil {
+		t.Fatal("MarshalConfig3DYAML(unknown simulation) succeeded, want error")
+	}
+	bad = particles.Emitter3DConfig{FallbackMaxParticles: -1}
+	if _, err := particles.MarshalConfig3DYAML(bad); err == nil {
+		t.Fatal("MarshalConfig3DYAML(negative fallbackMaxParticles) succeeded, want error")
+	}
 }
 
 func TestEmitter3DNewAndReloadConfig(t *testing.T) {

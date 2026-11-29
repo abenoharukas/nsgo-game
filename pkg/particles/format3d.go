@@ -247,6 +247,12 @@ func SaveConfig3DFile(path string, cfg Emitter3DConfig) error {
 }
 
 func config3DToDoc(cfg Emitter3DConfig) (*config3DDoc, error) {
+	if cfg.Simulation != "" && cfg.Simulation != "cpu" && cfg.Simulation != "gpu" {
+		return nil, loaderr.Errorf("simulation", "set simulation to cpu or gpu", "particles: unknown simulation %q", cfg.Simulation)
+	}
+	if cfg.FallbackMaxParticles < 0 {
+		return nil, loaderr.Errorf("fallbackMaxParticles", "set fallbackMaxParticles to a non-negative integer", "particles: fallbackMaxParticles must not be negative")
+	}
 	if err := validateConfig3DFloats(cfg); err != nil {
 		return nil, err
 	}
