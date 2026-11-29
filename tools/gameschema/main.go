@@ -253,6 +253,13 @@ var formats = []format{
 		version: project.BriefVersion,
 	},
 	{
+		url:     project.AssetsPlanSchemaURL,
+		title:   "NSGo game assets plan (version 1)",
+		typ:     reflect.TypeFor[project.AssetsPlan](),
+		pkg:     "project",
+		version: project.AssetsPlanVersion,
+	},
+	{
 		url:     ai.BTSchemaURL,
 		title:   "NSGo game behavior tree (version 1)",
 		typ:     reflect.TypeFor[ai.BehaviorTreeDoc](),

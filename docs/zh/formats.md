@@ -70,6 +70,28 @@ feel:
       max: 4
 ```
 
+<!-- format: project#assets-plan -->
+### 资源计划
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| 项目根目录的 `assets.plan.yaml` | `version: 1` | `project.ParseAssetsPlan`、`project.EncodeAssetsPlan` | 按审批批次记录待制作的图片、声音、模型和动画；schema `https://game.nsgo.dev/schemas/assets-plan.v1.json` |
+
+```yaml
+# yaml-language-server: $schema=https://game.nsgo.dev/schemas/assets-plan.v1.json
+version: 1
+batches:
+  - id: characters
+    approval: approved-by-ana
+    assets:
+      - id: hero
+        kind: model
+        target: art/hero.glb
+        priority: high
+        placeholder: art/hero-placeholder.png
+        notes: full-body rig
+```
+
 <!-- format: tooling/templatemeta -->
 ### 模板清单
 

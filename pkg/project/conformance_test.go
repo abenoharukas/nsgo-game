@@ -24,3 +24,12 @@ func TestBriefFormatConformance(t *testing.T) {
 		Doc:    "project#brief",
 	})
 }
+
+func TestAssetsPlanFormatConformance(t *testing.T) {
+	formattest.Run(t, formattest.Format[*project.AssetsPlan]{
+		Decode: project.ParseAssetsPlan,
+		Encode: project.EncodeAssetsPlan,
+		Files:  []string{"testdata/assets-plan/*.yaml"},
+		Doc:    "project#assets-plan",
+	})
+}

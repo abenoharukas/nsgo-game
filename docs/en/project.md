@@ -182,6 +182,25 @@ export:
 
 `main` lists the groups in the main package, `subpackages` maps each subpackage name (no spaces or control characters) to its groups, and `remote` lists the groups served from the remote origin. `caps` sets the largest size in bytes of the main package and of all packages together; 0 or an omitted cap leaves it unset. `Parse` refuses an empty group name, a group in more than one place, and a negative cap. A preset without `delivery` builds a single package as before. Only the placement is recorded and checked so far: `game release` does not yet lay the files out per package or fail on a cap.
 
+## Planning generated assets
+
+An optional `assets.plan.yaml` at the project root records asset work that remains. Group entries into batches so one approval covers the spending for that batch. Each entry names its media kind, target path, priority and optional placeholder.
+
+```yaml
+version: 1
+batches:
+  - id: characters
+    approval: approved-by-ana
+    assets:
+      - id: hero
+        kind: model
+        target: art/hero.glb
+        priority: high
+        placeholder: art/hero-placeholder.png
+```
+
+`project.ParseAssetsPlan` refuses unknown fields, duplicate IDs, absolute targets and unsupported priorities or media kinds. `project.EncodeAssetsPlan` writes the canonical form and the published schema header.
+
 ## Reading it in a game
 
 A game embeds its `game.yaml` and parses it once:

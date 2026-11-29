@@ -182,6 +182,25 @@ export:
 
 `main` 列出主包中的资源组，`subpackages` 把每个分包名（不含空白或控制字符）映射到它的资源组，`remote` 列出从远程源获取的资源组。`caps` 以字节为单位设置主包和全部包合计的大小上限；为 0 或省略表示不设上限。`Parse` 会拒绝空的资源组名、出现在多个位置的资源组和负数上限。没有 `delivery` 的预设仍像以前一样构建单个包。目前只记录并校验这份布局：`game release` 尚不会按包摆放文件，也不会在超出上限时失败。
 
+## 规划生成资源
+
+项目根目录可以放置可选的 `assets.plan.yaml`，记录仍需完成的资源。把条目分成批次后，一个审批即可覆盖该批次的花费。每个条目写明媒体类型、目标路径、优先级和可选的占位资源。
+
+```yaml
+version: 1
+batches:
+  - id: characters
+    approval: approved-by-ana
+    assets:
+      - id: hero
+        kind: model
+        target: art/hero.glb
+        priority: high
+        placeholder: art/hero-placeholder.png
+```
+
+`project.ParseAssetsPlan` 会拒绝未知字段、重复 ID、绝对路径以及不支持的优先级或媒体类型。`project.EncodeAssetsPlan` 写入规范格式和公开的 schema 头。
+
 ## 在游戏中读取
 
 游戏把 `game.yaml` 嵌入程序，并在启动时解析一次：

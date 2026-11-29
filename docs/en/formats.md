@@ -70,6 +70,28 @@ feel:
       max: 4
 ```
 
+<!-- format: project#assets-plan -->
+### Assets plan
+
+| Files | Version | Read and written by | Fields |
+| --- | --- | --- | --- |
+| `assets.plan.yaml` at the project's root | `version: 1` | `project.ParseAssetsPlan`, `project.EncodeAssetsPlan` | Approval-scoped batches of pending image, sound, model and animation work; schema `https://game.nsgo.dev/schemas/assets-plan.v1.json` |
+
+```yaml
+# yaml-language-server: $schema=https://game.nsgo.dev/schemas/assets-plan.v1.json
+version: 1
+batches:
+  - id: characters
+    approval: approved-by-ana
+    assets:
+      - id: hero
+        kind: model
+        target: art/hero.glb
+        priority: high
+        placeholder: art/hero-placeholder.png
+        notes: full-body rig
+```
+
 <!-- format: tooling/templatemeta -->
 ### Template manifest
 
