@@ -509,6 +509,41 @@ _ = found
 当 `key` 不存在时，`Load` 和 `LoadReplace` 都返回 `(false, nil)` 并保留现有默认绑定；若存储内容不是有效 JSON、包含未知字段或格式版本未知，则返回 `(false, err)` 且不改动当前绑定。
 # Steam Deck
 
-`input.DetectGamepadKind` 会把 Steam Deck 和 Valve 手持控制器识别为 `DeviceGamepadSteamDeck`，提示系统可选择 Deck 图标，同时继续使用标准手柄输入。
+`Haptics.SetPaused(true)` 会停止正在进行的震动，并在暂停菜单打开时抑制新的触觉输出。请在循环的暂停回调中调用，恢复时取消暂停。
 
-该 Deck 切片保持提供商无关。游戏可以在 `PromptTable` 中注册 Deck 专用 `Prompt`，由 `DeviceTracker` 在控制器名称识别为 Deck 时响应式地选择它。Steam 键盘调用、Steam Input 动作集文件以及 1280×800 全屏默认值仍需独立的 Steamworks 和平台集成层。
+## 映射上下文
+
+映射上下文是一种玩法模式（如步行、驾驶或菜单）下的一组具名绑定。模式开始时用 `PushContext` 推入，结束时用 `PopContext` 移除，而不必在每次切换时对每个动作调用 `Bind` 与 `Unbind`：
+
+```go
+actions.Bind("interact", input.Key("enter"))
+
+actions.PushContext(input.InputContext{
+	Name:     "menu",
+	Priority: 10,
+	Bindings: map[string][]input.Input{
+		"confirm": {input.Key("enter"), input.GamepadButton(gamepad.ButtonSouth)},
+		"back":    {input.Key("escape")},
+	},
+})
+// 菜单推入期间，Enter 触发 "confirm"，不再触发 "interact"。
+actions.PopContext("menu")
+```
+
+已启用上下文的绑定与 `Bind` 建立的绑定一起参与求值。上下文中绑定的物理输入会被消费：优先级更低的上下文以及 `Bind` 建立的绑定都看不到它，因此绑定同一按键的两种模式不会同时触发。`Priority` 越高越优先，优先级相同时后推入的上下文优先。以已推入的名称再次推入会替换原上下文。`SetContextEnabled(name, false)` 关闭某个上下文但保留其位置，`Contexts()` 按优先顺序（最高在前）列出已启用的上下文。输入按整体比较，因此两个触摸区域只有在边界完全相同时才会互相消费。
+
+`ActionNames` 包含上下文中绑定的动作，而 `Bindings`、`Save` 和 `Load` 只涉及 `Bind` 建立的绑定。`Reset` 会保留已推入的上下文。每个 `Player` 都有自己的 `Actions`，因此每位玩家各自推入自己的上下文。
+
+## 向量动作
+
+`BindVector` 从两条轴读取一个二维动作，例如基于四个移动动作的轴，或用 `BindGamepadAxis` 绑定的摇杆；`Vector` 以 `math2d.Vec2` 返回当前步的值：
+
+```go
+actions.BindAxis("move_x", "left", "right")
+actions.BindAxis("move_y", "up", "down")
+actions.BindVector("move", input.VectorBinding{X: "move_x", Y: "move_y"})
+
+v := actions.Vector("move")
+```
+
+长度大于 1 的向量（例如同时按住两个数字轴）会缩放回长度 1，使斜向移动不会比直线更快；较短的向量（例如摇杆只推了一部分）按原值返回。设置 `Raw: true` 可得到两条轴的原始值。以空的 `X` 和 `Y` 调用 `BindVector` 会解除该向量的绑定，`VectorBinding(name)` 返回其绑定。

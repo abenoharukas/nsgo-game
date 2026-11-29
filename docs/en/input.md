@@ -509,6 +509,41 @@ Explicit unbindings made with `Unbind`, `UnbindAxis`, `UnbindMotionAxis`, `Unbin
 When `key` is absent, both `Load` and `LoadReplace` return `(false, nil)` and leave existing default bindings intact. If the stored JSON is invalid, has a field they do not know or uses an unknown format, they leave bindings untouched and return `(false, err)`.
 # Steam Deck
 
-`input.DetectGamepadKind` identifies Steam Deck and Valve handheld controllers as `DeviceGamepadSteamDeck`, allowing prompt providers to select Deck glyphs while retaining normal gamepad input.
+`Haptics.SetPaused(true)` stops active rumble and suppresses new haptic output while a pause menu is open. Call it from the loop's pause callback and restore it on resume.
 
-The Deck slice is provider-neutral. A game registers a Deck-specific `Prompt` in `PromptTable`, and `DeviceTracker` selects it reactively when the controller name identifies a Deck. Steam keyboard invocation, Steam Input action-set files, and the 1280×800 fullscreen default require separate Steamworks and platform integration layers.
+## Mapping contexts
+
+A mapping context is a named set of bindings for one mode of play, such as walking, driving or a menu. Push one with `PushContext` when the mode starts and remove it with `PopContext` when it ends, instead of calling `Bind` and `Unbind` for each action on every switch:
+
+```go
+actions.Bind("interact", input.Key("enter"))
+
+actions.PushContext(input.InputContext{
+	Name:     "menu",
+	Priority: 10,
+	Bindings: map[string][]input.Input{
+		"confirm": {input.Key("enter"), input.GamepadButton(gamepad.ButtonSouth)},
+		"back":    {input.Key("escape")},
+	},
+})
+// While the menu is pushed, Enter presses "confirm" and no longer presses "interact".
+actions.PopContext("menu")
+```
+
+An enabled context's bindings are evaluated together with those made with `Bind`. A physical input bound in a context is consumed: contexts of lower precedence and the bindings made with `Bind` do not see it, so two modes that bind the same key never both fire. A higher `Priority` takes precedence, and among equal priorities the context pushed last does. Pushing a context under a name already pushed replaces it. `SetContextEnabled(name, false)` turns a context off without losing its place, and `Contexts()` lists the enabled contexts, highest precedence first. Inputs are compared whole, so two touch regions consume each other only when their bounds are equal.
+
+`ActionNames` includes the actions bound in contexts, while `Bindings`, `Save` and `Load` cover only the bindings made with `Bind`. `Reset` keeps the pushed contexts. Each `Player` has its own `Actions`, so each player pushes its own contexts.
+
+## Vector actions
+
+`BindVector` reads a two-dimensional action from two axes, such as axes over four movement actions or a stick bound with `BindGamepadAxis`, and `Vector` returns it as a `math2d.Vec2` for the current step:
+
+```go
+actions.BindAxis("move_x", "left", "right")
+actions.BindAxis("move_y", "up", "down")
+actions.BindVector("move", input.VectorBinding{X: "move_x", Y: "move_y"})
+
+v := actions.Vector("move")
+```
+
+A vector longer than 1, such as two digital axes held at once, is scaled back to length 1 so a diagonal is no faster than a straight line; a shorter one, such as a partly tilted stick, is returned as read. Set `Raw: true` to get the two axis values as read. `BindVector` with empty `X` and `Y` unbinds the vector, and `VectorBinding(name)` returns its binding.

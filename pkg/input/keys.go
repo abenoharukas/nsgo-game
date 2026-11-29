@@ -159,7 +159,7 @@ func (a *Actions) keyCodeHeld(code string) bool {
 
 // keyBound reports whether an action is bound to ev's key by name or by position.
 func (a *Actions) keyBound(ev core.KeyEvent) bool {
-	for _, inputs := range a.bindings {
+	for _, inputs := range a.liveBindings() {
 		for _, in := range inputs {
 			switch in.Kind {
 			case InputKey:
