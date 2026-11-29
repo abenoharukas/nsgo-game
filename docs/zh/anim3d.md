@@ -126,3 +126,5 @@ characterTransform = anim3d.ApplyRootMotion(characterTransform, rm)
 ```
 
 跨过循环片段末尾的一步，无论以回绕后的时间（`currTime < prevTime`）还是单调递增的时间传入，都会在每个循环边界处切开，各段旋转按播放顺序组合，因此一大步让角色转过的角度与边界两侧的几个小步依次应用完全一致，同时俯仰和偏航的片段也是如此。`DeltaPos` 以片段根骨骼的父空间度量，各段直接相加。
+
+`anim3d.BoneMap` 在模型旁保存版本化的人形骨骼映射。`GuessBoneMap` 根据常见名称提出映射并报告需要复核的必需角色。映射通过严格 YAML 往返。

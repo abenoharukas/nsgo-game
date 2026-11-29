@@ -371,3 +371,5 @@ go tool nsgo test ./pkg/placeholder/internal/samplegltf -update
 The glTF loader preserves `KHR_texture_basisu` texture entries. Use `Texture.ImageIndex()` to select the extension's KTX2 image, then pass its bytes from `Document.ImageKTX2` to `render3d.LoadKTX2`. Required `KHR_texture_basisu` is accepted by the loader, while malformed source indices are refused.
 
 Model sidecars can declare named clip slices, loop preferences, material remaps and skipped helper nodes through `model.clips`, `model.materials` and `model.skipNodes`.
+
+Keep reviewed `boneMap` YAML beside rigs when sharing animation clips between differently named skeletons.

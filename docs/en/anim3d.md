@@ -126,3 +126,5 @@ characterTransform = anim3d.ApplyRootMotion(characterTransform, rm)
 ```
 
 A step that crosses the end of a looping clip, whether passed as wrapped times (`currTime < prevTime`) or monotonic ones, is split at each loop boundary and its rotations compose in playback order, so one long step turns the character exactly as the shorter steps on either side of the boundary would, including clips that pitch and yaw at once. `DeltaPos` is measured in the clip's root parent space and the pieces add.
+
+`anim3d.BoneMap` stores a versioned humanoid mapping beside a model. `GuessBoneMap` proposes mappings from common names and reports required roles that need review. Maps round-trip through strict YAML.
