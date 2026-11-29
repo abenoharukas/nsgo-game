@@ -109,6 +109,13 @@ func TestObjectEditOrigins(t *testing.T) {
 		if sel.Object == nil || !same(sel.Object.Edit, w) {
 			t.Fatalf("selection_get on %s: %+v, want %+v", id, sel.Object, w)
 		}
+		if w.Origin == "local" {
+			if !sel.Object.Editable.Move.Allowed || !sel.Object.Editable.SetFields.Allowed {
+				t.Fatalf("selection_get on local %s: %+v, want editable move and setFields", id, sel.Object.Editable)
+			}
+		} else if sel.Object.Editable.Move.Allowed || sel.Object.Editable.Move.Reason == "" {
+			t.Fatalf("selection_get on foreign %s: %+v, want a disabled move with a reason", id, sel.Object.Editable)
+		}
 	}
 
 	var plain editormcp.FileText
@@ -136,5 +143,31 @@ func TestObjectEditOrigins(t *testing.T) {
 	res := call(t, cs, editormcp.ToolSceneRead, map[string]any{"file": "scenes/base.scene.yaml", "objects": true})
 	if !res.IsError || !strings.Contains(text(res), "scene open in the editor only") {
 		t.Fatalf("scene_read objects on a scene that is not open: %s", text(res))
+	}
+}
+
+func TestSelectionReportsObjectLockAndPermission(t *testing.T) {
+	ed := openOverrideProject(t)
+	s := editormcp.New(ed, editormcp.Options{})
+	t.Cleanup(func() { _ = s.Close() })
+	cs := connect(t, s, nil)
+	ed.SelectObject("local_box")
+	if err := ed.SetObjectLocked("local_box", true); err != nil {
+		t.Fatal(err)
+	}
+	var sel editormcp.Selection
+	structured(t, call(t, cs, editormcp.ToolSelectionGet, map[string]any{}), &sel)
+	if sel.Object.Editable.Move.Allowed || !strings.Contains(sel.Object.Editable.Move.Reason, "locked") {
+		t.Fatalf("locked object capabilities = %+v", sel.Object.Editable)
+	}
+	if err := ed.SetObjectLocked("local_box", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := ed.SetPermissionRuleDecision(0, editor.PermissionDeny); err != nil {
+		t.Fatal(err)
+	}
+	structured(t, call(t, cs, editormcp.ToolSelectionGet, map[string]any{}), &sel)
+	if sel.Object.Editable.SetFields.Allowed || !strings.Contains(sel.Object.Editable.SetFields.Reason, "Denied") {
+		t.Fatalf("permission capabilities = %+v", sel.Object.Editable)
 	}
 }

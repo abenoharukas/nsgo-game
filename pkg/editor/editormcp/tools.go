@@ -56,7 +56,7 @@ func builtinTools() []Tool {
 		{
 			Name:        ToolSceneRead,
 			Title:       "Read a file",
-			Description: "Read a scene, prefab, data table or other text file of the open project, or game.yaml, as YAML with line numbers. The scene open in the editor and game.yaml are read as the editor holds them while it has edits to them that are not saved, whose line numbers then differ from the file's; otherwise, and for any other file, the file is read from disk, comments included. With no file it reads the open scene. With objects set on a read of the open scene, the structured result also lists every object of the resolved scene, those its scene instances and base scene add included, with its origin (local, instanced or inherited), the scene file that defines it, and for an instanced or inherited object the overrides entry an edit to it writes; read it before editing an object the scene does not define itself.",
+			Description: "Read a scene, prefab, data table or other text file of the open project, or game.yaml, as YAML with line numbers. The scene open in the editor and game.yaml are read as the editor holds them while it has edits to them that are not saved, whose line numbers then differ from the file's; otherwise, and for any other file, the file is read from disk, comments included. With no file it reads the open scene. With objects set on a read of the open scene, the structured result also lists every object of the resolved scene, those its scene instances and base scene add included, with its origin (local, instanced or inherited), the scene file that defines it, where an edit is recorded, and an editable block with the actions currently allowed and their reasons; read it before editing an object.",
 			InputSchema: []byte(`{"type":"object","additionalProperties":false,"properties":{"file":{"type":"string","description":"Slash-separated path from the project root, such as scenes/level.scene.yaml; empty for the scene open in the editor"},"offset":{"type":"integer","minimum":1,"description":"First line to return, 1-based; 1 when absent"},"limit":{"type":"integer","minimum":1,"description":"How many lines to return; 2000 when absent"},"objects":{"type":"boolean","description":"List the open scene's objects with their origin and where an edit to each is recorded; only for the scene open in the editor"}}}`),
 			Action:      ActionRead,
 			Handler:     sceneRead,
@@ -80,7 +80,7 @@ func builtinTools() []Tool {
 		{
 			Name:        ToolSelectionGet,
 			Title:       "Get the selection",
-			Description: "What the person has selected in the editor: the open scene, the active layer, the selected object with its YAML and line numbers as scene_read shows them, its origin (local, instanced or inherited) and where an edit to it is recorded, the file selected in the file browser, the active tool and the view mode.",
+			Description: "What the person has selected in the editor: the open scene, the active layer, the selected object with its YAML and line numbers as scene_read shows them, its origin, where an edit to it is recorded, and an editable block to read before editing, the file selected in the file browser, the active tool and the view mode.",
 			InputSchema: []byte(`{"type":"object","additionalProperties":false,"properties":{}}`),
 			Action:      ActionRead,
 			Handler:     selectionGet,
@@ -279,6 +279,24 @@ type ObjectEdit struct {
 	SourceScene string `json:"sourceScene,omitempty"`
 	// RecordsIn is where an edit to an instanced or inherited object is written as an override; nil for a local object, whose edits change its own entry in the open scene.
 	RecordsIn *EditRecord `json:"recordsIn,omitempty"`
+	// Editable reports which object actions are currently allowed and why a disabled action is refused.
+	Editable ObjectCapabilities `json:"editable"`
+}
+
+// Capability reports whether one object action is currently allowed.
+type Capability struct {
+	Allowed bool   `json:"allowed"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+// ObjectCapabilities reports the object actions an agent can perform before making a write call.
+type ObjectCapabilities struct {
+	Move         Capability `json:"move"`
+	SetFields    Capability `json:"setFields"`
+	AddComponent Capability `json:"addComponent"`
+	Remove       Capability `json:"remove"`
+	Reparent     Capability `json:"reparent"`
+	HeldBy       string     `json:"heldBy,omitempty"`
 }
 
 // EditRecord is the override entry an edit to an instanced or inherited object writes.
@@ -292,7 +310,7 @@ type EditRecord struct {
 }
 
 // objectEdit is where object id of ed's open scene, named file in replies, comes from and where an edit to it is recorded.
-func objectEdit(ed *editor.Editor, file, id string) ObjectEdit {
+func objectEdit(ed *editor.Editor, file, id string, s *Server, taskID string) ObjectEdit {
 	info := ed.ObjectOverrideInfo(id)
 	out := ObjectEdit{ID: id, Origin: info.Origin.String(), SourceScene: info.SourceScene}
 	switch info.Origin {
@@ -301,11 +319,76 @@ func objectEdit(ed *editor.Editor, file, id string) ObjectEdit {
 	case editor.ObjectInherited:
 		out.RecordsIn = &EditRecord{File: file, OverridesKey: info.Key}
 	}
+	out.Editable = objectCapabilities(ed, id, info, s, taskID)
 	return out
 }
 
+func objectCapabilities(ed *editor.Editor, id string, info editor.ObjectOverrideInfo, s *Server, taskID string) ObjectCapabilities {
+	state := ed.ObjectEditability(id)
+	reason := state.Reason()
+	if reason == "" && s != nil {
+		if holder := s.HeldObjects()[id]; holder != "" && holder != taskID {
+			reason = "the object is held by another agent"
+		}
+	}
+	if reason == "" && s != nil {
+		t := Tool{Name: ToolSceneEdit, Action: ActionEdit, Target: sceneEditTarget}
+		eval, _ := evaluateAllPermissionRequests(ed, permissionRequestsForTool(t, nil, ed))
+		if eval.Decision != editor.PermissionAllow {
+			reason = eval.Reason
+		}
+	}
+	capability := func(allowed bool) Capability {
+		if !allowed {
+			return Capability{Reason: reason}
+		}
+		return Capability{Allowed: true}
+	}
+	if reason != "" {
+		return ObjectCapabilities{
+			Move: capability(false), SetFields: capability(false), AddComponent: capability(false),
+			Remove: capability(false), Reparent: capability(false), HeldBy: heldByTitle(ed, s, id, taskID),
+		}
+	}
+	foreign := info.Origin != editor.ObjectLocal
+	foreignReason := ""
+	if foreign {
+		foreignReason = "the object is not defined in the open scene"
+	}
+	foreignCapability := func(allowed bool) Capability {
+		if allowed {
+			return Capability{Allowed: true}
+		}
+		return Capability{Reason: foreignReason}
+	}
+	return ObjectCapabilities{
+		Move:         foreignCapability(!foreign),
+		SetFields:    foreignCapability(!foreign),
+		AddComponent: foreignCapability(!foreign),
+		Remove:       foreignCapability(!foreign),
+		Reparent:     foreignCapability(!foreign),
+		HeldBy:       heldByTitle(ed, s, id, taskID),
+	}
+}
+
+func heldByTitle(ed *editor.Editor, s *Server, id, taskID string) string {
+	if s == nil {
+		return ""
+	}
+	holder := s.HeldObjects()[id]
+	if holder == "" || holder == taskID {
+		return ""
+	}
+	if task, ok := ed.Task(holder); ok {
+		if task.Title != "" {
+			return task.Title
+		}
+	}
+	return holder
+}
+
 // sceneObjectEdits is objectEdit for every object of ed's resolved open scene, in the order its layers and children list them.
-func sceneObjectEdits(ed *editor.Editor, file string) []ObjectEdit {
+func sceneObjectEdits(ed *editor.Editor, file string, s *Server, taskID string) []ObjectEdit {
 	doc := ed.Doc
 	if ed.Built != nil && ed.BuildErr == nil && ed.Built.Doc != nil {
 		doc = ed.Built.Doc
@@ -317,7 +400,7 @@ func sceneObjectEdits(ed *editor.Editor, file string) []ObjectEdit {
 	var walk func([]sceneformat.ObjectDoc)
 	walk = func(objects []sceneformat.ObjectDoc) {
 		for i := range objects {
-			out = append(out, objectEdit(ed, file, objects[i].ID))
+			out = append(out, objectEdit(ed, file, objects[i].ID, s, taskID))
 			walk(objects[i].Children)
 		}
 	}
@@ -357,7 +440,7 @@ func sceneRead(ctx context.Context, c *Call) (*Result, error) {
 			info.Version = contentVersion(data)
 			fromDisk = ed.FilePath
 			if args.Objects {
-				info.Objects = sceneObjectEdits(ed, info.File)
+				info.Objects = sceneObjectEdits(ed, info.File, c.s, c.taskID)
 			}
 			if ed.Doc != nil {
 				info.Parameters = slices.Clone(ed.Doc.Parameters)
@@ -381,7 +464,7 @@ func sceneRead(ctx context.Context, c *Call) (*Result, error) {
 			info.Version = contentVersion(data)
 			fromDisk = ed.FilePath
 			if args.Objects {
-				info.Objects = sceneObjectEdits(ed, clean)
+				info.Objects = sceneObjectEdits(ed, clean, c.s, c.taskID)
 			}
 			if ed.Doc != nil {
 				info.Parameters = slices.Clone(ed.Doc.Parameters)
@@ -607,10 +690,12 @@ type SelectedObject struct {
 	YAML string `json:"yaml,omitempty"`
 	// Edit is where the object comes from and where an edit to it is recorded.
 	Edit ObjectEdit `json:"edit"`
+	// Editable reports which object actions are currently allowed and why a disabled action is refused.
+	Editable ObjectCapabilities `json:"editable"`
 }
 
 // readSelection is ed's selection.
-func readSelection(ed *editor.Editor) Selection {
+func readSelection(ed *editor.Editor, s *Server, taskID string) Selection {
 	root := projectRoot(ed)
 	sel := Selection{
 		Scene:       sceneName(ed, root),
@@ -626,7 +711,8 @@ func readSelection(ed *editor.Editor) Selection {
 	if obj == nil {
 		return sel
 	}
-	so := &SelectedObject{ID: obj.ID, Name: obj.Name, Layer: layer, X: obj.X, Y: obj.Y, Edit: objectEdit(ed, sel.Scene, obj.ID)}
+	edit := objectEdit(ed, sel.Scene, obj.ID, s, taskID)
+	so := &SelectedObject{ID: obj.ID, Name: obj.Name, Layer: layer, X: obj.X, Y: obj.Y, Edit: edit, Editable: edit.Editable}
 	for name := range obj.Components {
 		so.Components = append(so.Components, name)
 	}
@@ -693,7 +779,7 @@ func selectionGet(ctx context.Context, c *Call) (*Result, error) {
 		reg   *sceneformat.ComponentRegistry
 	)
 	if err := c.Editor(ctx, func(ed *editor.Editor) error {
-		sel = readSelection(ed)
+		sel = readSelection(ed, c.s, c.taskID)
 		data, err := sceneYAML(ed)
 		if err == nil {
 			sel.SceneVersion = contentVersion(data)

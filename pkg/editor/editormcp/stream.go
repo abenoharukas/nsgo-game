@@ -66,9 +66,9 @@ type changeStream struct {
 }
 
 // reset records what ed shows now.
-func (c *changeStream) reset(ed *editor.Editor) {
+func (c *changeStream) reset(ed *editor.Editor, s *Server) {
 	c.scene, _ = sceneYAML(ed)
-	c.selection = selectionJSON(ed)
+	c.selection = selectionJSON(ed, s)
 	c.turnSeq = ed.AgentTurnSeq()
 	c.brief = []byte(briefResourceText(ed))
 	c.rules = []byte(ed.ProjectRules())
@@ -127,7 +127,7 @@ func (s *Server) addResources() {
 			if !ed.AgentPrivacy().SceneAndData {
 				return editor.PrivacyRefusalError(editor.PrivacySceneAndData, SelectionURI)
 			}
-			data = selectionJSON(ed)
+			data = selectionJSON(ed, s)
 			return nil
 		})
 		if err != nil {
@@ -287,7 +287,7 @@ func (s *Server) changed() {
 		}
 	}
 	if wantSelection {
-		if data := selectionJSON(s.ed); !bytes.Equal(data, s.stream.selection) {
+		if data := selectionJSON(s.ed, s); !bytes.Equal(data, s.stream.selection) {
 			s.stream.selection = data
 			s.queue(SelectionURI, meta)
 		}
@@ -366,8 +366,8 @@ func (s *Server) sendNotices() {
 }
 
 // selectionJSON is the selection as selection_get reports it, encoded for the change stream.
-func selectionJSON(ed *editor.Editor) []byte {
-	data, err := json.Marshal(readSelection(ed))
+func selectionJSON(ed *editor.Editor, s *Server) []byte {
+	data, err := json.Marshal(readSelection(ed, s, ""))
 	if err != nil {
 		return nil
 	}
