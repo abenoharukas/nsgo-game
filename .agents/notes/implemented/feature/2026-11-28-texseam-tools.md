@@ -23,4 +23,4 @@ The renderer consumes normal maps and roughness-related texture data, but the re
 ## Consequences
 
 - **Benefits**: texture processing is reproducible and usable without an AI service, by an artist's hand-painted tile as much as by a generator.
-- **Costs and gaps**: `Fix` averages the two edge pixels, so the wrap seam becomes two equal columns and rows rather than a reconstructed transition. The `game tex` flags (`-seamless-check`, `-seamless-fix`, `-normal`, `-roughness`, `-pot`, `-material`), the Generated Assets **Tiles seamlessly** check, and material sidecar map fields remain follow-up slices coordinated with #1748 and #1384.
+- **Costs and gaps**: `Fix` averages the two edge pixels, so the wrap seam becomes two equal columns and rows rather than a reconstructed transition. This slice adds `game tex` checks and derived-map PNG outputs. Power-of-two resizing, material sidecar drafts, the Generated Assets **Tiles seamlessly** check, and material sidecar map fields remain follow-up slices coordinated with #1748 and #1384.
