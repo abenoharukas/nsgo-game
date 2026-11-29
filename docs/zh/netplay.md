@@ -416,6 +416,7 @@ go tool game net stats session.capture.jsonl
 ### 实时网络调试浮层
 
 如需在游戏运行时以零每帧分配的方式查看实时流量，可用 `gamedebug.NewNetMonitor` 包装传输并将 `mon.Snapshot` 传入 `gamedebug.Options.Net`。浮层面板会借助复用的 `wire` 编解码缓冲区展示各通道与各对等端的字节率与包率、`InboxStats` 计数器以及最近解码的若干消息类型。详见 [gamedebug](gamedebug.md#网络检查面板)。
+<<<<<<< HEAD
 `ReconnectSupervisor` 在游戏 goroutine 之外以有界指数退避重试连接，并暴露 connected、reconnecting 与 failed 状态。
 
 Netplay 提供带上限的 deflate 负载辅助函数用于可选传输压缩。`CompressionConfig` 设置最小尺寸、压缩级别和解压输出上限，以限制解压工作量。
@@ -427,3 +428,10 @@ Netplay 提供带上限的 deflate 负载辅助函数用于可选传输压缩。
 局域网发现集成可使用 `lan.Game` 广告，并通过确定性的 TXT 元数据发布名称、版本、玩家数和密码状态。
 
 `netplay.Authority` 为服务器或对等方所有权提供小型契约，用于在客户端更新进入复制状态前进行校验。
+||||||| f1ccf152d
+=======
+
+## 复制实体布局文件
+
+`pkg/online/netplay` 会校验版本 1 的 `LayoutDocument` YAML 文件，其中包含命名实体布局以及每个字段的 `sync`、`every`、`interpolate` 和可选量化设置。`ParseLayoutYAML` 在未来的编解码器生成器读取文件前拒绝未知字段、重复名称或类型编号以及无效量化范围。
+>>>>>>> refs/remotes/origin/pr/2326
