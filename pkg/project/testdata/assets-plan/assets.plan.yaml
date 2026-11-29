@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://game.nsgo.dev/schemas/assets-plan.v1.json
+version: 1
+batches:
+  - id: characters
+    approval: approved-by-ana
+    assets:
+      - id: hero
+        kind: model
+        target: art/hero.glb
+        priority: high
+        placeholder: art/hero-placeholder.png
+        notes: full-body rig

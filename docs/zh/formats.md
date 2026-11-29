@@ -70,6 +70,28 @@ feel:
       max: 4
 ```
 
+<!-- format: project#assets-plan -->
+### 资源计划
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| 项目根目录的 `assets.plan.yaml` | `version: 1` | `project.ParseAssetsPlan`、`project.EncodeAssetsPlan` | 按审批批次记录待制作的图片、声音、模型和动画；schema `https://game.nsgo.dev/schemas/assets-plan.v1.json` |
+
+```yaml
+# yaml-language-server: $schema=https://game.nsgo.dev/schemas/assets-plan.v1.json
+version: 1
+batches:
+  - id: characters
+    approval: approved-by-ana
+    assets:
+      - id: hero
+        kind: model
+        target: art/hero.glb
+        priority: high
+        placeholder: art/hero-placeholder.png
+        notes: full-body rig
+```
+
 <!-- format: tooling/templatemeta -->
 ### 模板清单
 
@@ -3636,3 +3658,4 @@ Ren: The sky is the same size. #line:obs_06
 每个条目以一行 `<!-- format: <包>[#<名称>] -->` 开始。每种 YAML 格式的一致性测试（`internal/formattest`）以此指明它的条目，并检查其中的每个 YAML 示例（本页和英文页）加载再保存后字节不变。其余由 `internal/repocheck` 中的 `TestFormatsPage` 检查：两种语言列出相同的条目且顺序相同；其他每个条目都在该测试中登记了读取其格式的声明，该包必须仍有这个声明，且条目中的 JSON 和 Yarn 示例能被该格式的读取函数加载；每个解码 JSON 的包都有条目，除非测试说明了它为何不需要；每个名称以 `Version` 结尾的导出整数常量都是本页所列某种格式的版本。这些检查都发现不了的格式仍可能漏掉，例如某个已有条目的包中一种没有版本的文本格式，所以新增格式时在同一次改动中把条目加到本页。
 
 图像导入设置支持工具链提供的 KTX2 格式，包括 BC7、ETC2 RGBA、ASTC 4x4 与 UASTC，并支持可选 `maxSize` 与按目标覆盖格式。
+`assets.plan.yaml` 资源条目可包含 `status`（`planned`、`placeholder`、`generating`、`picked` 或 `imported`）、`generator`、非负的 `maxRetries` 与 `reuse` 计数，以及 `fallbackReason`。这些字段描述规划状态。编辑器审批与生成器提交仍依赖 #1939 和 #1748。
