@@ -19,7 +19,7 @@ type LFSPointer struct {
 // ordinary files and malformed pointers.
 func ParseLFSPointer(data []byte) (LFSPointer, bool) {
 	lines := strings.Split(string(data), "\n")
-	if len(lines) < 4 || lines[0] != "version https://git-lfs.github.com/spec/v1" {
+	if len(lines) < 3 || lines[0] != "version https://git-lfs.github.com/spec/v1" {
 		return LFSPointer{}, false
 	}
 	var p LFSPointer
