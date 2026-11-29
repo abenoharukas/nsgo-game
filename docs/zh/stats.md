@@ -171,3 +171,7 @@ hero.Apply("equip:weapon", sword)
 | `effects[].modifiers[].op` | `add`、`mul` 或 `override` | 改变属性的方式 |
 | `effects[].modifiers[].value` | number | 加数、乘数或覆盖值 |
 | `effects[].modifiers[].priority` | int，可选 | 覆盖优先级，最高者生效 |
+
+## 效果应用元数据
+
+Stats 效果支持 `kind: instant|timed|infinite`、非负固定步长 `period`，以及可选的 `grantTags`/`immuneTo` 元数据。现有带 `steps` 的版本 1 效果继续有效；游戏系统可使用已验证的元数据确定性地应用周期与免疫规则。
