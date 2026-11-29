@@ -16,6 +16,7 @@ func main() {
 	defer stop()
 
 	var ticks uint64
+	results := gameserver.NewResultsBackend()
 	match := &gameserver.Match{
 		Name: "example",
 		Rate: 60,
@@ -23,7 +24,17 @@ func main() {
 			ticks++
 			_ = dt
 		},
-		OnStop: func() { log.Printf("match stopped after %d ticks", ticks) },
+		OnStop: func() {
+			result := gameserver.ResultCommit{
+				MatchID: "example-match-1",
+				Wallet:  []gameserver.WalletGrant{{Account: "player-1", Currency: "coins", Amount: 100}},
+			}
+			if _, err := results.Commit(context.Background(), result); err != nil {
+				log.Printf("commit match result: %v", err)
+				return
+			}
+			log.Printf("match stopped after %d ticks and granted 100 coins", ticks)
+		},
 	}
 	r := &gameserver.Runner{
 		Matches: []*gameserver.Match{match},
