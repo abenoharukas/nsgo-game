@@ -16,7 +16,7 @@ type signInRequest struct {
 	TOTP     string `json:"totp"`
 }
 
-// signInForm signs the operator in to every service the console reaches and holds no session on yet. Each listener refuses a TOTP code another one accepted, so a service that refuses the code stays signed out until the operator signs in again with the next one.
+// signInForm signs the operator in to every service the console reaches and holds no session on yet. A TOTP code is sent only to the first service in each attempt because listeners sharing TOTPUsedDir refuse a code another listener accepted. When another service needs a code, the partially signed-in console stays on its service sign-in page so the operator can enter the next code.
 func (a *app) signInForm(cx *core.Scope) core.Node {
 	operator := core.NewSignal(cx, "")
 	password := core.NewSignal(cx, "")
@@ -39,17 +39,12 @@ func (a *app) signInForm(cx *core.Scope) core.Node {
 		busy.Set(true)
 		a.notice.Set("")
 		req := signInRequest{Operator: trimmed(operator.GetUntracked()), Password: password.GetUntracked(), TOTP: trimmed(totp.GetUntracked())}
-		var failed []string
 		var next func(i int)
 		next = func(i int) {
 			if i == len(pending) {
 				busy.Set(false)
 				password.Set("")
 				totp.Set("")
-				if len(failed) > 0 {
-					a.notice.Set(locales.SignInFailed(cx, joinNames(failed)))
-					return
-				}
 				if a.page.GetUntracked() == pageSignIn {
 					a.page.Set(pageDashboard)
 				}
@@ -57,12 +52,15 @@ func (a *app) signInForm(cx *core.Scope) core.Node {
 			}
 			s := a.services[pending[i]]
 			var who identity
-			a.run(s.name, request{method: http.MethodPost, path: sessionPath, body: req}, &who, func(err error) {
+			a.run(s.name, request{method: http.MethodPost, path: sessionPath, body: signInRequestFor(req, i)}, &who, func(err error) {
 				if err != nil {
-					failed = append(failed, s.name)
-				} else {
-					s.who.Set(&who)
+					busy.Set(false)
+					totp.Set("")
+					a.notice.Set(locales.SignInFailed(cx, s.name))
+					a.page.Set(pageSignIn)
+					return
 				}
+				s.who.Set(&who)
 				next(i + 1)
 			})
 		}
@@ -75,6 +73,14 @@ func (a *app) signInForm(cx *core.Scope) core.Node {
 		ui.Button{Text: locales.SignIn(cx), BusyLabel: locales.SigningIn(cx), Busy: busy.Get, OnPress: submit, Style: core.Style{Width: core.Pct(100)}, TestID: "signin",
 			Disabled: func() bool { return operator.Get() == "" || password.Get() == "" }},
 	}}
+}
+
+// signInRequestFor keeps a TOTP code single-use across the listeners in one submission. Passwords and operator IDs remain available for the next service, which may require the next code.
+func signInRequestFor(req signInRequest, service int) signInRequest {
+	if service > 0 {
+		req.TOTP = ""
+	}
+	return req
 }
 
 // signInPage signs in to the services the console holds no session on yet, listing each service's state.
