@@ -104,8 +104,10 @@ jobs:
               pkgs=$(awk 'NR % 2 == 0' <<<"$all")
             fi
           fi
-          # shellcheck disable=SC2086 # one argument per package
-          go tool nsgo test $pkgs -- -race -timeout=25m ${SHARD_FLAGS:+"$SHARD_FLAGS"}
+          while IFS= read -r pkg; do
+            [ -n "$pkg" ] || continue
+            go tool nsgo test "$pkg" -- -race -timeout=25m ${SHARD_FLAGS:+"$SHARD_FLAGS"}
+          done <<< "$pkgs"
 
   test:
     name: Test (${{ matrix.os }}${{ matrix.shard != '' && format(' {0}', matrix.shard) || '' }})
@@ -162,8 +164,10 @@ jobs:
           index=${SHARD%/*}
           count=${SHARD#*/}
           pkgs=$(go list ./... | awk -v i="$index" -v n="$count" 'NR % n == i % n')
-          # shellcheck disable=SC2086 # one argument per package
-          go tool nsgo test $pkgs
+          while IFS= read -r pkg; do
+            [ -n "$pkg" ] || continue
+            go tool nsgo test "$pkg"
+          done <<< "$pkgs"
         env:
           SHARD: ${{ matrix.shard }}
           GAME_CHECK_ISSUE_LINKS: "1"
