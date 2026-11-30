@@ -90,7 +90,7 @@ func TestHostStartsAndStopsOneMatchPerRoom(t *testing.T) {
 	runner := &Runner{}
 	var ticks, stops atomic.Int64
 	h := &Host{Transport: tr, Rooms: rooms, Runner: runner, Step: 2 * time.Millisecond, NewMatch: func(*Room) *Match {
-		return &Match{Rate: 200, Update: func(time.Duration) { ticks.Add(1) }, OnStop: func() { stops.Add(1) }}
+		return &Match{Rate: 200, Update: func(time.Duration) { ticks.Add(1) }}
 	}}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -181,7 +181,7 @@ func TestHostStopsAnIdleMatch(t *testing.T) {
 	runner := &Runner{}
 	var stops atomic.Int64
 	h := &Host{Transport: tr, Rooms: rooms, Runner: runner, Step: time.Millisecond, IdleTimeout: 3 * time.Millisecond, NewMatch: func(*Room) *Match {
-		return &Match{Rate: 200, Update: func(time.Duration) {}, OnStop: func() { stops.Add(1) }}
+		return &Match{Rate: 200, Update: func(time.Duration) {}}
 	}}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -211,7 +211,7 @@ func TestHostIdleStopDoesNotRestartUntilRoomStartsNewEpoch(t *testing.T) {
 	var starts, stops atomic.Int64
 	h := &Host{Transport: tr, Rooms: rooms, Runner: &Runner{}, Step: time.Millisecond, IdleTimeout: 3 * time.Millisecond, NewMatch: func(*Room) *Match {
 		starts.Add(1)
-		return &Match{Rate: 200, Update: func(time.Duration) {}, OnStop: func() { stops.Add(1) }}
+		return &Match{Rate: 200, Update: func(time.Duration) {}}
 	}}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -362,7 +362,7 @@ func TestHostDropsMatchBuiltForStaleRoomEpoch(t *testing.T) {
 	if _, err := rooms.Join(room.ID(), 1); err != nil {
 		t.Fatal(err)
 	}
-	var starts, ticks, stops atomic.Int64
+	var starts, ticks atomic.Int64
 	var once sync.Once
 	entered := make(chan struct{})
 	proceed := make(chan struct{})
@@ -370,7 +370,7 @@ func TestHostDropsMatchBuiltForStaleRoomEpoch(t *testing.T) {
 		n := starts.Add(1)
 		once.Do(func() { close(entered); <-proceed })
 		_ = n
-		return &Match{Rate: 1000, Update: func(time.Duration) { ticks.Add(1) }, OnStop: func() { stops.Add(1) }}
+		return &Match{Rate: 1000, Update: func(time.Duration) { ticks.Add(1) }}
 	}}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -404,6 +404,5 @@ func TestHostDropsMatchBuiltForStaleRoomEpoch(t *testing.T) {
 	}
 	cancel()
 	<-done
-	t.Logf("starts=%d ticks=%d stops=%d epoch=%d state=%v", starts.Load(), ticks.Load(), stops.Load(), room.Epoch(), room.State())
-	_ = stops
+	t.Logf("starts=%d ticks=%d epoch=%d state=%v", starts.Load(), ticks.Load(), room.Epoch(), room.State())
 }
