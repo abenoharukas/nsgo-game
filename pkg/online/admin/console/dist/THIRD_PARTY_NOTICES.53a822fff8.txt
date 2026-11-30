@@ -35,7 +35,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-PATENTS
+libexec/PATENTS
 
 Additional IP Rights Grant (Patents)
 
@@ -60,7 +60,7 @@ infringement, or inducement of patent infringement, then any patent
 rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
-src/vendor/golang.org/x/crypto/LICENSE
+libexec/src/vendor/golang.org/x/crypto/LICENSE
 
 Copyright 2009 The Go Authors.
 
@@ -90,7 +90,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-src/vendor/golang.org/x/crypto/PATENTS
+libexec/src/vendor/golang.org/x/crypto/PATENTS
 
 Additional IP Rights Grant (Patents)
 
@@ -115,7 +115,7 @@ infringement, or inducement of patent infringement, then any patent
 rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
-src/vendor/golang.org/x/net/LICENSE
+libexec/src/vendor/golang.org/x/net/LICENSE
 
 Copyright 2009 The Go Authors.
 
@@ -145,7 +145,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-src/vendor/golang.org/x/net/PATENTS
+libexec/src/vendor/golang.org/x/net/PATENTS
 
 Additional IP Rights Grant (Patents)
 
@@ -170,7 +170,7 @@ infringement, or inducement of patent infringement, then any patent
 rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
-src/vendor/golang.org/x/text/LICENSE
+libexec/src/vendor/golang.org/x/text/LICENSE
 
 Copyright 2009 The Go Authors.
 
@@ -200,7 +200,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-src/vendor/golang.org/x/text/PATENTS
+libexec/src/vendor/golang.org/x/text/PATENTS
 
 Additional IP Rights Grant (Patents)
 
