@@ -49,7 +49,7 @@ type RenderOptions struct {
 	ColorVisionCorrect bool
 }
 
-// RenderOps deterministically rasterizes the operations a core.Drawing records into an RGBA image of size width by height pixels.
+// RenderOps deterministically rasterizes the operations a core.Drawing records into an RGBA image of size width by height pixels. It supports source-over and additive CompositeLighter blending. Other composite modes currently follow source-over.
 //
 // Supported operations include Save, Restore, Translate, Scale, Rotate, Transform, SetTransform, SetAlpha, SetFillColor, SetStrokeColor, SetLineWidth, Clear, Rect + Fill/Stroke (including FillRect and StrokeRect), polygon paths (MoveTo, LineTo, ClosePath + Fill/Stroke), DrawImage / DrawImageIn / DrawImageFrom and DrawAtlas. Images and atlas sprites resolve against the drawing's own buffers, as the DrawOp.ImageIndex and DrawOp.SpriteStart indexes require.
 func RenderOps(width, height int, d *core.Drawing, opts ...RenderOptions) *image.RGBA {
@@ -85,6 +85,7 @@ func RenderOps(width, height int, d *core.Drawing, opts ...RenderOptions) *image
 		strokeColor core.Color
 		lineWidth   float64
 		dash        []float64
+		composite   core.CompositeOp
 	}
 	type pathRect struct {
 		x, y, w, h float64
@@ -97,6 +98,7 @@ func RenderOps(width, height int, d *core.Drawing, opts ...RenderOptions) *image
 		fillColor:   core.RGB(0x000000),
 		strokeColor: core.RGB(0x000000),
 		lineWidth:   1,
+		composite:   core.CompositeSourceOver,
 	}
 	var stack []state
 	var rects []pathRect
@@ -188,6 +190,8 @@ func RenderOps(width, height int, d *core.Drawing, opts ...RenderOptions) *image
 					cur.dash = d
 				}
 			}
+		case core.DrawComposite:
+			cur.composite = op.Composite
 		case core.DrawBeginPath:
 			rects = rects[:0]
 			subs = subs[:0]
@@ -234,14 +238,14 @@ func RenderOps(width, height int, d *core.Drawing, opts ...RenderOptions) *image
 				continue
 			}
 			for _, r := range rects {
-				fillTransformedRect(dst, r.m, r.x, r.y, r.w, r.h, sr, sg, sb, sa)
+				fillTransformedRect(dst, r.m, r.x, r.y, r.w, r.h, sr, sg, sb, sa, cur.composite)
 			}
 			if len(subs) > 0 || len(curSub) >= 3 {
 				all := subs
 				if len(curSub) >= 3 {
 					all = append(slices.Clone(subs), pathSub{pts: curSub, closed: true})
 				}
-				fillPolygons(dst, all, op.EvenOdd, sr, sg, sb, sa)
+				fillPolygons(dst, all, op.EvenOdd, sr, sg, sb, sa, cur.composite)
 			}
 		case core.DrawStroke:
 			sr, sg, sb, sa := premulFromColor(cur.strokeColor, cur.alpha)
@@ -262,9 +266,9 @@ func RenderOps(width, height int, d *core.Drawing, opts ...RenderOptions) *image
 						pts:    []pathPt{{p0x, p0y}, {p1x, p1y}, {p2x, p2y}, {p3x, p3y}},
 						closed: true,
 					}}
-					strokePolygonsDashed(dst, rSub, lw, scaledDash, sr, sg, sb, sa)
+					strokePolygonsDashed(dst, rSub, lw, scaledDash, sr, sg, sb, sa, cur.composite)
 				} else {
-					strokeTransformedRect(dst, r.m, r.x, r.y, r.w, r.h, cur.lineWidth, sr, sg, sb, sa)
+					strokeTransformedRect(dst, r.m, r.x, r.y, r.w, r.h, cur.lineWidth, sr, sg, sb, sa, cur.composite)
 				}
 			}
 			if len(subs) > 0 || len(curSub) >= 2 {
@@ -273,9 +277,9 @@ func RenderOps(width, height int, d *core.Drawing, opts ...RenderOptions) *image
 					all = append(slices.Clone(subs), pathSub{pts: curSub})
 				}
 				if len(scaledDash) > 0 {
-					strokePolygonsDashed(dst, all, lw, scaledDash, sr, sg, sb, sa)
+					strokePolygonsDashed(dst, all, lw, scaledDash, sr, sg, sb, sa, cur.composite)
 				} else {
-					strokePolygons(dst, all, lw, sr, sg, sb, sa)
+					strokePolygons(dst, all, lw, sr, sg, sb, sa, cur.composite)
 				}
 			}
 		case core.DrawFillText:
@@ -311,7 +315,7 @@ func RenderOps(width, height int, d *core.Drawing, opts ...RenderOptions) *image
 			if dw == 0 && dh == 0 {
 				dw, dh = sw, sh
 			}
-			drawTransformedImage(dst, cur.m, img, sx, sy, sw, sh, dx, dy, dw, dh, cur.alpha, op.Tinted, op.Color)
+			drawTransformedImage(dst, cur.m, img, sx, sy, sw, sh, dx, dy, dw, dh, cur.alpha, op.Tinted, op.Color, cur.composite)
 		case core.DrawAtlas:
 			if cur.alpha <= 0 {
 				continue
@@ -336,7 +340,7 @@ func RenderOps(width, height int, d *core.Drawing, opts ...RenderOptions) *image
 					e: float64(t.TX), f: float64(t.TY),
 				})
 				sw, sh := float64(s.Rect.Size.Width), float64(s.Rect.Size.Height)
-				drawTransformedImage(dst, m, img, float64(s.Rect.Origin.X), float64(s.Rect.Origin.Y), sw, sh, 0, 0, sw, sh, alpha, false, 0)
+				drawTransformedImage(dst, m, img, float64(s.Rect.Origin.X), float64(s.Rect.Origin.Y), sw, sh, 0, 0, sw, sh, alpha, false, 0, cur.composite)
 			}
 		}
 	}
@@ -628,7 +632,7 @@ func normalizeRect(x, y, w, h float64) (float64, float64, float64, float64) {
 	return x, y, w, h
 }
 
-func fillTransformedRect(dst *image.RGBA, m affine, x, y, w, h, sr, sg, sb, sa float64) {
+func fillTransformedRect(dst *image.RGBA, m affine, x, y, w, h, sr, sg, sb, sa float64, composite core.CompositeOp) {
 	x, y, w, h = normalizeRect(x, y, w, h)
 	if w <= 0 || h <= 0 {
 		return
@@ -647,13 +651,13 @@ func fillTransformedRect(dst *image.RGBA, m affine, x, y, w, h, sr, sg, sb, sa f
 		for px := minX; px < maxX; px++ {
 			lx, ly := inv.apply(float64(px)+0.5, cy)
 			if lx >= x && lx < x+w && ly >= y && ly < y+h {
-				blendOver(dst, px, py, sr, sg, sb, sa)
+				blend(dst, px, py, sr, sg, sb, sa, composite)
 			}
 		}
 	}
 }
 
-func strokeTransformedRect(dst *image.RGBA, m affine, x, y, w, h, lineWidth, sr, sg, sb, sa float64) {
+func strokeTransformedRect(dst *image.RGBA, m affine, x, y, w, h, lineWidth, sr, sg, sb, sa float64, composite core.CompositeOp) {
 	x, y, w, h = normalizeRect(x, y, w, h)
 	if (w <= 0 && h <= 0) || lineWidth <= 0 {
 		return
@@ -682,7 +686,7 @@ func strokeTransformedRect(dst *image.RGBA, m affine, x, y, w, h, lineWidth, sr,
 			if hasHole && lx > ix0 && lx < ix1 && ly > iy0 && ly < iy1 {
 				continue
 			}
-			blendOver(dst, px, py, sr, sg, sb, sa)
+			blend(dst, px, py, sr, sg, sb, sa, composite)
 		}
 	}
 }
@@ -716,7 +720,7 @@ func clearTransformedRect(dst *image.RGBA, m affine, x, y, w, h float64) {
 	}
 }
 
-func drawTransformedImage(dst *image.RGBA, m affine, src image.Image, sx, sy, sw, sh, dx, dy, dw, dh, alpha float64, tinted bool, tint core.Color) {
+func drawTransformedImage(dst *image.RGBA, m affine, src image.Image, sx, sy, sw, sh, dx, dy, dw, dh, alpha float64, tinted bool, tint core.Color, composite core.CompositeOp) {
 	if sw == 0 || sh == 0 || dw == 0 || dh == 0 {
 		return
 	}
@@ -764,7 +768,7 @@ func drawTransformedImage(dst *image.RGBA, m affine, src image.Image, sx, sy, sw
 			sg := (float64(g16) / 65535) * tg * effA
 			sbVal := (float64(b16) / 65535) * tb * effA
 			sa := (float64(a16) / 65535) * effA
-			blendOver(dst, px, py, sr, sg, sbVal, sa)
+			blend(dst, px, py, sr, sg, sbVal, sa, composite)
 		}
 	}
 }
@@ -780,8 +784,16 @@ func premulFromColor(c core.Color, globalAlpha float64) (r, g, b, a float64) {
 	return r, g, b, a
 }
 
-func blendOver(dst *image.RGBA, x, y int, sr, sg, sb, sa float64) {
+func blend(dst *image.RGBA, x, y int, sr, sg, sb, sa float64, composite core.CompositeOp) {
 	off := dst.PixOffset(x, y)
+	if composite == core.CompositeLighter {
+		off := dst.PixOffset(x, y)
+		dst.Pix[off] = toByte(float64(dst.Pix[off])/255 + sr)
+		dst.Pix[off+1] = toByte(float64(dst.Pix[off+1])/255 + sg)
+		dst.Pix[off+2] = toByte(float64(dst.Pix[off+2])/255 + sb)
+		dst.Pix[off+3] = toByte(float64(dst.Pix[off+3])/255 + sa)
+		return
+	}
 	if sa >= 1 {
 		dst.Pix[off] = toByte(sr)
 		dst.Pix[off+1] = toByte(sg)
@@ -834,7 +846,7 @@ type scanCrossing struct {
 }
 
 // fillPolygons rasterizes all polygon subpaths together with scanline winding (nonzero or even-odd), blending each covered pixel once so adjacent tiles sharing an edge neither crack nor double-blend.
-func fillPolygons(dst *image.RGBA, subs []pathSub, evenOdd bool, sr, sg, sb, sa float64) {
+func fillPolygons(dst *image.RGBA, subs []pathSub, evenOdd bool, sr, sg, sb, sa float64, composite core.CompositeOp) {
 	b := dst.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w <= 0 || h <= 0 {
@@ -908,7 +920,7 @@ func fillPolygons(dst *image.RGBA, subs []pathSub, evenOdd bool, sr, sg, sb, sa 
 				px0 := max(0, int(math.Ceil(spanStart-0.5)))
 				px1 := min(w, int(math.Ceil(c.x-0.5)))
 				for px := px0; px < px1; px++ {
-					blendOver(dst, px, py, sr, sg, sb, sa)
+					blend(dst, px, py, sr, sg, sb, sa, composite)
 				}
 				inside = false
 			}
@@ -916,7 +928,7 @@ func fillPolygons(dst *image.RGBA, subs []pathSub, evenOdd bool, sr, sg, sb, sa 
 	}
 }
 
-func strokePolygons(dst *image.RGBA, subs []pathSub, lineWidth, sr, sg, sb, sa float64) {
+func strokePolygons(dst *image.RGBA, subs []pathSub, lineWidth, sr, sg, sb, sa float64, composite core.CompositeOp) {
 	b := dst.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w <= 0 || h <= 0 || lineWidth <= 0 {
@@ -953,7 +965,7 @@ func strokePolygons(dst *image.RGBA, subs []pathSub, lineWidth, sr, sg, sb, sa f
 					qx, qy := p0.x+t*dx, p0.y+t*dy
 					ddx, ddy := cx-qx, cy-qy
 					if ddx*ddx+ddy*ddy <= halfSq {
-						blendOver(dst, px, py, sr, sg, sb, sa)
+						blend(dst, px, py, sr, sg, sb, sa, composite)
 					}
 				}
 			}

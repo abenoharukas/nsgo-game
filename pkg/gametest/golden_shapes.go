@@ -3,6 +3,8 @@ package gametest
 import (
 	"image"
 	"math"
+
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 func (m affine) scale() float64 {
@@ -84,9 +86,9 @@ func buildArcPoints(m affine, cx, cy, rx, ry, a0, a1 float64, ccw bool) []pathPt
 	return pts
 }
 
-func strokePolygonsDashed(dst *image.RGBA, subs []pathSub, lineWidth float64, dash []float64, sr, sg, sb, sa float64) {
+func strokePolygonsDashed(dst *image.RGBA, subs []pathSub, lineWidth float64, dash []float64, sr, sg, sb, sa float64, composite core.CompositeOp) {
 	if len(dash) == 0 || lineWidth <= 0 {
-		strokePolygons(dst, subs, lineWidth, sr, sg, sb, sa)
+		strokePolygons(dst, subs, lineWidth, sr, sg, sb, sa, composite)
 		return
 	}
 	var dashedSubs []pathSub
@@ -146,7 +148,7 @@ func strokePolygonsDashed(dst *image.RGBA, subs []pathSub, lineWidth float64, da
 		}
 		flush()
 	}
-	strokePolygons(dst, dashedSubs, lineWidth, sr, sg, sb, sa)
+	strokePolygons(dst, dashedSubs, lineWidth, sr, sg, sb, sa, composite)
 }
 
 var bitmapGlyph5x7 = map[rune][7]uint8{
@@ -257,7 +259,7 @@ func drawBitmapText(dst *image.RGBA, x, y int, text string, sr, sg, sb, sa float
 						if px < 0 || px >= w {
 							continue
 						}
-						blendOver(dst, px, py, sr, sg, sb, sa)
+						blend(dst, px, py, sr, sg, sb, sa, core.CompositeSourceOver)
 					}
 				}
 			}

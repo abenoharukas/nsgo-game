@@ -247,6 +247,17 @@ func TestRenderOpsZeroTintSkipsDrawing(t *testing.T) {
 	}
 }
 
+func TestRenderOpsCompositeLighterAddsChannels(t *testing.T) {
+	d := (&core.Drawing{}).
+		SetFillColor(core.RGB(0xff0000)).FillRect(0, 0, 1, 1).
+		SetComposite(core.CompositeLighter).
+		SetFillColor(core.RGB(0x00ff00)).FillRect(0, 0, 1, 1)
+	got := gametest.RenderOps(1, 1, d).At(0, 0).(color.RGBA)
+	if got != (color.RGBA{R: 255, G: 255, B: 0, A: 255}) {
+		t.Fatalf("CompositeLighter pixel = %#v, want yellow", got)
+	}
+}
+
 func TestCompareGoldenPartialAlphaRoundTrip(t *testing.T) {
 	t.Run("premultiplied RGBA partial alpha pixels", func(t *testing.T) {
 		// Include the exact reproducer ({R:1, A:200}) plus a full 0..255 alpha ramp
