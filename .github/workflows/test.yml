@@ -113,16 +113,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Windows runs the suite about twice as slowly as Linux (20 minutes against 9), so it is split into two jobs by package, which brings the workflow's slowest job down to about ten minutes.
+        # Windows runs the suite about twice as slowly as Linux, so it is split into three package shards to keep each job below the timeout.
         include:
           - os: depot-ubuntu-24.04-4
             shard: ""
           - os: depot-macos-15
             shard: ""
           - os: depot-windows-2025-4
-            shard: 1/2
+            shard: 1/3
           - os: depot-windows-2025-4
-            shard: 2/2
+            shard: 2/3
+          - os: depot-windows-2025-4
+            shard: 3/3
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -163,15 +165,17 @@ jobs:
           index=${SHARD%/*}
           count=${SHARD#*/}
           pkgs=$(go list ./... | awk -v i="$index" -v n="$count" 'NR % n == i % n')
-          # shellcheck disable=SC2086 # one argument per package
-          go tool nsgo test $pkgs -- -timeout=25m
+          while IFS= read -r pkg; do
+            [ -n "$pkg" ] || continue
+            go tool nsgo test "$pkg" -- -timeout=25m
+          done <<<"$pkgs"
         env:
           SHARD: ${{ matrix.shard }}
           GAME_CHECK_ISSUE_LINKS: "1"
           GITHUB_TOKEN: ${{ github.token }}
       # The tools module (changelog, agenteval, gameschema, gameapi) is its own module, which ./... from the root does not reach; go tool nsgo test takes one directory, so it tests the module root. One Windows shard runs it.
       - name: Test the tools module
-        if: needs.scope.outputs.full == 'true' && matrix.shard != '2/2'
+        if: needs.scope.outputs.full == 'true' && matrix.shard == '3/3'
         working-directory: tools
         run: go tool nsgo test ./...
 
