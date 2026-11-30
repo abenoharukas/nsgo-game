@@ -154,8 +154,9 @@ jobs:
         if: needs.scope.outputs.full == 'true'
         shell: bash
         run: |
+          # internal/gamecli builds and tests a project from every template, which takes Windows past go test's default 10-minute package timeout.
           if [ -z "$SHARD" ]; then
-            go tool nsgo test ./...
+            go tool nsgo test ./... -- -timeout=25m
             exit
           fi
           # Deal the packages alternately into the shards, the same split the race detector's package shards use.
@@ -163,7 +164,7 @@ jobs:
           count=${SHARD#*/}
           pkgs=$(go list ./... | awk -v i="$index" -v n="$count" 'NR % n == i % n')
           # shellcheck disable=SC2086 # one argument per package
-          go tool nsgo test $pkgs
+          go tool nsgo test $pkgs -- -timeout=25m
         env:
           SHARD: ${{ matrix.shard }}
           GAME_CHECK_ISSUE_LINKS: "1"
