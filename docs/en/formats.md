@@ -2499,6 +2499,7 @@ presets:
     particle_scale: 0.25
     effects: false
     shadows: false
+    sampling: nearest
   medium:
     resolution_scale: 0.75
     particle_scale: 0.6
@@ -2517,6 +2518,9 @@ adapt:
   target_fps: 30
   window_frames: 120
   upgrade_windows: 3
+  resolution_steps:
+    - 0.85
+    - 0.65
 ```
 
 ## Servers
