@@ -51,8 +51,11 @@ jobs:
       fail-fast: false
       matrix:
         shard:
-          - name: packages
-            packages: other
+          - name: packages 1/2
+            packages: other-1
+            flags: ""
+          - name: packages 2/2
+            packages: other-2
             flags: ""
           - name: editor A-C
             packages: editor
@@ -93,25 +96,35 @@ jobs:
           if [ "$SHARD_PACKAGES" = editor ]; then
             pkgs=./pkg/editor
           else
-            all=$(go list ./...)
-            pkgs=$(grep -vx 'github.com/nsgo-dev/game/pkg/editor' <<<"$all")
+            # Every other package, dealt alternately into two shards so neither runs the whole module (17 minutes in one job).
+            all=$(go list ./... | grep -vx 'github.com/nsgo-dev/game/pkg/editor')
+            if [ "$SHARD_PACKAGES" = other-1 ]; then
+              pkgs=$(awk 'NR % 2 == 1' <<<"$all")
+            else
+              pkgs=$(awk 'NR % 2 == 0' <<<"$all")
+            fi
           fi
           # shellcheck disable=SC2086 # one argument per package
           go tool nsgo test $pkgs -- -race -timeout=25m ${SHARD_FLAGS:+"$SHARD_FLAGS"}
 
   test:
-    name: Test (${{ matrix.os }})
+    name: Test (${{ matrix.os }}${{ matrix.shard != '' && format(' {0}', matrix.shard) || '' }})
     needs: scope
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - depot-ubuntu-24.04-4
-          - depot-macos-15
-          - depot-windows-2025-4
+        # Windows runs the suite about twice as slowly as Linux (20 minutes against 9), so it is split into two jobs by package, which brings the workflow's slowest job down to about ten minutes.
+        include:
+          - os: depot-ubuntu-24.04-4
+            shard: ""
+          - os: depot-macos-15
+            shard: ""
+          - os: depot-windows-2025-4
+            shard: 1/2
+          - os: depot-windows-2025-4
+            shard: 2/2
     runs-on: ${{ matrix.os }}
-    # Windows runs the same suite about a third slower and reached the old 20-minute limit on main (run for 33b32b444), cancelling a job that had no failing test.
-    timeout-minutes: ${{ matrix.os == 'depot-windows-2025-4' && 35 || 20 }}
+    timeout-minutes: 25
     steps:
       # Two commits deep, so the light lane's whitespace check can diff the pull request's merge commit against its first parent, the base branch it merges into.
       - name: Check out
@@ -139,13 +152,25 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fish
       - name: Test
         if: needs.scope.outputs.full == 'true'
-        run: go tool nsgo test ./...
+        shell: bash
+        run: |
+          if [ -z "$SHARD" ]; then
+            go tool nsgo test ./...
+            exit
+          fi
+          # Deal the packages alternately into the shards, the same split the race detector's package shards use.
+          index=${SHARD%/*}
+          count=${SHARD#*/}
+          pkgs=$(go list ./... | awk -v i="$index" -v n="$count" 'NR % n == i % n')
+          # shellcheck disable=SC2086 # one argument per package
+          go tool nsgo test $pkgs
         env:
+          SHARD: ${{ matrix.shard }}
           GAME_CHECK_ISSUE_LINKS: "1"
           GITHUB_TOKEN: ${{ github.token }}
-      # The tools module (changelog, agenteval, gameschema, gameapi) is its own module, which ./... from the root does not reach; go tool nsgo test takes one directory, so it tests the module root.
+      # The tools module (changelog, agenteval, gameschema, gameapi) is its own module, which ./... from the root does not reach; go tool nsgo test takes one directory, so it tests the module root. One Windows shard runs it.
       - name: Test the tools module
-        if: needs.scope.outputs.full == 'true'
+        if: needs.scope.outputs.full == 'true' && matrix.shard != '2/2'
         working-directory: tools
         run: go tool nsgo test ./...
 
