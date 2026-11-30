@@ -296,6 +296,10 @@ jobs:
   template-pins:
     name: Check template pins
     needs: meta
+    # Development pull requests run in `check` mode before a release tag exists,
+    # so templates may intentionally pin the next game's pseudo-version. Enforce
+    # published semver pins on release tags and existing-tag uploads only.
+    if: needs.meta.outputs.mode != 'check'
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 10
     steps:
