@@ -223,6 +223,7 @@ var formatVersions = map[string]string{
 	"online/liveops/analytics.ProfilesVersion":      "online/liveops/analytics#events",
 	"online/liveops/schedule.FormatVersion":         "online/liveops/schedule",
 	"loot.CurrentVersion":                           "loot",
+	"loot.PoolVersion":                              "loot#pool",
 	"match3.FormatVersion":                          "match3",
 	"match3.SnapshotVersion":                        "",
 	"rpgdata.CurrentVersion":                        "rpgdata",
