@@ -10,7 +10,7 @@ import (
 
 // refsProject is a project whose scene names a material, which has no uid yet.
 var refsProject = map[string]string{
-	"game.yaml":                     "version: 1\nname: Cave\nid: dev.example.cave\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n",
+	"game.yaml":                     "version: 2\nname: Cave\nid: dev.example.cave\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n",
 	"scenes/cave.scene.yaml":        "version: 2\nlayers:\n  - name: walls\n    objects:\n      - id: wall\n        material: materials/stone.material.yaml\n",
 	"materials/stone.material.yaml": "type: material\nversion: 1\nname: Stone\n",
 }
@@ -306,7 +306,7 @@ func TestMvAndIndexErrors(t *testing.T) {
 func TestMvScreenSpriteAndTextKey(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
-		"game.yaml":               "version: 1\nname: Test\nid: dev.nsgo.test\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n",
+		"game.yaml":               "version: 2\nname: Test\nid: dev.nsgo.test\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n",
 		"art/heart.png":           "png",
 		"screens/hud.screen.yaml": "version: 1\ndesignWidth: 640\ndesignHeight: 360\nnodes:\n  - id: hearts\n    type: sprite_row\n    sprite: art/heart.png\n  - id: hint\n    type: label\n    textKey: hud.hint\n",
 		"locales/en.yaml":         "version: 1\nlocale: en\nstrings:\n  hud.hint: Jump\n",
@@ -342,7 +342,7 @@ func TestMvScreenSpriteAndTextKey(t *testing.T) {
 
 func TestMvPackFolderAndRefusal(t *testing.T) {
 	dir := t.TempDir()
-	const initialGameYAML = `version: 1
+	const initialGameYAML = `version: 2
 name: PackDemo
 id: dev.nsgo.packdemo
 appVersion: 0.1.0

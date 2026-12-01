@@ -1,14 +1,14 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://nsgo.games/schemas/game.v1.json",
-  "title": "NSGo game project (version 1)",
+  "$id": "https://nsgo.games/schemas/game.v2.json",
+  "title": "NSGo game project (version 2)",
   "description": "File is the root of a versioned game.yaml project file.",
   "type": "object",
   "properties": {
     "version": {
-      "description": "Version is the schema version; it must equal CurrentVersion (1).",
+      "description": "Version is the schema version; it must equal CurrentVersion (2).",
       "type": "integer",
-      "const": 1
+      "const": 2
     },
     "name": {
       "description": "Name is the game's display name, which nsgo.yaml's name follows.",
@@ -101,13 +101,12 @@
         }
       ]
     },
-    "editor": {
-      "description": "Editor holds the scene editor's settings for this project; nil uses its defaults.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/Editor"
-        }
-      ]
+    "plugins": {
+      "description": "Plugins lists the Go plugins enabled for this project, in activation order. Each entry records the plugin's name and Go module path; its version is whatever go.mod requires.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Plugin"
+      }
     },
     "assets": {
       "description": "Assets declares the atlases, textures, audio, fonts, models and asset manifest game assets builds; nil declares none.",
@@ -1068,20 +1067,6 @@
       ],
       "additionalProperties": false
     },
-    "Editor": {
-      "description": "Editor is the scene editor's settings for one project.",
-      "type": "object",
-      "properties": {
-        "plugins": {
-          "description": "Plugins names the editor plugins the scene editor turns on for this project, in the order their panels and tools appear. A plugin is Go code built into the editor binary (editor.Plugin), so this list only turns plugins on; each name is unique and has no spaces or control characters.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "additionalProperties": false
-    },
     "Effect": {
       "description": "Effect is one DSP effect on a bus; exactly one field must be set.",
       "type": "object",
@@ -1881,7 +1866,7 @@
       "additionalProperties": false
     },
     "Pack": {
-      "description": "Pack is one library pack installed into the project. Its files are Dir joined with each of Files, and Scenes, Resources and Plugins name the autoload entries and editor plugins the install added, which must still be in the file; an entry or plugin the project held before the install is not the pack's and is not listed.",
+      "description": "Pack is one library pack installed into the project. Its files are Dir joined with each of Files, Scenes and Resources name the autoload entries the install added (which must still be in the file; an entry the project held before the install is not the pack's and is not listed), and Plugins names the plugins from File.Plugins that the pack uses.",
       "type": "object",
       "properties": {
         "name": {
@@ -1931,7 +1916,7 @@
           }
         },
         "plugins": {
-          "description": "Plugins names the editor plugins the install turned on.",
+          "description": "Plugins names the plugins listed under File.Plugins that the pack uses.",
           "type": "array",
           "items": {
             "type": "string"
@@ -2072,6 +2057,27 @@
       },
       "required": [
         "semitones"
+      ],
+      "additionalProperties": false
+    },
+    "Plugin": {
+      "description": "Plugin enables one Go plugin for the project. A listed plugin is on, and the order of File.Plugins is its activation order in the runtime and editor. Its version is whatever go.mod requires and is not recorded here.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Name uniquely identifies the plugin: 1 to 64 lower-case ASCII letters, digits and '-', starting with a letter or digit.",
+          "type": "string",
+          "minLength": 1
+        },
+        "module": {
+          "description": "Module is the Go module path providing the plugin, or the project's own module path for a plugin wired by hand.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "name",
+        "module"
       ],
       "additionalProperties": false
     },

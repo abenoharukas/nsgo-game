@@ -48,7 +48,7 @@ var steamPlatforms = releaseplan.SteamPlatforms
 const gameFileName = "game.yaml"
 
 // gameFileVersion is the game.yaml schema version game release reads.
-const gameFileVersion = 1
+const gameFileVersion = project.CurrentVersion
 
 // exportPlatforms are the platforms a game.yaml export preset may name, each a name nsgo build -target accepts.
 var exportPlatforms = []string{"macos", "windows", "linux", "ios", "tvos", "watchos", "android", "harmonyos", "web", "miniprogram"}
@@ -182,6 +182,9 @@ func parseExportSettings(data []byte) (releaseSettings, bool, error) {
 	var v int
 	if version.Kind != yaml.ScalarNode || version.Tag != "!!int" || version.Decode(&v) != nil {
 		return releaseSettings{}, false, fmt.Errorf("line %d: version %q must be the integer %d", version.Line, version.Value, gameFileVersion)
+	}
+	if v == 1 {
+		return releaseSettings{}, false, fmt.Errorf("version 1 is no longer supported; run 'game migrate' to upgrade to version %d", gameFileVersion)
 	}
 	if v != gameFileVersion {
 		return releaseSettings{}, false, fmt.Errorf("unsupported version %d (want %d)", v, gameFileVersion)

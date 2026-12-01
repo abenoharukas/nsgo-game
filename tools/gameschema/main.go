@@ -283,7 +283,7 @@ var formats = []format{
 	},
 	{
 		url:     project.SchemaURL,
-		title:   "NSGo game project (version 1)",
+		title:   "NSGo game project (version 2)",
 		typ:     reflect.TypeFor[project.File](),
 		pkg:     "project",
 		version: project.CurrentVersion,

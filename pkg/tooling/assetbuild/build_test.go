@@ -22,7 +22,7 @@ import (
 )
 
 // sampleProject declares two atlases, a texture, an audio file and the manifest of the folder they are written to.
-const sampleProject = `version: 1
+const sampleProject = `version: 2
 name: Sample
 id: dev.example.sample
 appVersion: '1'

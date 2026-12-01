@@ -584,7 +584,7 @@ func yamlLines(data []byte) int {
 }
 
 // gameHead is the smallest valid game.yaml, which the cases extend.
-const gameHead = "version: 1\nname: G\nid: dev.example.g\nappVersion: '1'\nwindow: {width: 1, height: 1}\n"
+const gameHead = "version: 2\nname: G\nid: dev.example.g\nappVersion: '1'\nwindow: {width: 1, height: 1}\n"
 
 func TestReferencesBetweenProjectFiles(t *testing.T) {
 	const enemy = "version: 2\nuid: enemy00000001\nlayers:\n  - name: a\n    objects:\n      - id: body\n"

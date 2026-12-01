@@ -86,7 +86,7 @@ strings:
   hud.hint.lever: 靠近拉杆时按下跳跃键即可拉动
 `
 	fsys := fstest.MapFS{
-		"game.yaml":               {Data: []byte("version: 1\nname: Test\nid: dev.nsgo.test\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n")},
+		"game.yaml":               {Data: []byte("version: 2\nname: Test\nid: dev.nsgo.test\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n")},
 		"screens/hud.screen.yaml": {Data: []byte(hudScreen)},
 		"locales/en.yaml":         {Data: []byte(enTable)},
 		"locales/zh.yaml":         {Data: []byte(zhTable)},

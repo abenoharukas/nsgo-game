@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/project"
 )
 
-const presetFeaturesYAML = `version: 1
+const presetFeaturesYAML = `version: 2
 name: Demo
 id: dev.nsgo.demo
 appVersion: 0.1.0

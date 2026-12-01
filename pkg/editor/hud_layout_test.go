@@ -25,7 +25,7 @@ func makeHUDFixtureProject(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 
-	gameYAML := `version: 1
+	gameYAML := `version: 2
 id: dev.example.dungeonrun
 name: dungeon-run
 appVersion: 0.1.0

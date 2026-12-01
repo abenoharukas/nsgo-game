@@ -41,7 +41,7 @@ type Options struct {
 	Components *sceneformat.ComponentRegistry
 	// DataTables binds YAML file patterns to the Go row types used by the table grid, -check, -rename-text-key, and -assets.
 	DataTables *datatable.Registry
-	// Plugins are the editor plugins built into the command, which a project turns on under editor.plugins in its game.yaml.
+	// Plugins are the editor plugins built into the command, which a project turns on under plugins: in its game.yaml.
 	Plugins []editor.Plugin
 	// AppName is the editor's name in its window title (editor.Editor.AppName); empty means the editor's default.
 	AppName string
