@@ -426,6 +426,7 @@ go tool game index [flags] [dir]
 | `-check` |  | print what would change and fail when the index is out of date |
 | `-dry-run` |  | print what would change without changing anything |
 | `-in string` |  | project directory (alternative to the positional argument; defaults to the nearest directory at or above the working directory holding game.yaml, nsgo.yaml or go.mod) |
+| `-rebuild` |  | treat an unparsable game.index.yaml (such as one with Git conflict markers) as absent and rebuild it from the project tree |
 
 ## game library
 
@@ -488,7 +489,7 @@ go tool game navmesh [flags] <scene.yaml>
 
 ## game merge
 
-Merge scene YAML files object by object for Git, or set up and check the Git merge driver in a project.
+Merge scene, project index, and keyed YAML files structurally for Git, or set up and check the Git merge drivers in a project.
 
 ```sh
 go tool game merge [flags] <base> <ours> <theirs> [path] | -setup [dir] | -check [dir]
@@ -496,10 +497,11 @@ go tool game merge [flags] <base> <ours> <theirs> [path] | -setup [dir] | -check
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `-check` |  | verify that merge.nsgo-scene.driver is configured when .gitattributes names nsgo-scene |
+| `-check` |  | verify that every NSGo merge driver named in .gitattributes is configured in Git |
 | `-conflict-out string` |  | file to write the YAML conflict report to instead of overwriting the output file on conflict |
-| `-out string` |  | file to write the merged scene or conflict report to (default: overwrite \<ours> in place, as Git expects) |
-| `-setup` |  | register the nsgo-scene merge driver in local Git config and ensure .gitattributes has LF line-ending, binary media, and scene merge rules |
+| `-driver string` | `auto` | merge driver mode: auto (pick from \[path\]), scene (nsgo-scene), index (nsgo-index), or yaml (nsgo-yaml) |
+| `-out string` |  | file to write the merged YAML or conflict report to (default: overwrite \<ours> in place, as Git expects) |
+| `-setup` |  | register the nsgo-scene, nsgo-index, and nsgo-yaml merge drivers in local Git config and ensure .gitattributes has LF, binary media, and merge rules |
 
 ## game schema
 

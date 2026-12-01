@@ -28,6 +28,7 @@ var notFormats = map[string]string{
 	"internal/formattest":  "the conformance checks themselves, which decode a document to edit it",
 	"internal/releaseplan": "reads single settings out of nsgo.yaml, whose format NSGo defines",
 	"internal/repocheck":   "reads the repository's own privacy exemptions list, which no game reads or writes; privacy_test.go checks its round trip and refusals",
+	"internal/yamlmerge":   "generic keyed three-way merge engine operating on other packages' YAML formats without defining a format of its own",
 	"jsonschema":           "validates documents of other formats against their schemas",
 	"loaderr":              "decodes a document only to find a field's line and column for an error",
 	"tooling/assetcheck":   "scans other formats' documents for asset references without loading them",
