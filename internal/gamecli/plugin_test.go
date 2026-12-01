@@ -541,11 +541,12 @@ func Plugin() editor.Plugin {
 		"-require=example.com/healthkit@v0.0.0",
 		"-replace=example.com/healthkit="+pluginDir,
 	)
+	// game plugin sync runs go list -m -json all, which stats every module in the build graph (its go.mod and version info), and the template's go.mod may require versions this checkout's build never loads. A plain go mod download fetches only what the build needs, so download the whole graph; with a warm cache this reads only the cache.
 	mergeGoSum(t, filepath.Join(projDir, "go.sum"), filepath.Join(gameDir, "go.sum"))
-	download := exec.Command("go", "mod", "download")
+	download := exec.Command("go", "mod", "download", "all")
 	download.Dir, download.Env = projDir, append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS="+strings.TrimSpace(os.Getenv("GOFLAGS")+" -mod=mod"))
 	if out, err := download.CombinedOutput(); err != nil {
-		t.Fatalf("go mod download: %v\n%s", err, out)
+		t.Fatalf("go mod download all: %v\n%s", err, out)
 	}
 
 	// Enable healthkit in game.yaml and run `game plugin sync` using real go list.
