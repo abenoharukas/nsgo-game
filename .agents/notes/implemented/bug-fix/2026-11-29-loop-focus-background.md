@@ -31,4 +31,4 @@ The zero-value loop keeps the previous background-only behavior, while templates
 
 `TestLifecycleLossPausesTheRun` (`shmup2d`) and `TestLosingTheFocusPauses` (`rhythm`) check that both inactive and background transitions pause the run, stay paused on return, and resume on the player's action.
 
-`TestReadLinesPersistAcrossLoadsAndReloads` (`visualnovel`), `TestFocusLossSavesProgress` (`idle`), and `TestWatchLifecycleReleasesHeldKeysWhenTheAppLeavesActive` (`pkg/input`) verify focus-loss saving and input release across inactive and background transitions.
+`TestLinesReadOutlastALoadAndTheBackground` (`visualnovel`), `TestFocusLossSavesProgress` (`idle`), and `TestWatchLifecycleReleasesHeldKeysWhenTheAppLeavesActive` (`pkg/input`) verify focus-loss saving and input release across inactive and background transitions.

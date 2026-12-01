@@ -670,6 +670,10 @@ func TestLinesReadOutlastALoadAndTheBackground(t *testing.T) {
 	if !slices.Contains(n.read, "river_02") {
 		t.Fatalf("after focus loss and a restart, the lines read are %v; want river_02 among them", n.read)
 	}
+	// Clear storage so the background transition must write settings on its own rather than reusing the inactive save.
+	for _, k := range app.Storage().Keys() {
+		app.Storage().RemoveItem(k)
+	}
 	app.SetEnvironment(core.Environment{Lifecycle: core.LifecycleBackground})
 	_, n = restart(t, app)
 	if !slices.Contains(n.read, "river_02") {
