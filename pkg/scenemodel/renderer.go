@@ -391,6 +391,8 @@ type RendererOptions struct {
 	ClusterConfig render3d.ClusterConfig
 	// PrecompileUnlit creates the unlit pipeline set during renderer construction so the first SetShading(ShadingUnlit) does not compile on a frame.
 	PrecompileUnlit bool
+	// FogVolumeShadowSamples sets how many points along each local fog volume ray sample the directional shadow map for light shafts (0 disables shadow sampling; capped at render3d.MaxFogVolumeShadowSamples).
+	FogVolumeShadowSamples int
 }
 
 // Shading says how Renderer shades the parts it draws (Renderer.SetShading).
@@ -497,6 +499,7 @@ type Renderer struct {
 	gpuTimer     *render3d.GPUTimer
 	shadowTarget timedShadowTarget
 	passColors   []gpu.ColorAttachment
+	fogVols      fogVolumeState
 }
 
 type timedShadowTarget struct {
@@ -641,6 +644,9 @@ func (r *Renderer) setup(cx *core.Scope, opts RendererOptions) error {
 		r.occ = render3d.NewOcclusionBuffer(opts.OcclusionWidth, opts.OcclusionHeight)
 	}
 	if err := r.setupSkybox(cx, label, opts); err != nil {
+		return err
+	}
+	if err := r.setupFogVolumes(cx, label, opts); err != nil {
 		return err
 	}
 	return r.createPipelines(ShadingLit)
@@ -1434,7 +1440,11 @@ func (r *Renderer) prepare(cam *scene3d.Camera, lights render3d.LightRig, localL
 			occ = r.occ
 		}
 	}
+	r.appendFogVolumeItems()
 	r.plan = r.queue.BuildWithOcclusion(viewProj, cam.Pos, r.items, occ)
+	if err := r.uploadFogVolumes(cam, vpW, vpH, lights); err != nil {
+		return render3d.RenderStats{}, err
+	}
 	if r.gpuTimer != nil {
 		r.gpuTimer.BeginFrame()
 		if last := r.gpuTimer.Last(); len(last) > 0 {
@@ -1518,6 +1528,9 @@ func (r *Renderer) drawList(pass *gpu.RenderPass, draws []render3d.ResolvedDraw)
 	pass.SetBindGroup(render3d.LightGroup, r.sceneGroup)
 	current := -1
 	for _, rd := range draws {
+		if rd.PipelineID == fogVolumePipelineID {
+			continue
+		}
 		di, pi := int(rd.ID>>32), int(uint32(rd.ID))
 		if int(rd.PipelineID) != current {
 			current = int(rd.PipelineID)
@@ -1567,6 +1580,9 @@ func (r *Renderer) Draw(pass *gpu.RenderPass) {
 		draw(rd)
 	}
 	for _, rd := range r.plan.Transparent {
+		if rd.PipelineID == fogVolumePipelineID {
+			continue
+		}
 		draw(rd)
 	}
 }
@@ -1581,6 +1597,10 @@ func (r *Renderer) Draw(pass *gpu.RenderPass) {
 // sky, opaque, and transparent share a single render pass using desc as given.
 func (r *Renderer) RecordScene(target render3d.ShadowPassTarget, desc gpu.RenderPassDesc) {
 	if r == nil || target == nil || r.cam == nil {
+		return
+	}
+	if r.fogVols.activeCount() > 0 {
+		r.recordSceneWithFogVolumes(target, desc)
 		return
 	}
 	r.RecordShadows(target)
@@ -1745,6 +1765,7 @@ func (r *Renderer) Close() error {
 	if r.cam != nil {
 		err = errors.Join(err, r.cam.Close())
 	}
+	err = errors.Join(err, r.fogVols.close())
 	*r = Renderer{}
 	return err
 }
