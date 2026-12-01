@@ -5,7 +5,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/online/liveops/analytics"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -56,8 +55,19 @@ func validConsent(s ConsentState) bool {
 }
 
 // Event is one analytics event delivered to an AnalyticsProvider after explicit consent.
-// It is an alias for analytics.Event so game clients and headless servers share one wire schema.
-type Event = analytics.Event
+// Keep this client-facing shape stable; the collector package has its own wire-level
+// analytics.Event type for install/session metadata and server records.
+type Event struct {
+	Name       string         `json:"name"`
+	Properties map[string]any `json:"properties,omitempty"`
+	Time       time.Time      `json:"time"`
+	Install    string         `json:"install,omitempty"`
+	Session    string         `json:"session,omitempty"`
+	Seq        uint64         `json:"seq,omitempty"`
+	AppVersion string         `json:"app_version,omitempty"`
+	Platform   string         `json:"platform,omitempty"`
+	Locale     string         `json:"locale,omitempty"`
+}
 
 // AnalyticsProvider receives analytics events after explicit opt-in consent.
 // Provider implementations live outside the core game module so no third-party analytics SDK is linked unless chosen by the app.

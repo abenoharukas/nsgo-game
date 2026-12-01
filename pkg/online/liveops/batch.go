@@ -490,7 +490,7 @@ func (b *BatchProvider) Send(ev Event) error {
 	if !b.async {
 		return b.sendSync(ev)
 	}
-	if err := analytics.ValidateEvent(ev, b.limits); err != nil {
+	if err := analytics.ValidateEvent(analytics.Event(ev), b.limits); err != nil {
 		return err
 	}
 
