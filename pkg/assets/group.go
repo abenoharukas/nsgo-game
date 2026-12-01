@@ -26,6 +26,7 @@ const (
 	kindCustom
 	kindScene
 	kindSceneDep
+	kindResource
 )
 
 type groupState uint8
@@ -49,6 +50,19 @@ type assetSpec struct {
 	release       func(any)
 	generated     bool
 	sceneData     any
+	resourceData  any
+}
+
+// resourceHook decouples AddResource from Group's core load, lookup, stats, and
+// release paths so binaries that never call AddResource dead-code-eliminate
+// pkg/resource from assets.Group.
+type resourceHook interface {
+	startResource(gen uint64, loadCtx context.Context, readFn func(context.Context, string) ([]byte, error), spec assetSpec)
+	get(name string) (any, bool)
+	loaded(name string) bool
+	resetOnLoad(retrying bool)
+	releaseSpec(name string)
+	releaseAll()
 }
 
 // sceneHook decouples AddScene from Group's core load, lookup, stats, and
@@ -100,6 +114,7 @@ type Group struct {
 	bytes       map[string][]byte
 	custom      map[string]customEntry
 	scene       sceneHook
+	resource    resourceHook
 	rawBytes    map[string]int64
 	loadedSpecs map[string]bool
 
@@ -359,6 +374,9 @@ func (g *Group) releaseSpecValue(name string) {
 	if g.scene != nil {
 		g.scene.releaseSpec(name)
 	}
+	if g.resource != nil {
+		g.resource.releaseSpec(name)
+	}
 	delete(g.rawBytes, name)
 }
 
@@ -440,6 +458,11 @@ func (g *Group) Get(name string) (any, bool) {
 	if g.scene != nil {
 		if sc, ok := g.scene.get(name); ok {
 			return sc, true
+		}
+	}
+	if g.resource != nil {
+		if res, ok := g.resource.get(name); ok {
+			return res, true
 		}
 	}
 	if a, ok := g.atlases[name]; ok {
@@ -568,6 +591,9 @@ func (g *Group) Load(onDone func(error)) {
 	}
 	if g.scene != nil {
 		g.scene.resetOnLoad(retrying)
+	}
+	if g.resource != nil {
+		g.resource.resetOnLoad(retrying)
 	}
 	g.specProgress = map[string]int64{}
 	g.specFrac = map[string]float64{}
@@ -713,7 +739,7 @@ func (g *Group) specExpectedBytes(spec assetSpec, ratio float32) (int64, bool) {
 		return 0, false
 	}
 	switch spec.kind {
-	case kindBytes, kindCustom, kindScene, kindSceneDep:
+	case kindBytes, kindCustom, kindScene, kindSceneDep, kindResource:
 		return g.m.expectedURIBytes(spec.uri)
 	case kindSound:
 		if spec.sound.URI != "" {
@@ -912,7 +938,7 @@ func (g *Group) pinRemote(ratio float32) {
 	for _, rawSpec := range g.specs {
 		spec := g.m.resolveSpec(rawSpec)
 		switch spec.kind {
-		case kindBytes, kindCustom:
+		case kindBytes, kindCustom, kindResource:
 			if !g.readsFromPack(spec.uri) {
 				if _, key, ok := g.m.remote.Entry(spec.uri); ok {
 					pinKey(key)
@@ -997,7 +1023,15 @@ func (g *Group) startSpec(gen uint64, loadCtx context.Context, readFn func(conte
 		if g.scene != nil {
 			g.scene.startSceneDep(gen, loadCtx, readFn, spec)
 		}
+	case kindResource:
+		if g.resource != nil {
+			g.resource.startResource(gen, loadCtx, readFn, spec)
+		}
 	}
+}
+
+func (g *Group) hasGroupReader() bool {
+	return g.fs != nil || g.m.fs != nil || g.m.ReadAsset != nil || g.m.remote != nil
 }
 
 func (g *Group) fetchRemoteWithRetry(ctx context.Context, gen uint64, specName, uri string, offset int64) ([]byte, error) {
@@ -1565,6 +1599,9 @@ func (g *Group) releaseLoadedValues() {
 	g.custom = nil
 	if g.scene != nil {
 		g.scene.releaseAll()
+	}
+	if g.resource != nil {
+		g.resource.releaseAll()
 	}
 	g.rawBytes = nil
 }
