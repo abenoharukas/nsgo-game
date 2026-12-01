@@ -283,11 +283,11 @@ func TestParseResidentIDAndAges(t *testing.T) {
 
 	// Exact age boundaries: 7/8, 15/16, 17/18 + leap-year Feb 29.
 	ageCases := []struct {
-		name        string
-		y, m, d     int
-		at          time.Time
-		wantAge     int
-		wantBand    AgeBand
+		name     string
+		y, m, d  int
+		at       time.Time
+		wantAge  int
+		wantBand AgeBand
 	}{
 		{"day before 8th birthday", 2018, 12, 2, now, 7, Under8},
 		{"on 8th birthday", 2018, 12, 1, now, 8, Age8To15},

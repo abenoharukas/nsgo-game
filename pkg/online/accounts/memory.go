@@ -15,8 +15,8 @@ import (
 type MemoryStore struct {
 	mu         sync.Mutex
 	accounts   map[string]memoryAccount
-	emails     map[string]string            // email -> account ID
-	identities map[Identity]string          // identity -> account ID
+	emails     map[string]string   // email -> account ID
+	identities map[Identity]string // identity -> account ID
 	sessions   map[string]Session
 	codes      map[string]Code
 	spend      map[string]map[string]int64 // account ID -> month -> total fen

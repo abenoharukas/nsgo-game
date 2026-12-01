@@ -134,10 +134,11 @@ func TestOpenUpgradesVersion1Schema(t *testing.T) {
 	if err := s.CreateAccount(ctx, accounts.Account{ID: "a1", Email: "ada@example.com", Created: created}, "hash"); err != nil {
 		t.Fatal(err)
 	}
-	// Turn the schema back into version 1, as a database written before suspensions and email verification existed.
+	// Turn the schema back into version 1, as a database written before suspensions, email verification, and real-name fields existed.
 	for _, stmt := range []string{
+		`DROP TABLE account_monthly_spend`,
 		`DROP TABLE account_codes`,
-		`ALTER TABLE accounts DROP COLUMN email_verified, DROP COLUMN suspended_at, DROP COLUMN suspended_until, DROP COLUMN suspension_reason, DROP COLUMN suspended_by`,
+		`ALTER TABLE accounts DROP COLUMN email_verified, DROP COLUMN suspended_at, DROP COLUMN suspended_until, DROP COLUMN suspension_reason, DROP COLUMN suspended_by, DROP COLUMN realname_status, DROP COLUMN realname_birth_year, DROP COLUMN realname_birth_month, DROP COLUMN realname_pi, DROP COLUMN realname_verified_at`,
 		`UPDATE accounts_schema SET version = 1`,
 	} {
 		if _, err := s.DB().ExecContext(ctx, stmt); err != nil {
@@ -177,8 +178,9 @@ func TestOpenUpgradesVersion2Schema(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, stmt := range []string{
+		`DROP TABLE account_monthly_spend`,
 		`DROP TABLE account_codes`,
-		`ALTER TABLE accounts DROP COLUMN email_verified`,
+		`ALTER TABLE accounts DROP COLUMN email_verified, DROP COLUMN realname_status, DROP COLUMN realname_birth_year, DROP COLUMN realname_birth_month, DROP COLUMN realname_pi, DROP COLUMN realname_verified_at`,
 		`UPDATE accounts_schema SET version = 2`,
 	} {
 		if _, err := s.DB().ExecContext(ctx, stmt); err != nil {
