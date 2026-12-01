@@ -117,10 +117,26 @@ overlay.DrawFighterBoxes(d, p1, core.RGB(0x38bdf8), core.RGB(0xef4444))
 
 ## Draw statistics
 
-Report each frame's draw submissions in either of two ways, and the overlay shows them as a `Draw: N calls · N sprites · N batches` line, followed by `· N tris · N verts` once either count is non-zero:
+The overlay can count what the 2D drawing packages submit without the game keeping its own counters. Attach one [`sprite.DrawCounter`](sprite.md#optional-draw-counters) to the batches, tilemaps and particle emitters the frame draws, or to the scene that draws them (`Scene.Stats` attaches it to batches and tilemaps that have no counter of their own), reset it once per frame, and pass it to the overlay:
 
-1. **Pull via `Options.DrawStats`**: a `func() gamedebug.DrawStats` called whenever the overlay refreshes.
-2. **Push via `overlay.SetDrawStats(stats)`**: used when `Options.DrawStats` is nil; call it once per frame after drawing.
+```go
+var draws sprite.DrawCounter
+batch.Stats = &draws
+scene.Stats = &draws
+dust.Stats = &draws
+
+overlay := gamedebug.New(gamedebug.Options{DrawCounter: &draws})
+
+// In the frame's draw path, before drawing:
+draws.Reset()
+```
+
+The overlay shows `Draw: N calls · N sprites · N batches`, derived from `DrawCounter.Totals()`: one call per `DrawAtlas` run, item drawn alone, or whole-layer image; sprites count the items in atlas runs plus each single; batches count atlas runs plus whole-layer draws. A `DrawStats` source that also supplies triangles or vertices adds `· N tris · N verts` when either count is non-zero. When any item left or broke a run, a second line follows with the most frequent reason first: `breaks: mirror 50, lone 3`. Sprite batches report `tint`, `blend`, `mask`, `effect`, `mirror`, `unevenScale`, `alphaChange` and `lone`; tilemap layers report `tint`, `mirror`, `alphaChange`, `lone` and `imageChange` when a run breaks at a different tileset image; particle emitters report their particles' sprite reasons. `DrawCounter` is nil-safe, and release builds compile its methods to no-ops.
+
+Games that already aggregate counts keep the two reporting paths, whose line has the same shape:
+
+1. **Pull via `Options.DrawStats`**: a `func() gamedebug.DrawStats` called whenever the overlay refreshes. It takes precedence over the counter.
+2. **Push via `overlay.SetDrawStats(stats)`**: used when neither `Options.DrawStats` nor `Options.DrawCounter` is set; call it once per frame after drawing.
 
 ```go
 overlay := gamedebug.New(gamedebug.Options{
@@ -130,7 +146,7 @@ overlay := gamedebug.New(gamedebug.Options{
 })
 ```
 
-`overlay.DrawStats()` returns the current values and `overlay.HasDrawStats()` reports whether either source is set; the line stays hidden until one is. [`game/mcp`](mcp.md)'s `game_perf_readout` reports the same values.
+`overlay.DrawStats()` returns the current values, `overlay.DrawCounter()` the attached counter or nil, and `overlay.HasDrawStats()` reports whether any source is set; the line stays hidden until one is. [game/mcp](mcp.md)'s `game_perf_readout` reports the same values and, when a counter is attached, its `draw_break_reasons`.
 
 ## Named monitors
 
@@ -165,7 +181,7 @@ Pass `Sound: mixer` in `gamedebug.Options` to show live active/fading voice coun
 
 ## Resetting the readouts
 
-- `overlay.ResetStats()` clears the frame-time ring buffer and any pushed draw statistics and refreshes the HUD. An `Options.DrawStats` callback keeps reporting.
+- `overlay.ResetStats()` clears the frame-time ring buffer and any pushed draw statistics and refreshes the HUD. An `Options.DrawStats` callback and an `Options.DrawCounter` keep reporting.
 - `GCMonitor.Reset()` clears the GC frame history, hitch count, pause peaks and per-frame allocation averages, and re-reads the runtime counters so the next frame is measured from that point (see [GC and frame allocations](gc-and-allocations.md)).
 - `Profiler.Reset()` clears every timing scope's accumulated timings and history. Scope names keep their IDs, so a scope still open across the reset is charged to its own name, and a trace recording started with `StartRecording` keeps running and keeps its events.
 - `Monitors.Reset()` clears all sampled monitor histories while keeping registered series intact.

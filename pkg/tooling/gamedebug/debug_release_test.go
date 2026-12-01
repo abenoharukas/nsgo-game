@@ -167,6 +167,13 @@ func TestReleaseBuildIsDisabledZeroCostStub(t *testing.T) {
 	if dbg.HasDrawStats() || dbg.DrawStats() != (gamedebug.DrawStats{}) {
 		t.Fatal("Overlay recorded DrawStats in release build")
 	}
+	counter := &sprite.DrawCounter{}
+	counter.Atlas(3)
+	counter.Single("mirror")
+	counterBased := gamedebug.New(gamedebug.Options{DrawCounter: counter})
+	if counterBased.HasDrawStats() || counterBased.DrawCounter() != nil || counterBased.DrawStats() != (gamedebug.DrawStats{}) {
+		t.Fatal("Overlay recorded a DrawCounter in release build")
+	}
 	dbg.ResetStats()
 	dbg.SetScenes([]gamedebug.SceneSnapshot{{Name: "world"}})
 	dbg.RefreshScenes()

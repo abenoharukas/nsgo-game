@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/mcp"
 	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/game/pkg/tooling/gamedebug"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
@@ -424,6 +425,34 @@ func TestPerfRender3DAndStandaloneProviders(t *testing.T) {
 			t.Fatalf("zones = %+v, want [sim 2.5ms]", res.Zones)
 		}
 	})
+}
+
+func TestPerfReadoutReportsDrawCounterReasons(t *testing.T) {
+	counter := &sprite.DrawCounter{}
+	counter.Atlas(2)
+	counter.Single("mirror")
+	counter.BreakReason("imageChange")
+	counter.Layer()
+
+	var cx *core.Scope
+	app := nsgotest.Start(t, func(scope *core.Scope) core.Node {
+		cx = scope
+		if _, err := mcp.Attach(cx, mcp.Config{DrawCounter: counter}); err != nil {
+			t.Fatal(err)
+		}
+		return core.View{}
+	})
+
+	res := callTool[mcp.PerfReadoutResult](t, app, cx, mcp.ToolPerfReadout, nil)
+	if !res.Sources.DrawStats {
+		t.Fatalf("sources = %+v, want draw_stats=true", res.Sources)
+	}
+	if res.DrawCalls != 3 || res.Sprites != 3 || res.Batches != 2 {
+		t.Fatalf("draw stats = (%d,%d,%d), want (3,3,2)", res.DrawCalls, res.Sprites, res.Batches)
+	}
+	if res.DrawBreakReasons["mirror"] != 1 || res.DrawBreakReasons["imageChange"] != 1 {
+		t.Fatalf("draw_break_reasons = %v, want mirror 1 and imageChange 1", res.DrawBreakReasons)
+	}
 }
 
 func TestPerfErrorsAndStrictArguments(t *testing.T) {

@@ -3,8 +3,10 @@
 package gamedebug
 
 import (
+	"cmp"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -427,7 +429,7 @@ func (o *Overlay) Sound() *sound.Mixer {
 	return o.opts.Sound
 }
 
-// SetDrawStats updates the overlay's pushed per-frame draw statistics and refreshes the visible overlay. It is used when Options.DrawStats is nil.
+// SetDrawStats updates the overlay's pushed per-frame draw statistics and refreshes the visible overlay. It is used when Options.DrawStats and Options.DrawCounter are nil.
 func (o *Overlay) SetDrawStats(s DrawStats) {
 	if o == nil {
 		return
@@ -442,7 +444,7 @@ func (o *Overlay) SetDrawStats(s DrawStats) {
 	}
 }
 
-// DrawStats returns the current per-frame draw statistics from Options.DrawStats if configured, or the most recent SetDrawStats value.
+// DrawStats returns the current per-frame draw statistics from Options.DrawStats if configured, then from the attached DrawCounter, or the most recent SetDrawStats value.
 func (o *Overlay) DrawStats() DrawStats {
 	if o == nil {
 		return DrawStats{}
@@ -450,15 +452,27 @@ func (o *Overlay) DrawStats() DrawStats {
 	if o.opts.DrawStats != nil {
 		return o.opts.DrawStats()
 	}
+	if o.opts.DrawCounter != nil {
+		calls, items, batches := o.opts.DrawCounter.Totals()
+		return DrawStats{DrawCalls: calls, Sprites: items, Batches: batches}
+	}
 	return o.drawStats
 }
 
-// HasDrawStats reports whether draw statistics have been configured via Options.DrawStats or pushed via SetDrawStats.
+// DrawCounter returns the draw counter attached through Options.DrawCounter, or nil.
+func (o *Overlay) DrawCounter() *sprite.DrawCounter {
+	if o == nil {
+		return nil
+	}
+	return o.opts.DrawCounter
+}
+
+// HasDrawStats reports whether draw statistics have been configured via Options.DrawStats, Options.DrawCounter or pushed via SetDrawStats.
 func (o *Overlay) HasDrawStats() bool {
 	if o == nil {
 		return false
 	}
-	return o.opts.DrawStats != nil || o.hasDrawStats
+	return o.opts.DrawStats != nil || o.opts.DrawCounter != nil || o.hasDrawStats
 }
 
 // ResetStats clears the overlay's recorded frame timings and pushed draw statistics and refreshes the visible overlay.
@@ -863,16 +877,55 @@ func (o *Overlay) drawStatsView() core.Node {
 							_ = o.frameSig.Get()
 						}
 						ds := o.DrawStats()
-						line := fmt.Sprintf("Draw: %d calls · %d sprites · %d batches", ds.DrawCalls, ds.Sprites, ds.Batches)
-						if ds.Triangles > 0 || ds.Vertices > 0 {
-							line += fmt.Sprintf(" · %d tris · %d verts", ds.Triangles, ds.Vertices)
+						nodes := []core.Node{core.Text{Content: drawStatsLine(ds), Style: layerLabelStyle}}
+						if reasons := breakReasonsLine(o.DrawCounter()); reasons != "" {
+							nodes = append(nodes, core.Text{Content: reasons, Style: layerLabelStyle})
 						}
-						return core.Text{Content: line, Style: layerLabelStyle}
+						return core.Group(nodes)
 					}),
 				},
 			}
 		},
 	}
+}
+
+// drawStatsLine formats per-frame draw counts as the overlay's Draw line.
+func drawStatsLine(ds DrawStats) string {
+	line := fmt.Sprintf("Draw: %d calls · %d sprites · %d batches", ds.DrawCalls, ds.Sprites, ds.Batches)
+	if ds.Triangles > 0 || ds.Vertices > 0 {
+		line += fmt.Sprintf(" · %d tris · %d verts", ds.Triangles, ds.Vertices)
+	}
+	return line
+}
+
+// breakReasonsLine formats a counter's break reasons as "breaks: mirror 50, lone 3", most frequent first and then by name, or "" when the counter has none.
+func breakReasonsLine(c *sprite.DrawCounter) string {
+	if c == nil || len(c.Reasons) == 0 {
+		return ""
+	}
+	type reasonCount struct {
+		name  string
+		count int
+	}
+	counts := make([]reasonCount, 0, len(c.Reasons))
+	for name, count := range c.Reasons {
+		counts = append(counts, reasonCount{name: name, count: count})
+	}
+	slices.SortFunc(counts, func(a, b reasonCount) int {
+		if a.count != b.count {
+			return cmp.Compare(b.count, a.count)
+		}
+		return cmp.Compare(a.name, b.name)
+	})
+	var b strings.Builder
+	b.WriteString("breaks: ")
+	for i, rc := range counts {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		fmt.Fprintf(&b, "%s %d", rc.name, rc.count)
+	}
+	return b.String()
 }
 
 func (o *Overlay) profilerScopesView() core.Node {

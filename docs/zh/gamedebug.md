@@ -117,10 +117,26 @@ overlay.DrawFighterBoxes(d, p1, core.RGB(0x38bdf8), core.RGB(0xef4444))
 
 ## 绘制统计
 
-可以用以下两种方式提供每帧的绘制提交数，浮层会显示一行 `Draw: N calls · N sprites · N batches`，三角形数或顶点数不为零时再追加 `· N tris · N verts`：
+浮层可以直接统计 2D 绘制包提交的绘制，不需要游戏自己维护计数器。把一个 [`sprite.DrawCounter`](sprite.md#可选绘制计数器) 挂到本帧绘制的批次、瓦片地图和粒子发射器上，或者挂到绘制它们的场景上（`Scene.Stats` 会把计数器传给自身没有计数器的批次和瓦片地图），每帧重置一次，再交给浮层：
 
-1. **通过 `Options.DrawStats` 拉取**：一个 `func() gamedebug.DrawStats`，浮层每次刷新时调用。
-2. **通过 `overlay.SetDrawStats(stats)` 推送**：在 `Options.DrawStats` 为 nil 时使用，每帧绘制完成后调用一次。
+```go
+var draws sprite.DrawCounter
+batch.Stats = &draws
+scene.Stats = &draws
+dust.Stats = &draws
+
+overlay := gamedebug.New(gamedebug.Options{DrawCounter: &draws})
+
+// 在每帧的绘制路径中，绘制之前：
+draws.Reset()
+```
+
+浮层显示 `Draw: N calls · N sprites · N batches`，由 `DrawCounter.Totals()` 推导：一次 `DrawAtlas` 运行、一个单独绘制的条目或一次整层图片绘制都算一次 call；sprites 是 atlas 运行中的条目数加上每个单独绘制；batches 是 atlas 运行次数加上整层绘制次数。若 `DrawStats` 来源同时提供三角形或顶点数，任一计数非零时会追加 `· N tris · N verts`。若有过条目离开或截断了 atlas 运行，下一行按次数从多到少列出原因：`breaks: mirror 50, lone 3`。精灵批次报告 `tint`、`blend`、`mask`、`effect`、`mirror`、`unevenScale`、`alphaChange` 和 `lone`；瓦片图层报告 `tint`、`mirror`、`alphaChange`、`lone`，并在换成另一张图集图片截断运行时报告 `imageChange`；粒子发射器报告其粒子的精灵原因。`DrawCounter` 对 nil 安全，release 构建会把它的方法编译为空操作。
+
+已经自行汇总计数的游戏仍可使用下面两种上报方式，它们的显示行形状相同：
+
+1. **通过 `Options.DrawStats` 拉取**：一个 `func() gamedebug.DrawStats`，浮层每次刷新时调用，优先于计数器。
+2. **通过 `overlay.SetDrawStats(stats)` 推送**：在既没有设置 `Options.DrawStats` 也没有设置 `Options.DrawCounter` 时使用，每帧绘制完成后调用一次。
 
 ```go
 overlay := gamedebug.New(gamedebug.Options{
@@ -130,7 +146,7 @@ overlay := gamedebug.New(gamedebug.Options{
 })
 ```
 
-`overlay.DrawStats()` 返回当前数值，`overlay.HasDrawStats()` 表示两种来源是否设置了其一；都未设置时不显示这一行。[`game/mcp`](mcp.md) 的 `game_perf_readout` 报告的是同一组数值。
+`overlay.DrawStats()` 返回当前数值，`overlay.DrawCounter()` 返回挂载的计数器或 nil，`overlay.HasDrawStats()` 表示任一来源是否设置了；都未设置时不显示这一行。[`game/mcp`](mcp.md) 的 `game_perf_readout` 报告同一组数值，并在挂载计数器时报告其 `draw_break_reasons`。
 
 ## 命名监视器
 
@@ -165,7 +181,7 @@ monitors.Add("game/enemies_alive", "count", func() float64 { return float64(enem
 
 ## 重置读数
 
-- `overlay.ResetStats()` 清空帧耗时环形缓冲区和已推送的绘制统计，并刷新 HUD。`Options.DrawStats` 回调会继续提供数值。
+- `overlay.ResetStats()` 清空帧耗时环形缓冲区和已推送的绘制统计，并刷新 HUD。`Options.DrawStats` 回调与 `Options.DrawCounter` 会继续提供数值。
 - `GCMonitor.Reset()` 清空 GC 帧历史、卡顿计数、停顿峰值和每帧分配均值，并重新读取运行时计数器，下一帧从此刻开始计量（见 [GC 与帧分配预算](gc-and-allocations.md)）。
 - `Profiler.Reset()` 清空每个计时区间累积的耗时和历史。区间名保留原有 ID，因此跨越重置仍未结束的区间会计入它自己的名字；通过 `StartRecording` 开始的追踪录制会继续进行，已录制的事件也会保留。
 - `Monitors.Reset()` 清空所有监视器的采样历史，同时保留已注册的序列。

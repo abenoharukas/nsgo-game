@@ -68,6 +68,8 @@ type Burst struct {
 type Emitter struct {
 	// Atlas holds the image that Frames reference. Draw skips particle sprites when Atlas is nil.
 	Atlas *sprite.Atlas
+	// Stats, when not nil, counts the draw submissions its particles make and why sprites left or broke an atlas run. Draw adds to it and never resets it.
+	Stats *sprite.DrawCounter
 	// Frames are the atlas frames particles choose from at spawn time.
 	Frames []sprite.Frame
 	// X and Y are the emitter's position in the drawing.
@@ -576,6 +578,7 @@ func (e *Emitter) Draw(d *core.Drawing) {
 			e.batch.Sprites[i] = &e.sprites[i]
 		}
 		e.batch.Atlas = e.Atlas
+		e.batch.Stats = e.Stats
 		e.batch.Draw(d)
 	}
 

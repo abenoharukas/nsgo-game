@@ -227,6 +227,8 @@ The effect file is a format and its parameter values so far: nothing plays an `E
 
 Each live particle is one sprite in the emitter's `sprite.Batch`. Untinted particles, those without a `ColorCurve` or with a white one, draw in runs of one `DrawAtlas` call each ([nsgo-dev/game#28](https://github.com/nsgo-dev/game/issues/28)). A particle tinted by a non-white `ColorCurve` keeps its own image draw, which also allocates once inside NSGo's `Drawing`, so tinting thousands of particles costs more than fading them with `AlphaCurve`.
 
+Set `Emitter.Stats` to a [`sprite.DrawCounter`](sprite.md#optional-draw-counters) to count the emitter's particle submissions and why they left or broke atlas runs, in the same units the [debug overlay](gamedebug.md#draw-statistics) shows. Child sub-emitters report through their own `Stats`.
+
 `examples/fountain` is the stress scene for this: four seeded fountains topped up to 5000 live particles after every fixed step, all rotating and fading. Run it with NSGo's performance monitor and read the FPS line at the top right, with the window visible (a covered window pauses `game.Loop`):
 
 ```sh

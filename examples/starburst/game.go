@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/quality"
 	"github.com/nsgo-dev/game/pkg/save"
 	"github.com/nsgo-dev/game/pkg/sessionstats"
+	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/game/pkg/tooling/gamedebug"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
@@ -30,6 +31,10 @@ type GameController struct {
 	Quality *quality.Selector
 	// Session records release-safe frame and runtime metrics for this play session.
 	Session *sessionstats.Recorder
+	// debug is the development overlay, F3 toggles it and release builds compile it out.
+	debug *gamedebug.Overlay
+	// stats feeds the overlay's draw counts from the arena's single sprite batch.
+	stats sprite.DrawCounter
 
 	settings       *save.DefaultSettingsStore
 	frameSig       *core.Signal[uint64]
@@ -102,6 +107,11 @@ func NewGameView(cx *core.Scope, seed uint64) (*GameController, core.Node) {
 		touchVisible:   core.NewSignal(cx, touch.Visible()),
 		viewSize:       core.Size{Width: core.Points(VirtualWidth), Height: core.Points(VirtualHeight)},
 		lastHUDState:   initialHUD,
+	}
+	// The development overlay reads the arena's draw counts; release builds compile both the overlay and the counter to no-ops.
+	gc.debug = gamedebug.New(gamedebug.Options{DrawCounter: &gc.stats})
+	if gamedebug.Enabled() {
+		arena.Stats = &gc.stats
 	}
 	sel.OnChange = func(_ quality.Level, p quality.Preset) {
 		gc.Arena.ApplyQuality(p)
@@ -335,6 +345,7 @@ func (gc *GameController) buildView(cx *core.Scope) core.Node {
 					if size.Width > 0 && size.Height > 0 {
 						gc.viewSize = size
 					}
+					gc.stats.Reset()
 					gc.Arena.Draw(d, size)
 					gc.Touch.Resize(size, cx.Env().SafeArea())
 					if !gc.Arena.Paused && !gc.Arena.GameOver {
@@ -359,6 +370,7 @@ func (gc *GameController) buildView(cx *core.Scope) core.Node {
 		Children: []core.Node{
 			arenaView,
 			gc.hudOverlay(cx, full),
+			gc.debug.View(cx),
 		},
 	}
 }

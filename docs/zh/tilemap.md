@@ -394,3 +394,5 @@ stream.Draw(d, cam)
 [tileshape](tileshape.md) 基于这两者：它的 `View` 同样是 `physics.TileGrid`，从瓦片形状推导斜坡，并把实心格子与非整格瓦片形状合并为 `Boxes`、`StaticShapes`、`Outline` 和光照遮挡体，在每次变化后只重建附近的部分。
 
 普通正交、投影和分块图层可以调用 `Tilemap.SetAtlasBatching(true)`，将同一图集纹理中兼容的图块收集为 `DrawAtlas` 批次。默认行为保留原有操作顺序。带色调和翻转的图块会在不兼容批次处刷新；动画图块则使用当前帧的源矩形参与批处理。
+
+把 [`sprite.DrawCounter`](sprite.md#可选绘制计数器) 赋给 `Tilemap.Stats`，就能在不写逐图块代码的情况下统计该瓦片地图各图层提交的绘制。每次 `DrawLayer`、`Draw`、`DrawImageLayer` 和 `DrawObjectLayer` 都会累加：atlas 运行计入 `AtlasCalls`/`AtlasSprites`，单独绘制的图块计入 `SingleCalls` 并记录 `tint`、`mirror` 或 `lone`，整层静态缓存、区块和图片图层计入 `LayerCalls`，在另一张图集图片处截断运行时记录 `imageChange`，相邻图块透明度不同时记录 `alphaChange`。场景的 [`Scene.Stats`](scene.md) 会在 `Draw` 期间把计数器挂到自身没有计数器的瓦片地图上。[调试浮层](gamedebug.md#绘制统计) 会显示这些计数与原因。

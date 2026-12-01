@@ -169,6 +169,8 @@ type Arena struct {
 	Atlas    *sprite.Atlas
 	Camera   tilemap.Camera
 	Viewport screen.Viewport
+	// Stats, when not nil, counts the single sprite batch's draw submissions for the development overlay.
+	Stats *sprite.DrawCounter
 
 	seed     uint64
 	streams  *random.Streams
@@ -1525,6 +1527,7 @@ func (a *Arena) DrawWorld(d *core.Drawing) {
 	a.drawArenaFloor(d)
 
 	// Draw all ships, enemies, bullets, orbs, rings, and live emitter particles through ONE batch.
+	a.batch.Stats = a.Stats
 	a.batch.Draw(d)
 
 	// Draw crisp targeting reticle when aiming with mouse cursor.

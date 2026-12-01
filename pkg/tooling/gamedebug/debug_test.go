@@ -548,6 +548,46 @@ func TestOverlayDrawStatsAndResetStats(t *testing.T) {
 	}
 }
 
+func TestOverlayDrawCounterShowsCountsAndBreakReasons(t *testing.T) {
+	counter := &sprite.DrawCounter{}
+	counter.Atlas(3)
+	counter.Single("mirror")
+	counter.Single("mirror")
+	counter.BreakReason("lone")
+	counter.Layer()
+	dbg := gamedebug.New(gamedebug.Options{Visible: true, DrawCounter: counter})
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return core.View{
+			Style:    core.Style{Width: core.Pt(400), Height: core.Pt(300)},
+			Children: []core.Node{dbg.View(cx)},
+		}
+	})
+
+	if !dbg.HasDrawStats() || dbg.DrawCounter() != counter {
+		t.Fatalf("counter not attached: has=%v counter=%p", dbg.HasDrawStats(), dbg.DrawCounter())
+	}
+	ds := dbg.DrawStats()
+	if ds.DrawCalls != 4 || ds.Sprites != 5 || ds.Batches != 2 {
+		t.Fatalf("DrawStats() = %+v, want 4 calls, 5 items, 2 batches", ds)
+	}
+	if !app.Exists("debug-draw-stats") {
+		t.Fatal("debug-draw-stats section not mounted for a draw counter")
+	}
+	foundDraw := false
+	foundBreaks := false
+	for _, txt := range app.Texts() {
+		if strings.Contains(txt, "4 calls") && strings.Contains(txt, "5 sprites") {
+			foundDraw = true
+		}
+		if strings.Contains(txt, "breaks: mirror 2, lone 1") {
+			foundBreaks = true
+		}
+	}
+	if !foundDraw || !foundBreaks {
+		t.Fatalf("overlay texts %v missing the counter's draw line or break reasons", app.Texts())
+	}
+}
+
 func TestShapesAlignAcrossCameraZoomsAndRotations(t *testing.T) {
 	green := core.RGB(0x22C55E)
 	cyan := core.RGB(0x38BDF8)

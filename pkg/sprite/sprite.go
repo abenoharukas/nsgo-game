@@ -173,7 +173,7 @@ func (b *Batch) Draw(d *core.Drawing) {
 			if !ok {
 				b.flush(d, img)
 				if b.Stats != nil {
-					b.Stats.single(s.atlasBreakReason())
+					b.Stats.Single(s.atlasBreakReason())
 				}
 				if s.effectActive() {
 					s.drawEffect(d, b.Atlas, b.nextEffectSlot(&fxIdx))
@@ -185,7 +185,7 @@ func (b *Batch) Draw(d *core.Drawing) {
 			faded := s.Alpha < 1
 			if len(b.rects) > 0 && faded != b.faded {
 				if b.Stats != nil {
-					b.Stats.breakReason("alphaChange")
+					b.Stats.BreakReason("alphaChange")
 				}
 				b.flush(d, img)
 			}
@@ -219,17 +219,17 @@ func (b *Batch) flush(d *core.Drawing, img core.ImageSource) {
 	switch {
 	case len(b.rects) == 1:
 		if b.Stats != nil {
-			b.Stats.single("lone")
+			b.Stats.Single("lone")
 		}
 		b.lone.draw(d, img)
 	case len(b.rects) > 1 && b.faded:
 		if b.Stats != nil {
-			b.Stats.atlas(len(b.rects))
+			b.Stats.Atlas(len(b.rects))
 		}
 		d.Save().SetAlpha(1).DrawAtlas(img, b.rects, b.xforms, b.alphas).Restore()
 	case len(b.rects) > 1:
 		if b.Stats != nil {
-			b.Stats.atlas(len(b.rects))
+			b.Stats.Atlas(len(b.rects))
 		}
 		d.DrawAtlas(img, b.rects, b.xforms, nil)
 	}

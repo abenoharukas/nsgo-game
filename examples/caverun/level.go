@@ -100,6 +100,8 @@ type levelState struct {
 	shakeScale float32
 	sc         *scene.Scene
 	batch      sprite.Batch
+	// stats, when set, collects the scene's, tilemap's, batch's and emitters' draw submissions for the development overlay.
+	stats *sprite.DrawCounter
 	// world moves the player against the map's tiles and the static shapes of its hidden collision object layer.
 	world *physics.World
 
@@ -897,8 +899,19 @@ func (l *levelState) spriteCount() int {
 }
 
 func (l *levelState) draw(d *core.Drawing, alpha float64, vp screen.Viewport) {
+	l.stats.Reset()
 	l.syncSprites(alpha, vp)
 	l.sc.Draw(d)
+}
+
+// setDrawStats attaches c to the level's scene, sprite batch and particle emitters so the development overlay counts their draw submissions.
+func (l *levelState) setDrawStats(c *sprite.DrawCounter) {
+	l.stats = c
+	if l.sc != nil {
+		l.sc.Stats = c
+	}
+	l.dustEmitter.Stats = c
+	l.sparkEmitter.Stats = c
 }
 
 func approach(cur, target, maxDelta float32) float32 {

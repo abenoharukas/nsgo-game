@@ -318,4 +318,4 @@ if len(ops) == 0 {
 
 ### 可选绘制计数器
 
-`Batch.Stats` 可以接收开发诊断用的 `DrawCounter`。它记录 atlas 提交、单精灵提交和精灵级批次中断原因（`tint`、`blend`、`mask`、`effect`、`mirror`、`unevenScale`、`alphaChange` 和 `lone`），未设置时不会改变渲染。`AtlasCalls` 统计提交次数，`AtlasSprites` 统计这些提交中的精灵数量。`Draw` 只会累加计数，需要每帧数据时每帧调用一次 `Reset`。
+`Batch.Stats` 可以接收开发诊断用的 `DrawCounter`。它统计 atlas 提交（`AtlasCalls`、`AtlasSprites`）、单独绘制的条目（`SingleCalls`）和整层提交（`LayerCalls`），并记录精灵为何单独绘制或运行被截断：`tint`、`blend`、`mask`、`effect`、`mirror`、`unevenScale`、`alphaChange` 和 `lone`。不经过批次时，可以用 `Atlas(n)`、`Single(reason)`、`BreakReason(reason)` 和 `Layer()` 累加；`Totals()` 推导出浮层和 MCP 读数使用的绘制调用、条目和批次数。`Draw` 只会累加计数，需要每帧数据时每帧调用一次 `Reset`。`tilemap.Tilemap.Stats`、`scene.Scene.Stats` 和 `particles.Emitter.Stats` 接收同一个计数器，并由 [gamedebug](gamedebug.md#绘制统计) 显示。nil 计数器没有开销，release 构建会把它的方法编译为空操作。

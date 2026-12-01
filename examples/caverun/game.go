@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/screen"
 	"github.com/nsgo-dev/game/pkg/sessionstats"
 	"github.com/nsgo-dev/game/pkg/sound"
+	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/game/pkg/text"
 	"github.com/nsgo-dev/game/pkg/tooling/gamedebug"
 	"github.com/nsgo-dev/nsgo/audio"
@@ -62,7 +63,9 @@ type caveRun struct {
 
 	loop game.Loop
 	// debug is the development overlay and console, F3 toggles it and release builds compile it out.
-	debug   *gamedebug.Overlay
+	debug *gamedebug.Overlay
+	// stats feeds the overlay's draw counts from the level's scene, tilemap, sprite batch and particle emitters.
+	stats   sprite.DrawCounter
 	scenes  *scene.Manager
 	actions *input.Actions
 	// touch is the on-screen d-pad and jump button, which drive the same left, right and jump actions as the keyboard and controllers.
@@ -180,7 +183,7 @@ func newCaveRun(cx *core.Scope) (*caveRun, error) {
 	}
 	// The development overlay times the loop, toggles with F3, and with a wrapped loop binds pause, step and time scale keys and the matching console commands. Release builds compile all of it out.
 	debugConsole := gamedebug.NewConsole()
-	g.debug = gamedebug.New(gamedebug.Options{Console: debugConsole})
+	g.debug = gamedebug.New(gamedebug.Options{Console: debugConsole, DrawCounter: &g.stats})
 	g.debug.WrapLoop(&g.loop)
 
 	g.initSettings(cx)
@@ -277,6 +280,9 @@ func (g *caveRun) resetLevel() error {
 		return err
 	}
 	lvl.setSwarm(g.swarm.GetUntracked())
+	if gamedebug.Enabled() {
+		lvl.setDrawStats(&g.stats)
+	}
 	g.level = lvl
 	g.syncLevelAccessibility()
 	g.syncHUD()

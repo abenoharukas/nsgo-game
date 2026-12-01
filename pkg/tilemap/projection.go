@@ -473,6 +473,7 @@ func (m *Tilemap) drawProjectedLayer(d *core.Drawing, layer *TileLayer, cam *Cam
 		if m.atlasBatching {
 			m.queueLayerTile(d, layer, ts, localID, sx, sy, sw, sh, ox, oy, dstX, dstY, tw, th, gid&FlipMask)
 		} else {
+			m.countPlacedTile(layer.TintColor, layer.Tinted, gid&FlipMask)
 			drawPlacedTile(d, img, layer.TintColor, layer.Tinted, sx, sy, sw, sh, ox, oy, dstX, dstY, tw, th, gid&FlipMask)
 		}
 	}

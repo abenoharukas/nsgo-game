@@ -89,6 +89,9 @@ func (*Overlay) SetDrawStats(DrawStats) {}
 // DrawStats always returns the zero DrawStats in release builds.
 func (*Overlay) DrawStats() DrawStats { return DrawStats{} }
 
+// DrawCounter always returns nil in release builds.
+func (*Overlay) DrawCounter() *sprite.DrawCounter { return nil }
+
 // HasDrawStats always returns false in release builds.
 func (*Overlay) HasDrawStats() bool { return false }
 

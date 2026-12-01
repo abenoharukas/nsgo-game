@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/game/pkg/tooling/gamedebug"
 	"github.com/nsgo-dev/nsgo/automation"
 )
@@ -132,6 +133,8 @@ type PerfReadoutResult struct {
 	Batches   int    `json:"batches"`
 	Triangles uint64 `json:"triangles"`
 	Vertices  uint64 `json:"vertices"`
+	// DrawBreakReasons counts why draw items left or broke an atlas run, keyed by reason such as "mirror", "tint" or "imageChange", from the configured draw counter. Nil when no counter is attached or the last frame recorded none.
+	DrawBreakReasons map[string]int `json:"draw_break_reasons,omitempty"`
 
 	AllocsPerFrame      float64 `json:"allocs_per_frame"`
 	AllocBytesPerFrame  float64 `json:"alloc_bytes_per_frame"`
@@ -341,7 +344,34 @@ func (b *Bridge) hasPerfSource() bool {
 		b.cfg.Memory != nil ||
 		b.cfg.Monitors != nil ||
 		b.cfg.DrawStatsFunc != nil ||
+		b.cfg.DrawCounter != nil ||
 		b.cfg.RenderStatsFunc != nil
+}
+
+// drawCounter returns the draw counter configured directly on the bridge, or the one attached to its overlay.
+func (b *Bridge) drawCounter() *sprite.DrawCounter {
+	if b == nil {
+		return nil
+	}
+	if b.cfg.DrawCounter != nil {
+		return b.cfg.DrawCounter
+	}
+	if b.cfg.Overlay != nil {
+		return b.cfg.Overlay.DrawCounter()
+	}
+	return nil
+}
+
+// copyBreakReasons returns a copy of a counter's break reasons, or nil when it recorded none, so the readout does not share the counter's map.
+func copyBreakReasons(c *sprite.DrawCounter) map[string]int {
+	if c == nil || len(c.Reasons) == 0 {
+		return nil
+	}
+	out := make(map[string]int, len(c.Reasons))
+	for name, count := range c.Reasons {
+		out[name] = count
+	}
+	return out
 }
 
 type perfReadoutArgs struct {
@@ -419,6 +449,7 @@ func (b *Bridge) handlePerfReadout(_ context.Context, raw json.RawMessage) (any,
 		}
 	}
 
+	counter := b.drawCounter()
 	if b.cfg.DrawStatsFunc != nil {
 		ds := b.cfg.DrawStatsFunc()
 		res.Sources.DrawStats = true
@@ -435,7 +466,14 @@ func (b *Bridge) handlePerfReadout(_ context.Context, raw json.RawMessage) (any,
 		res.Batches = ds.Batches
 		res.Triangles = ds.Triangles
 		res.Vertices = ds.Vertices
+	} else if counter != nil {
+		calls, items, batches := counter.Totals()
+		res.Sources.DrawStats = true
+		res.DrawCalls = calls
+		res.Sprites = items
+		res.Batches = batches
 	}
+	res.DrawBreakReasons = copyBreakReasons(counter)
 
 	if b.cfg.RenderStatsFunc != nil {
 		rs := b.cfg.RenderStatsFunc()

@@ -169,11 +169,11 @@ func (l *Layer) sortedItems() []Item {
 	return l.order
 }
 
-func (l *Layer) draw(d *core.Drawing, cam *tilemap.Camera) {
+func (l *Layer) draw(d *core.Drawing, cam *tilemap.Camera, stats *sprite.DrawCounter) {
 	if l == nil || !l.Visible || len(l.Items) == 0 {
 		return
 	}
-	l.drawWithParallax(d, cam)
+	l.drawWithParallax(d, cam, stats)
 }
 
 func (l *Layer) update(dt time.Duration) {
@@ -207,6 +207,8 @@ type Scene struct {
 	Camera *tilemap.Camera
 	// Layers are the scene's layers, drawn in stable ascending Layer.Order.
 	Layers []*Layer
+	// Stats, when not nil, counts the draw submissions its layers make and why items left or broke atlas runs. Draw attaches it to batches and tilemaps that have no Stats of their own for that call, so one counter covers a whole scene.
+	Stats *sprite.DrawCounter
 
 	order      []*Layer
 	spriteHits map[*sprite.Sprite]HitOptions
@@ -274,6 +276,6 @@ func (s *Scene) Draw(d *core.Drawing) {
 	layers := s.sortedLayers()
 	defer clear(s.order)
 	for _, l := range layers {
-		l.draw(d, s.Camera)
+		l.draw(d, s.Camera, s.Stats)
 	}
 }

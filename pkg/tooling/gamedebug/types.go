@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/flow"
 	"github.com/nsgo-dev/game/pkg/online/netplay"
 	"github.com/nsgo-dev/game/pkg/sound"
+	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -47,6 +48,8 @@ type Options struct {
 	GC *GCMonitor
 	// DrawStats, when set, supplies live per-frame draw statistics displayed in the overlay and exposed to MCP performance readouts.
 	DrawStats func() DrawStats
+	// DrawCounter, when set, supplies live per-frame draw counts and break reasons collected by sprite.Batch, tilemap.Tilemap, scene.Scene and particles.Emitter counters, so the overlay and MCP readouts report draw calls without game-owned aggregation.
+	DrawCounter *sprite.DrawCounter
 	// AI, when set, supplies the chosen agent's behavior tree or state machine snapshot shown in the AI inspector panel.
 	// If it reads NSGo signals, the panel updates reactively; otherwise it refreshes on recorded frames and RefreshAI.
 	AI func() AISnapshot

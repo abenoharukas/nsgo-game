@@ -331,7 +331,8 @@ func (l *Layer) buildDrawEntries(dst []drawEntry, tmCam *tilemap.Camera, collect
 	}
 }
 
-func (l *Layer) drawEntries(d *core.Drawing, entries []drawEntry, tmCam *tilemap.Camera) {
+func (l *Layer) drawEntries(d *core.Drawing, entries []drawEntry, tmCam *tilemap.Camera, stats *sprite.DrawCounter) {
+	l.ysortDrawer.Stats = stats
 	for _, e := range entries {
 		if e.kind == entryYSortTile {
 			l.ysortDrawer.Push(d, &l.ysortTiles[e.tileIdx])
@@ -339,24 +340,39 @@ func (l *Layer) drawEntries(d *core.Drawing, entries []drawEntry, tmCam *tilemap
 		}
 		l.ysortDrawer.Flush(d)
 		switch e.kind {
-		case entryTilemap:
-			e.tilemap.Draw(d, tmCam)
-		case entryTileLayer:
-			e.tilemap.DrawLayer(d, e.tileLayer, tmCam)
-		case entryImageLayer:
-			e.tilemap.DrawImageLayer(d, e.imageLayer, tmCam)
+		case entryTilemap, entryTileLayer, entryImageLayer:
+			prev := e.tilemap.Stats
+			if prev == nil {
+				e.tilemap.Stats = stats
+			}
+			switch e.kind {
+			case entryTilemap:
+				e.tilemap.Draw(d, tmCam)
+			case entryTileLayer:
+				e.tilemap.DrawLayer(d, e.tileLayer, tmCam)
+			case entryImageLayer:
+				e.tilemap.DrawImageLayer(d, e.imageLayer, tmCam)
+			}
+			e.tilemap.Stats = prev
 		case entryBatch:
 			if e.batch.Atlas != nil {
+				prev := e.batch.Stats
+				if prev == nil {
+					e.batch.Stats = stats
+				}
 				e.batch.Draw(d)
+				e.batch.Stats = prev
 			}
 		case entrySprite:
 			if e.batch.Atlas != nil && e.sprite != nil {
 				l.scratchBatch.Atlas = e.batch.Atlas
+				l.scratchBatch.Stats = stats
 				l.scratchOne[0] = e.sprite
 				l.scratchBatch.Sprites = l.scratchOne[:]
 				l.scratchBatch.Draw(d)
 				l.scratchOne[0] = nil
 				l.scratchBatch.Atlas = nil
+				l.scratchBatch.Stats = nil
 			}
 		case entryDrawable:
 			if e.drawable.Visible && e.drawable.Draw != nil {

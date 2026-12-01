@@ -23,7 +23,7 @@ func (s *Scene) DrawScreenLayers(d *core.Drawing) {
 	defer clear(s.order)
 	for _, l := range layers {
 		if l != nil && l.Space == SpaceScreen {
-			l.draw(d, nil)
+			l.draw(d, nil, s.Stats)
 		}
 	}
 }
@@ -250,7 +250,7 @@ func (o *Overlay3D) drawContent(d *core.Drawing, size core.Size) {
 	o.order = layers
 	defer clear(o.order)
 	for _, l := range layers {
-		l.draw(d, nil)
+		l.draw(d, nil, nil)
 	}
 	for _, b := range o.Batches {
 		if b != nil {
