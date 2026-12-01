@@ -26,7 +26,7 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-func f32Ptr(v float32) *float32         { return &v }
+func f32Ptr(v float32) *float32           { return &v }
 func vec3Ptr(x, y, z float32) *[3]float32 { return &[3]float32{x, y, z} }
 
 func assertVec3Near(t *testing.T, label string, got, want math3d.Vec3, tol float32) {
