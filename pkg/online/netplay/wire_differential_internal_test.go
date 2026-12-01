@@ -548,7 +548,7 @@ func FuzzWireMembership(f *testing.F) {
 		} else {
 			// Ensure valid leave window: from < until and until > tick.
 			from = tick
-			until = tick + 5
+			until = tick + 1 + until%10
 		}
 
 		// MemberChange (join).
