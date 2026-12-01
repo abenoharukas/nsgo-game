@@ -464,7 +464,7 @@ claude mcp add game-editor -- go tool game mcp
 选区是上下文，绝不是写入目标：用户与智能体共用同一个编辑器，智能体工作期间用户的一次点击不能把它的写入改投到别的对象上。`object_set_field`、`object_duplicate`、`object_group`、`object_move_under` 与 `object_visibility` 在为并行任务持有对象之前只解析一次要编辑的对象，持有、写入与报告的都是这同一组对象：
 
 - 给出 `id`（或 `ids`）时，编辑所指定的对象。
-- 省略时，若处于打开的智能体回合中，编辑用户发送请求时固定下来的对象，即 `agent_turn_get` 返回的 `selectionIds`，与当前选中了什么无关。只编辑一个对象的工具遇到固定了多个对象的请求会拒绝，并要求传入 `id`。
+- 省略时，若处于打开的智能体回合中（`⌘L`、智能体面板、发送后的排队请求、后台任务或自动化运行），编辑该请求在发送或排队时固定下来的对象，即 `agent_turn_get` 返回的 `selectionIds`，与当前选中了什么无关。后台任务与自动化各自通过任务会话（`NSGO_EDITOR_TASK_ID`）解析自身的固定回合，不会覆盖前台回合。只编辑一个对象的工具遇到固定了多个对象的请求会拒绝，并要求传入 `id`。
 - 省略时，若不在回合中，返回修复建议为 `pass id; selection_get shows the selected object` 的 `EditError`，不做任何改动；若回合的请求没有固定任何对象，修复建议改为指向 `agent_turn_get`。
 - 固定的对象已不在打开的场景中时，以问题 `the object the request was about was removed or renamed` 拒绝，并建议用 `scene_read` 重新读取场景，与未知 `id` 的错误不同。
 
