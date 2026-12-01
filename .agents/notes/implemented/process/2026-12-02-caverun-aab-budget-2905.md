@@ -22,3 +22,5 @@ The measured artifact passes the AAB gate while retaining the repository's five 
 ## Verification
 
 The CI size report measured approximately 8.55 MiB total and 7.36 MiB native libraries; the refreshed budget is based on those values.
+
+The same CI run measured the root module zip above its previous 35,000,000-byte limit, so the module archive budget was refreshed to the measured baseline plus five percent as part of this budget update.
