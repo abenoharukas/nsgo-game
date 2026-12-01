@@ -14,6 +14,8 @@ The biggest change is where a game lives. In Godot you assemble scenes in the ed
 | `.tscn` scene, `PackedScene` | YAML scene document (`sceneformat`) built into layers | [Editor & Scene Format](editor.md) |
 | `get_tree().change_scene_to_file()` | `scene.Manager.Switch` with a transition | [scene](scene.md) |
 | `Node2D` tree, `CanvasLayer` | `scene.Scene` layers in world or screen space | [scene](scene.md) |
+| `Line2D` | `sprite.Line` (or built-in `line2d` scene component) with width curve, gradient, tiled/stretched texture, joints, caps, and closed loops | [sprite](sprite.md#textured-polylines-and-polygons) |
+| `Polygon2D` | `sprite.Polygon` (or built-in `polygon2d` scene component) with concave ear-clipping triangulation, vertex colors, explicit or offset/rotated/scaled tiled UVs, and inverted fills | [sprite](sprite.md#textured-polylines-and-polygons) |
 | `VisibleOnScreenNotifier2D`, `VisibleOnScreenEnabler2D` | A scene object's built-in `on_screen` component (`entered`/`exited` events, `pause` list), or `scene.ScreenNotifier` in Go | [scene](scene.md#on-screen-notifiers-in-scene-files) |
 | `Node3D` tree, groups | `scene3d.Node` tree (`FindByTag`, `FindByName`); scene object `groups` (`BuiltScene.InGroup`, `World.InGroup`/`FirstInGroup`/`AddToGroup`/`RemoveFromGroup`, and `BuildNodes3D` node tags) | [scene3d](scene3d.md), [Entities](entities.md#groups), [Editor & Scene Format](editor.md) |
 | `get_node("Body/Sprite")`, `move_child`, `get_index`, `is_ancestor_of` | `BuiltObject.Find("body/sprite")` (or `"Body/Sprite"`), `Hierarchy2D.MoveChild`, `Index`, `EachDescendant`, and `IsAncestor` | [Entities](entities.md#2d-transform-hierarchy), [Editor & Scene Format](editor.md) |
