@@ -122,7 +122,8 @@ The overlay can count what the 2D drawing packages submit without the game keepi
 ```go
 var draws sprite.DrawCounter
 batch.Stats = &draws
-scene.Stats = &draws
+s := scene.NewScene(nil)
+s.Stats = &draws
 dust.Stats = &draws
 
 overlay := gamedebug.New(gamedebug.Options{DrawCounter: &draws})

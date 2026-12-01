@@ -122,7 +122,8 @@ overlay.DrawFighterBoxes(d, p1, core.RGB(0x38bdf8), core.RGB(0xef4444))
 ```go
 var draws sprite.DrawCounter
 batch.Stats = &draws
-scene.Stats = &draws
+s := scene.NewScene(nil)
+s.Stats = &draws
 dust.Stats = &draws
 
 overlay := gamedebug.New(gamedebug.Options{DrawCounter: &draws})
