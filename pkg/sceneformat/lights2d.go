@@ -266,9 +266,15 @@ func canonicalComponentMap(comps map[string]any) map[string]any {
 			var wrapped any
 			if pts, ok := fv.([][2]float64); ok {
 				wrapped = flowPointList(pts)
+			} else if pts, ok := fv.([]PathPoint2D); ok {
+				wrapped = flowPathPoint2DList(pts)
 			} else if (cn == Occluder2DComponentName || cn == NavRegion2DComponentName) && fk == "points" && fv != nil {
 				if pts, msg := checkPointList(fv); msg == "" {
 					wrapped = flowPointList(pts)
+				}
+			} else if cn == Path2DComponentName && fk == "points" && fv != nil {
+				if pts, msg := checkPathPoint2DList(fv); msg == "" {
+					wrapped = flowPathPoint2DList(pts)
 				}
 			}
 			if wrapped != nil {

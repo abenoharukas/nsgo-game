@@ -3648,6 +3648,8 @@ func cloneAny(v any) any {
 		return slices.Clone(x)
 	case []sceneformat.Point:
 		return slices.Clone(x)
+	case []sceneformat.PathPoint2D:
+		return slices.Clone(x)
 	default:
 		return v
 	}

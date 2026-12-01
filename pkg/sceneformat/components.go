@@ -36,9 +36,11 @@ const (
 	FieldCircle
 	// FieldPolygon holds a list of 2D points [{x, y}, ...] in object-local space and decodes to a Go []Point.
 	FieldPolygon
+	// FieldBezierPoints holds a list of 2D cubic Bézier path points [{x, y, inX, inY, outX, outY}, ...] in object-local space and decodes to a Go []PathPoint2D.
+	FieldBezierPoints
 )
 
-// String returns the kind's name as written in error messages: "bool", "int", "float", "string", "[]string", "[][2]float64", "point", "rect", "circle" or "polygon".
+// String returns the kind's name as written in error messages: "bool", "int", "float", "string", "[]string", "[][2]float64", "point", "rect", "circle", "polygon" or "bezier_points".
 func (k FieldKind) String() string {
 	switch k {
 	case FieldBool:
@@ -61,6 +63,8 @@ func (k FieldKind) String() string {
 		return "circle"
 	case FieldPolygon:
 		return "polygon"
+	case FieldBezierPoints:
+		return "bezier_points"
 	default:
 		return "FieldKind(" + strconv.Itoa(int(k)) + ")"
 	}
@@ -213,7 +217,7 @@ func normalizeFields(owner, noun string, fields []Field) ([]Field, error) {
 		}
 		seen[f.Name] = struct{}{}
 		where := fmt.Sprintf("%s %s %q", owner, noun, f.Name)
-		if f.Kind < FieldBool || f.Kind > FieldPolygon {
+		if f.Kind < FieldBool || f.Kind > FieldBezierPoints {
 			return nil, fmt.Errorf("sceneformat: %s has unknown kind %v", where, f.Kind)
 		}
 		if len(f.Enum) > 0 && f.Kind != FieldString {
@@ -566,6 +570,8 @@ func zeroValue(k FieldKind) any {
 		return Circle{}
 	case FieldPolygon:
 		return []Point(nil)
+	case FieldBezierPoints:
+		return []PathPoint2D(nil)
 	default:
 		return ""
 	}
@@ -656,6 +662,12 @@ func (f Field) check(v any) (any, string) {
 		return c, ""
 	case FieldPolygon:
 		pts, msg := checkPolygon(v)
+		if msg != "" {
+			return nil, msg
+		}
+		return pts, ""
+	case FieldBezierPoints:
+		pts, msg := checkPathPoint2DList(v)
 		if msg != "" {
 			return nil, msg
 		}

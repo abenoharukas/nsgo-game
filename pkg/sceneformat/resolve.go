@@ -849,6 +849,8 @@ func cloneAny(v any) any {
 		return slices.Clone(x)
 	case []Point:
 		return slices.Clone(x)
+	case []PathPoint2D:
+		return slices.Clone(x)
 	default:
 		return v
 	}

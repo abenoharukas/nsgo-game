@@ -982,6 +982,19 @@ func multiRegisteredFieldControl(
 			sub("x", "X", func(p sceneformat.Point) float64 { return p.X }, func(p sceneformat.Point, v float64) sceneformat.Point { p.X = v; return p }),
 			sub("y", "Y", func(p sceneformat.Point) float64 { return p.Y }, func(p sceneformat.Point, v float64) sceneformat.Point { p.Y = v; return p }),
 		}}
+	case sceneformat.FieldBezierPoints:
+		return core.Text{
+			TestID: testID,
+			ContentFunc: func() string {
+				v, mixed := read()
+				if mixed {
+					return ed.T("inspector.mixed")
+				}
+				pts, _ := sceneformat.ParseBezierPoints(v)
+				return ed.T("inspectorExtra.verticesCount", l10n.Param("count", len(pts)))
+			},
+			Style: core.Style{FontSize: 12},
+		}
 	default:
 		if len(f.Enum) > 0 {
 			opts := make([]ui.Option[string], len(f.Enum))

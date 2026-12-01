@@ -388,10 +388,13 @@ var builtinEditorComponents = func() *sceneformat.ComponentRegistry {
 	if err := sceneformat.RegisterBehaviorComponents(reg); err != nil {
 		panic(err)
 	}
+	if err := sceneformat.RegisterPath2DComponents(reg); err != nil {
+		panic(err)
+	}
 	return reg
 }()
 
-// lookupComponentType returns the schema of cn from e.components when set, or from the built-in component registry (physics + animator + 2D lighting + skeletal + 2D navigation + timer + on_screen + motion behaviors).
+// lookupComponentType returns the schema of cn from e.components when set, or from the built-in component registry (physics + animator + 2D lighting + skeletal + 2D navigation + timer + on_screen + motion behaviors + 2D paths).
 func (e *Editor) lookupComponentType(cn string) (sceneformat.ComponentType, bool) {
 	if e != nil && e.components != nil {
 		if ct, ok := e.components.Lookup(cn); ok {
@@ -3506,6 +3509,37 @@ func registeredFieldControlFor(
 							pt = sceneformat.Point{X: (a.X + b.X) / 2, Y: (a.Y + b.Y) / 2}
 						} else if n == 1 {
 							pt = sceneformat.Point{X: next[0].X + 16, Y: next[0].Y}
+						}
+						set(append(next, pt))
+					},
+				},
+			},
+		}
+	case sceneformat.FieldBezierPoints:
+		return ui.HStack{
+			Gap: 6,
+			Children: []core.Node{
+				core.Text{
+					TestID: testID,
+					ContentFunc: func() string {
+						pts, _ := sceneformat.ParseBezierPoints(get())
+						return ed.T("inspectorExtra.verticesCount", l10n.Param("count", len(pts)))
+					},
+					Style: core.Style{FontSize: 12},
+				},
+				ui.Button{
+					TestID:   testID + "-add",
+					Text:     ed.T("inspectorExtra.addVertex"),
+					Size:     ui.SizeSmall,
+					Variant:  ui.ButtonSecondary,
+					Disabled: disabled,
+					OnPress: func() {
+						pts, _ := sceneformat.ParseBezierPoints(get())
+						next := slices.Clone(pts)
+						var pt sceneformat.PathPoint2D
+						if n := len(next); n >= 1 {
+							last := next[n-1]
+							pt = sceneformat.PathPoint2D{X: last.X + 40, Y: last.Y}
 						}
 						set(append(next, pt))
 					},
