@@ -115,7 +115,7 @@ func sceneV3Field(f reflect.StructField) jsonschema.Field {
 }
 
 // cutsceneV2Fields names the Go fields of Cutscene that version 2 added; the version 1 schema leaves them out, since Validate refuses them in a version 1 document.
-var cutsceneV2Fields = map[string]bool{"Kind": true, "Scene": true, "Length": true, "Tracks": true}
+var cutsceneV2Fields = map[string]bool{"Kind": true, "Scene": true, "Length": true, "BlendOut": true, "Tracks": true}
 
 // cutsceneV1Field maps a Cutscene field as jsonschema.YAMLField does, skipping the timeline fields version 2 added.
 func cutsceneV1Field(f reflect.StructField) jsonschema.Field {

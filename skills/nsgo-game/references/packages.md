@@ -60,7 +60,7 @@ Every non-internal package under `github.com/nsgo-dev` (shown relative to that p
 | `game/pkg/tilemap/tileshape` | Experimental | Tilemap collision geometry: a physics `TileGrid` view, slopes from Tiled per-tile shapes, merged outlines, static boxes and `lights2d` occluders |
 | `game/pkg/postfx` | Experimental | Chained Kage shader post-processing passes over the game frame |
 | `game/pkg/skeletal` | Experimental | 2D bone rigs, IK, skins and YAML rig definitions |
-| `game/pkg/cutscene` | Experimental | Skippable video and YAML timeline cutscenes (camera, actor, dialogue, sound and music tracks) |
+| `game/pkg/cutscene` | Experimental | Skippable video and 2D/3D YAML timeline cutscenes (2D & 3D camera shots/moves/orbit/dolly/useCamera with `blendOut`, actor moves & `anim3d` skeletal states, dialogue, sound and music tracks) |
 | `game/pkg/placeholder` | Experimental | CC0 prototyping pack (sprites, tiles, pixel font, sounds, glTF models) with import sidecars |
 
 ## Input, 2D physics, audio and UI
