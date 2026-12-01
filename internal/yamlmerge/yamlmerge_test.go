@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/internal/yamlmerge"
+	_ "github.com/nsgo-dev/game/internal/yamlmerge/formats"
 	"github.com/nsgo-dev/game/pkg/animclip"
 	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/game/pkg/datatable"

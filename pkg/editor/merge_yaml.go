@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/internal/yamlmerge"
+	_ "github.com/nsgo-dev/game/internal/yamlmerge/formats"
 	_ "github.com/nsgo-dev/game/pkg/animclip"
 	_ "github.com/nsgo-dev/game/pkg/cutscene"
 	_ "github.com/nsgo-dev/game/pkg/datatable"
