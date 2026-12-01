@@ -203,7 +203,7 @@ plugins:
     module: example.com/healthkit
 ```
 
-使用 `game plugin` 管理项目插件（见 [命令行工具](cli.md#game-plugin) 与 [项目文件](project.md#从版本-1-迁移到版本-2)）：
+使用 `game plugin` 管理项目插件（见 [命令行工具](cli.md#plugin) 与 [项目文件](project.md#从版本-1-迁移到版本-2)）：
 
 ```sh
 go tool game plugin add example.com/healthkit@v0.2.0
@@ -212,4 +212,4 @@ go tool game plugin sync
 go tool game plugin remove healthkit
 ```
 
-`game plugin add` 会运行 `go get`、读取该模块的 `plugin.yaml`（校验 `api`、`engine`、`requires` 与 `conflicts`）、更新 `game.yaml`、通过 `go get -tool` 注册 `entries.cli` 工具并执行 `game plugin sync`。`game plugin sync` 根据 `game.yaml` 与已安装模块的 `plugin.yaml` 生成 `plugins_gen.go`（`runtimePlugins []gameplugin.Plugin`）与 `editor_plugins_gen.go`（`//go:build gameeditor`，`editorPlugins []editor.Plugin`）；当生成文件缺失或过期时，`game check` 会直接报错提示重新同步。
+`game plugin add` 会运行 `go get`、读取该模块的 `plugin.yaml`（校验 `api`、`engine`、`requires` 与 `conflicts`）、更新 `game.yaml` 并执行 `game plugin sync`。`game plugin sync` 根据 `game.yaml` 与已安装模块的 `plugin.yaml` 生成 `plugins_gen.go`（`var Plugins = []gameplugin.Plugin{...}`）与 `editor_plugins_gen.go`（`//go:build gameeditor`，`var editorPlugins = []editor.Plugin{...}`）；当生成文件缺失或过期时，`game check` 会直接报错提示重新同步。

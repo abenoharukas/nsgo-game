@@ -1002,7 +1002,7 @@ A plugin extends the scene editor with its own panels, an inspector for its own 
 ```yaml
 plugins:
   - name: health
-    module: github.com/nsgo-dev/game/examples/fieldmedic
+    module: example.com/fieldmedic
 ```
 
 A registered plugin the open project does not list stays off, and the order of `plugins:` is the order its panels and tools appear in. `OpenProject` reports in the status bar any plugins the project lists that this binary lacks (`MissingPlugins`) or cannot run because of an API or engine mismatch (`PluginProblems`). `go tool game editor` registers no plugins and no component types, so a game that has its own builds its own editor command. `go tool game generate editor` writes one into a game's `main` package, built with the `gameeditor` tag in place of the game, that calls `editorcmd.Main` with the game's `Components` and its `editorPlugins` slice (declared in `editor_plugins_gen.go` and kept in sync by `go tool game plugin sync`), and `go tool game editor` runs it on the project ([Command Line](cli.md#generate)). Package `editorcmd` is the command line both share: `New(Options)` builds an editor with the component types, plugins, name and library given and `ProjectAssets` set, checking scenes against the component types together with the built-in physics components (`body2d`, `collider2d`, `trigger2d` and their 3D forms) the registry does not register itself, `Open(ed, args)` opens a project, a scene or a clip as `go tool game editor` does, and `Main` and `Run` parse the command line, open the project in the working directory without arguments and show the window, 1120 by 680 points unless `Options.WindowWidth` and `Options.WindowHeight` set another size. An editor command written by hand calls `editorcmd.Main` the same way:

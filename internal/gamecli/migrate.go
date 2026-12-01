@@ -106,8 +106,18 @@ func migrateGameYAML(a *app, target string, checkOnly bool) (bool, string, error
 	if err != nil {
 		return false, filePath, err
 	}
+	var (
+		modsLoaded bool
+		cachedMods []goModule
+	)
 	out, changed, err := migrateGameYAMLBytes(data, func(pluginName string) (string, error) {
-		return resolveMigratedPluginModule(a, dir, pluginName)
+		if !modsLoaded {
+			modsLoaded = true
+			if mods, lerr := listGoModules(a, dir); lerr == nil {
+				cachedMods = mods
+			}
+		}
+		return resolveMigratedPluginModuleWithMods(dir, pluginName, cachedMods)
 	})
 	if err != nil {
 		return false, filePath, err
@@ -300,11 +310,9 @@ func readGoModPath(dir string) string {
 		if line == "" || strings.HasPrefix(line, "//") {
 			continue
 		}
-		if rest, ok := strings.CutPrefix(line, "module "); ok {
-			fields := strings.Fields(rest)
-			if len(fields) > 0 {
-				return strings.Trim(fields[0], `"`)
-			}
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && fields[0] == "module" {
+			return strings.Trim(fields[1], `"`)
 		}
 	}
 	return ""
@@ -336,13 +344,13 @@ func listGoModules(a *app, dir string) ([]goModule, error) {
 	return mods, nil
 }
 
-// resolveMigratedPluginModule finds the Go module path for a v1 editor.plugins name:
+// resolveMigratedPluginModuleWithMods finds the Go module path for a v1 editor.plugins name:
 // first by checking plugin.yaml in every imported module from go.mod, then falling back
 // to the project's own module path (hand-wired plugin).
-func resolveMigratedPluginModule(a *app, dir, pluginName string) (string, error) {
+func resolveMigratedPluginModuleWithMods(dir, pluginName string, mods []goModule) (string, error) {
 	mainMod := readGoModPath(dir)
 	absDir, _ := filepath.Abs(dir)
-	if mods, err := listGoModules(a, dir); err == nil {
+	if len(mods) > 0 {
 		if mainMod == "" {
 			for _, mod := range mods {
 				if mod.Main && absDir != "" && sameCleanPath(mod.effectiveDir(), absDir) {

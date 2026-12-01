@@ -275,6 +275,15 @@ entries:
 		return &gotSpecs
 	}
 
+	// Rejects malformed or uninstall version queries before running go get.
+	for _, badSpec := range []string{"example.com/healthkit@", "example.com/healthkit@none", "example.com/healthkit@v1@v2", "example.com/healthkit@v1 v2"} {
+		a, _, stderr := newTestApp(t)
+		addStub(a)
+		if code := run([]string{"plugin", "-project", dir, "add", badSpec}, a); code != 2 {
+			t.Fatalf("add %q: exit %d, want 2 (stderr=%q)", badSpec, code, stderr.String())
+		}
+	}
+
 	// Refuses adding medbay before its required dependency healthkit is present.
 	a, _, stderr := newTestApp(t)
 	addStub(a)
@@ -374,6 +383,13 @@ plugins:
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("list problems missing %q:\n%s", want, stdout.String())
 		}
+	}
+
+	// Refuses removing healthkit while medbay still requires it.
+	a, _, stderr = newTestApp(t)
+	a.goRun = stubPluginGo(&mods, nil)
+	if code := run([]string{"plugin", "-project", dir, "remove", "healthkit"}, a); code != 1 || !strings.Contains(stderr.String(), "still requires") {
+		t.Fatalf("remove required dep healthkit: exit %d, stderr=%q", code, stderr.String())
 	}
 
 	// Remove medbay updates game.yaml and regenerates files.
@@ -525,6 +541,12 @@ func Plugin() editor.Plugin {
 		"-require=example.com/healthkit@v0.0.0",
 		"-replace=example.com/healthkit="+pluginDir,
 	)
+	mergeGoSum(t, filepath.Join(projDir, "go.sum"), filepath.Join(gameDir, "go.sum"))
+	download := exec.Command("go", "mod", "download")
+	download.Dir, download.Env = projDir, append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS="+strings.TrimSpace(os.Getenv("GOFLAGS")+" -mod=mod"))
+	if out, err := download.CombinedOutput(); err != nil {
+		t.Fatalf("go mod download: %v\n%s", err, out)
+	}
 
 	// Enable healthkit in game.yaml and run `game plugin sync` using real go list.
 	f, err := project.ReadFS(os.DirFS(projDir))

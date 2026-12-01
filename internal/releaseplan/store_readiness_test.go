@@ -17,7 +17,7 @@ import (
 func TestCheckStoreReadinessWarnsOnDefaultTitleAndMissingMedia(t *testing.T) {
 	dir := t.TempDir()
 	proj := &project.File{
-		Version: 1,
+		Version: project.CurrentVersion,
 		Name:    "Starter Game",
 		ID:      "dev.example.starter",
 	}
@@ -34,7 +34,7 @@ func TestCheckStoreReadinessWarnsOnDefaultTitleAndMissingMedia(t *testing.T) {
 
 	// origin.keep: [name] suppresses the default title warning.
 	projKeep := &project.File{
-		Version: 1,
+		Version: project.CurrentVersion,
 		Name:    "Starter Game",
 		ID:      "dev.example.starter",
 		Origin:  &project.Origin{Kind: "template", Keep: []string{"name"}},
@@ -49,7 +49,7 @@ func TestCheckStoreReadinessWarnsOnDefaultTitleAndMissingMedia(t *testing.T) {
 func TestCheckStoreReadinessCapturePlanMissingMismatchAndPlaceholder(t *testing.T) {
 	dir := t.TempDir()
 	proj := &project.File{
-		Version: 1,
+		Version: project.CurrentVersion,
 		Name:    "Starlight Drift",
 		ID:      "dev.example.starlight",
 	}
@@ -164,7 +164,7 @@ shots:
 
 func TestCheckStoreReadinessListingMediaMissingAndPlanMismatch(t *testing.T) {
 	dir := t.TempDir()
-	proj := &project.File{Version: 1, Name: "Starlight Drift", ID: "dev.example.starlight"}
+	proj := &project.File{Version: project.CurrentVersion, Name: "Starlight Drift", ID: "dev.example.starlight"}
 
 	if err := os.MkdirAll(filepath.Join(dir, "store", "en-US"), 0o755); err != nil {
 		t.Fatal(err)
@@ -190,7 +190,7 @@ app_store:
 	}
 
 	// EvaluateReadiness also surfaces the listing warning and default title warning.
-	projDefault := &project.File{Version: 1, Name: "Platformer Game", ID: "dev.example.starlight"}
+	projDefault := &project.File{Version: project.CurrentVersion, Name: "Platformer Game", ID: "dev.example.starlight"}
 	evalItems := EvaluateReadiness("ios", dir, projDefault)
 	if got := itemByID(t, evalItems, ReadinessIDStoreTitle); got.Status != ReadinessWarn {
 		t.Fatalf("EvaluateReadiness store_title = %+v, want warn", got)
@@ -249,7 +249,7 @@ func TestCheckStoreReadinessListingRefusesPathTraversal(t *testing.T) {
 	writeTestPNG(t, outsideFile, 1290, 2796)
 
 	dir := filepath.Join(parent, "game")
-	proj := &project.File{Version: 1, Name: "Starlight Drift", ID: "dev.example.starlight"}
+	proj := &project.File{Version: project.CurrentVersion, Name: "Starlight Drift", ID: "dev.example.starlight"}
 	if err := os.MkdirAll(filepath.Join(dir, "store", "en-US"), 0o755); err != nil {
 		t.Fatal(err)
 	}

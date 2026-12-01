@@ -1148,6 +1148,9 @@ func (p *Pack) Paths() []string {
 
 // FindPlugin returns the enabled plugin entry called name, or nil.
 func (f *File) FindPlugin(name string) *Plugin {
+	if f == nil {
+		return nil
+	}
 	for i := range f.Plugins {
 		if f.Plugins[i].Name == name {
 			return &f.Plugins[i]

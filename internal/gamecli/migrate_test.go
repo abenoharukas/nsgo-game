@@ -160,6 +160,23 @@ func TestMigrateDropsEmptyEditorSectionAndRefusesBadV1(t *testing.T) {
 		}
 	})
 
+	t.Run("preserves tags section and strips comments canonically", func(t *testing.T) {
+		dir := t.TempDir()
+		v1 := "# project settings\nversion: 1\nname: Tagged\nid: dev.example.tagged\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\ntags:\n  file: data/tags.yaml\n"
+		if err := os.WriteFile(filepath.Join(dir, project.FileName), []byte(v1), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		a, _, stderr := newTestApp(t)
+		if code := run([]string{"migrate", dir}, a); code != 0 {
+			t.Fatalf("exit %d: %s", code, stderr.String())
+		}
+		got := readFile(t, dir, project.FileName)
+		want := "version: 2\nname: Tagged\nid: dev.example.tagged\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\ntags:\n  file: data/tags.yaml\n"
+		if got != want {
+			t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+		}
+	})
+
 	t.Run("refuses v1 with top-level plugins", func(t *testing.T) {
 		dir := t.TempDir()
 		v1 := "version: 1\nname: Bad\nid: dev.example.bad\nappVersion: 0.1.0\nwindow: {width: 640, height: 360}\nplugins: [{name: a, module: example.com/a}]\n"

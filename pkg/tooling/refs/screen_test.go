@@ -200,7 +200,7 @@ tracks:
         value: 1
 `
 	fsys := fstest.MapFS{
-		"game.yaml":                      {Data: []byte("version: 1\nname: Test\nid: dev.nsgo.test\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n")},
+		"game.yaml":                      {Data: []byte("version: 2\nname: Test\nid: dev.nsgo.test\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n")},
 		"screens/reward.screen.yaml":     {Data: []byte(rewardScreen)},
 		"anims/reward_in.animation.yaml": {Data: []byte(clipYAML)},
 	}

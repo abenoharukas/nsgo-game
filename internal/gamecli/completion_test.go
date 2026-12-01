@@ -120,6 +120,7 @@ type completionCase struct {
 var gameCompletionCases = []completionCase{
 	{"game ", []string{"admin", "assets", "audio", "bake", "bench", "capture", "check", "completion", "credits", "datatable", "deps", "dev", "dlc", "doctor", "editor", "generate", "help", "index", "library", "loadtest", "manifest", "mcp", "merge", "migrate", "mv", "navmesh", "net", "new", "pack", "pixelfx", "playtest", "plugin", "project", "release", "replay", "schema", "size", "sprite", "tex", "version", "wire"}},
 	{"game loadtest ", []string{"check", "run"}},
+	{"game plugin ", []string{"add", "list", "remove", "sync"}},
 	{"game pa", []string{"pack"}},
 	{"game pack -", []string{"-extrude", "-in", "-max-height", "-max-width", "-name", "-out", "-padding", "-scale", "-trim"}},
 	{"game pack -m", []string{"-max-height", "-max-width"}},

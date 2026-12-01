@@ -779,11 +779,9 @@ func readGoModModulePath(goModPath string) string {
 		if line == "" || strings.HasPrefix(line, "//") {
 			continue
 		}
-		if rest, ok := strings.CutPrefix(line, "module "); ok {
-			fields := strings.Fields(rest)
-			if len(fields) > 0 {
-				return strings.Trim(fields[0], `"`)
-			}
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && fields[0] == "module" {
+			return strings.Trim(fields[1], `"`)
 		}
 	}
 	return ""

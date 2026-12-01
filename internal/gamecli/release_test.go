@@ -782,7 +782,7 @@ assets:
 }
 
 func TestReleaseWarnsOnMissingListingMediaAndDefaultTitle(t *testing.T) {
-	dir := newGameDir(t, "version: 1\nname: Starter Game\nexport:\n  presets:\n    - platform: android\n")
+	dir := newGameDir(t, "version: 2\nname: Starter Game\nexport:\n  presets:\n    - platform: android\n")
 	recordNSGo(t, nil)
 
 	a, _, stderr := newTestApp(t)
@@ -798,7 +798,7 @@ func TestReleaseWarnsOnMissingListingMediaAndDefaultTitle(t *testing.T) {
 	}
 
 	// Set a custom title, add a capture plan, capture its media, and re-run release -> warnings clear.
-	if err := os.WriteFile(filepath.Join(dir, "game.yaml"), []byte("version: 1\nname: Starlight Drift\nexport:\n  presets:\n    - platform: android\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "game.yaml"), []byte("version: 2\nname: Starlight Drift\nexport:\n  presets:\n    - platform: android\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	writeCaptureFile(t, dir, "scenes/title.scene.yaml", []byte("version: 1\nname: Title\nvirtualWidth: 32\nvirtualHeight: 16\nbackgroundColor: '#112233'\n"))

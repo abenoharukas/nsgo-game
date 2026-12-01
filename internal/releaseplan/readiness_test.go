@@ -179,7 +179,7 @@ controls:
 	}
 
 	proj := &project.File{
-		Version: 1,
+		Version: project.CurrentVersion,
 		Name:    "Cave Run",
 		ID:      "com.example.caverun",
 	}

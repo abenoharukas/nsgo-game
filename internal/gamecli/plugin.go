@@ -91,13 +91,14 @@ func definePlugin(a *app, fs *flag.FlagSet) func() error {
 type fileSnapshot struct {
 	path    string
 	data    []byte
+	perm    os.FileMode
 	existed bool
 }
 
 func snapshotFiles(paths ...string) ([]fileSnapshot, error) {
 	snaps := make([]fileSnapshot, 0, len(paths))
 	for _, p := range paths {
-		data, err := os.ReadFile(p)
+		info, err := os.Stat(p)
 		if errors.Is(err, os.ErrNotExist) {
 			snaps = append(snaps, fileSnapshot{path: p, existed: false})
 			continue
@@ -105,7 +106,11 @@ func snapshotFiles(paths ...string) ([]fileSnapshot, error) {
 		if err != nil {
 			return nil, err
 		}
-		snaps = append(snaps, fileSnapshot{path: p, data: data, existed: true})
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return nil, err
+		}
+		snaps = append(snaps, fileSnapshot{path: p, data: data, perm: info.Mode().Perm(), existed: true})
 	}
 	return snaps, nil
 }
@@ -114,7 +119,11 @@ func restoreSnapshots(snaps []fileSnapshot) error {
 	var err error
 	for _, s := range snaps {
 		if s.existed {
-			err = errors.Join(err, replaceFile(s.path, s.data))
+			perm := s.perm
+			if perm == 0 {
+				perm = 0o644
+			}
+			err = errors.Join(err, writeFileAtomic(s.path, s.data, perm))
 		} else {
 			if rmErr := os.Remove(s.path); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
 				err = errors.Join(err, rmErr)
@@ -124,13 +133,25 @@ func restoreSnapshots(snaps []fileSnapshot) error {
 	return err
 }
 
+func validatePluginVersionQuery(ver string) error {
+	if ver == "" || ver == "none" {
+		return fmt.Errorf("invalid version query %q", ver)
+	}
+	if strings.Contains(ver, "@") || strings.IndexFunc(ver, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+		return fmt.Errorf("invalid version query %q", ver)
+	}
+	return nil
+}
+
 func pluginAdd(a *app, dir, spec string) error {
 	modPath, ver, hasAt := strings.Cut(spec, "@")
 	if err := manifest.ValidateModulePath(modPath); err != nil {
 		return usagef("invalid module %q: %v", spec, err)
 	}
-	if hasAt && strings.TrimSpace(ver) == "" {
-		return usagef("invalid module version in %q", spec)
+	if hasAt {
+		if err := validatePluginVersionQuery(ver); err != nil {
+			return usagef("invalid module version in %q: %v", spec, err)
+		}
 	}
 
 	gamePath := filepath.Join(dir, project.FileName)
@@ -142,6 +163,8 @@ func pluginAdd(a *app, dir, spec string) error {
 		gamePath,
 		filepath.Join(dir, "go.mod"),
 		filepath.Join(dir, "go.sum"),
+		filepath.Join(dir, pluginsGenFile),
+		filepath.Join(dir, editorPluginsGenFile),
 	)
 	if err != nil {
 		return err
@@ -263,8 +286,52 @@ func pluginRemove(a *app, dir, name string) error {
 		}
 	}
 
+	next := f.Clone()
+	next.Plugins = slices.DeleteFunc(next.Plugins, func(p project.Plugin) bool { return p.Name == name })
+	if len(next.Plugins) == 0 {
+		next.Plugins = nil
+	}
+
+	mainMod := readGoModPath(dir)
+	hasExternal := hasExternalPlugins(next, mainMod)
+	var mods []goModule
+	if hasExternal {
+		mods, err = listGoModules(a, dir)
+		if err != nil {
+			return err
+		}
+		modByPath, listedMain := indexModules(mods, dir)
+		if listedMain != "" {
+			mainMod = listedMain
+		}
+		for _, other := range next.Plugins {
+			if other.Module == mainMod {
+				continue
+			}
+			om, ok := modByPath[other.Module]
+			if !ok {
+				continue
+			}
+			odir, derr := resolveModuleDir(a, dir, om)
+			if derr != nil {
+				continue
+			}
+			omManifest, perr := manifest.ParseFS(os.DirFS(odir), ".")
+			if perr != nil {
+				continue
+			}
+			if constraint, needs := omManifest.Requires[entry.Module]; needs {
+				return fmt.Errorf("plugin %q (%s) still requires %q (%s %s); remove %q first", other.Name, other.Module, name, entry.Module, constraint, other.Name)
+			}
+		}
+	}
+
 	gamePath := filepath.Join(dir, project.FileName)
-	snaps, err := snapshotFiles(gamePath)
+	snaps, err := snapshotFiles(
+		gamePath,
+		filepath.Join(dir, pluginsGenFile),
+		filepath.Join(dir, editorPluginsGenFile),
+	)
 	if err != nil {
 		return err
 	}
@@ -272,11 +339,6 @@ func pluginRemove(a *app, dir, name string) error {
 		return errors.Join(cause, restoreSnapshots(snaps))
 	}
 
-	next := f.Clone()
-	next.Plugins = slices.DeleteFunc(next.Plugins, func(p project.Plugin) bool { return p.Name == name })
-	if len(next.Plugins) == 0 {
-		next.Plugins = nil
-	}
 	encoded, err := project.Encode(next)
 	if err != nil {
 		return err
@@ -286,18 +348,9 @@ func pluginRemove(a *app, dir, name string) error {
 	}
 
 	// Regenerate generated files if external plugins remain or generated files already exist.
-	mainMod := readGoModPath(dir)
-	hasExternal := hasExternalPlugins(next, mainMod)
 	hasGenFiles := fileExists(filepath.Join(dir, pluginsGenFile)) || fileExists(filepath.Join(dir, editorPluginsGenFile))
 	var written []string
 	if hasExternal || hasGenFiles {
-		var mods []goModule
-		if hasExternal {
-			mods, err = listGoModules(a, dir)
-			if err != nil {
-				return rollback(err)
-			}
-		}
 		written, err = syncPluginFiles(a, dir, next, mods, false)
 		if err != nil {
 			return rollback(err)
@@ -608,7 +661,7 @@ func syncPluginFiles(a *app, dir string, f *project.File, mods []goModule, check
 	}
 	written := make([]string, 0, len(targets))
 	for _, t := range targets {
-		if err := os.WriteFile(filepath.Join(dir, t.name), t.data, 0o644); err != nil {
+		if err := writeFileAtomic(filepath.Join(dir, t.name), t.data, 0o644); err != nil {
 			return nil, err
 		}
 		written = append(written, t.name)

@@ -1002,7 +1002,7 @@ Go 插件编译进程序而不是在运行时加载，是因为 Go 没有跨平�
 ```yaml
 plugins:
   - name: health
-    module: github.com/nsgo-dev/game/examples/fieldmedic
+    module: example.com/fieldmedic
 ```
 
 已注册但未被当前项目列出的插件保持关闭；`plugins:` 的顺序就是插件面板和工具出现的顺序。`OpenProject` 会在状态栏中报告项目要求、但本程序未内置的插件（`MissingPlugins`）以及因 API 或引擎版本不兼容而无法运行的插件（`PluginProblems`）。`go tool game editor` 不注册任何插件，也不注册任何组件类型，因此有自己插件的游戏要构建自己的编辑器命令。`go tool game generate editor` 会在游戏的 `main` 包中写出一个这样的命令，它带 `gameeditor` 标签构建、代替游戏本身，用游戏的 `Components` 和 `editorPlugins`（声明在 `editor_plugins_gen.go` 中并由 `go tool game plugin sync` 维护）调用 `editorcmd.Main`，`go tool game editor` 会在项目上运行它（[命令行](cli.md#generate)）。`editorcmd` 包是两者共用的命令行：`New(Options)` 用给定的组件类型、插件、名称和库构建编辑器并设置 `ProjectAssets`，按这些组件类型以及注册表本身没有注册的内置物理组件（`body2d`、`collider2d`、`trigger2d` 及其 3D 形式）检查场景，`Open(ed, args)` 像 `go tool game editor` 一样打开项目、场景或剪辑，`Main` 和 `Run` 解析命令行，没有参数时打开工作目录中的项目，并显示窗口，窗口大小为 1120×680 点，除非 `Options.WindowWidth` 和 `Options.WindowHeight` 设置了其他大小。手写的编辑器命令也以同样的方式调用 `editorcmd.Main`：
