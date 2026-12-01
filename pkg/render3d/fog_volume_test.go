@@ -551,7 +551,7 @@ func TestFogVolumeGPUMatchesCPUAndGoldens(t *testing.T) {
 			if tc.checkCPU {
 				samplePts := [][2]int{
 					{fvTestW / 2, fvTestH / 2},
-					{fvTestW / 2, fvTestH*2/3},
+					{fvTestW / 2, fvTestH * 2 / 3},
 					{fvTestW/2 + 12, fvTestH / 2},
 					{fvTestW/2 - 12, fvTestH/2 - 8},
 				}
