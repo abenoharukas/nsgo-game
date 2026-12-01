@@ -263,9 +263,9 @@ func (s *listenHostSim) Step(inputs []netplay.InputFrame) {
 	}
 }
 
-func (s *listenHostSim) Save() []byte     { return nil }
+func (s *listenHostSim) Save() []byte      { return nil }
 func (s *listenHostSim) Load([]byte) error { return nil }
-func (s *listenHostSim) Checksum() uint64 { return s.sum }
+func (s *listenHostSim) Checksum() uint64  { return s.sum }
 
 func TestListenHostLockstepSession(t *testing.T) {
 	hub := netplay.NewLoopbackHub(netplay.LoopbackConfig{})
