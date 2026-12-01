@@ -53,6 +53,12 @@ type Options struct {
 	Identities map[string]IdentityVerifier
 	// Mailer sends email verification and password reset codes; nil disables RequestEmailVerification and RequestPasswordReset (returning ErrMailDisabled).
 	Mailer Mailer
+	// RealNameVerifier checks player legal names and 18-digit Resident IDs against an authority such as NPPA; nil disables VerifyRealName and QueryRealName.
+	RealNameVerifier RealNameVerifier
+	// BehaviorReporter receives sign-in and sign-out events for mainland China anti-addiction play-behavior reporting; nil disables reporting.
+	BehaviorReporter BehaviorReporter
+	// AntiAddiction configures mainland China minor play-time window and guest trial enforcement; nil disables enforcement.
+	AntiAddiction *AntiAddictionPolicy
 	// Logger receives account events and store errors, never secrets; nil discards them.
 	Logger *slog.Logger
 	// Now is the service's clock; nil uses time.Now.
@@ -65,19 +71,23 @@ type Options struct {
 
 // Service is the account service. It is safe for concurrent use.
 type Service struct {
-	cfg         Config
-	store       Store
-	signer      *authtoken.Signer
-	keySet      *authtoken.KeySet
-	verifier    *authtoken.Verifier
-	self        *authtoken.Verifier
-	providers   map[string]IdentityVerifier
-	mailer      Mailer
-	mailLimiter *mailRateLimiter
-	log         *slog.Logger
-	now         func() time.Time
-	rand        io.Reader
-	hashes      chan struct{}
+	cfg              Config
+	store            Store
+	realNameStore    RealNameStore
+	signer           *authtoken.Signer
+	keySet           *authtoken.KeySet
+	verifier         *authtoken.Verifier
+	self             *authtoken.Verifier
+	providers        map[string]IdentityVerifier
+	mailer           Mailer
+	mailLimiter      *mailRateLimiter
+	realNameVerifier RealNameVerifier
+	behaviorReporter BehaviorReporter
+	antiAddiction    *AntiAddictionPolicy
+	log              *slog.Logger
+	now              func() time.Time
+	rand             io.Reader
+	hashes           chan struct{}
 
 	dummyOnce sync.Once
 	dummy     string
@@ -152,7 +162,21 @@ func New(cfg Config, opts Options) (*Service, error) {
 	cfg.Audiences = slices.Clone(cfg.Audiences)
 	cfg.AllowedOrigins = slices.Clone(cfg.AllowedOrigins)
 	cfg.Mail = cfg.Mail.clone()
-	s := &Service{cfg: cfg, store: opts.Store, signer: signer, providers: map[string]IdentityVerifier{}, mailer: opts.Mailer, log: opts.Logger, now: opts.Now, rand: opts.Rand}
+	rnStore, _ := opts.Store.(RealNameStore)
+	s := &Service{
+		cfg:              cfg,
+		store:            opts.Store,
+		realNameStore:    rnStore,
+		signer:           signer,
+		providers:        map[string]IdentityVerifier{},
+		mailer:           opts.Mailer,
+		realNameVerifier: opts.RealNameVerifier,
+		behaviorReporter: opts.BehaviorReporter,
+		antiAddiction:    cloneAntiAddictionPolicy(opts.AntiAddiction),
+		log:              opts.Logger,
+		now:              opts.Now,
+		rand:             opts.Rand,
+	}
 	limit, window := s.mailRateConfig()
 	s.mailLimiter = newMailRateLimiter(limit, window)
 	for name, v := range opts.Identities {
@@ -490,6 +514,9 @@ func (s *Service) RefreshFor(ctx context.Context, session Secret, audience strin
 	if err := s.checkSuspension(ctx, a, "refresh"); err != nil {
 		return Credentials{}, err
 	}
+	if err := s.checkPlayWindow(ctx, a, audience); err != nil {
+		return Credentials{}, err
+	}
 	tok, claims, err := s.signer.IssueFor(sess.AccountID, audience)
 	if err != nil {
 		return Credentials{}, err
@@ -510,6 +537,7 @@ func (s *Service) SignOut(ctx context.Context, session Secret) error {
 		return s.storeError("delete session", err)
 	}
 	s.log.InfoContext(ctx, "accounts: signed out", "account", sess.AccountID)
+	s.reportBehavior(ctx, sess.ID, sess.AccountID, BehaviorLogout)
 	return nil
 }
 
@@ -572,6 +600,7 @@ func (s *Service) openSession(ctx context.Context, accountID, passwordHash strin
 	if err != nil {
 		return Credentials{}, err
 	}
+	s.reportBehavior(ctx, id, accountID, BehaviorLogin)
 	return Credentials{AccountID: accountID, Session: NewSecret(id + "." + encoded), Token: NewSecret(tok), Expires: claims.Expires, Created: created}, nil
 }
 

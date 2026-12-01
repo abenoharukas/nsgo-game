@@ -349,6 +349,6 @@ core.Show{
 
 ## China anti-addiction rules
 
-The core-free `online/antiaddiction` package evaluates the mainland China minor play window using a server-supplied clock and holiday date set. It also exposes the under-8, 8–15 and 16–17 per-payment and monthly spending caps. Keep the clock and holiday calendar on the server. Client clocks and age flags are not authoritative. [Releasing in Mainland China](shipping-china.md) covers the rest of the publishing requirements.
+`accounts.Service` supports mainland China real-name verification (`VerifyRealName`, `QueryRealName`, `POST /v1/me/realname`), play-window enforcement on `Refresh` (`Options.AntiAddiction`, `PlayStatus`, `GET /v1/me/compliance`), atomic monthly minor spending caps in fen (`CheckSpend`, `CheckAndRecordSpend`, `POST /v1/me/spend/check`), and login/logout behavior reporting (`Options.BehaviorReporter`). The store (schema version 4 in `sqlstore`, `sqlitestore`, `pgstore`, and `MemoryStore`) persists only verification status, birth year and month, and pseudonymized `PI`—never the player's plaintext legal name or Resident ID number. Pair it with `online/antiaddiction` (fixed UTC+8 Beijing time, versioned YAML holiday/workday calendar, 18-digit Resident ID validation, guest trial policy, and fen spending caps) and `online/antiaddiction/nppa` (pure-Go AES-128-GCM and SHA-256 NPPA client). [Releasing in Mainland China](shipping-china.md) covers the full publishing requirements.
 
 See [Deploying backend services](backend-deploy.md) for production store and daemon topology.

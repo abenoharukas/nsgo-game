@@ -5,8 +5,11 @@ package sqlitestore_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -240,5 +243,93 @@ func TestOpenUpgradesVersion2Schema(t *testing.T) {
 	}
 	if a, err := s.Account(ctx, "a1"); err != nil || !a.EmailVerified {
 		t.Fatalf("account after verify on upgraded db = %+v, %v", a, err)
+	}
+}
+
+// version3Schema is the schema sqlstore wrote at version 3, before real-name verification and monthly spend existed.
+var version3Schema = []string{
+	`CREATE TABLE accounts_schema (version INTEGER NOT NULL)`,
+	`INSERT INTO accounts_schema (version) VALUES (3)`,
+	`CREATE TABLE accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE, email_verified INTEGER NOT NULL DEFAULT 0, password_hash TEXT NOT NULL DEFAULT '', created_at BIGINT NOT NULL, suspended_at BIGINT, suspended_until BIGINT, suspension_reason TEXT NOT NULL DEFAULT '', suspended_by TEXT NOT NULL DEFAULT '')`,
+	`CREATE TABLE account_identities (provider TEXT NOT NULL, subject TEXT NOT NULL, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, created_at BIGINT NOT NULL, PRIMARY KEY (provider, subject), UNIQUE (account_id, provider))`,
+	`CREATE TABLE account_sessions (id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, secret_hash TEXT NOT NULL, created_at BIGINT NOT NULL)`,
+	`CREATE INDEX account_sessions_account ON account_sessions (account_id)`,
+	`CREATE TABLE account_codes (id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, kind TEXT NOT NULL, email TEXT NOT NULL, secret_hash TEXT NOT NULL, created_at BIGINT NOT NULL, expires_at BIGINT NOT NULL)`,
+	`CREATE INDEX account_codes_account ON account_codes (account_id)`,
+	`INSERT INTO accounts (id, email, email_verified, password_hash, created_at) VALUES ('a1', 'ada@example.com', 1, 'hash', 1795000000000)`,
+}
+
+func TestOpenUpgradesVersion3SchemaAndRealNameSpend(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "accounts-v3.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range version3Schema {
+		if _, err := db.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := sqlitestore.Open(ctx, path)
+	if err != nil {
+		t.Fatalf("open a version 3 database: %v", err)
+	}
+	var version int
+	if err := s.DB().QueryRowContext(ctx, `SELECT version FROM accounts_schema`).Scan(&version); err != nil || version != sqlstore.SchemaVersion {
+		t.Fatalf("schema version after upgrade = %d, %v; want %d", version, err, sqlstore.SchemaVersion)
+	}
+
+	verifiedAt := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	if err := s.SetRealName(ctx, "a1", &accounts.RealName{
+		Status:     accounts.RealNameVerified,
+		BirthYear:  2012,
+		BirthMonth: 5,
+		PI:         "pi-sqlite-1",
+		VerifiedAt: verifiedAt,
+	}); err != nil {
+		t.Fatalf("SetRealName: %v", err)
+	}
+
+	// Concurrent spend checks against a 20000 fen cap (5000 fen each -> at most 4 succeed).
+	var okCount atomic.Int32
+	var wg sync.WaitGroup
+	for range 10 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := s.CheckAndRecordSpend(ctx, "a1", "2026-12", 5000, 5000, 20000); err == nil {
+				okCount.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if got := okCount.Load(); got != 4 {
+		t.Fatalf("concurrent SQLite spend successes = %d, want 4", got)
+	}
+	if _, err := s.CheckAndRecordSpend(ctx, "a1", "2026-12", 100, 5000, 20000); !errors.Is(err, accounts.ErrSpendCapExceeded) {
+		t.Fatalf("post-cap SQLite spend err = %v, want ErrSpendCapExceeded", err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Reopen and verify RealName and MonthlySpend persisted cleanly.
+	s, err = sqlitestore.Open(ctx, path)
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	defer func() { _ = s.Close() }()
+	a, err := s.Account(ctx, "a1")
+	if err != nil || a.RealName == nil || a.RealName.Status != accounts.RealNameVerified || a.RealName.BirthYear != 2012 || a.RealName.BirthMonth != 5 || a.RealName.PI != "pi-sqlite-1" || !a.RealName.VerifiedAt.Equal(verifiedAt) {
+		t.Fatalf("after reopen RealName = %+v, err=%v", a.RealName, err)
+	}
+	total, err := s.MonthlySpend(ctx, "a1", "2026-12")
+	if err != nil || total != 20000 {
+		t.Fatalf("after reopen MonthlySpend = (%d, %v), want (20000, nil)", total, err)
 	}
 }
