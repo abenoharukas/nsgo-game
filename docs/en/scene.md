@@ -30,6 +30,7 @@ hud.AddDrawable(scene.NewDrawable(func(d *core.Drawing) {
 - **Y-sorting (`DepthSort = scene.SortY`)**: sorts sprites, custom `Drawable`s, and tiles from any `tilemap.TileLayer` with `YSort: true` in one stable painter's-order list by ascending Y (with optional `SortKey` / `SpriteSortKey` overrides and per-tile `sort_origin_y` offsets). Non-Y-sorted tilemap layers before Y-sorted layers draw behind sprites, and trailing non-Y-sorted layers (such as roofs) draw above them; use `AddTileLayer(m, layer)` to bind a single tile layer to a specific scene layer.
 - **`Drawable`**: wraps custom `Draw`, `Update`, `Hit`, `OnPress`, and `OnTouch` hooks with its own `Z` and `Visible` flag. Its zero value has `Visible: false`; start with `scene.NewDrawable(fn)`.
 - **`Scene.Update(dt)`** advances `Camera`, tilemaps, and custom drawables in layer order; **`Scene.Draw(d)`** draws every visible layer while preserving `d`'s transform and paint state.
+- **2D camera follow rig and trauma shake**: pair `Scene.Camera` with `tilemap.CameraRig` for drag margins (`DeadZone` / `DragMargins`), velocity look-ahead, target offset, separate position/rotation/zoom smoothing, and smoothed bounds transitions, and call `Camera.AddTrauma` for additive noise-based offset and roll shake ([tilemap](tilemap.md#follow-rig-camerarig)). YAML scenes can author these settings under `camera.follow` and `camera.shake` and instantiate them via `BuiltScene.NewCamera()` and `BuiltScene.NewCameraRig(cam)`.
 
 ## Hit testing and input dispatch
 

@@ -14,6 +14,7 @@ The biggest change is where a game lives. In Godot you assemble scenes in the ed
 | `.tscn` scene, `PackedScene` | YAML scene document (`sceneformat`) built into layers | [Editor & Scene Format](editor.md) |
 | `get_tree().change_scene_to_file()` | `scene.Manager.Switch` with a transition | [scene](scene.md) |
 | `Node2D` tree, `CanvasLayer` | `scene.Scene` layers in world or screen space | [scene](scene.md) |
+| `Camera2D` (drag margins, offset, smoothing, `ignore_rotation`, `limit_smoothed`, shake) | `tilemap.Camera` + `tilemap.CameraRig` (`Offset`, `DeadZone`/`DragMargins`, `LookAhead`, `PositionSpeed`, `RotationSpeed`, `ZoomSpeed`, `LimitSpeed`, `FollowRotation`, `AddTrauma`) and `camera.follow` / `camera.shake` in scene YAML | [tilemap](tilemap.md#follow-rig-camerarig), [scene](scene.md) |
 | `VisibleOnScreenNotifier2D`, `VisibleOnScreenEnabler2D` | A scene object's built-in `on_screen` component (`entered`/`exited` events, `pause` list), or `scene.ScreenNotifier` in Go | [scene](scene.md#on-screen-notifiers-in-scene-files) |
 | `Node3D` tree, groups | `scene3d.Node` tree, `FindByTag` | [scene3d](scene3d.md) |
 | `CSGCombiner3D`, `CSGBox3D`, `CSGSphere3D`, `CSGCylinder3D`, `CSGTorus3D`, `CSGPolygon3D`, `CSGMesh3D` | `pkg/world3d/csg` booleans and polygon Depth/Spin/Path extrusion, scene `csg` combiners evaluated and hash-cached by `scenemodel.Build` with `TriMeshCollider` collision and `go tool game bake csg` to `.glb` | [World 3D](world3d.md#csg-blockouts-world3dcsg) |

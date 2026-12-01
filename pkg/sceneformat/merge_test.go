@@ -678,7 +678,10 @@ func TestMergeInvalidInputsReturnError(t *testing.T) {
 func TestMergeCoversAllDocumentFields(t *testing.T) {
 	wantCounts := map[reflect.Type]int{
 		reflect.TypeFor[sceneformat.SceneDoc]():           17,
-		reflect.TypeFor[sceneformat.CameraDoc]():          5,
+		reflect.TypeFor[sceneformat.CameraDoc]():          7,
+		reflect.TypeFor[sceneformat.CameraFollowDoc]():    11,
+		reflect.TypeFor[sceneformat.CameraDeadZoneDoc]():  4,
+		reflect.TypeFor[sceneformat.CameraShakeDoc]():     5,
 		reflect.TypeFor[sceneformat.BoundsDoc]():          4,
 		reflect.TypeFor[sceneformat.EnvironmentDoc]():     13,
 		reflect.TypeFor[sceneformat.SkyDoc]():             12,

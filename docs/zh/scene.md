@@ -30,6 +30,7 @@ hud.AddDrawable(scene.NewDrawable(func(d *core.Drawing) {
 - **Y 轴排序（`DepthSort = scene.SortY`）**：将精灵、自定义 `Drawable` 以及开启了 `YSort: true` 的 `tilemap.TileLayer` 中的可见瓦片合并到同一份稳定绘制列表中按 Y 升序绘制（支持 `SortKey` / `SpriteSortKey` 自定义键以及逐瓦片 `sort_origin_y` 偏移）。位于 Y 排序图层之前的普通瓦片层绘制在精灵后方，位于其后的普通瓦片层（如屋顶）绘制在精灵前方；也可通过 `AddTileLayer(m, layer)` 将单个瓦片层绑定到指定场景图层。
 - **`Drawable`**：封装自定义 `Draw`、`Update`、`Hit`、`OnPress` 和 `OnTouch` 回调，自带 `Z` 与 `Visible` 字段。零值的 `Visible` 为 `false`，建议用 `scene.NewDrawable(fn)` 创建。
 - **`Scene.Update(dt)`** 按图层顺序推进 `Camera`、瓦片地图和自定义 `Drawable`；**`Scene.Draw(d)`** 绘制所有可见图层，并在完成后恢复 `d` 的变换与画笔状态。
+- **2D 相机跟随支架与创伤震动**：将 `Scene.Camera` 与 `tilemap.CameraRig` 搭配使用，即可获得拖拽边距（`DeadZone` / `DragMargins`）、速度前瞻、目标偏移、独立的位置/旋转/缩放平滑以及边界平滑过渡，并用 `Camera.AddTrauma` 叠加基于平滑噪声的位移与滚转震动（见 [tilemap](tilemap.md#跟随支架camerarig)）。YAML 场景文件可在 `camera.follow` 和 `camera.shake` 中声明这些参数，并通过 `BuiltScene.NewCamera()` 与 `BuiltScene.NewCameraRig(cam)` 构建运行时实例。
 
 ## 命中测试与输入派发
 
