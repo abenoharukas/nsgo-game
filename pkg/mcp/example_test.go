@@ -1,3 +1,5 @@
+//go:build !release
+
 package mcp_test
 
 import (
@@ -91,4 +93,6 @@ func ExampleNew() {
 	// game_vlog_read
 	// game_movie_start
 	// game_movie_stop
+	// game_entity_at
+	// game_camera_override
 }
