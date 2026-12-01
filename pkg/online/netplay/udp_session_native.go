@@ -146,6 +146,12 @@ func (s *UDPServer) ChannelConfig() ChannelConfig {
 	return s.channels
 }
 
+func (s *UDPServer) reserveLocalPeer() PeerID {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.table.reserveID()
+}
+
 func (s *UDPServer) retransmitLoop() {
 	ticker := time.NewTicker(udpRetransmitTick)
 	defer ticker.Stop()
