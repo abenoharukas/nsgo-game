@@ -35,6 +35,7 @@ import "github.com/nsgo-dev/game/pkg/jsonschema"
 | Game UI screen, version 1 | `https://nsgo.games/schemas/screen.v1.json` | `*.screen.yaml`, read by `gameui.ParseScreen` and `gameui.LoadScreenFS` |
 | Sprite state machine, version 1 | `https://nsgo.games/schemas/states.v1.json` | `*.states.yaml`, read by `animclip.ParseStateMachine` and `animclip.FSStates` |
 | Particle emitter (2D), version 1 | `https://nsgo.games/schemas/particles.v1.json` | `*.particles.yaml` / `*.emitter.yaml`, read by `particles.UnmarshalConfigYAML` and `particles.LoadConfigFS` |
+| Particle emitter (3D), version 1 | `https://nsgo.games/schemas/particles3d.v1.json` | `*.particles3d.yaml`, read by `particles.UnmarshalConfig3DYAML` and `particles.LoadConfig3DFS` |
 | Netplay wire message schema, version 1 | `https://nsgo.games/schemas/wire.v1.json` | `*.wire.yaml`, read by `wire.Parse` and `game wire` ([netplay/wire](netplay-wire.md)) |
 | Mod manifest, version 1 | `https://nsgo.games/schemas/mod.v1.json` | `mod.yaml` (version 1) at the root of a mod's directory, read by `modding.ParseManifest` ([modding](modding.md)) |
 | Mod manifest, version 2 | `https://nsgo.games/schemas/mod.v2.json` | `mod.yaml` (version 2 with optional dependencies, conflicts, platforms and content overlay), read by `modding.ParseManifest` ([modding](modding.md)) |
