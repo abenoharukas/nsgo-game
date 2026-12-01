@@ -847,6 +847,19 @@ func TestCutsceneSchemasShapeAndValidation(t *testing.T) {
 	if err := s2.ValidateYAML(v2Data); err != nil {
 		t.Fatalf("v2 schema refused floor1_intro.cutscene.yaml: %v", err)
 	}
+	v23DData, err := os.ReadFile(filepath.Join(root, "pkg", "cutscene", "testdata", "keep_intro_3d.cutscene.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(v23DData, []byte(cutscene.SchemaCommentV2+"\n")) {
+		t.Fatalf("keep_intro_3d.cutscene.yaml does not start with %q", cutscene.SchemaCommentV2)
+	}
+	if err := s2.ValidateYAML(v23DData); err != nil {
+		t.Fatalf("v2 schema refused keep_intro_3d.cutscene.yaml: %v", err)
+	}
+	if err := s1.ValidateYAML([]byte("version: 1\nsource: asset:a.mp4\nblendOut: 500ms\n")); err == nil {
+		t.Fatal("v1 cutscene schema accepted blendOut")
+	}
 	for _, bad := range []string{
 		"version: 2\nkind: audio\nlength: 5s\n",
 		"version: 2\nkind: timeline\nlength: 5s\nunknownKey: true\n",

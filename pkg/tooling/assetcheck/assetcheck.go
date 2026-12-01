@@ -148,7 +148,7 @@ func CheckWith(fsys fs.FS, opts Options) (*Report, error) {
 		models:          make(map[string]*gltf.Document),
 		tilesetDocs:     make(map[string]*tilemap.TilesetDoc),
 		roots:           make(map[string]string),
-		sceneObjs:       make(map[string]map[string]bool),
+		sceneInfo:       make(map[string]*sceneCutsceneInfo),
 		l10nByRoot:      make(map[string]*l10nIndex),
 		varsByRoot:      make(map[string]*projectVars),
 		tagsByRoot:      make(map[string]*projectTags),
@@ -343,8 +343,8 @@ type checker struct {
 	components *sceneformat.ComponentRegistry
 	// otherYAMLs are YAML files that may hold l10n string tables, lazily indexed per project root when cutscenes check dialogue line IDs.
 	otherYAMLs []string
-	// sceneObjs caches the resolved object IDs of scenes referenced by cutscenes.
-	sceneObjs map[string]map[string]bool
+	// sceneInfo caches the resolved version, 2D/3D kind and object metadata of scenes referenced by cutscenes.
+	sceneInfo map[string]*sceneCutsceneInfo
 	// l10nByRoot caches discovered l10n string table keys per project root.
 	l10nByRoot map[string]*l10nIndex
 	// actionsByRoot caches declared input actions from game.yaml per project root.
