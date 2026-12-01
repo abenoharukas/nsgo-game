@@ -179,6 +179,7 @@ var formatVersions = map[string]string{
 	"editor.PermissionsVersion":                     "editor#permissions",
 	"editor.RecentProjectsVersion":                  "editor",
 	"editor.SettingsVersion":                        "editor",
+	"editor.UsageFileVersion":                       "editor#usage",
 	"flow.EventSnapshotVersion":                     "",
 	"flow.MachineSnapshotVersion":                   "",
 	"flow.MapEventVersion":                          "flow#mapevent",
