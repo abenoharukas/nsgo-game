@@ -3,6 +3,7 @@ package sceneformat
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"path"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/particles"
 	"github.com/nsgo-dev/game/pkg/pathfind"
 	"github.com/nsgo-dev/game/pkg/pathfind/navbake"
+	"github.com/nsgo-dev/game/pkg/quality"
 	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/skeletal"
 	"github.com/nsgo-dev/game/pkg/sprite"
@@ -194,6 +196,8 @@ type BuiltLayer struct {
 	Batches []*sprite.Batch
 	// Emitters are the layer's built objects that carry a live 2D particle emitter (ObjectDoc.Particles), in document order.
 	Emitters []*BuiltObject
+	// Effects are the layer's built objects that carry a live particle effect player (ObjectDoc.Particles.Effect), in document order.
+	Effects []*BuiltObject
 	// Skeletons are the layer's built objects that carry a live 2D skeletal rig (BuiltObject.Skeleton), in Z order.
 	Skeletons []*BuiltObject
 	// Objects are the layer's top-level built objects in document order; each one's descendants hang from BuiltObject.Children.
@@ -210,6 +214,7 @@ type BuiltLayer struct {
 type layerDrawItem struct {
 	batch   *sprite.Batch
 	emitter *BuiltObject
+	effect  *BuiltObject
 	skel    *BuiltObject
 }
 
@@ -231,6 +236,8 @@ type BuiltObject struct {
 	Material *resource.Material
 	// Emitter is the live 2D particle emitter built from Doc.Particles, or nil when the object has none. BuiltScene.Update steps it and BuiltScene.Draw draws it at the object's world transform.
 	Emitter *particles.Emitter
+	// Effect is the live effect player built from Doc.Particles.Effect, or nil when the object has none. BuiltScene.Update steps it and BuiltScene.Draw draws it at the object's world transform; BuiltObject.Sync and BuiltScene.SetParticleQuality keep its placement and quality current.
+	Effect *particles.EffectPlayer
 	// Parent is the object this one is a child of, or nil for a top-level object.
 	Parent *BuiltObject
 	// Children are the object's built children in document order.
@@ -373,6 +380,48 @@ func Build(doc *SceneDoc, resolver AssetResolver) (*BuiltScene, error) {
 	getSkeleton := makeSkeletonLoader(resolver)
 	tiles := &tilemapBuilder{doc: doc, resolver: resolver, getAtlas: getAtlas, tilesets: make(map[string]*tilemap.TilesetDoc)}
 
+	particle3DConfigs := make(map[string]particles.Emitter3DConfig)
+	getParticles3D := func(file string) (particles.Emitter3DConfig, error) {
+		if cfg, ok := particle3DConfigs[file]; ok {
+			return cfg, nil
+		}
+		fr, ok := resolver.(FileResolver)
+		if !ok {
+			return particles.Emitter3DConfig{}, fmt.Errorf("sceneformat: 3D particles %q requires a FileResolver (such as FSAssets)", file)
+		}
+		data, err := fr.ReadFile(file)
+		if err != nil {
+			return particles.Emitter3DConfig{}, fmt.Errorf("sceneformat: read 3D particles %q: %w", file, err)
+		}
+		cfg, err := particles.UnmarshalConfig3DYAML(data)
+		if err != nil {
+			return particles.Emitter3DConfig{}, fmt.Errorf("sceneformat: parse 3D particles %q: %w", file, loaderr.WithFile(err, file))
+		}
+		particle3DConfigs[file] = cfg
+		return cfg, nil
+	}
+
+	effectFiles := make(map[string]*particles.Effect)
+	getEffect := func(file string) (*particles.Effect, error) {
+		if e, ok := effectFiles[file]; ok {
+			return e, nil
+		}
+		fr, ok := resolver.(FileResolver)
+		if !ok {
+			return nil, fmt.Errorf("sceneformat: effect %q requires a FileResolver (such as FSAssets)", file)
+		}
+		data, err := fr.ReadFile(file)
+		if err != nil {
+			return nil, fmt.Errorf("sceneformat: read effect %q: %w", file, err)
+		}
+		e, err := particles.UnmarshalEffectYAML(data)
+		if err != nil {
+			return nil, fmt.Errorf("sceneformat: parse effect %q: %w", file, loaderr.WithFile(err, file))
+		}
+		effectFiles[file] = &e
+		return &e, nil
+	}
+
 	// Sort layer indices stably by Order so doc.Layers is never mutated.
 	order := make([]int, len(doc.Layers))
 	for i := range order {
@@ -421,7 +470,7 @@ func Build(doc *SceneDoc, resolver AssetResolver) (*BuiltScene, error) {
 
 		var drawables []layerDrawable
 		for j := range ld.Objects {
-			bo, err := buildObject(built, bl, nil, &ld.Objects[j], resolver, getAtlas, getMaterial, getParticles, getSkeleton, &drawables)
+			bo, err := buildObject(built, bl, nil, &ld.Objects[j], resolver, getAtlas, getMaterial, getParticles, getParticles3D, getEffect, getSkeleton, &drawables)
 			if err != nil {
 				return nil, err
 			}
@@ -474,11 +523,12 @@ type layerDrawable struct {
 	z       int
 	sprite  *BuiltObject
 	emitter *BuiltObject
+	effect  *BuiltObject
 	skel    *BuiltObject
 }
 
 // buildObject builds od under parent (nil for a top-level object), composing its world transform, then builds its children. It records every built object in built.Objects and appends the ones with a sprite, particle emitter, or skeletal rig to drawables in depth-first order, each parent before its children.
-func buildObject(built *BuiltScene, bl *BuiltLayer, parent *BuiltObject, od *ObjectDoc, resolver AssetResolver, getAtlas func(string) (*sprite.Atlas, error), getMaterial func(string) (*resource.Material, error), getParticles func(string) (particles.Config, error), getSkeleton func(string) (*skeletal.SkeletonData, error), drawables *[]layerDrawable) (*BuiltObject, error) {
+func buildObject(built *BuiltScene, bl *BuiltLayer, parent *BuiltObject, od *ObjectDoc, resolver AssetResolver, getAtlas func(string) (*sprite.Atlas, error), getMaterial func(string) (*resource.Material, error), getParticles func(string) (particles.Config, error), getParticles3D func(string) (particles.Emitter3DConfig, error), getEffect func(string) (*particles.Effect, error), getSkeleton func(string) (*skeletal.SkeletonData, error), drawables *[]layerDrawable) (*BuiltObject, error) {
 	bo := &BuiltObject{
 		Doc:        od,
 		ID:         od.ID,
@@ -534,7 +584,43 @@ func buildObject(built *BuiltScene, bl *BuiltLayer, parent *BuiltObject, od *Obj
 		}
 		*drawables = append(*drawables, layerDrawable{z: sp.Z, sprite: bo})
 	}
-	if od.Particles != nil {
+	if od.Particles != nil && od.Particles.Effect != "" {
+		eff, err := getEffect(od.Particles.Effect)
+		if err != nil {
+			return nil, fmt.Errorf("sceneformat: layer %q object %q: %w", bl.Name, od.ID, err)
+		}
+		// Each object gets its own parameter values; the loaded effect is shared by every object that names it.
+		objectEffect := *eff
+		objectEffect.Params = maps.Clone(eff.Params)
+		player, err := particles.NewEffectPlayer(&objectEffect, particles.EffectFiles{Particle2D: getParticles, Particle3D: getParticles3D})
+		if err != nil {
+			return nil, fmt.Errorf("sceneformat: layer %q object %q: %w", bl.Name, od.ID, err)
+		}
+		for _, name := range slices.Sorted(maps.Keys(od.Particles.Params)) {
+			if err := objectEffect.SetParamValue(name, od.Particles.Params[name]); err != nil {
+				return nil, fmt.Errorf("sceneformat: layer %q object %q: particles params: %w", bl.Name, od.ID, err)
+			}
+		}
+		if od.Particles.Atlas != "" {
+			atlas, err := getAtlas(od.Particles.Atlas)
+			if err != nil {
+				return nil, fmt.Errorf("sceneformat: layer %q object %q: particles atlas: %w", bl.Name, od.ID, err)
+			}
+			if err := player.SetAtlas(atlas); err != nil {
+				return nil, fmt.Errorf("sceneformat: layer %q object %q: %w", bl.Name, od.ID, err)
+			}
+		}
+		if od.Z != 0 {
+			player.SetZ(od.Z)
+		}
+		wx, wy, wrot := emitterWorldTransform(parent, od, bo.World)
+		player.Play(wx, wy)
+		player.SetTransform(wx, wy, wrot)
+		bo.Effect = player
+		bo.emitterZ = od.Z
+		bl.Effects = append(bl.Effects, bo)
+		*drawables = append(*drawables, layerDrawable{z: bo.emitterZ, effect: bo})
+	} else if od.Particles != nil {
 		cfg, err := getParticles(od.Particles.File)
 		if err != nil {
 			return nil, fmt.Errorf("sceneformat: layer %q object %q: %w", bl.Name, od.ID, err)
@@ -572,7 +658,7 @@ func buildObject(built *BuiltScene, bl *BuiltLayer, parent *BuiltObject, od *Obj
 	built.Objects[od.ID] = bo
 	built.addObjectGroups(bo)
 	for i := range od.Children {
-		child, err := buildObject(built, bl, bo, &od.Children[i], resolver, getAtlas, getMaterial, getParticles, getSkeleton, drawables)
+		child, err := buildObject(built, bl, bo, &od.Children[i], resolver, getAtlas, getMaterial, getParticles, getParticles3D, getEffect, getSkeleton, drawables)
 		if err != nil {
 			return nil, err
 		}
@@ -889,6 +975,10 @@ func groupLayerDrawables(drawables []layerDrawable) ([]*sprite.Batch, []*BuiltOb
 			items = append(items, layerDrawItem{emitter: dr.emitter})
 			continue
 		}
+		if dr.effect != nil {
+			items = append(items, layerDrawItem{effect: dr.effect})
+			continue
+		}
 		if dr.skel != nil {
 			skeletons = append(skeletons, dr.skel)
 			items = append(items, layerDrawItem{skel: dr.skel})
@@ -977,6 +1067,10 @@ func (bo *BuiltObject) Sync() bool {
 		bo.Emitter.Follow(wx, wy)
 		bo.Emitter.Rotation = wrot + bo.emitterBaseRot
 	}
+	if bo.Effect != nil {
+		wx, wy, wrot := emitterWorldTransform(bo.Parent, od, bo.World)
+		bo.Effect.SetTransform(wx, wy, wrot)
+	}
 	if !bo.syncSkeleton() {
 		ok = false
 	}
@@ -986,6 +1080,20 @@ func (bo *BuiltObject) Sync() bool {
 		}
 	}
 	return ok
+}
+
+// SetParticleQuality sets the quality level every built effect player compares its emitters' minQuality against, such as the level quality.Selector currently picks. BuiltScene.Update steps players whose emitters are below the level without emitting, and BuiltScene.Draw skips them.
+func (s *BuiltScene) SetParticleQuality(level quality.Level) {
+	if s == nil {
+		return
+	}
+	for _, l := range s.Layers {
+		for _, bo := range l.Effects {
+			if bo.Effect != nil {
+				bo.Effect.SetQuality(level)
+			}
+		}
+	}
 }
 
 // SyncMaterials copies the current state of every object's material onto its sprite, so a material reloaded in place (resource.Library.Reload) shows on the next draw. Draw calls it first; call it directly to read the sprites without drawing.
@@ -1116,6 +1224,11 @@ func (s *BuiltScene) UpdateWithViews(dt time.Duration, views ...*tilemap.Camera)
 			}
 			if bo.Emitter != nil && !s.paused(s.notifierByObject, bo, onScreenPauseParticles) {
 				bo.Emitter.Update(dt)
+			}
+		}
+		for _, bo := range l.Effects {
+			if bo.Effect != nil && !s.paused(s.notifierByObject, bo, onScreenPauseParticles) {
+				bo.Effect.Update(dt)
 			}
 		}
 		for _, bo := range l.Skeletons {
@@ -1327,6 +1440,8 @@ func (l *BuiltLayer) DrawObjects(d *core.Drawing) {
 				item.batch.Draw(d)
 			} else if item.emitter != nil && item.emitter.Emitter != nil {
 				item.emitter.Emitter.Draw(d)
+			} else if item.effect != nil && item.effect.Effect != nil {
+				item.effect.Effect.Draw(d)
 			} else if item.skel != nil && item.skel.Skeleton != nil {
 				item.skel.Skeleton.Draw(d)
 			}
@@ -1339,6 +1454,11 @@ func (l *BuiltLayer) DrawObjects(d *core.Drawing) {
 	for _, bo := range l.Emitters {
 		if bo.Emitter != nil {
 			bo.Emitter.Draw(d)
+		}
+	}
+	for _, bo := range l.Effects {
+		if bo.Effect != nil {
+			bo.Effect.Draw(d)
 		}
 	}
 	for _, bo := range l.Skeletons {
