@@ -277,15 +277,40 @@ func (r AgentModelRoute) IsBuiltIn() bool {
 
 // AgentQueuedRequest is a prompt or automation run queued while offline or while a spend/request/daily cap is reached (waiting for explicit user send).
 type AgentQueuedRequest struct {
-	ID             string
-	Task           AgentTaskKind
-	Prompt         string
-	QueuedAt       time.Time
-	Offline        bool
-	AutomationID   string
-	AutomationName string
-	TriggerDetail  string
-	CapReason      string
+	ID                 string
+	Task               AgentTaskKind
+	Prompt             string
+	QueuedAt           time.Time
+	Offline            bool
+	AutomationID       string
+	AutomationName     string
+	TriggerDetail      string
+	CapReason          string
+	ScenePath          string
+	SelectionIDs       []string
+	SelectionNames     []string
+	PrimarySelectionID string
+	pinCaptured        bool
+}
+
+func (q AgentQueuedRequest) clone() AgentQueuedRequest {
+	q.SelectionIDs = slices.Clone(q.SelectionIDs)
+	q.SelectionNames = slices.Clone(q.SelectionNames)
+	return q
+}
+
+func (q AgentQueuedRequest) selectionPin() *agentSelectionPin {
+	if !q.pinCaptured && q.ScenePath == "" && len(q.SelectionIDs) == 0 && len(q.SelectionNames) == 0 && q.PrimarySelectionID == "" {
+		return nil
+	}
+	return &agentSelectionPin{
+		ctx: AgentTurnContext{
+			ScenePath:      q.ScenePath,
+			SelectionIDs:   slices.Clone(q.SelectionIDs),
+			SelectionNames: slices.Clone(q.SelectionNames),
+		},
+		primaryID: q.PrimarySelectionID,
+	}
 }
 
 // AgentModelErrorState describes a live model API error card (such as HTTP 529 overloaded) with retry progress and an optional switch to another connected agent.
@@ -505,7 +530,11 @@ func (e *Editor) AgentQueuedRequests() []AgentQueuedRequest {
 	if e == nil || len(e.agent.queued) == 0 {
 		return nil
 	}
-	return slices.Clone(e.agent.queued)
+	out := make([]AgentQueuedRequest, len(e.agent.queued))
+	for i, q := range e.agent.queued {
+		out[i] = q.clone()
+	}
+	return out
 }
 
 // RemoveQueuedAgentRequest removes one queued request by ID.
@@ -568,7 +597,7 @@ func (e *Editor) SendQueuedAgentRequest(id string) error {
 		}
 		e.agent.queued = append(e.agent.queued[:idx], e.agent.queued[idx+1:]...)
 		beforeLen := len(e.agent.queued)
-		if !e.startAutomationTask(rule, q.TriggerDetail) {
+		if !e.startAutomationTaskWithPin(rule, q.TriggerDetail, q.ScenePath, q.selectionPin()) {
 			if len(e.agent.queued) == beforeLen {
 				pos := min(idx, len(e.agent.queued))
 				e.agent.queued = slices.Insert(e.agent.queued, pos, q)
@@ -579,7 +608,7 @@ func (e *Editor) SendQueuedAgentRequest(id string) error {
 		return nil
 	}
 	e.agent.queued = append(e.agent.queued[:idx], e.agent.queued[idx+1:]...)
-	if err := e.SubmitAgentTaskPrompt(q.Task, q.Prompt); err != nil {
+	if err := e.submitAgentTaskPromptWithPin(q.Task, q.Prompt, false, q.selectionPin()); err != nil {
 		// Restore on failure so the user does not lose their queued prompt.
 		pos := min(idx, len(e.agent.queued))
 		e.agent.queued = slices.Insert(e.agent.queued, pos, q)
@@ -843,6 +872,10 @@ func (e *Editor) SubmitAgentTaskPrompt(task AgentTaskKind, prompt string) error 
 }
 
 func (e *Editor) submitAgentTaskPromptInternal(task AgentTaskKind, prompt string, skipUsageIncrement bool) error {
+	return e.submitAgentTaskPromptWithPin(task, prompt, skipUsageIncrement, nil)
+}
+
+func (e *Editor) submitAgentTaskPromptWithPin(task AgentTaskKind, prompt string, skipUsageIncrement bool, pinned *agentSelectionPin) error {
 	if e == nil {
 		return errors.New("editor: nil editor")
 	}
@@ -867,11 +900,21 @@ func (e *Editor) submitAgentTaskPromptInternal(task AgentTaskKind, prompt string
 		return nil
 	}
 	if e.agent.offline {
-		e.queueAgentTaskRequest(task, prompt, true)
+		e.queueAgentTaskRequestWithPin(task, prompt, true, pinned)
 		return nil
 	}
 	if e.agent.activeRunCancel != nil {
 		return errors.New("editor: an agent request is already running")
+	}
+
+	var pin agentSelectionPin
+	if pinned != nil {
+		pin = agentSelectionPin{
+			ctx:       cloneAgentTurnContext(pinned.ctx),
+			primaryID: pinned.primaryID,
+		}
+	} else {
+		pin = e.captureAgentSelectionPin(e.effectiveScenePath())
 	}
 
 	// Enforce weekly request and spend caps before starting any request; reaching either queues the request instead of running it.
@@ -895,11 +938,16 @@ func (e *Editor) submitAgentTaskPromptInternal(task AgentTaskKind, prompt string
 		}
 		e.agent.queueSeq++
 		e.agent.queued = append(e.agent.queued, AgentQueuedRequest{
-			ID:        fmt.Sprintf("queued-%d", e.agent.queueSeq),
-			Task:      task,
-			Prompt:    text,
-			QueuedAt:  e.nowTime(),
-			CapReason: capReason,
+			ID:                 fmt.Sprintf("queued-%d", e.agent.queueSeq),
+			Task:               task,
+			Prompt:             text,
+			QueuedAt:           e.nowTime(),
+			CapReason:          capReason,
+			ScenePath:          pin.ctx.ScenePath,
+			SelectionIDs:       slices.Clone(pin.ctx.SelectionIDs),
+			SelectionNames:     slices.Clone(pin.ctx.SelectionNames),
+			PrimarySelectionID: pin.primaryID,
+			pinCaptured:        true,
 		})
 		e.agent.status = AgentStatusLimitReached
 		e.updateAgentAnnouncement()
@@ -930,8 +978,8 @@ func (e *Editor) submitAgentTaskPromptInternal(task AgentTaskKind, prompt string
 	req.ThreadID = threadID
 	req.SessionID = sessionID
 	req.ProjectRoot = e.agentProjectRoot()
-	req.ScenePath = e.ScenePath
-	req.SelectedID = e.SelectedID
+	req.ScenePath = pin.ctx.ScenePath
+	req.SelectedID = pin.primaryID
 	req.Permissions = e.agent.permissions
 	req.Task = task
 	req.Route = route
@@ -942,6 +990,19 @@ func (e *Editor) submitAgentTaskPromptInternal(task AgentTaskKind, prompt string
 	req.AttachedImages = attachedImgs
 	req.BriefImages = briefImgs
 	req.Images = allImgs
+
+	turnContext := cloneAgentTurnContext(pin.ctx)
+	if e.isOpenScenePath(turnContext.ScenePath) {
+		if turnContext.SceneName == "" && e.Doc != nil {
+			turnContext.SceneName = e.Doc.Name
+		}
+		if turnContext.Layer == "" {
+			turnContext.Layer = e.ActiveLayer
+		}
+		if turnContext.ViewMode == "" {
+			turnContext.ViewMode = e.ViewMode.String()
+		}
+	}
 
 	e.resolvePendingLiveAskLocked(PermissionOutcomeStopped)
 	e.closeLiveStopChLocked()
@@ -1015,7 +1076,7 @@ func (e *Editor) submitAgentTaskPromptInternal(task AgentTaskKind, prompt string
 		StartedAt:           now,
 		ThreadID:            threadID,
 		SessionIDBefore:     sessionBefore,
-		Context:             e.captureAgentTurnContext(req.ScenePath),
+		Context:             turnContext,
 		turnStartHistoryIdx: startHist,
 	})
 	e.trimAgentTurnAttachments()
@@ -1096,7 +1157,13 @@ func (e *Editor) RetryAgentTurn(turnID string) error {
 	if e.agent.activeRunCancel != nil {
 		return errors.New("editor: another agent request is already running")
 	}
-	return e.submitAgentTaskPromptInternal(turn.Task, turn.Prompt, true)
+	pin := &agentSelectionPin{
+		ctx: cloneAgentTurnContext(turn.Context),
+	}
+	if len(pin.ctx.SelectionIDs) > 0 {
+		pin.primaryID = pin.ctx.SelectionIDs[len(pin.ctx.SelectionIDs)-1]
+	}
+	return e.submitAgentTaskPromptWithPin(turn.Task, turn.Prompt, true, pin)
 }
 
 // SwitchAgentTurnToAlternative switches the task kind of a turn experiencing a model error to another connected agent
@@ -1154,7 +1221,13 @@ func (e *Editor) SwitchAgentTurnToAlternative(turnID string) error {
 	if err := e.SetAgentTaskRoute(string(task), altLabel); err != nil {
 		return err
 	}
-	return e.submitAgentTaskPromptInternal(task, prompt, true)
+	pin := &agentSelectionPin{
+		ctx: cloneAgentTurnContext(turn.Context),
+	}
+	if len(pin.ctx.SelectionIDs) > 0 {
+		pin.primaryID = pin.ctx.SelectionIDs[len(pin.ctx.SelectionIDs)-1]
+	}
+	return e.submitAgentTaskPromptWithPin(task, prompt, true, pin)
 }
 
 // --- Built-in Anthropic Messages & OpenAI-compatible runner ---

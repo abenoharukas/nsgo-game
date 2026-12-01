@@ -461,7 +461,7 @@ When an agent turn is active (`turn_start` through `turn_end`, or started from t
 The selection is context, never a write target: the person and the agent share one editor, and a click while the agent works must not redirect its write. `object_set_field`, `object_duplicate`, `object_group`, `object_move_under` and `object_visibility` resolve the objects they edit once, before they hold them for a parallel task, and hold, write and report those same objects:
 
 - With `id` (or `ids`), they edit the objects named.
-- Without it, inside an open agent turn, they edit the objects the person's request pinned when it was sent, the `selectionIds` `agent_turn_get` returns, whatever is selected now. A tool that edits one object refuses a pin of several and asks for `id`.
+- Without it, inside an open agent turn (`⌘L`, Agent panel, queued request once sent, background task, or automation run), they edit the objects the request pinned when it was sent or queued, the `selectionIds` `agent_turn_get` returns, whatever is selected now. Background tasks and automations resolve their own pinned turn through their task session (`NSGO_EDITOR_TASK_ID`) and do not override a foreground turn. A tool that edits one object refuses a pin of several and asks for `id`.
 - Without it, outside a turn, they refuse with an `EditError` whose fix reads `pass id; selection_get shows the selected object`, and change nothing; in a turn whose request pinned nothing, the fix points at `agent_turn_get` instead.
 - When a pinned object is no longer in the open scene, they refuse with the problem `the object the request was about was removed or renamed` and the fix to read the scene again with `scene_read`, distinct from the error for an unknown `id`.
 
