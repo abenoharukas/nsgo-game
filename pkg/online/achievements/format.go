@@ -53,7 +53,7 @@ func (s Service) Valid() bool { return slices.Contains(services[:], s) }
 
 // Set is the root of a versioned YAML achievements file.
 type Set struct {
-	// Version is the schema version; it must be between MinVersion (1) and CurrentVersion (2).
+	// Version is the schema version; it must be between MinVersion (1) and CurrentVersion (3).
 	Version int `yaml:"version"`
 	// Achievements lists the game's achievements in the order the game presents them.
 	Achievements []Definition `yaml:"achievements,omitempty"`
