@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/nsgo-dev/game/pkg/online/eos"
 	"github.com/nsgo-dev/game/pkg/online/steamworks"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/gameservices"
@@ -63,11 +64,13 @@ const (
 	ProviderPlayGames
 	// ProviderMiniGame is WeChat or Douyin mini-game friend rankings backed by host user cloud storage and the open data context.
 	ProviderMiniGame
-	// ProviderSteam is Valve Steamworks on desktop. It comes last so the providers before it keep their values.
+	// ProviderSteam is Valve Steamworks on desktop. It comes after ProviderMiniGame so the providers before it keep their values.
 	ProviderSteam
+	// ProviderEpic is Epic Online Services on desktop. It comes last so the providers before it keep their values.
+	ProviderEpic
 )
 
-// String returns the provider's catalog key: "gameCenter", "playGames", "miniGame", "steam" or "none".
+// String returns the provider's catalog key: "gameCenter", "playGames", "miniGame", "steam", "epic" or "none".
 func (p Provider) String() string {
 	switch p {
 	case ProviderGameCenter:
@@ -76,18 +79,20 @@ func (p Provider) String() string {
 		return "playGames"
 	case ProviderSteam:
 		return "steam"
+	case ProviderEpic:
+		return "epic"
 	case ProviderMiniGame:
 		return "miniGame"
 	}
 	return "none"
 }
 
-// ProviderFor returns the leaderboard provider for env: ProviderMiniGame inside a mini program host (CanSignInMiniProgram), ProviderNone when env is nil or Simulated (such as a web build run with --nsgo-os ios), ProviderSteam on desktop (macOS, Windows, Linux) when a shared steamworks.Client is open, ProviderGameCenter on native macOS and iOS (which covers iPadOS and tvOS), ProviderPlayGames on native Android, and ProviderNone elsewhere.
+// ProviderFor returns the leaderboard provider for env: ProviderMiniGame inside a mini program host (CanSignInMiniProgram), ProviderNone when env is nil or Simulated (such as a web build run with --nsgo-os ios), ProviderSteam on desktop (macOS, Windows, Linux) when a shared steamworks.Client is open, ProviderEpic on desktop when a shared eos.Platform is open, ProviderGameCenter on native macOS and iOS (which covers iPadOS and tvOS), ProviderPlayGames on native Android, and ProviderNone elsewhere.
 func ProviderFor(env *core.Env) Provider {
-	return providerForWithClient(env, steamworks.Current())
+	return providerForWithDesktop(env, steamworks.Current(), eos.Current(), false)
 }
 
-func providerForWithClient(env *core.Env, steamClient *steamworks.Client) Provider {
+func providerForWithDesktop(env *core.Env, steamClient *steamworks.Client, eosPlatform *eos.Platform, preferEpic bool) Provider {
 	if env == nil {
 		return ProviderNone
 	}
@@ -99,8 +104,14 @@ func providerForWithClient(env *core.Env, steamClient *steamworks.Client) Provid
 	}
 	switch env.OS() {
 	case core.OSMacOS, core.OSWindows, core.OSLinux:
+		if preferEpic && eosPlatform != nil && !eosPlatform.Closed() {
+			return ProviderEpic
+		}
 		if steamClient != nil && !steamClient.Closed() {
 			return ProviderSteam
+		}
+		if eosPlatform != nil && !eosPlatform.Closed() {
+			return ProviderEpic
 		}
 	}
 	switch env.OS() {
@@ -142,9 +153,11 @@ type Service struct {
 	steamFinding   map[string][]func(steamworks.LeaderboardHandle, error)
 	steamStops     map[uint64]func()
 	steamNextStop  uint64
+
+	eosPlatformOpt *eos.Platform
 }
 
-// New validates c and returns a Service bound to cx, which keeps its own copy of the catalog. The service starts signed out; on Game Center, Play Games and Steam call SignIn before submitting scores or reading Player. Pass Option values such as WithMiniGameHost or WithSteamClient to override the host or Steamworks client in tests.
+// New validates c and returns a Service bound to cx, which keeps its own copy of the catalog. The service starts signed out; on Game Center, Play Games, Steam and Epic call SignIn before submitting scores or reading Player. Pass Option values such as WithMiniGameHost, WithSteamClient or WithEOSPlatform to override the host, Steamworks client or EOS platform in tests.
 func New(cx *core.Scope, c *Catalog, opts ...Option) (*Service, error) {
 	if cx == nil {
 		return nil, errors.New("leaderboard: nil scope")
@@ -168,6 +181,7 @@ func New(cx *core.Scope, c *Catalog, opts ...Option) (*Service, error) {
 		steamHandles:   make(map[string]steamworks.LeaderboardHandle),
 		steamFinding:   make(map[string][]func(steamworks.LeaderboardHandle, error)),
 		steamStops:     make(map[uint64]func()),
+		eosPlatformOpt: cfg.eosPlatform,
 	}
 	cx.Cleanup(s.disposeSteam)
 	return s, nil
@@ -184,7 +198,8 @@ func (s *Service) Provider() Provider {
 }
 
 func (s *Service) providerFor(env *core.Env) Provider {
-	return providerForWithClient(env, s.steamClient())
+	preferEpic := s.eosPlatformOpt != nil && s.steamClientOpt == nil
+	return providerForWithDesktop(env, s.steamClient(), s.eosPlatform(), preferEpic)
 }
 
 // Available reports whether the platform's game service can be used here. It reads the environment reactively, so a view that calls it updates when that changes.
@@ -198,6 +213,9 @@ func (s *Service) Available() bool {
 	case ProviderSteam:
 		c := s.steamClient()
 		return c != nil && !c.Closed()
+	case ProviderEpic:
+		p := s.eosPlatform()
+		return p != nil && !p.Closed()
 	default:
 		return false
 	}
@@ -242,6 +260,9 @@ func (s *Service) SignIn(done func(Player, error)) {
 	case ProviderSteam:
 		s.signInSteam(done)
 		return
+	case ProviderEpic:
+		s.signInEpic(done)
+		return
 	}
 	gameservices.Authenticate(s.cx, func(p Player, err error) {
 		if err == nil && !p.Authenticated {
@@ -279,6 +300,9 @@ func (s *Service) SubmitWithDetails(name string, score int64, details []int32, d
 	case ProviderSteam:
 		s.submitSteam(b, score, details, done)
 		return
+	case ProviderEpic:
+		s.submitEpic(b, score, done)
+		return
 	}
 	gameservices.SubmitScore(s.cx, id, score, func(err error) {
 		s.noteSignedOut(err)
@@ -308,6 +332,8 @@ func (s *Service) show(name string, bounds core.Bounds, hasBounds bool) error {
 		return s.showMiniGame(b, bounds, hasBounds)
 	case ProviderSteam:
 		return s.showSteam()
+	case ProviderEpic:
+		return ErrUnsupported
 	}
 	gameservices.ShowLeaderboard(s.cx, id)
 	return nil
@@ -350,6 +376,10 @@ func (s *Service) Scores(name string, q Query, done func([]Entry, error)) {
 	}
 	if provider == ProviderSteam {
 		s.scoresSteam(b, q, done)
+		return
+	}
+	if provider == ProviderEpic {
+		s.scoresEpic(b, q, done)
 		return
 	}
 	gameservices.LoadScores(s.cx, id, q.Players, q.Time, q.Limit, func(entries []Entry, err error) {
