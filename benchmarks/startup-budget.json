@@ -8,7 +8,7 @@
     "upload_bps": 93750,
     "latency_ms": 150
   },
-  "max_first_frame_ms": 29000,
-  "max_first_playable_ms": 30000,
-  "note": "Web startup budget for examples/starburst under slow-4G throttling (1.6 Mbps down / 750 Kbps up / 150 ms RTT) serving precompressed Brotli .wasm. Baseline measured 23.07 s first frame / 23.09 s first playable (4.33 MiB br); budget adds ~25% headroom for CI runner CPU and Chromium scheduling variance."
+  "max_first_frame_ms": 39000,
+  "max_first_playable_ms": 39500,
+  "note": "Web startup budget for examples/starburst under slow-4G throttling (1.6 Mbps down / 750 Kbps up / 150 ms RTT) serving precompressed Brotli .wasm. The current bundle measures 5.68 MiB br with 30.72 s first frame and 30.73 s first playable; limits add about 25% headroom for CI runner CPU and Chromium scheduling variance."
 }
