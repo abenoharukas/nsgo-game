@@ -58,6 +58,8 @@ type File struct {
 	Audio *Audio `yaml:"audio,omitempty"`
 	// Physics holds the default 2D and 3D gravity, solver iterations and named collision layers shared by scenes; nil uses each engine's defaults.
 	Physics *Physics `yaml:"physics,omitempty"`
+	// VisibilityLayers maps human-readable visibility layer names (such as "p1", "p2", or "minimap") to bit indices in [0, 31], shared by scene objects, layers, and split-screen viewport cull masks.
+	VisibilityLayers []VisibilityLayer `yaml:"visibilityLayers,omitempty"`
 	// Autoload lists the scenes and resources loaded at startup; nil loads nothing.
 	Autoload *Autoload `yaml:"autoload,omitempty"`
 	// Export holds the build output directory and the export presets per platform, which nsgo.yaml's build section follows; nil leaves nsgo.yaml without them.
@@ -1342,6 +1344,9 @@ func (f *File) Clone() *File {
 		c.Audio = &a
 	}
 	c.Physics = clonePhysics(f.Physics)
+	if f.VisibilityLayers != nil {
+		c.VisibilityLayers = append([]VisibilityLayer(nil), f.VisibilityLayers...)
+	}
 	if f.Autoload != nil {
 		c.Autoload = &Autoload{
 			MainScene: f.Autoload.MainScene,
@@ -1461,6 +1466,9 @@ func Validate(f *File) error {
 		if err := validatePhysics(f.Physics); err != nil {
 			return err
 		}
+	}
+	if err := validateVisibilityLayers(f.VisibilityLayers); err != nil {
+		return err
 	}
 	if f.Autoload != nil {
 		if err := validateAutoload(f.Autoload); err != nil {
