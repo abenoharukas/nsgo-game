@@ -17,6 +17,7 @@
 | `CanvasItem.modulate`、`self_modulate`、`visible`、`visibility_layer`、`CanvasModulate`、`Viewport.canvas_cull_mask`、`Parallax2D.autoscroll` | 场景 `modulate`、对象 `modulate`/`selfModulate`/`visible`/`visibilityLayers`（`BuiltObject.WorldModulate`、`WorldVisible`）、图层 `tint`/`opacity`/`autoscrollX`/`autoscrollY`/`scale`/`rotation`/`visibilityLayers`、`Scene.Tint`/`CullMask` 以及 `SplitViewport.CullMask` | [scene](scene.md)、[编辑器与场景格式](editor.md) |
 | `Line2D` | `sprite.Line`（或内置 `line2d` 场景组件），支持宽度曲线、渐变色、平铺/拉伸纹理、折角、端帽与闭合回路 | [sprite](sprite.md#纹理折线与多边形) |
 | `Polygon2D` | `sprite.Polygon`（或内置 `polygon2d` 场景组件），支持凹多边形耳切三角化、逐顶点颜色、显式或平移/旋转/缩放平铺 UV 以及反转填充 | [sprite](sprite.md#纹理折线与多边形) |
+| `Camera2D`（拖拽边距、偏移、平滑、`ignore_rotation`、`limit_smoothed`、震动） | `tilemap.Camera` + `tilemap.CameraRig`（`Offset`、`DeadZone`/`DragMargins`、`LookAhead`、`PositionSpeed`、`RotationSpeed`、`ZoomSpeed`、`LimitSpeed`、`FollowRotation`、`AddTrauma`）与场景 YAML 中的 `camera.follow` / `camera.shake` | [tilemap](tilemap.md#跟随支架camerarig)、[scene](scene.md) |
 | `VisibleOnScreenNotifier2D`、`VisibleOnScreenEnabler2D` | 场景对象的内置 `on_screen` 组件（`entered`/`exited` 事件与 `pause` 列表），或 Go 中的 `scene.ScreenNotifier` | [scene](scene.md#场景文件中的在屏通知器) |
 | `Node3D` 树、分组 | `scene3d.Node` 树（`FindByTag`、`FindByName`）；场景对象 `groups`（`BuiltScene.InGroup`、`World.InGroup`/`FirstInGroup`/`AddToGroup`/`RemoveFromGroup`，以及 `BuildNodes3D` 自动设置的节点标签） | [scene3d](scene3d.md)、[实体](entities.md#分组)、[编辑器与场景格式](editor.md) |
 | `get_node("Body/Sprite")`、`move_child`、`get_index`、`is_ancestor_of` | `BuiltObject.Find("body/sprite")`（或 `"Body/Sprite"`）、`Hierarchy2D.MoveChild`、`Index`、`EachDescendant` 与 `IsAncestor` | [实体](entities.md#2d-变换层级)、[编辑器与场景格式](editor.md) |
@@ -50,6 +51,7 @@
 | `.tscn` 里的 `[connection]` | 场景文件的 `connections`，由 `sceneformat.Connect` 与 `Signals.Emit` 运行，或者像 `CONNECT_DEFERRED` 那样用 `Signals.Enqueue` 与 `Flush` 延后运行；`SpawnConnected` 把它们绑定到实体，`Signals.Listen` 则像 `Signal.connect` 那样在运行时从 Go 订阅 | [编辑器与场景格式](editor.md#连接490) |
 | `Timer` 节点、`await` 信号 | Go 里的 `flow.Timers`、`flow.Seq` 与 `flow.Wait`；场景中内置的 `timer` 组件，在 `Signals.Update` 上把 `timeout` 发给场景的连接 | [flow](flow.md)、[编辑器与场景格式](editor.md#内置计时器组件1362) |
 | `Tween` | `tween.Tween`、`tween.Timeline` | [tween](tween.md) |
+| `Path2D`、`Curve2D`、`PathFollow2D` | `tween.BezierPath`（`NewBezierPath`、`ClosestDistance`、`ClosestPoint`、`EvenPoints`）、`tween.PathFollower`（`HOffset`、`VOffset`、`SeekDistance`），以及由 `BuiltScene.Update` 推进的场景组件 `path2d` 和 `path_follow2d` | [tween](tween.md#曲线贝塞尔路径与路径跟随器)、[编辑器与场景格式](editor.md#内置-2d-路径与跟随组件1372) |
 | `RandomNumberGenerator`（`randf`、`randi_range`、`randfn`、`rand_weighted`） | 按用途播种和派生的 `random.Stream`（`Float64`、`IntRange`、`Normal`、`WeightedIndex`） | [确定性](determinism.md) |
 | 输入映射、`Input.is_action_just_pressed` | `input.Actions`、`JustPressed` | [input](input.md) |
 | `CharacterBody2D.move_and_slide()` | 针对物体、形状、瓦片与静态刚体的 `World.MoveAndSlide` / `MoveAndSlideWith`（纯瓦片可用 `physics.MoveAndSlide`，平台跳跃可用 `platformer.Controller.StepWorld`） | [physics](physics.md)、[platformer](platformer.md) |

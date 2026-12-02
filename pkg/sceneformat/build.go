@@ -25,6 +25,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/game/pkg/tilemap"
 	"github.com/nsgo-dev/game/pkg/tilemap/tileshape"
+	"github.com/nsgo-dev/game/pkg/tween"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -109,6 +110,10 @@ type BuiltScene struct {
 
 	// Notifiers are the runtime states of the scene's built-in "on_screen" components, in document order, or nil when the scene defines none. Update steps them against the camera views and pauses the parts each one's pause list names while it is off-screen.
 	Notifiers []*ScreenNotifier
+	// Paths2D indexes the local-space *tween.BezierPath built for every object carrying a built-in "path2d" component, by object ID, or nil when the scene defines none.
+	Paths2D map[string]*tween.BezierPath
+	// PathFollowers are the runtime states of the scene's built-in "path_follow2d" components whose parent carries a "path2d" component, in document order, or nil when the scene defines none. Update advances them and syncs each follower object's transform.
+	PathFollowers []*BuiltPathFollower
 	// ScreenSignals, when non-nil, receives the "on_screen.entered" and "on_screen.exited" events the Notifiers fire during Update. Set it to the Signals Connect made for the scene's connections to run their handlers.
 	ScreenSignals *Signals
 	// Signals, when non-nil, receives events emitted by built-in motion behavior components during Step (falling back to ScreenSignals when nil).
@@ -133,6 +138,8 @@ type BuiltScene struct {
 	materialed []*BuiltObject
 	// notifierByObject indexes Notifiers by their object, for the paused lookups of Update.
 	notifierByObject map[*BuiltObject]*ScreenNotifier
+	// pathFollowerByID indexes PathFollowers by their object ID.
+	pathFollowerByID map[string]*BuiltPathFollower
 	// animators indexes runtime AnimatorControllers attached to objects in this built scene.
 	animators map[string]AnimatorController
 	// behaviors holds runtime motion behavior states in document order, stepped by Step.
@@ -363,16 +370,7 @@ func Build(doc *SceneDoc, resolver AssetResolver) (*BuiltScene, error) {
 		built.HasAmbient = true
 	}
 	if doc.Camera != nil {
-		cam := *doc.Camera
-		if doc.Camera.Zoom != nil {
-			z := *doc.Camera.Zoom
-			cam.Zoom = &z
-		}
-		if doc.Camera.Bounds != nil {
-			b := *doc.Camera.Bounds
-			cam.Bounds = &b
-		}
-		built.Camera = &cam
+		built.Camera = doc.Camera.Clone()
 	}
 
 	atlases := make(map[string]*sprite.Atlas)
@@ -597,6 +595,14 @@ func Build(doc *SceneDoc, resolver AssetResolver) (*BuiltScene, error) {
 			built.notifierByObject[n.Object] = n
 		}
 	}
+
+	paths2D, pathFollowers, pathFollowerByID, err := extractPaths2D(built)
+	if err != nil {
+		return nil, err
+	}
+	built.Paths2D = paths2D
+	built.PathFollowers = pathFollowers
+	built.pathFollowerByID = pathFollowerByID
 
 	behaviors, behaviorByID, err := extractBehaviors(built)
 	if err != nil {
@@ -1342,6 +1348,29 @@ func (s *BuiltScene) Object(id string) *BuiltObject {
 	return s.Objects[id]
 }
 
+// NewCamera constructs a tilemap.Camera from BuiltScene.Camera and the scene's virtual viewport size (Doc.VirtualWidth by Doc.VirtualHeight). When Camera is nil, it returns a default camera centered on the virtual viewport (or the origin when virtual dimensions are 0).
+func (s *BuiltScene) NewCamera() *tilemap.Camera {
+	var vw, vh float32
+	if s != nil && s.Doc != nil {
+		vw, vh = s.Doc.VirtualWidth, s.Doc.VirtualHeight
+	}
+	if s == nil || s.Camera == nil {
+		return &tilemap.Camera{X: vw / 2, Y: vh / 2, Zoom: 1, Width: vw, Height: vh}
+	}
+	return s.Camera.BuildCamera(vw, vh)
+}
+
+// NewCameraRig constructs a tilemap.CameraRig from BuiltScene.Camera.Follow bound to cam. When cam is nil, it builds one via NewCamera.
+func (s *BuiltScene) NewCameraRig(cam *tilemap.Camera) *tilemap.CameraRig {
+	if cam == nil {
+		cam = s.NewCamera()
+	}
+	if s == nil || s.Camera == nil {
+		return &tilemap.CameraRig{Camera: cam}
+	}
+	return s.Camera.BuildRig(cam)
+}
+
 // Draw draws the scene into d: it syncs materials (SyncMaterials), then draws the background fill over the virtual viewport (when configured), then each visible layer in order, its tilemap beneath its objects. World-space layers draw under the camera transform; screen-space layers draw in canvas coordinates. A layer's map (BuiltLayer.Map) draws only the tiles inside the virtual viewport, seen through the camera for a world-space layer, unless the scene has no virtual size or DrawAllTiles is set. Draw leaves d's transform and paint state as it found it.
 func (s *BuiltScene) Draw(d *core.Drawing) {
 	if s == nil || d == nil {
@@ -1430,7 +1459,7 @@ func (s *BuiltScene) tileView(space Space, vw, vh float32) *tilemap.Camera {
 	return &tilemap.Camera{X: vw / 2, Y: vh / 2, Zoom: 1, Width: vw, Height: vh}
 }
 
-// Update advances the animated tiles of every layer's map (BuiltLayer.Map), every placed particle emitter (BuiltLayer.Emitters), and every placed 2D skeletal rig (BuiltLayer.Skeletons) by dt, so the next Draw shows their current frames and poses. An emitter or rig whose object carries an "on_screen" component pausing it is skipped while the notifier is off-screen and resumes where it stopped when the object comes back into view.
+// Update advances any built-in "path_follow2d" followers (BuiltScene.PathFollowers), the animated tiles of every layer's map (BuiltLayer.Map), every placed particle emitter (BuiltLayer.Emitters), and every placed 2D skeletal rig (BuiltLayer.Skeletons) by dt, so the next Draw shows their current positions, frames and poses. An emitter or rig whose object carries an "on_screen" component pausing it is skipped while the notifier is off-screen and resumes where it stopped when the object comes back into view.
 func (s *BuiltScene) Update(dt time.Duration) {
 	s.UpdateWithViews(dt)
 }
@@ -1442,6 +1471,18 @@ func (s *BuiltScene) UpdateWithViews(dt time.Duration, views ...*tilemap.Camera)
 	}
 	s.beginStep()
 	defer s.endStep()
+	if dt > 0 {
+		for _, pf := range s.PathFollowers {
+			if pf == nil || pf.Object.isDead() || pf.Follower == nil || pf.Follower.Done() {
+				continue
+			}
+			pf.syncedInComplete = false
+			pf.Follower.Update(dt)
+			if !pf.syncedInComplete || !pf.Follower.Done() {
+				pf.Sync()
+			}
+		}
+	}
 	if len(s.Notifiers) > 0 {
 		vs := s.notifierViews(views)
 		for _, n := range s.Notifiers {
