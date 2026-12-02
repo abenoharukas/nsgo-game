@@ -28,8 +28,48 @@ jobs:
     steps:
       - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
         with:
-          # Leave labels a maintainer added by hand alone.
+          # Keep labeler additions available for the primary-path reduction below.
           sync-labels: false
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            // Keep the path signal readable when a change spans several packages. The
+            // labeler rules remain one-to-one with the package tree for coverage, while
+            // this step leaves only the path label with the largest changed-file count.
+            const { owner, repo } = context.repo;
+            const pull_number = context.payload.pull_request.number;
+            const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number, per_page: 100 });
+            const labels = await github.paginate(github.rest.issues.listLabelsOnIssue, { owner, repo, issue_number: pull_number, per_page: 100 });
+            const pathLabels = labels.map((label) => label.name).filter((name) => name.startsWith('pkg/') || name.startsWith('area/'));
+            if (!pathLabels.length) return;
+
+            const score = (name, filename) => {
+              const roots = {
+                'pkg/game': ['.go', 'go.mod', 'go.sum'],
+                'pkg/cmd': ['cmd/'],
+                'pkg/internal': ['internal/'],
+                'pkg/online': ['pkg/online/', 'cmd/accountsd/', 'cmd/analyticsd/', 'cmd/cloudsaved/', 'cmd/leaderboardd/', 'examples/dedicatedserver/'],
+                'pkg/tooling': ['pkg/tooling/', 'library/'],
+                'area/examples': ['examples/'],
+                'area/template': ['template/'],
+                'area/website': ['website/'],
+                'area/skill': ['skills/'],
+                'area/tools': ['tools/', 'benchmarks/'],
+                'area/agents': ['.agents/', '.claude/', 'AGENTS.md', 'CLAUDE.md'],
+                'area/ci': ['.github/'],
+              };
+              if (name === 'pkg/game' && filename.endsWith('.go') && !filename.includes('/')) return 1;
+              const rootsForLabel = roots[name] || [name + '/'];
+              return rootsForLabel.some((root) => root.endsWith('/') ? filename.startsWith(root) : filename === root) ? 1 : 0;
+            };
+            const ranked = pathLabels
+              .map((name) => ({ name, score: files.reduce((sum, file) => sum + score(name, file.filename), 0) }))
+              .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+            const keep = ranked[0].name;
+            for (const name of pathLabels) {
+              if (name !== keep) await github.rest.issues.removeLabel({ owner, repo, issue_number: pull_number, name });
+            }
+            core.info(`Keeping primary path label ${keep} (${ranked[0].score} changed files)`);
 
   title:
     name: Conventional title
