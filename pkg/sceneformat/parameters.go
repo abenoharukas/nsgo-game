@@ -428,7 +428,7 @@ func checkAssetKindForBinding(b ParameterBinding, assetPath string) error {
 	return nil
 }
 
-func applySceneParameters(params []SceneParameter, values map[string]any, valuesPath []string, targetScene string, objects map[string]*ObjectDoc) error {
+func applySceneParameters(params []SceneParameter, values map[string]any, valuesPath []string, targetScene string, objects map[string]*ObjectDoc, applyDefaults bool) error {
 	byName := make(map[string]SceneParameter, len(params))
 	for _, p := range params {
 		byName[p.Name] = p
@@ -449,9 +449,12 @@ func applySceneParameters(params []SceneParameter, values map[string]any, values
 		}
 	}
 	for i, p := range params {
-		val := p.Default
-		if v, ok := values[p.Name]; ok {
-			val = v
+		val, supplied := values[p.Name]
+		if !supplied {
+			if !applyDefaults {
+				continue
+			}
+			val = p.Default
 		}
 		coerced, err := coerceParameterValue(p.Type, val)
 		if err != nil {
@@ -743,6 +746,9 @@ func wholeInt(value any) (int, bool) {
 		}
 		return int(n), true
 	case uint32:
+		if uint64(n) > math.MaxInt {
+			return 0, false
+		}
 		return int(n), true
 	case uint64:
 		if n > math.MaxInt {
@@ -754,7 +760,7 @@ func wholeInt(value any) (int, bool) {
 		if math.IsNaN(f) || math.IsInf(f, 0) || math.Trunc(f) != f {
 			return 0, false
 		}
-		if f < math.MinInt || f > math.MaxInt {
+		if f < float64(math.MinInt) || f >= -float64(math.MinInt) {
 			return 0, false
 		}
 		return int(f), true
@@ -762,7 +768,7 @@ func wholeInt(value any) (int, bool) {
 		if math.IsNaN(n) || math.IsInf(n, 0) || math.Trunc(n) != n {
 			return 0, false
 		}
-		if n < math.MinInt || n > math.MaxInt {
+		if n < float64(math.MinInt) || n >= -float64(math.MinInt) {
 			return 0, false
 		}
 		return int(n), true

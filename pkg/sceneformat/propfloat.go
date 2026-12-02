@@ -101,6 +101,18 @@ func floatValue(v any) any {
 			out[i] = floatValue(e)
 		}
 		return out
+	case []float64:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = floatValue(e)
+		}
+		return out
+	case []float32:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = floatValue(e)
+		}
+		return out
 	}
 	return v
 }

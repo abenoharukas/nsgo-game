@@ -164,7 +164,7 @@ func (r *sceneResolver) resolve(doc *SceneDoc, path string) (*SceneDoc, error) {
 		for li := range out.Layers {
 			indexObjects(out.Layers[li].Objects, byID)
 		}
-		if err := applySceneParameters(out.Parameters, nil, nil, path, byID); err != nil {
+		if err := applySceneParameters(out.Parameters, nil, nil, path, byID, true); err != nil {
 			return nil, err
 		}
 	}
@@ -227,7 +227,7 @@ func (r *sceneResolver) inherit(doc, own *SceneDoc) (*SceneDoc, error) {
 		for li := range out.Layers {
 			indexObjects(out.Layers[li].Objects, byID)
 		}
-		if err := applySceneParameters(base.Parameters, doc.ParameterValues, []string{"parameterValues"}, doc.Inherits, byID); err != nil {
+		if err := applySceneParameters(base.Parameters, doc.ParameterValues, []string{"parameterValues"}, doc.Inherits, byID, false); err != nil {
 			return nil, err
 		}
 	}
@@ -273,7 +273,7 @@ func (r *sceneResolver) inherit(doc, own *SceneDoc) (*SceneDoc, error) {
 		for li := range out.Layers {
 			indexObjects(out.Layers[li].Objects, byID)
 		}
-		if err := applySceneParameters(doc.Parameters, nil, nil, "", byID); err != nil {
+		if err := applySceneParameters(doc.Parameters, nil, nil, "", byID, true); err != nil {
 			return nil, err
 		}
 	}
@@ -352,7 +352,7 @@ func (r *sceneResolver) expandObject(o *ObjectDoc, objPath []string, conns *[]Co
 			byID := make(map[string]*ObjectDoc, n)
 			indexObjects(kids, byID)
 			if len(inst.Parameters) > 0 || len(o.Parameters) > 0 {
-				if err := applySceneParameters(inst.Parameters, o.Parameters, at(objPath, "parameters"), o.Scene, byID); err != nil {
+				if err := applySceneParameters(inst.Parameters, o.Parameters, at(objPath, "parameters"), o.Scene, byID, false); err != nil {
 					return ObjectDoc{}, err
 				}
 			}
@@ -944,6 +944,12 @@ func cloneAny(v any) any {
 		}
 		return out
 	case []string:
+		return slices.Clone(x)
+	case []float64:
+		return slices.Clone(x)
+	case []float32:
+		return slices.Clone(x)
+	case []int:
 		return slices.Clone(x)
 	case [][2]float64:
 		return slices.Clone(x)

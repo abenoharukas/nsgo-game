@@ -65,3 +65,59 @@ layers:
 		t.Errorf("expected unknown parameter problem on scenes/level.scene.yaml:8 (object e1), got %+v", report.Problems)
 	}
 }
+
+func TestCheckInheritingBrokenBaseParameterPointsToInheritsLine(t *testing.T) {
+	fsys := fstest.MapFS{
+		"game.yaml": {Data: []byte("version: 1\nname: Demo\n")},
+		"scenes/base.scene.yaml": {Data: []byte(`version: 4
+layers:
+  - name: main
+    objects:
+      - id: body
+`)},
+		"scenes/broken_mid.scene.yaml": {Data: []byte(`version: 4
+inherits: scenes/base.scene.yaml
+parameters:
+  - name: bad
+    type: float
+    default: 1.0
+    bind:
+      - object: missing_obj
+        field: x
+`)},
+		"scenes/child.scene.yaml": {Data: []byte(`version: 4
+inherits: scenes/broken_mid.scene.yaml
+parameters:
+  - name: localParam
+    type: float
+    default: 2.0
+    bind:
+      - object: own_obj
+        field: x
+layers:
+  - name: main
+    objects:
+      - id: own_obj
+`)},
+	}
+
+	report, err := assetcheck.Check(fsys)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	var sawMid, sawChild bool
+	for _, p := range report.Problems {
+		if p.File == "scenes/broken_mid.scene.yaml" && p.Line == 8 {
+			sawMid = true
+		}
+		if p.File == "scenes/child.scene.yaml" && p.Line == 2 {
+			sawChild = true
+		}
+	}
+	if !sawMid {
+		t.Errorf("expected broken_mid.scene.yaml problem at line 8, got %+v", report.Problems)
+	}
+	if !sawChild {
+		t.Errorf("expected child.scene.yaml problem at inherits line 2 (not own parameters line 8), got %+v", report.Problems)
+	}
+}

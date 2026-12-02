@@ -614,7 +614,18 @@ func applyEdit(ed *editor.Editor, e editArgs) (string, error) {
 		}
 		if e.ID == "" {
 			if ed.Doc != nil && ed.Doc.Inherits != "" {
-				return "", wrapField(e.Name, ed.SetInstanceParameter("", e.Name, val))
+				hasOwn := slices.ContainsFunc(ed.Doc.Parameters, func(p sceneformat.SceneParameter) bool {
+					return p.Name == e.Name
+				})
+				baseHas := false
+				if baseParams, err := ed.SourceSceneParameters(ed.Doc.Inherits); err == nil {
+					baseHas = slices.ContainsFunc(baseParams, func(p sceneformat.SceneParameter) bool {
+						return p.Name == e.Name
+					})
+				}
+				if baseHas || !hasOwn {
+					return "", wrapField(e.Name, ed.SetInstanceParameter("", e.Name, val))
+				}
 			}
 			if val == nil {
 				return "", refuse(e.Name, "cannot clear default of a declared parameter", "pass a typed value for parameter "+quote(e.Name))

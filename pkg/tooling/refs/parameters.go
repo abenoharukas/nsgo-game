@@ -204,8 +204,8 @@ func collectSceneObjectIDs(doc *yaml.Node, objs map[string]bool, prefixes *[]str
 }
 
 // PlanRenameSceneObject plans renaming object fromID to toID inside scenePath, rewriting the
-// object's id, every parameter binding targeting it, and any connections or scene overrides
-// referencing it in place while preserving comments and formatting.
+// object's id, every parameter binding targeting it, and any connections referencing it in place
+// while preserving comments and formatting.
 func PlanRenameSceneObject(fsys fs.FS, scenePath, fromID, toID string) (*Plan, error) {
 	if fromID == "" || strings.TrimSpace(fromID) != fromID {
 		return nil, fmt.Errorf("refs: object id %q must be non-empty without surrounding spaces", fromID)

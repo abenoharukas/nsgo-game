@@ -755,14 +755,35 @@ func coerceEditorParamValue(t sceneformat.ParameterType, value any) any {
 			return s
 		}
 	case sceneformat.ParameterVec2, sceneformat.ParameterVec3:
-		if slice, ok := value.([]any); ok {
-			out := make([]any, len(slice))
-			for i, elem := range slice {
+		switch vec := value.(type) {
+		case []any:
+			out := make([]any, len(vec))
+			for i, elem := range vec {
 				if f, ok := anyToFloat64(elem); ok {
 					out[i] = f
 				}
 			}
 			return out
+		case []float64:
+			out := make([]any, len(vec))
+			for i, f := range vec {
+				out[i] = f
+			}
+			return out
+		case []float32:
+			out := make([]any, len(vec))
+			for i, f := range vec {
+				out[i] = float64(f)
+			}
+			return out
+		case [2]float64:
+			return []any{vec[0], vec[1]}
+		case [3]float64:
+			return []any{vec[0], vec[1], vec[2]}
+		case [2]float32:
+			return []any{float64(vec[0]), float64(vec[1])}
+		case [3]float32:
+			return []any{float64(vec[0]), float64(vec[1]), float64(vec[2])}
 		}
 	}
 	return cloneAny(value)
