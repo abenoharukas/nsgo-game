@@ -141,7 +141,7 @@ mgr.SwitchWhenLoaded(levelGroup, func() *scene.Controller {
 
 Call `mgr.Reload(transition)` to restart the active top controller: it exits the top controller (disposing its child `*core.Scope`) and re-enters it in a fresh child scope, optionally across a transition, without disturbing any scenes underneath it on the stack.
 
-To inspect every resource a YAML scene file needs (including instanced and inherited scenes, tilemaps, tilesets, images, atlases, materials, particles, models, sounds, and skeletal rigs) in deterministic sorted order, call `sceneformat.Dependencies(doc, scenes)` or run `go tool game deps <scene>`.
+To inspect every resource a YAML scene file needs (including instanced and inherited scenes, tilemaps, tilesets, images, atlases, materials, particles, models, sounds, and skeletal rigs) in deterministic sorted order, call `sceneformat.Dependencies(doc, scenes)` or run `go tool game deps <scene>`. For 3D scenes built with [`game/scenemodel`](scenemodel.md), material files may reference `.ktx2` textures and glTF models may use `KHR_texture_basisu` so textures upload compressed through `render3d.LoadKTX2` instead of CPU-decoding PNG or JPEG.
 
 ## 2D layers over a 3D view (`Overlay3D`)
 
@@ -267,6 +267,25 @@ YAML scenes can also set `ambientColor` and attach built-in `light2d` and `occlu
 ## 2D navigation regions in scene files
 
 YAML scenes can declare walkable and obstacle `navregion2d` polygons directly on objects, optionally subtracting solid tilemap collision geometry (`subtractTileCollision: true`). `sceneformat.Build` bakes them via [`game/pathfind/navbake`](navbake.md) into `BuiltScene.NavBake2D` (`*navbake.Mesh`) and `BuiltScene.NavMesh2D` (`*pathfind.NavMesh`), so the editor's 2D NavMesh overlay and **Test Path** tool produce the exact same path as the game ([`game/editor`](editor.md#built-in-2d-navigation-region-components-888)).
+
+## Particle effects in scene files
+
+An object's `particles` block names exactly one of `file`, a versioned particle emitter file, and `effect`, a versioned [particle effect file](particles.md#effect-files) that plays several emitters with their delays, durations and quality levels. An optional `atlas` resolves the frame names of every emitter, and `params` sets an effect's declared parameters for that object:
+
+```yaml
+objects:
+  - id: blast
+    x: 120
+    y: 80
+    particles:
+      effect: fx/explosion.effect.yaml
+      atlas: fx
+      params:
+        tint: "#ff8800ff"
+        rate: 120
+```
+
+`sceneformat.Build` builds a live `particles.EffectPlayer` on `BuiltObject.Effect`, applies the parameters in name order, and starts it at the object's world position; `BuiltScene.Update` steps it and `BuiltScene.Draw` draws it in Z order, and `BuiltObject.Sync` follows a moved object. `BuiltScene.SetParticleQuality` passes the game's current quality level to every built player, so each emitter's `minQuality` decides whether it plays. A parameter a scene sets that the effect does not declare, a missing file-backed emitter, and an atlas missing a frame are all problems `game check` reports.
 
 ## On-screen notifiers in scene files
 

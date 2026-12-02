@@ -13,8 +13,8 @@ Every transport implements the same non-blocking `Transport` interface (`Send`, 
 | Transport | Constructor | Targets & use case |
 | --- | --- | --- |
 | `WebTransportServer` / `WebTransportTransport` | `ListenWebTransport`, `ListenWebTransportFiles`, `DialWebTransport` | Native + browser (`js/wasm`); sends `ChannelUnreliable` and `ChannelUnreliableSequenced` as QUIC datagrams (no TCP head-of-line blocking) and reliable channels over one bidirectional QUIC stream, encrypted with TLS 1.3. |
-| `WebSocketServer` / `WebSocketTransport` | `ListenWebSocket`, `ListenWebSocketTLS`, `DialWebSocket` | Native + browser (`js/wasm`); works across NATs, TCP-only networks, and older browsers. Every channel shares one ordered TCP stream (`ChannelUnreliableSequenced` arrives in send order like reliable while staying droppable on inbox/outbox pressure). Clients authenticate with a token and the server assigns their IDs (see below). |
-| `UDPServer` / `UDPClient` | `ListenUDPServer`, `DialUDP`, `DialUDPWith` | Native targets (desktop/mobile) for low-latency encrypted datagrams to a server, using an address-checking cookie round trip, a Noise NK key exchange (handshake version 3), ChaCha20-Poly1305 AEAD, end-to-end reliable ordered delivery (with selective ACKs and independent lanes), sequenced delivery, and below-MTU fragmentation. |
+| `WebSocketServer` / `WebSocketTransport` | `ListenWebSocket`, `ListenWebSocketTLS`, `ServeWebSocket`, `ServeWebSocketWith`, `DialWebSocket` | Native + browser (`js/wasm`); works across NATs, TCP-only networks, and older browsers. Every channel shares one ordered TCP stream (`ChannelUnreliableSequenced` arrives in send order like reliable while staying droppable on inbox/outbox pressure). Clients authenticate with a token and the server assigns their IDs (see below). |
+| `UDPServer` / `UDPClient` | `ListenUDPServer`, `NewUDPServer`, `DialUDP`, `DialUDPWith` | Native targets (desktop/mobile) for low-latency encrypted datagrams to a server, using an address-checking cookie round trip, a Noise NK key exchange (handshake version 3), ChaCha20-Poly1305 AEAD, end-to-end reliable ordered delivery (with selective ACKs and independent lanes), sequenced delivery, and below-MTU fragmentation. |
 | `UDPTransport` | `ListenUDP` + `AddPeerKey` / `AddPeer` | Native peer-to-peer unreliable and sequenced datagrams between endpoints that know each other's addresses: `AddPeerKey` authenticates and encrypts with a pre-shared key; plain `AddPeer` is unauthenticated for LAN use and tests. Refuses reliable channels with `ErrUnsupportedChannel`. |
 | `Relay` / `RelayTransport` | `NewRelay`, `NewRelayTransport` | Peer-to-peer sessions between players who cannot reach each other: each connects to a relay over WebTransport, WebSocket, or UDP, and the relay forwards between members of the same session (see [the server guide](gameserver.md#peer-to-peer-relay)). |
 | `LoopbackHub` / `LoopbackTransport` | `NewLoopbackHub` + `AddPeer` | In-memory deterministic tests with configurable `Latency`, `Jitter`, `LossRate`, `DuplicateRate`, `Channels`, and `Seed`. |
@@ -165,6 +165,38 @@ srv.SetOutboxLimits(netplay.OutboxLimits{Frames: 512, Bytes: 8 << 20})
 st := srv.OutboxStats()
 log.Printf("%d frames (%d bytes) queued, %d sessions ended for overflow", st.Frames, st.Bytes, st.Overflows)
 ```
+
+### Compression
+
+Payload compression is opt-in and built on the standard library's `compress/flate` with pooled writers, readers, and bounded scratch buffers:
+
+- **WebSocket (`permessage-deflate`, RFC 7692)**: set `CompressionConfig{Enabled: true}` on `Auth.Compression` (`WebSocketServer`) and `DialOptions.Compression` (native `WebSocketTransport`), or call `SetCompression`. The server negotiates `permessage-deflate; server_no_context_takeover; client_no_context_takeover` so per-connection memory stays bounded, and falls back to uncompressed frames when a peer does not offer or accept the extension. Browser WebAssembly builds (`ws_js.go`) automatically negotiate `permessage-deflate` through the browser's WebSocket stack whenever the server enables it.
+- **UDP and Relay (opt-in per-packet deflate)**: set `CompressionConfig{Enabled: true}` on `Auth.Compression` (`UDPServer`), `DialOptions.Compression` (`UDPClient`), `RelayTransportConfig.Compression` (`RelayTransport`), or via `SetCompression` (`UDPServer`, `UDPClient`, `UDPTransport`, `RelayTransport`). Payloads smaller than `MinSize` (`DefaultCompressionMinSize` = 256 bytes when zero) or whose deflated form is not strictly smaller are sent uncompressed with zero overhead.
+  - On `UDPServer`, `UDPClient`, and `UDPTransport`, bit 7 (`0x80`) of the channel byte marks a raw deflate-compressed payload (authenticated as AEAD associated data on sealed datagrams; compressed before below-MTU fragmentation and inflated after reassembly).
+  - On `RelayTransport`, bit 7 (`0x80`) of the `RelayBody` discriminator byte marks a raw deflate-compressed payload (`0x81` unreliable, `0x82` reliable).
+  - Because compression is flagged per packet, a receiver with `Enabled: false` still transparently inflates compressed packets from peers that enable it.
+- **Decompression-bomb protection**: every decoder streams inflated bytes through an `io.LimitReader` capped at `MaxInflated + 1` (defaulting to the transport's ceiling: 4 MiB on WebSocket, 65000 bytes on UDP, 64000 bytes on relay) before allocating the full output buffer. Malformed or over-cap payloads are refused (`ErrDecompressionLimit`) and counted in `InboxStats().DecompressionRefused`.
+
+```go
+comp := netplay.CompressionConfig{
+	Enabled:     true,
+	MinSize:     256,
+	MaxInflated: 64 << 10,
+	Level:       1, // flate.BestSpeed
+}
+wsSrv, _ := netplay.ListenWebSocket(":8080", 1, netplay.Auth{Compression: comp})
+udpSrv, _ := netplay.ListenUDPServer(":7777", 1, netplay.Auth{Compression: comp})
+_ = wsSrv
+_ = udpSrv
+```
+
+Measured on a 64-entity `ServerWorld` full snapshot (`go tool nsgo test -bench BenchmarkNetplaySnapshotCompression ./pkg/online/netplay`, Apple Silicon):
+
+| Mode | Wire bytes / snapshot | Ratio | Round-trip CPU / packet (compress + inflate) | UDP datagrams at 1200 B MTU |
+| --- | --- | --- | --- | --- |
+| Uncompressed | 2595 B | 1.00x | ~2.1 µs (copy) | 3 |
+| Deflate level 1 (`BestSpeed`) | 463 B | 5.60x | ~49 µs | 1 |
+| Deflate default (level 6) | 449 B | 5.78x | ~115 µs | 1 |
 
 ## Connection handshake and reconnect
 

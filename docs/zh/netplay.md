@@ -13,8 +13,8 @@ import "github.com/nsgo-dev/game/pkg/online/netplay"
 | 传输实现 | 构造函数 | 适用平台与场景 |
 | --- | --- | --- |
 | `WebTransportServer` / `WebTransportTransport` | `ListenWebTransport`、`ListenWebTransportFiles`、`DialWebTransport` | 原生 + 浏览器（`js/wasm`）；用 QUIC 数据报发送 `ChannelUnreliable` 与 `ChannelUnreliableSequenced`（无 TCP 队头阻塞），用一条双向 QUIC 流发送可靠通道，全程 TLS 1.3 加密。 |
-| `WebSocketServer` / `WebSocketTransport` | `ListenWebSocket`、`ListenWebSocketTLS`、`DialWebSocket` | 原生 + 浏览器（`js/wasm`），适合 Web 构建、仅允许 TCP 的网络及旧版浏览器。所有通道共用同一条有序 TCP 流（`ChannelUnreliableSequenced` 按发送顺序到达，但在收/发件队列承压时仍可丢弃）。客户端用令牌认证，ID 由服务端分配（见下文）。 |
-| `UDPServer` / `UDPClient` | `ListenUDPServer`、`DialUDP`、`DialUDPWith` | 原生平台（桌面/移动）与服务端之间的低延迟加密数据报通信，使用校验地址的 cookie 往返、Noise NK 密钥交换（第 3 版握手）、ChaCha20-Poly1305 AEAD、端到端可靠有序传输（支持选择性确认与独立可靠车道）、按序丢旧交付以及低于路径 MTU 的分片重组。 |
+| `WebSocketServer` / `WebSocketTransport` | `ListenWebSocket`、`ListenWebSocketTLS`、`ServeWebSocket`、`ServeWebSocketWith`、`DialWebSocket` | 原生 + 浏览器（`js/wasm`），适合 Web 构建、仅允许 TCP 的网络及旧版浏览器。所有通道共用同一条有序 TCP 流（`ChannelUnreliableSequenced` 按发送顺序到达，但在收/发件队列承压时仍可丢弃）。客户端用令牌认证，ID 由服务端分配（见下文）。 |
+| `UDPServer` / `UDPClient` | `ListenUDPServer`、`NewUDPServer`、`DialUDP`、`DialUDPWith` | 原生平台（桌面/移动）与服务端之间的低延迟加密数据报通信，使用校验地址的 cookie 往返、Noise NK 密钥交换（第 3 版握手）、ChaCha20-Poly1305 AEAD、端到端可靠有序传输（支持选择性确认与独立可靠车道）、按序丢旧交付以及低于路径 MTU 的分片重组。 |
 | `UDPTransport` | `ListenUDP` + `AddPeerKey` / `AddPeer` | 原生平台点对点不可靠与按序丢旧数据报，双方事先知道彼此地址：`AddPeerKey` 使用预共享密钥做认证加密，普通 `AddPeer` 不加密、不认证，仅用于局域网与测试。以 `ErrUnsupportedChannel` 拒绝可靠通道。 |
 | `Relay` / `RelayTransport` | `NewRelay`、`NewRelayTransport` | 彼此无法直连的玩家之间的点对点会话：每人通过 WebTransport、WebSocket 或 UDP 连接中继，中继只在同一会话的成员之间转发（见[服务端指南](gameserver.md#点对点中继)）。 |
 | `LoopbackHub` / `LoopbackTransport` | `NewLoopbackHub` + `AddPeer` | 内存内确定性测试，可配置 `Latency`、`Jitter`、`LossRate`、`DuplicateRate`、`Channels` 与 `Seed`。 |
@@ -165,6 +165,38 @@ srv.SetOutboxLimits(netplay.OutboxLimits{Frames: 512, Bytes: 8 << 20})
 st := srv.OutboxStats()
 log.Printf("%d frames (%d bytes) queued, %d sessions ended for overflow", st.Frames, st.Bytes, st.Overflows)
 ```
+
+### 压缩
+
+负载压缩默认关闭、按需启用，完全基于标准库 `compress/flate` 实现，并对压缩器、解压器及有界临时缓冲区做了池化复用：
+
+- **WebSocket（`permessage-deflate`，RFC 7692）**：在 `Auth.Compression`（`WebSocketServer`）与 `DialOptions.Compression`（原生 `WebSocketTransport`）上设置 `CompressionConfig{Enabled: true}`，或调用 `SetCompression`。服务端协商 `permessage-deflate; server_no_context_takeover; client_no_context_takeover` 以限制单连接内存占用；当对端未提供或未接受该扩展时自动回退到未压缩帧。浏览器 WebAssembly 构建（`ws_js.go`）在服务端开启后，会通过浏览器内置 WebSocket 栈自动完成 `permessage-deflate` 协商与编解码。
+- **UDP 与中继（按包可选 deflate）**：在 `Auth.Compression`（`UDPServer`）、`DialOptions.Compression`（`UDPClient`）、`RelayTransportConfig.Compression`（`RelayTransport`）或通过 `SetCompression`（`UDPServer`、`UDPClient`、`UDPTransport`、`RelayTransport`）设置 `CompressionConfig{Enabled: true}`。小于 `MinSize`（零值默认 `DefaultCompressionMinSize` = 256 字节）或压缩后体积未严格变小的负载直接原文发送，绝不膨胀。
+  - 在 `UDPServer`、`UDPClient` 与 `UDPTransport` 上，通道字节的第 7 位（`0x80`）标记原始 deflate 压缩负载（在加密数据报中作为 AEAD 关联数据受完整性认证；先压缩再按 MTU 分片，重组后再解压）。
+  - 在 `RelayTransport` 上，`RelayBody` 判别字节的第 7 位（`0x80`）标记原始 deflate 压缩负载（`0x81` 不可靠、`0x82` 可靠）。
+  - 由于压缩标志逐包携带，即使接收方未开启 `Enabled`，也能透明解压来自已开启压缩对端的数据包。
+- **解压炸弹防护**：每个解码器都通过上限为 `MaxInflated + 1` 的流式 `io.LimitReader` 读取解压字节（默认使用传输层上限：WebSocket 4 MiB、UDP 65000 字节、中继 64000 字节），绝不在解压前信任对端长度预分配缓冲。畸形流或超出上限的包会被拒收（`ErrDecompressionLimit`）并计入 `InboxStats().DecompressionRefused`。
+
+```go
+comp := netplay.CompressionConfig{
+	Enabled:     true,
+	MinSize:     256,
+	MaxInflated: 64 << 10,
+	Level:       1, // flate.BestSpeed
+}
+wsSrv, _ := netplay.ListenWebSocket(":8080", 1, netplay.Auth{Compression: comp})
+udpSrv, _ := netplay.ListenUDPServer(":7777", 1, netplay.Auth{Compression: comp})
+_ = wsSrv
+_ = udpSrv
+```
+
+在 64 个实体的 `ServerWorld` 全量快照上的实测数据（`go tool nsgo test -bench BenchmarkNetplaySnapshotCompression ./pkg/online/netplay`，Apple Silicon）：
+
+| 模式 | 线路字节 / 快照 | 压缩比 | 往返 CPU / 包（压缩 + 解压） | 1200 B MTU 下 UDP 分片数 |
+| --- | --- | --- | --- | --- |
+| 不压缩 | 2595 B | 1.00x | ~2.1 µs（拷贝） | 3 |
+| Deflate 级别 1（`BestSpeed`） | 463 B | 5.60x | ~49 µs | 1 |
+| Deflate 默认（级别 6） | 449 B | 5.78x | ~115 µs | 1 |
 
 ## 连接握手与重连
 

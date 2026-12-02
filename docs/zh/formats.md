@@ -1698,6 +1698,56 @@ tracks:
         fadeIn: 2s
 ```
 
+```yaml
+# yaml-language-server: $schema=https://nsgo.games/schemas/cutscene.v2.json
+version: 2
+kind: timeline
+scene: scenes/keep.scene.yaml
+length: 6s
+blendOut: 800ms
+skippable: true
+tracks:
+  - id: camera
+    kind: camera
+    clips:
+      - id: open
+        start: 0s
+        duration: 2s
+        action: shot
+        target: hero
+        pos: [0, 4, 12]
+        offset: [0, 1.2, 0]
+        fov: 52
+      - id: sweep
+        start: 2s
+        duration: 4s
+        easing: easeInOut
+        action: dolly
+        target: hero
+        offset: [0, 1.2, 0]
+        fov: 55
+        path: cam_path
+  - id: hero
+    kind: actor
+    target: hero
+    clips:
+      - id: approach
+        start: 0s
+        duration: 3s
+        easing: easeOut
+        action: move3d
+        fromPos: [0, 0, 6]
+        toPos: [0, 0, 0]
+        state: run
+        crossfade: 200ms
+      - id: idle
+        start: 3s
+        duration: 3s
+        action: state
+        state: idle
+        crossfade: 200ms
+```
+
 <!-- format: rooms -->
 ### 房间地图
 
@@ -1914,7 +1964,7 @@ abilities:
 
 | 文件 | 版本 | 读写函数 | 字段 |
 | --- | --- | --- | --- |
-| 游戏加载的任意 `.yaml` 文件，如 `combat.cues.yaml` | `version: 1` | `cues.Parse`、`cues.Encode` | [cues](cues.md) |
+| `cues.yaml` / `*.cues.yaml`（由 `game check` 检查） | `version: 1` | `cues.Parse`、`cues.Encode` | [cues](cues.md)；schema `https://nsgo.games/schemas/cues.v1.json` |
 
 ```yaml
 version: 1
@@ -2078,6 +2128,33 @@ curves:
           bat: 3
           golem: 1
         maxLive: 160
+```
+
+<!-- format: loot#pool -->
+### 抽取池
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| 游戏加载的任意 `.yaml` 文件，如 `upgrades.yaml` 或 `shop.yaml` | `version: 1` | `loot.ParsePool`、`loot.EncodePool` | [loot](loot.md#抽取池) |
+
+```yaml
+version: 1
+name: shop
+levelName: level
+rarityCurve:
+  - at: 1
+    weights:
+      common: 80
+      rare: 20
+options:
+  - id: knight
+    weight: 1
+    rarity: common
+    copies: 22
+  - id: mage
+    weight: 1
+    rarity: rare
+    copies: 14
 ```
 
 <!-- format: rpgdata -->
@@ -4145,6 +4222,19 @@ audioChannels: 2
 ```
 
 它记录每个已声明用途的选择（`"unknown"`、`"granted"` 或 `"denied"`）、UTC 时间戳、隐私政策版本和来源（`"prompt"`、`"settings"`、`"default"`、`"gpc"` 或 `"migration"`）。遇到任何未知字段、尾随数据、无法识别的选择或不支持的版本号时，所有模式下都会安全关闭且不覆写该键，直到玩家重新保存有效选择。
+
+<!-- format: online/liveops#age-gate -->
+### 年龄门记录
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| `core.Storage` 中的一个键 `Key`（默认 `age_gate`） | `version: 1` | `liveops.AgeGate`，仅供其自身使用 | [liveops](liveops.md#年龄门与儿童模式) |
+
+```json
+{"version":1,"band":"under13","asked_at":"2026-11-30T10:00:00Z"}
+```
+
+它只记录玩家申报的年龄段（`"under13"`、`"13to15"`、`"16to17"` 或 `"adult"`）与回答时的 UTC RFC 3339 时间戳，绝不保存出生日期。遇到任何未知字段、尾随数据、无法识别的年龄段、零值时间戳或不支持的版本号时，一律安全关闭为儿童模式且不覆写该键。
 
 <!-- format: online/liveops#batch-state -->
 ### 分析批量队列状态
