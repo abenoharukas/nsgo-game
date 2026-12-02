@@ -502,3 +502,113 @@ layers:
 		t.Fatalf("expected parameters conflict, got %+v", res2.Conflicts)
 	}
 }
+
+func TestSceneParametersInheritedOverridePreservedWhenInstancedOrInherited(t *testing.T) {
+	baseYAML := `version: 4
+parameters:
+  - name: speed
+    type: float
+    default: 3.5
+    bind:
+      - object: body
+        component: mover
+        field: speed
+layers:
+  - name: main
+    objects:
+      - id: body
+        components:
+          mover:
+            speed: 3.5
+`
+	bossYAML := `version: 4
+inherits: scenes/base.scene.yaml
+overrides:
+  body:
+    components:
+      mover:
+        speed: 99.0
+`
+	grandchildYAML := `version: 4
+inherits: scenes/boss.scene.yaml
+`
+	levelYAML := `version: 4
+layers:
+  - name: main
+    objects:
+      - id: boss_default
+        scene: scenes/boss.scene.yaml
+      - id: boss_custom
+        scene: scenes/boss.scene.yaml
+        parameters:
+          speed: 12.5
+`
+	files := newMemScenes(map[string]string{
+		"scenes/base.scene.yaml": baseYAML,
+		"scenes/boss.scene.yaml": bossYAML,
+	})
+
+	gcDoc, err := sceneformat.Parse([]byte(grandchildYAML))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gcRes, err := sceneformat.Resolve(gcDoc, files)
+	if err != nil {
+		t.Fatalf("Resolve grandchild: %v", err)
+	}
+	if got := gcRes.Layers[0].Objects[0].Components["mover"].(map[string]any)["speed"]; got != 99.0 {
+		t.Fatalf("grandchild body.mover.speed = %#v, want 99.0 (base override preserved)", got)
+	}
+
+	levelDoc, err := sceneformat.Parse([]byte(levelYAML))
+	if err != nil {
+		t.Fatal(err)
+	}
+	levelRes, err := sceneformat.Resolve(levelDoc, files)
+	if err != nil {
+		t.Fatalf("Resolve level: %v", err)
+	}
+	byID := map[string]*sceneformat.ObjectDoc{}
+	for li := range levelRes.Layers {
+		sceneformat.WalkObjects(levelRes.Layers[li].Objects, func(o, _ *sceneformat.ObjectDoc) bool {
+			byID[o.ID] = o
+			return true
+		})
+	}
+	if got := byID["boss_default/body"].Components["mover"].(map[string]any)["speed"]; got != 99.0 {
+		t.Fatalf("boss_default/body.mover.speed = %#v, want 99.0 (boss override preserved)", got)
+	}
+	if got := byID["boss_custom/body"].Components["mover"].(map[string]any)["speed"]; got != 12.5 {
+		t.Fatalf("boss_custom/body.mover.speed = %#v, want 12.5 (explicit instance parameter)", got)
+	}
+}
+
+func TestSceneParametersCloneTypedSlicesAndIntOverflow(t *testing.T) {
+	doc := &sceneformat.SceneDoc{
+		Version: sceneformat.CurrentVersion,
+		Parameters: []sceneformat.SceneParameter{
+			{
+				Name:    "pos",
+				Type:    sceneformat.ParameterVec2,
+				Default: []float64{1.0, 2.0},
+				Bind:    []sceneformat.ParameterBinding{{Object: "body", Field: "position"}},
+			},
+		},
+		Layers: []sceneformat.LayerDoc{
+			{
+				Name:    "main",
+				Objects: []sceneformat.ObjectDoc{{ID: "body"}},
+			},
+		},
+	}
+	cp := doc.Clone()
+	cp.Parameters[0].Default.([]float64)[0] = 99.0
+	if got := doc.Parameters[0].Default.([]float64)[0]; got != 1.0 {
+		t.Fatalf("Clone aliased []float64 Default: got %v, want 1.0", got)
+	}
+
+	// 2^63 as float64 overflows int64 and must be rejected as ParameterInt.
+	if err := sceneformat.ValidateParameterValue(sceneformat.ParameterInt, float64(1<<63)); err == nil {
+		t.Fatal("expected ValidateParameterValue(ParameterInt, 2^63) to fail")
+	}
+}

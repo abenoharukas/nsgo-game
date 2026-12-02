@@ -133,7 +133,13 @@ func editorFieldValue(ed *editor.Editor, objectID, component string, property bo
 			if v, exists := ed.Doc.ParameterValues[paramName]; exists {
 				return jsonValue(v)
 			}
-			return nil
+			if baseParams, err := ed.SourceSceneParameters(ed.Doc.Inherits); err == nil {
+				for i := range baseParams {
+					if baseParams[i].Name == paramName {
+						return nil
+					}
+				}
+			}
 		}
 		if ed.Doc != nil {
 			for i := range ed.Doc.Parameters {

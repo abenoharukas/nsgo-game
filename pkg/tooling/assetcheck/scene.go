@@ -372,9 +372,20 @@ func (s *sceneCheck) unresolved(own *sceneformat.SceneDoc, files *sceneFiles, er
 		return
 	}
 	if fe, ok := errors.AsType[*sceneformat.FieldError](err); ok && len(fe.Path) > 0 {
-		line, col := s.pos(fe.Path...)
-		s.problemAt(s.path, line, col, "%v", err)
-		return
+		ownErr := own.Inherits == ""
+		if !ownErr {
+			if baseDoc, berr := files.Scene(own.Inherits); berr == nil {
+				if _, rerr := sceneformat.Resolve(baseDoc, files); rerr == nil {
+					ownErr = true
+				}
+			}
+		}
+		if ownErr {
+			if line, col := s.pos(fe.Path...); line > 0 {
+				s.problemAt(s.path, line, col, "%v", err)
+				return
+			}
+		}
 	}
 	line := 0
 	if own.Inherits != "" {

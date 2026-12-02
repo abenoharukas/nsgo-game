@@ -190,3 +190,50 @@ func TestSceneEditPromoteParameterAndReadDeclaration(t *testing.T) {
 		t.Fatalf("after Undo: len(Parameters) = %d, want 1", len(ed.Doc.Parameters))
 	}
 }
+
+func TestSceneEditSetParameterOnInheritingSceneWithOwnDeclaration(t *testing.T) {
+	ed, dir := openParameterProject(t, "enemy")
+	childPath := filepath.Join(dir, "scenes", "elite.scene.yaml")
+	childYAML := `version: 4
+inherits: scenes/enemy.scene.yaml
+parameters:
+  - name: aura
+    type: float
+    default: 0.5
+    bind:
+      - object: shield
+        field: alpha
+layers:
+  - name: actors
+    objects:
+      - id: shield
+        alpha: 0.5
+`
+	if err := os.WriteFile(childPath, []byte(childYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ed.OpenScene("scenes/elite.scene.yaml"); err != nil {
+		t.Fatalf("OpenScene elite: %v", err)
+	}
+	s := editormcp.New(ed, editormcp.Options{})
+	t.Cleanup(func() { _ = s.Close() })
+	cs := connect(t, s, nil)
+
+	// Set inherited base parameter "speed" (updates ParameterValues) and own declared parameter "aura" (updates Parameters[0].Default).
+	var res editormcp.EditResult
+	structured(t, call(t, cs, editormcp.ToolSceneEdit, map[string]any{
+		"edits": []map[string]any{
+			{"op": "set_parameter", "name": "speed", "value": 8.0},
+			{"op": "set_parameter", "name": "aura", "value": 0.75},
+		},
+	}), &res)
+	if !res.Changed {
+		t.Fatalf("Changed = false, want true (%+v)", res)
+	}
+	if got := ed.Doc.ParameterValues["speed"]; got != 8.0 {
+		t.Fatalf("ParameterValues[speed] = %#v, want 8.0", got)
+	}
+	if got := ed.Doc.Parameters[0].Default; got != 0.75 {
+		t.Fatalf("Parameters[0].Default = %#v, want 0.75", got)
+	}
+}

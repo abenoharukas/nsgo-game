@@ -305,3 +305,63 @@ layers:
 		t.Fatal("expected inspector-param-speed control on scene instance")
 	}
 }
+
+func TestSetSceneParameterDefaultTypedVecAndScrubUpdatesDefault(t *testing.T) {
+	doc := &sceneformat.SceneDoc{
+		Version: sceneformat.CurrentVersion,
+		Name:    "Enemy",
+		Parameters: []sceneformat.SceneParameter{
+			{
+				Name:    "pos",
+				Type:    sceneformat.ParameterVec2,
+				Default: []any{1.0, 2.0},
+				Bind:    []sceneformat.ParameterBinding{{Object: "body", Field: "position"}},
+			},
+			{
+				Name:    "angle",
+				Type:    sceneformat.ParameterFloat,
+				Default: 1.5,
+				Bind:    []sceneformat.ParameterBinding{{Object: "body", Field: "rotation"}},
+			},
+		},
+		Layers: []sceneformat.LayerDoc{
+			{
+				Name: "main",
+				Objects: []sceneformat.ObjectDoc{
+					{ID: "body", X: 1, Y: 2, Rotation: 1.5},
+				},
+			},
+		},
+	}
+	ed, err := editor.New(doc, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Passing a typed []float64 vector to SetSceneParameterDefault must not panic and must update the object.
+	if err := ed.SetSceneParameterDefault("pos", []float64{10.5, 20.25}); err != nil {
+		t.Fatalf("SetSceneParameterDefault([]float64): %v", err)
+	}
+	body, _ := ed.FindResolvedObject("body")
+	if body == nil || body.X != 10.5 || body.Y != 20.25 {
+		t.Fatalf("body position after vec default edit = (%v, %v), want (10.5, 20.25)", body.X, body.Y)
+	}
+
+	// Scrubbing a parameter-bound object field updates the parameter default (so Resolve keeps the edit).
+	if err := ed.BeginInspectorScrub(editor.InspectorScrubField{ObjectID: "body", Field: "rotation", Step: 0.5}); err != nil {
+		t.Fatalf("BeginInspectorScrub: %v", err)
+	}
+	if _, err := ed.UpdateInspectorScrub(40, false); err != nil {
+		t.Fatalf("UpdateInspectorScrub: %v", err)
+	}
+	if !ed.EndInspectorScrub() {
+		t.Fatal("EndInspectorScrub returned false, want true")
+	}
+	if got := ed.Doc.Parameters[1].Default; got == 1.5 {
+		t.Fatalf("angle parameter Default did not update after scrubbing bound field: %v", got)
+	}
+	body, _ = ed.FindResolvedObject("body")
+	if float64(body.Rotation) != ed.Doc.Parameters[1].Default.(float64) {
+		t.Fatalf("resolved body.Rotation = %v, want parameter Default %v", body.Rotation, ed.Doc.Parameters[1].Default)
+	}
+}

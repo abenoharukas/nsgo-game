@@ -1447,8 +1447,24 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 				Children: []core.Node{lblInner},
 			}
 		}
-		ctrl := controlWithRevert(overrideKey, label, inspectorNumberBox(cx, ed, cfg))
 		isInst := isLocal && info.SourceScene != ""
+		if isLocal && !isInst && component == "" && !strings.HasPrefix(fieldKey, "prop:") && cfg.OnChange != nil {
+			origOnChange := cfg.OnChange
+			isInt := cfg.Integer
+			targetField := fieldKey
+			cfg.OnChange = func(v float64) {
+				if p, bound := ed.ParameterBindingFor(objID, "", "", targetField); bound {
+					if isInt {
+						ed.report(ed.SetSceneParameterDefault(p.Name, int(math.Round(v))))
+					} else {
+						ed.report(ed.SetSceneParameterDefault(p.Name, v))
+					}
+					return
+				}
+				origOnChange(v)
+			}
+		}
+		ctrl := controlWithRevert(overrideKey, label, inspectorNumberBox(cx, ed, cfg))
 		if isLocal && !isInst {
 			propKey := ""
 			bindField := fieldKey
@@ -2275,6 +2291,12 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 						return ""
 					},
 					OnChange: func(mesh string) {
+						if isLocal && mesh != "" {
+							if p, bound := ed.ParameterBindingFor(objID, "", "", "mesh"); bound {
+								ed.report(ed.SetSceneParameterDefault(p.Name, mesh))
+								return
+							}
+						}
 						if err := ed.SetObjectMesh(objID, mesh); err != nil {
 							ed.Status = err.Error()
 							ed.notify()
@@ -2322,6 +2344,17 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 						return ""
 					},
 					OnChange: func(gm string) {
+						if isLocal && gm != "" {
+							if p, bound := ed.ParameterBindingFor(objID, "", "", "gridMap"); bound {
+								if err := ed.SetSceneParameterDefault(p.Name, gm); err != nil {
+									ed.Status = err.Error()
+									ed.notify()
+									return
+								}
+								ed.autoOpenSceneGridMap()
+								return
+							}
+						}
 						if err := ed.SetObjectGridMap(objID, gm); err != nil {
 							ed.Status = err.Error()
 							ed.notify()
