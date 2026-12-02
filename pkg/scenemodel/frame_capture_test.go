@@ -47,6 +47,7 @@ func TestRendererCaptureFramePassesDrawsResourcesAndScrub(t *testing.T) {
 		t.Fatalf("NewRenderTexture: %v", err)
 	}
 	t.Cleanup(func() { _ = rt.Close() })
+	baseTex, baseBuf := render3d.ResourceTotals()
 
 	// Re-prepare after allocating rt so RenderStats reflects the live rt too.
 	stats, err = r.Prepare(levelCamera(), levelLights)
