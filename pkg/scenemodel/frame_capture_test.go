@@ -14,6 +14,7 @@ import (
 )
 
 func TestRendererCaptureFramePassesDrawsResourcesAndScrub(t *testing.T) {
+	baseTex, baseBuf := render3d.ResourceTotals()
 	_, built := buildLevel(t)
 
 	sr := gpu.NewSoftwareRenderer(renderWidth, renderHeight, gpu.FormatDepth24Plus)
@@ -102,8 +103,8 @@ func TestRendererCaptureFramePassesDrawsResourcesAndScrub(t *testing.T) {
 
 	// Verify captured resource totals match RenderStats exactly.
 	texSum, bufSum := render3d.ResourceTotalsFromList(full.Resources)
-	if texSum != stats.TextureBytes || bufSum != stats.BufferBytes {
-		t.Fatalf("Resources totals tex:%d buf:%d != RenderStats tex:%d buf:%d", texSum, bufSum, stats.TextureBytes, stats.BufferBytes)
+	if texSum-baseTex != stats.TextureBytes || bufSum-baseBuf != stats.BufferBytes {
+		t.Fatalf("Resources delta tex:%d buf:%d != RenderStats tex:%d buf:%d", texSum-baseTex, bufSum-baseBuf, stats.TextureBytes, stats.BufferBytes)
 	}
 	if full.TextureBytes != stats.TextureBytes || full.BufferBytes != stats.BufferBytes {
 		t.Fatalf("CapturedFrame totals tex:%d buf:%d != RenderStats tex:%d buf:%d", full.TextureBytes, full.BufferBytes, stats.TextureBytes, stats.BufferBytes)
