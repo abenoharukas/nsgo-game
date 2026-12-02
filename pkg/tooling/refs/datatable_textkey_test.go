@@ -35,7 +35,7 @@ func TestScanAndPlanRenameTextKeyWithDataTables(t *testing.T) {
 
 	dir := t.TempDir()
 	files := map[string]string{
-		"game.yaml": "version: 1\nname: Shop\nid: dev.nsgo.shop\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n",
+		"game.yaml": "version: 2\nname: Shop\nid: dev.nsgo.shop\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n",
 		"screens/hud.screen.yaml": `version: 1
 name: hud
 designWidth: 640

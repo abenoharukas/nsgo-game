@@ -690,7 +690,7 @@ tracks:
 }
 
 func TestCheckScreenFragmentsCyclesMissingAndOverrides(t *testing.T) {
-	const gameHead = "version: 1\nname: FragCheck\nid: dev.nsgo.fragcheck\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n"
+	const gameHead = "version: 2\nname: FragCheck\nid: dev.nsgo.fragcheck\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n"
 	const bigBtn = `version: 1
 designWidth: 200
 designHeight: 48
@@ -867,7 +867,7 @@ strings:
   hud.tiny_ph: '{score}'
 `
 	fsys := fstest.MapFS{
-		"game.yaml":               {Data: []byte("version: 1\nname: Test\nid: dev.nsgo.test\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n")},
+		"game.yaml":               {Data: []byte("version: 2\nname: Test\nid: dev.nsgo.test\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n")},
 		"screens/hud.screen.yaml": {Data: []byte(hudScreen)},
 		"locales/en.yaml":         {Data: []byte(enTable)},
 	}
@@ -885,7 +885,7 @@ strings:
 }
 
 func TestCheckScreenListItemFragment(t *testing.T) {
-	const gameHead = "version: 1\nname: ListCheck\nid: dev.nsgo.listcheck\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 480\n"
+	const gameHead = "version: 2\nname: ListCheck\nid: dev.nsgo.listcheck\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 480\n"
 	const rowFrag = `version: 1
 name: mail_item
 designWidth: 380

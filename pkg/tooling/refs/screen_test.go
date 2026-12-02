@@ -284,7 +284,7 @@ strings:
 `
 	dir := t.TempDir()
 	files := map[string]string{
-		"game.yaml":                            "version: 1\nname: Test\nid: dev.nsgo.test\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n",
+		"game.yaml":                            "version: 2\nname: Test\nid: dev.nsgo.test\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 360\n",
 		"screens/parts/big_button.screen.yaml": bigButtonYAML,
 		"screens/menu.screen.yaml":             menuYAML,
 		"art/ui/btn.png":                       "png",
@@ -401,7 +401,7 @@ strings:
 func TestScreenListItemFragmentRefsAndMove(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{
-		"game.yaml": "version: 1\nname: ListDemo\nid: dev.nsgo.listdemo\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 480\n",
+		"game.yaml": "version: 2\nname: ListDemo\nid: dev.nsgo.listdemo\nappVersion: 0.1.0\nwindow:\n  width: 640\n  height: 480\n",
 		"screens/parts/mail_item.screen.yaml": `version: 1
 name: mail_item
 designWidth: 380

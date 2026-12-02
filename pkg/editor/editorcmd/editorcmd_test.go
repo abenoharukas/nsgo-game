@@ -630,7 +630,7 @@ func TestRunAssetsDataTablesAndCheckSkipsOutputDir(t *testing.T) {
 
 	dir := t.TempDir()
 	files := map[string]string{
-		"game.yaml": `version: 1
+		"game.yaml": `version: 2
 name: Drops
 id: dev.example.drops
 appVersion: 0.1.0
