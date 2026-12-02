@@ -87,9 +87,11 @@ Every package starts experimental. An experimental row means its exported API, d
 | `game/pkg/ai` | Stable | [ai](ai.md) |
 | `game/pkg/ai/cover3d` | Experimental | [ai](ai.md) |
 | `game/pkg/ai/perception3d` | Experimental | [ai](ai.md) |
+| `game/pkg/ai/smart3d` | Experimental | [ai](ai.md) |
 | `game/pkg/anim3d` | Experimental | [anim3d](anim3d.md) |
 | `game/pkg/animclip` | Experimental | [animclip](animclip.md) |
 | `game/pkg/assets` | Experimental | [assets](assets.md) |
+| `game/pkg/assets/remote` | Experimental | [assets](assets.md) |
 | `game/pkg/battle` | Experimental | [battle](battle.md) |
 | `game/pkg/bullets` | Experimental | [bullets](bullets.md) |
 | `game/pkg/cards` | Experimental | [cards](cards.md) |
@@ -154,6 +156,7 @@ Every package starts experimental. An experimental row means its exported API, d
 | `game/pkg/online/admin` | Experimental | [admin](admin.md) |
 | `game/pkg/online/admin/console` | Experimental | [admin](admin.md) |
 | `game/pkg/online/antiaddiction` | Experimental | [Releasing in Mainland China](shipping-china.md) |
+| `game/pkg/online/antiaddiction/nppa` | Experimental | [Releasing in Mainland China](shipping-china.md) |
 | `game/pkg/online/audit` | Experimental | [gameserver](gameserver.md) |
 | `game/pkg/online/backend` | Experimental | [backend](backend.md) |
 | `game/pkg/online/cloudsave` | Experimental | [cloudsave](cloudsave.md) |
@@ -169,7 +172,7 @@ Every package starts experimental. An experimental row means its exported API, d
 | `game/pkg/online/eos` | Experimental | [eos](epic.md) |
 | `game/pkg/online/gameserver` | Experimental | [gameserver](gameserver.md) |
 | `game/pkg/online/gameserver/loadtest` | Experimental | [gameserver](gameserver.md) |
-| `game/pkg/online/lan` | Experimental | [netplay](netplay.md) |
+| `game/pkg/online/lan` | Experimental | [lan](lan.md) |
 | `game/pkg/online/leaderboard` | Experimental | [leaderboard](leaderboard.md) |
 | `game/pkg/online/leaderboard/selfhost` | Experimental | [leaderboard/selfhost](leaderboard-selfhost.md) |
 | `game/pkg/online/leaderboard/selfhost/pgstore` | Experimental | [leaderboard/selfhost](leaderboard-selfhost.md) |
@@ -179,6 +182,7 @@ Every package starts experimental. An experimental row means its exported API, d
 | `game/pkg/online/liveops` | Experimental | [liveops](liveops.md) |
 | `game/pkg/online/liveops/analytics` | Experimental | [liveops](liveops.md) |
 | `game/pkg/online/liveops/analytics/pgstore` | Experimental | [liveops](liveops.md) |
+| `game/pkg/online/liveops/consent` | Experimental | [liveops](liveops.md) |
 | `game/pkg/online/liveops/crashreport` | Experimental | [liveops](liveops.md) |
 | `game/pkg/online/liveops/schedule` | Experimental | [liveops](liveops.md) |
 | `game/pkg/online/netplay` | Experimental | [netplay](netplay.md) |
@@ -236,6 +240,7 @@ Every package starts experimental. An experimental row means its exported API, d
 | `game/pkg/quest` | Experimental | [quest](quest.md) |
 | `game/pkg/random` | Stable | [Determinism](determinism.md) |
 | `game/pkg/render3d` | Experimental | [render3d](render3d.md) |
+| `game/pkg/render3d/lightbake` | Experimental | [render3d](render3d.md) |
 | `game/pkg/replay` | Experimental | [replay](replay.md) |
 | `game/pkg/resource` | Experimental | [resources](resources.md) |
 | `game/pkg/rhythm` | Experimental | [rhythm](rhythm.md) |

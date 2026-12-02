@@ -1217,6 +1217,44 @@ probes:
       - [0, 0, 0]
 ```
 
+<!-- format: render3d#lightmaps -->
+### Baked lightmap sidecars
+
+| Files | Version | Read and written by | Fields |
+| --- | --- | --- | --- |
+| `*.lightmaps.yaml`, such as `scenes/room.lightmaps.yaml`, beside a scene or named by `SceneDoc.Lightmaps` | `version: 1` | `render3d.ParseLightmapSidecar`, `render3d.EncodeLightmapSidecar`, `render3d.LoadLightmapSidecarFS`; written by `game bake lightmaps` (`render3d/lightbake.BakeScene`) | [render3d](render3d.md); schema `https://nsgo.games/schemas/lightmaps.v1.json` |
+
+```yaml
+# yaml-language-server: $schema=https://nsgo.games/schemas/lightmaps.v1.json
+version: 1
+sceneHash: sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+probeGrid: scenes/room.probes.yaml
+atlases:
+  - id: atlas0
+    path: scenes/room.lightmap_0.png
+    width: 256
+    height: 256
+    encoding: rgbm
+    rgbmMaxRange: 8
+objects:
+  - object: floor
+    atlas: atlas0
+    scale: [0.5, 0.5]
+    offset: [0, 0]
+    intensity: 1
+    uv2:
+      source: bin
+      buffer: scenes/room.uv2.bin
+      vertexCount: 4
+  - object: wall
+    atlas: atlas0
+    scale: [0.5, 0.5]
+    offset: [0.5, 0]
+    intensity: 1
+    uv2:
+      source: texcoord1
+```
+
 <!-- format: tilemap#tileset -->
 ### Tileset
 
@@ -2242,6 +2280,7 @@ achievements:
         thresholds:
           - 100
           - 250
+      newgrounds: "12345"
 ```
 
 <!-- format: online/leaderboard -->
@@ -2264,6 +2303,7 @@ leaderboards:
     miniGame:
       key: best
       order: desc
+    newgrounds: "67890"
 ```
 
 <!-- format: online/liveops#reminders -->
@@ -2323,6 +2363,24 @@ placements:
     - name: menu
       kind: banner
       unitId: adunit-menu
+```
+
+<!-- format: online/antiaddiction -->
+### China anti-addiction holiday calendar
+
+| Files | Version | Read and written by | Fields |
+| --- | --- | --- | --- |
+| `calendar.yaml` passed to `antiaddiction.ParseCalendar` or `antiaddiction.LoadCalendarFromRoot` | `version: 1` | `antiaddiction.ParseCalendar`, `(*antiaddiction.Calendar).Marshal` | [Releasing in Mainland China](shipping-china.md#real-name-verification-and-minors-anti-addiction) |
+
+```yaml
+version: 1
+holidays:
+  - "2026-01-01"
+  - "2026-05-01"
+  - "2026-10-01"
+workdays:
+  - "2026-02-14"
+  - "2026-10-10"
 ```
 
 <!-- format: online/liveops/schedule -->
@@ -4456,23 +4514,23 @@ bones:
   Spine: mixamorig:Spine
 ```
 
-<!-- format: assets -->
+<!-- format: assets/remote -->
 ### DLC pack manifest
 
 | Files | Version | Read and written by | Fields |
 | --- | --- | --- | --- |
-| A `.json` file the game downloads, listing the packs it can install | none; each pack has its own `version` | `assets.ParsePackManifest` | [assets](assets.md) |
+| A `.json` file the game downloads, listing the packs it can install | none; each pack has its own `version` | `remote.ParsePackManifest` | [assets](assets.md) |
 
 ```json
 {"packs": [{"id": "forest", "url": "https://cdn.example.com/forest.zip", "version": "1.0.0", "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}]}
 ```
 
-<!-- format: assets#catalog -->
+<!-- format: assets/remote#catalog -->
 ### Signed DLC catalog
 
 | Files | Version | Read and written by | Fields |
 | --- | --- | --- | --- |
-| `catalog.json`, written by `game dlc build` and fetched by `DLCManager.FetchCatalog` | `version: 1` | `assets.ParseCatalog`, `assets.EncodeCatalog`, `assets.SignCatalog`, `assets.VerifyCatalog` | [assets](assets.md#downloadable-packs-dlc) |
+| `catalog.json`, written by `game dlc build` and fetched by `DLCManager.FetchCatalog` | `version: 1` | `remote.ParseCatalog`, `remote.EncodeCatalog`, `remote.SignCatalog`, `remote.VerifyCatalog` | [assets](assets.md#downloadable-packs-dlc) |
 
 `serial` is a strictly positive integer that increases on every update for rollback protection; `signature` is a hex- or base64-encoded Ed25519 signature over `Catalog.CanonicalBytes()` (`version`, `serial`, and `packs` sorted by `id`, covering each pack's `id`, `group`, `url`, `version`, `min_build`, `max_build`, `size`, and lowercase `sha256`). Unknown fields, duplicate keys, trailing data, a zero `serial`, duplicate pack IDs, and malformed hashes or signatures are refused.
 
@@ -4514,12 +4572,12 @@ include: [levels/forest/**, music/forest*.m4a]
 exclude: ['**/*.psd']
 ```
 
-<!-- format: assets#remote -->
+<!-- format: assets/remote#manifest -->
 ### Remote asset manifest
 
 | Files | Version | Read and written by | Fields |
 | --- | --- | --- | --- |
-| `remote.yaml`, written by `game assets` when `assets.remote` is configured | `version: 1` | `assets.ParseRemoteManifest`, `assets.EncodeRemoteManifest` | [assets](assets.md#remote-assets) |
+| `remote.yaml`, written by `game assets` when `assets.remote` is configured | `version: 1` | `remote.ParseManifest`, `remote.EncodeManifest` | [assets](assets.md#remote-assets) |
 
 ```yaml
 version: 1
@@ -4535,12 +4593,12 @@ files:
     sha256: 60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752
 ```
 
-<!-- format: assets#remote-cache -->
+<!-- format: assets/remote#cache -->
 ### Remote asset cache index
 
 | Files | Version | Read and written by | Fields |
 | --- | --- | --- | --- |
-| `index.yaml` inside a `DirRemoteCache` directory | `version: 1` | `assets.DirRemoteCache` | [assets](assets.md#remote-assets) |
+| `index.yaml` inside a `DirCache` directory | `version: 1` | `remote.DirCache` | [assets](assets.md#remote-assets) |
 
 ```yaml
 version: 1

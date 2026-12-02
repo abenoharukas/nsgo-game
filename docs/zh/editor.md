@@ -47,10 +47,11 @@ import "github.com/nsgo-dev/game/pkg/sceneformat"
 | `virtualWidth`、`virtualHeight` | `float32` | 虚拟视口尺寸（单位为点）。两者必须同时为 `0` 或同时为正数。 |
 | `backgroundColor` | `string` | 可选的 CSS 颜色字符串，由 `core.ParseColor` 解析（如 `"#141824"`）。在绘制各图层前填充 `(0, 0, virtualWidth, virtualHeight)`。 |
 | `ambientColor` | `string` | 可选的 CSS 颜色字符串，由 `core.ParseColor` 解析（如 `"rgba(12, 16, 30, 0.85)"`）。设置场景 2D 光照通道的环境暗场颜色（`lights2d.Scene.Ambient`，两个版本均可用）。 |
+| `modulate` | `string` | 可选的 `#rrggbb` 或 `#rrggbbaa` 十六进制颜色，与场景中每个图层相乘（`BuiltScene.Modulate`）。 |
 | `camera` | 对象 | 可选的默认 2D 相机配置，作用于世界空间图层（`x`、`y`、`zoom`、`rotation`，以及可选的 `bounds`）。 |
 | `environment` | 对象 | 可选的 3D 场景环境（版本 4）：`sky`（`kind` 为 `color`、`gradient` 或 `hdr`，分别配合 `color`、`zenith`/`horizon`/`ground` 或 `hdr` 路径）、`ambientColor`、`ambientIntensity`、`iblIntensity`、`fog`（`mode` 为 `off`、`linear`、`exp`、`exp2`，含 `color`、`start`、`end`、`density`、`maxOpacity` 及高度雾 `heightEnabled`、`heightBase`、`heightFalloff`、`heightDensity`）、`tonemapping`（`none`、`reinhard`、`aces`、`neutral`、`agx`）与 `exposure`。 |
 | `tilemaps` | 映射 | 可选的命名瓦片地图定义，供图层通过 `tilemap.ref` 引用。 |
-| `layerOverrides` | 映射 | 按名称修改继承来的图层：`space`、`order`、`visible`、`tilemap`（版本 2 及以上），以及 `parallaxX`、`parallaxY`、`repeatX`、`repeatY`、`repeatWidth`、`repeatHeight`（版本 3，需要 `inherits`）。 |
+| `layerOverrides` | 映射 | 按名称修改继承来的图层：`space`、`order`、`visible`、`tint`、`opacity`、`autoscrollX`、`autoscrollY`、`scale`、`rotation`、`visibilityLayers`、`tilemap`（版本 2 及以上），以及 `parallaxX`、`parallaxY`、`repeatX`、`repeatY`、`repeatWidth`、`repeatHeight`（版本 3，需要 `inherits`）。 |
 | `overrides` | 映射 | 按 ID 修改继承来的对象（版本 2 及以上，需要 `inherits`）。 |
 | `parameterValues` | 映射 | 传给 `inherits` 所指基础场景声明的参数值（版本 2 及以上，需要 `inherits`）；`Resolve` 会在 `overrides` 之前应用它们。 |
 | `parameters` | 列表 | 可复用场景声明的类型化参数有序列表（`name`、`type`、`default`、可选 `description` 与 `bind: [{object, component?, property?, field}]`）。 |
@@ -116,7 +117,12 @@ layers:
 - `space`：`"world"`（省略时的默认值，受相机变换影响）或 `"screen"`（直接在画布坐标中绘制，忽略相机）
 - `order`：整数绘制顺序（越小越先绘制）
 - `visible`：布尔值，省略时默认为 `true`
+- `tint`：可选的 `#rrggbb` 或 `#rrggbbaa` 十六进制颜色，与该图层中的每个瓦片地图、精灵、骨骼和粒子发射器相乘
+- `opacity`：可选的 `[0, 1]` 图层不透明度乘数（省略时默认为 `1`）
 - `parallaxX`、`parallaxY`（版本 3）：可选的有限视差滚动系数，作用于 `"world"` 图层的相机位置，与 `scene.Layer` 一致；省略时默认为 `1`，`0` 使图层固定不随相机平移，`0.5` 以半速滚动，大于 `1` 用于前景层。继承场景可通过 `layerOverrides` 覆盖。
+- `autoscrollX`、`autoscrollY`：可选的持续滚动速度（单位：图层点/秒），由 `BuiltScene.Update(dt)` 推进，并在启用 `repeatX` / `repeatY` 时按 `repeatWidth` / `repeatHeight` 平滑折返
+- `scale`、`rotation`：可选的图层等比缩放（默认 `1`）和顺时针旋转弧度
+- `visibilityLayers`：可选的具名可见层列表（名称声明在 `game.yaml` 的 `visibilityLayers` 下；空列表表示在所有视口中可见）
 - `repeatX`、`repeatY`（版本 3）：可选布尔值，使 `"world"` 图层按 `repeatWidth` / `repeatHeight` 在相机可见区域内无缝平铺重复（非负图层点数；为 `0` 时依次回退到图层瓦片地图的像素尺寸或场景的虚拟视口尺寸）。继承场景可通过 `layerOverrides` 覆盖。
 - `tilemap`：可选瓦片地图，绘制在本图层所有对象之下
 - `objects`：放置在本图层中的对象列表
@@ -125,7 +131,7 @@ layers:
 
 - `id`（必填，在整个场景内唯一）
 - `name`、`prefab`（可选）
-- 变换：`x`、`y`、`originX`、`originY`、`rotation`（弧度，顺时针）、`scaleX`（默认 `1`）、`scaleY`（默认 `1`）、`flipX`、`flipY`、`alpha`（范围 `[0, 1]`，默认 `1`）、`z`（图层内绘制顺序，越小越先绘制）
+- 变换与外观：`x`、`y`、`originX`、`originY`、`rotation`（弧度，顺时针）、`scaleX`（默认 `1`）、`scaleY`（默认 `1`）、`flipX`、`flipY`、`alpha`（范围 `[0, 1]`，默认 `1`）、`modulate`（`#rrggbb` 或 `#rrggbbaa` 十六进制着色，作用于本对象及所有后代）、`selfModulate`（`#rrggbb` 或 `#rrggbbaa` 十六进制着色，仅作用于本对象自身，不向子对象继承）、`visible`（布尔值，默认 `true`；设为 `false` 会将整棵子树同时从绘制与命中测试中隐藏）、`visibilityLayers`（来自 `game.yaml` 的具名可见层列表；空列表匹配所有视口）、`z`（图层内绘制顺序，越小越先绘制）
 - `sprite`：可选的 `{atlas, frame}`，引用 `sprite.Atlas` 及其中的帧名
 - `particles`：可选的 `{file, atlas}`（版本 2），在对象上放置一个 2D 粒子发射器 YAML 文件（`file` 为从项目根目录起以斜杠分隔的路径；可选 `atlas` 用于解析发射器的 `frameNames`）。`sceneformat.Build` 在解析器实现 `ParticlesResolver` 时由它加载 `file`，否则回退到 `FileResolver` + `particles.UnmarshalConfigYAML`（因此 `FSAssets` 开箱即用），创建 `BuiltObject.Emitter`（并汇总在 `BuiltLayer.Emitters` 中），按对象的复合世界变换定位（`BuiltObject.Sync` 会同步更新），在 `BuiltScene.Update(dt)` 中推进，并在 `BuiltScene.Draw(d)` 中按 Z 顺序与精灵交错绘制
 - `material`：可选，从项目根目录起、以斜杠分隔的共享材质文件路径，例如 `materials/stone.material.yaml`，在构建时通过 `MaterialResolver` 解析（见 [resource](resources.md)）
@@ -140,7 +146,7 @@ layers:
 
 ### 节点树（#484）
 
-对象可以在 `children` 下包含子对象，最多嵌套 `MaxObjectDepth`（64）层。子对象的变换相对于父对象：`x`、`y`、`rotation`、`scaleX`、`scaleY`（3D 中还有 `posZ`、`rotX`、`rotY`、`rotZ`、`scaleZ`）会与所有祖先的变换复合，`alpha` 会与祖先的相乘。`originX`、`originY`、`flipX`、`flipY` 只属于对象自身；`z` 在整个图层内排序（包括子对象），相同时父对象先于其子对象绘制。子对象属于父对象所在的图层，其 ID 与整个场景共用同一命名空间，因此树中任意位置用过的 ID 在其他任何位置都会被拒绝。
+对象可以在 `children` 下包含子对象，最多嵌套 `MaxObjectDepth`（64）层。子对象的变换相对于父对象：`x`、`y`、`rotation`、`scaleX`、`scaleY`（3D 中还有 `posZ`、`rotX`、`rotY`、`rotZ`、`scaleZ`）会与所有祖先的变换复合，`alpha` 与 `modulate` 会与祖先的相乘，而 `visible: false` 会将整棵子树同时从绘制和命中测试（`BuiltScene.HitTest` 与编辑器 `HitTest`）中隐藏。`selfModulate`、`originX`、`originY`、`flipX`、`flipY` 只属于对象自身；`z` 在整个图层内排序（包括子对象），相同时父对象先于其子对象绘制。子对象属于父对象所在的图层，其 ID 与整个场景共用同一命名空间，因此树中任意位置用过的 ID 在其他任何位置都会被拒绝。
 
 ```yaml
 layers:
@@ -164,7 +170,7 @@ layers:
 
 同一棵树可以用三种方式加载：
 
-- `Build` 把每个 `BuiltObject` 与其 `Parent`、`Children` 关联起来，把 `World` 设为复合后的 2D 仿射变换、`WorldAlpha` 设为复合后的透明度，并按世界位置、旋转和缩放绘制每个子对象的精灵。复合变换带有切变（非等比缩放的父对象下有旋转的子对象）的精灵无法作为精灵绘制，`Validate` 会拒绝它，`Parse`、`Encode` 和 `Build` 因此也会拒绝；`CheckObjectTree` 对单棵树做同样的检查以及嵌套层数检查。父对象在某一轴上缩放为零（例如 `scaleX: 0`）不算切变：其子对象的精灵以零缩放绘制。没有精灵的对象则在 `World` 中保留精确矩阵。`BuiltLayer.Objects` 列出图层的顶层对象，`BuiltScene.Objects` 按 ID 索引所有对象，`BuiltScene.InGroup(group)` 按确定性构建顺序返回带有 `group` 的存活对象（稳态零分配，并随 `Instantiate` 与 `Free` 自动同步），`BuiltObject.Find(path)` 按相对斜杠路径（如 `"body/sprite"` 或 `"Body/Sprite"`）查找子节点（依次匹配精确 ID、实例化局部 ID 后缀与显示名称 `name`，并支持 `.` 与 `..`，零堆分配）。修改已构建对象的文档字段后，`BuiltObject.Sync` 会重新复合它及其后代的 `World`、`WorldAlpha` 和精灵，若修改会使精灵产生切变则返回 false。
+- `Build` 把每个 `BuiltObject` 与其 `Parent`、`Children` 关联起来，把 `World` 设为复合后的 2D 仿射变换、`WorldAlpha` 设为复合后的透明度、`WorldModulate` 设为复合后的 RGBA 着色（包含自身 `selfModulate`，但只向子对象传递 `modulate`）、`WorldVisible` 设为继承后的可见状态，并按它们绘制每个可见的精灵、骨骼和粒子发射器。复合变换带有切变（非等比缩放的父对象下有旋转的子对象）的精灵无法作为精灵绘制，`Validate` 会拒绝它，`Parse`、`Encode` 和 `Build` 因此也会拒绝；`CheckObjectTree` 对单棵树做同样的检查以及嵌套层数检查。父对象在某一轴上缩放为零（例如 `scaleX: 0`）不算切变：其子对象的精灵以零缩放绘制。没有精灵的对象则在 `World` 中保留精确矩阵。`BuiltLayer.Objects` 列出图层的顶层对象，`BuiltScene.Objects` 按 ID 索引所有对象，`BuiltScene.InGroup(group)` 按确定性构建顺序返回带有 `group` 的存活对象（稳态零分配，并随 `Instantiate` 与 `Free` 自动同步），`BuiltObject.Find(path)` 按相对斜杠路径（如 `"body/sprite"` 或 `"Body/Sprite"`）查找子节点（依次匹配精确 ID、实例化局部 ID 后缀与显示名称 `name`，并支持 `.` 与 `..`，零堆分配）。修改已构建对象的文档字段后，`BuiltObject.Sync` 会重新复合它及其后代的 `World`、`WorldAlpha`、`WorldModulate` 和 `WorldVisible` 并更新精灵、骨骼与粒子发射器，若修改会使精灵产生切变则返回 false。macOS 实机截图（图层着色与对象 `modulate`/`selfModulate`）：[染色前](../screenshots/scene-modulate/before.png)、[染色后](../screenshots/scene-modulate/after.png)。
 - `SpawnEntities(doc, world)` 为每个对象在 `entities.World` 中生成一个实体，按对象的嵌套关系在其 `Hierarchy2D` 中设置父子关系，并写入对象的局部 `Transform2D`、记录对象 ID 及所在图层的 `ObjectRef` 组件，以及在对象声明了 `groups` 时附加 `entities.Groups` 组件（自动同步到 `World` 的分组索引供 `InGroup`/`FirstInGroup` 查询）。隐藏图层的顶层对象生成时即为隐藏，因此其整棵子树在世界中不可见。通过 `SpawnEntitiesWith(doc, world, SpawnOptions{Components: reg})` 传入注册表时，会在生成前校验并解析所有组件默认值，并对每个实体调用对应组件类型的 `ComponentType.Spawn` 工厂（出错时回滚已创建的实体）。
 - `BuildNodes3D(doc, scene.Root())` 构建 `scene3d` 节点树：每个图层一个分组节点（带有图层的可见性），每个对象一个以其 ID 命名的节点，`UserData` 指向对应的 `ObjectDoc`，并将 `groups` 中的每一项通过 `AddTag` 写入节点标签（可直接用 `FindByTag` 查找）。`ObjectLocalTransform3D` 给出每个节点的局部变换；`rotX`、`rotY`、`rotZ` 按此顺序绕固定轴旋转，与编辑器 3D 视口使用的顺序相同。
 - `scenemodel.Build(doc, scene.Root(), assets)` 构建同样的节点树，并把每个对象 `mesh`、`model` 或 `gridMap` 的几何体和材质挂到它的节点上，用几何体设置节点的 `LocalBounds`，可直接交给 `render3d.Queue`（[scenemodel](scenemodel.md)）。
@@ -617,7 +623,7 @@ scenes/level.scene.yaml:12: sceneformat: connection 0 ("lever" held -> "west/doo
 - **连接（#872）**：Connections 区域列出当前选中对象的已注册组件声明的全部事件（`ObjectEvents`），以及所有与该对象相关的发出连接和传入连接（`ObjectConnections`）。点击 **Connect** 会展开内联表单：选择事件、从可搜索的对象列表（`SceneObjectIDs`）选择目标对象或开启拾取模式直接从 2D/3D 视口或场景树点选目标（`BeginConnectionPick` / `CancelConnectionPick`，拾取期间保持当前选中对象不变）、选择目标对象的已注册处理函数（`ObjectHandlers`）、使用组件注册表提供的带类型控件填写参数，并切换 `once`。每条连接都支持跳转到另一端（`JumpToConnectionOtherEnd`）、编辑（`UpdateConnection`）或移除（`RemoveConnection`）。添加、编辑与移除连接（`AddConnection`、`UpdateConnection`、`RemoveConnection`）都是可撤销命令，在进入 `History` 前先用 `sceneformat.Validate` 和 `sceneformat.ValidateConnections` 校验：无效连接（例如目标对象缺少该处理函数、重复连接、参数类型不符或超出范围）会被拒绝并在状态栏报告原因，同时保持场景与撤销历史不变。未设置组件注册表时，已有连接依然可以查看、跳转、编辑和移除。
 - **场景设置（#871、#884）**：没有选中对象、房间、图层或资源文件时（`ShowingSceneSettings`），检查器会显示当前打开场景自身的设置，而不是空白占位：场景 `name`（`SetSceneName`）、虚拟尺寸 `virtualWidth` 与 `virtualHeight`（`SetVirtualSize`）、背景色 `backgroundColor`（结合 NSGo 颜色选择器 `ui.ColorWell`、CSS 十六进制输入框与清除按钮，`SetBackground`），以及默认 2D 相机 `camera`（`SetCamera`、`SetCameraPosition`、`SetCameraZoom`、`SetCameraRotation`）和可开关的限制边界 `bounds`（`SetCameraBounds`、`ClearCameraBounds`）。每次修改都会在改动文档或撤销历史之前通过 `sceneformat.Validate` 校验——非正虚拟尺寸、非正缩放、非正边界或非法颜色字符串会被拒绝并在状态栏报告——实时更新视口，保存与重新加载后保持不变，并完整接入撤销/重做。在 2D 编辑模式下显示场景设置时，视口会高亮绘制相机的初始视口框与虚线边界，在相机位置绘制可拖拽手柄（`CameraHandleCanvasPos`、`HitTestCameraHandle`、`BeginCameraDrag`、`UpdateCameraDrag`、`EndCameraDrag`、`CancelCameraDrag`），并在 `camera.bounds` 上绘制 8 个角/边缩放手柄（`CameraBoundsHandleCanvasPos`、`HitTestCameraBoundsHandle`、`BeginCameraBoundsDrag`、`UpdateCameraBoundsDrag`、`EndCameraBoundsDrag`、`CancelCameraBoundsDrag`），拖拽手柄可实时调整边界大小（拖拽边框或空白内部可平移边界），按 Escape 取消，松手以单个可撤销步骤提交。
 - **房间地图（`*.rooms.yaml`，#884）**：可从文件浏览器在当前场景旁打开已有 `*.rooms.yaml`（`OpenRoomsProjectFile`、`OpenRoomsFile`、`OpenRoomsYAML`），或在场景设置检查器中新建房间地图（`NewRoomMap`）。所有房间都会连同其 ID、名称、过渡标记以及选中房间的 8 个缩放手柄直接绘制在 2D 场景视口之上。开启 **Draw Room**（`SetRoomCreateMode`）后可在视口拖拽绘制新房间，也可点击 **Add Room**（`AddRoom`、`AddRoomAtViewCenter`）添加；在视口中可通过手柄选中、移动和缩放房间（`HitTestRoom`、`HitTestRoomHandle`、`BeginRoomDrag`、`UpdateRoomDrag`、`EndRoomDrag`、`CancelRoomDrag`），并通过 Delete 按钮或 Delete/Backspace 键删除房间（`DeleteRoom`）。开启 **Grid Snap**（默认开启，`SetRoomSnapToGrid`）时，房间边缘会自动吸附到场景瓦片网格（`RoomGridSize`，取自场景的内联或外部瓦片地图，或通过 `SetRoomGridSize` 显式指定）。选中房间后检查器切换为房间检查器，可编辑房间的 `id`（`SetRoomID`）、`name`（`SetRoomName`）、边界（`SetRoomRect`）以及房间级 `transition`（`SetRoomTransition`：继承、`cut`、`slide`、`fade` 及时长、缓动和淡入淡出颜色），也可编辑地图级默认过渡（`SetRoomMapTransition`）。所有房间编辑都接入 `Editor.History` 撤销栈、`HasUnsavedChanges` 与 `Save`，并通过 `rooms.Encode` 确定性保存（`SaveRooms`、`SaveRoomsFile`、`SaveRoomsYAML`），保存的文件可由 `rooms.Parse` 读取并保持逐字节往返一致。
-- **图层检查器（#885、#877）**：未选中对象但选中图层时（例如在场景树中点击图层行、在图层面板右键菜单选择 **Inspect Layer**、在空瓦片调色板点击 **Set Up Tilemap**，或调用 `SetActiveLayer`），检查器显示该图层的视差系数（`Parallax X`、`Parallax Y`）、平铺重复设置（`Repeat` X/Y、`Repeat W`、`Repeat H`）以及 **Tilemap** 瓦片地图配置。在 Go 中，`SetLayerParallax(layer, x, y)` 与 `SetLayerRepeat(layer, repeatX, repeatY, width, height)` 编辑视差与重复，`AddLayerTilemap(layer, tileset, tileW, tileH, w, h)`、`SetLayerTilemapTileset(layer, tileset)`、`SetLayerTilemapTileSize(layer, tileW, tileH)`、`ResizeLayerTilemap(layer, left, right, top, bottom)`、`ExtractLayerTilemap(layer, refName)`、`InlineLayerTilemap(layer)` 与 `RemoveLayerTilemap(layer)` 创建并编辑图层瓦片地图，全部通过 `History` 支持撤销与重做。从左边缘或顶边缘扩展或收缩网格时会平移已绘制单元格并调整 `offsetX`/`offsetY`，使每个已绘制瓦片保持原有世界坐标（写入非零偏移时会把版本 1 或版本 2 场景升级到版本 3，撤销时恢复）。非法尺寸以及缺少已绘制瓦片 ID 对应帧的图集会被拒绝并在状态栏提示。将图层瓦片地图移至顶层 `tilemaps` 会创建 `ref` 引用，移回内联时若不再有其他图层或 `layerOverrides` 引用则一并清理顶层条目。屏幕空间图层禁用视差与重复控件，继承自基础场景的图层禁用全部图层检查器编辑。
+- **图层检查器（#885、#877、#1504）**：未选中对象但选中图层时（例如在场景树中点击图层行、在图层面板右键菜单选择 **Inspect Layer**、在空瓦片调色板点击 **Set Up Tilemap**，或调用 `SetActiveLayer`），检查器显示该图层的视差系数（`Parallax X`、`Parallax Y`）、平铺重复设置（`Repeat` X/Y、`Repeat W`、`Repeat H`）以及 **Tilemap** 瓦片地图配置。在 **瓦片地图** 分区中，可选择 **图集** 或 **图块集文件**，分别创建图集单网格（`AddLayerTilemap`）或由 `*.tileset.yaml` 驱动的分层网格（`AddLayerLayeredTilemap`），也可点击 **新建图块集…** 直接创建新文件。对于已有的图集单网格，选择 `*.tileset.yaml` 并点击 **改用图块集文件**（`SetLayerTilemapTilesetFile`）可在单个撤销步骤中转换为分层网格并保留全部已绘制瓦片（已有分层网格也可直接切换其 `tilesetFile`）。在 Go 中，`SetLayerParallax(layer, x, y)` 与 `SetLayerRepeat(layer, repeatX, repeatY, width, height)` 编辑视差与重复，`AddLayerTilemap(layer, tileset, tileW, tileH, w, h)`、`AddLayerLayeredTilemap(layer, tilesetFile, tileLayer, tileW, tileH, w, h)`、`SetLayerTilemapTileset(layer, tileset)`、`SetLayerTilemapTilesetFile(layer, tilesetFile)`、`SetLayerTilemapTileSize(layer, tileW, tileH)`、`ResizeLayerTilemap(layer, left, right, top, bottom)`、`ExtractLayerTilemap(layer, refName)`、`InlineLayerTilemap(layer)` 与 `RemoveLayerTilemap(layer)` 创建并编辑图层瓦片地图，全部通过 `History` 支持撤销与重做。从左边缘或顶边缘扩展或收缩网格时会平移已绘制单元格并调整 `offsetX`/`offsetY`，使每个已绘制瓦片保持原有世界坐标（写入非零偏移时会把版本 1 或版本 2 场景升级到版本 3，撤销时恢复）。非法尺寸以及缺少已绘制瓦片 ID 对应帧或瓦片的图集/图块集会被拒绝并在状态栏提示。将图层瓦片地图移至顶层 `tilemaps` 会创建 `ref` 引用，移回内联时若不再有其他图层或 `layerOverrides` 引用则一并清理顶层条目。屏幕空间图层禁用视差与重复控件，继承自基础场景的图层禁用全部图层检查器编辑。
 
 ### 项目
 
@@ -826,7 +832,7 @@ return editorcmd.Options{Components: Components, Plugins: editorPlugins, DataTab
 由 `*.tileset.yaml` 驱动的内联与分层瓦片地图在运行时（`tilemap.ApplyTerrain`、`tilemap.SetTerrainTile`、`physics.MoveAndSlide`、`tileshape.New`）与编辑器中共用同一套瓦片标志、碰撞形状、动画、自定义数据与自动瓦片地形集：
 
 - **地形画笔（`ToolTerrain`，快捷键 `t`）**：左键拖动放置地形（`TileStrokeTerrain`），右键拖动擦除地形（`TileStrokeEraseTerrain`），按与 `tilemap.Tilemap.SetAutotile` 完全一致的 4 位正交（`cardinal`）和 8 位角门控（`blob`）规则更新所经过的格子及其周围邻居。整笔（含放置/擦除的格子与所有受影响的邻居）记为一个可撤销步骤，一次 Undo 即可完整还原。在 Go 中，`PaintTerrain(layer, col, row, terrain)` 与 `EraseTerrain(layer, col, row, terrain)` 执行单格地形编辑。
-- **图块集编辑器（`TilesetEditorPanelView`）**：可通过瓦片调色板的 **Edit Tileset** 按钮（`OpenActiveLayerTileset`）、右侧瓦片检查器、在文件浏览器中双击或点击 **Open** / **Edit Tileset**（`OpenTilesetProjectFile`）或 `OpenTilesetFile` / `OpenTilesetYAML` 打开任意 `*.tileset.yaml`。左侧网格展示每个瓦片的缩略图及实心/单向碰撞、碰撞形状、动画、地形掩码和默认瓦片标记，右侧四个标签页编辑每个瓦片：
+- **图块集编辑器（`TilesetEditorPanelView`）**：可通过 **File > New > 新建图块集…**、顶栏文件菜单、命令面板（`CmdNewTileset`）、文件浏览器右键菜单或图层检查器的 **新建图块集…** 按钮创建新的 `*.tileset.yaml`（选择项目路径以及网格图片或精灵图集，`NewTilesetProjectFile`），也可通过瓦片调色板的 **Edit Tileset** 按钮（`OpenActiveLayerTileset`）、右侧瓦片检查器或在文件浏览器中双击 / 点击 **Open** / **Edit Tileset**（`OpenTilesetProjectFile`）打开任意已有 `*.tileset.yaml`。智能体可通过 `tileset_create`、`tileset_read` 与 `tileset_edit` 创建和编辑图块集（[MCP](mcp.md#工具)）。左侧网格展示每个瓦片的缩略图及实心/单向碰撞、碰撞形状、动画、地形掩码和默认瓦片标记，右侧四个标签页编辑每个瓦片：
   - **Terrain**：新建或删除 4 位（`cardinal`）和 8 位（`blob`）地形集（`AddTilesetTerrain`、`RemoveTilesetTerrain`、`SetTilesetTerrainMode`）、设置显式默认瓦片（`SetTilesetTerrainDefault`），以及通过点击中心、四条边（`N`、`E`、`S`、`W`）和 8 位 `blob` 模式下的四个角（`NW`、`NE`、`SW`、`SE`）为瓦片分配邻居掩码（`ToggleTilesetEdgeOrCorner`、`ToggleTilesetTileCenter`、`SetTilesetTileMask`）。点击角会自动满足角门控规则（启用角时自动启用相邻两条边；关闭边时自动清除依赖该边的角）。若中间点击产生的掩码已被另一个瓦片占用，编辑器会保持原瓦片不变，便于继续点击到达其他掩码或点击 **Reassign**（`ReassignTilesetEditMask`）一步重新分配。
   - **Collision**：切换 `Solid`、`One-way`、`None` 或自定义标志位（`SetTilesetTileCollision`、`SetTilesetTileFlags`、`ToggleTilesetTileFlagBit`），并在放大的瓦片画布上直接绘制矩形（`rect`）或多边形（`polygon`）碰撞形状（`AddTilesetTileShape`、`UpdateTilesetTileShape`、`RemoveTilesetTileShape`、`AddTilesetDraftPolygonPoint`、`CommitTilesetDraftPolygon`）。
   - **Animation**：为瓦片添加、编辑或删除动画帧及其时长（`AddTilesetTileAnimFrame`、`UpdateTilesetTileAnimFrame`、`RemoveTilesetTileAnimFrame`、`SetTilesetTileAnimation`），并提供可播放/暂停的实时预览（`SetTilesetAnimPlaying`、`TilesetAnimPreviewTile`）。动画瓦片在 2D 编辑器视口（编辑模式与 Play 模式）以及游戏中都会实时播放（`StepTileAnimations`）。
@@ -837,7 +843,7 @@ return editorcmd.Options{Components: Components, Plugins: editorPlugins, DataTab
 
 在 3D 视图（`ViewMode3D`）下，编辑器可以直接打开并在可调高度的地板网格上绘制模块化 3D [`*.gridmap.yaml`](world3d.md#模块化-3d-gridmap) 文件：
 
-- **打开与关联**：在检查器中设置对象的 `gridMap` 字段（`SetObjectGridMap`），或直接打开一个 `*.gridmap.yaml` 文件（`OpenGridMap`、`OpenGridMapFS`、`OpenGridMapDoc`、`NewGridMap`）。在 3D 底部视口栏中切换到任一 GridMap 工具（**Paint**、**Erase**、**Pick** 或 **Box**）、**View > Tools** 或命令面板（`CmdGridMapPaint`、`CmdGridMapErase`、`CmdGridMapPick`、`CmdGridMapBoxFill`）时，若尚未打开网格地图则会自动打开所选对象引用的 `gridMap`；`MoveFile` 也会同步跟踪打开的 GridMap 路径及其 `meshLibrary` 引用。
+- **创建、打开与放置**：可通过 **File > New > 新建网格地图…**、顶栏文件菜单、命令面板（`CmdNewGridMap`）或文件浏览器右键菜单创建新的 `*.gridmap.yaml`（选择项目路径、可选 glTF 网格库与单元尺寸，`NewGridMapProjectFile`），写入规范文件并切换到 3D 绘制模式，保存后立即提示 **放入场景**（`PlaceOpenGridMap` / `PlaceGridMap`，也可在网格地图调色板中点击）。也可以在文件浏览器中双击或点击 **打开网格地图**（`OpenGridMapProjectFile`）、在检查器中设置对象的 `gridMap` 字段（`SetObjectGridMap`），或由智能体调用 `gridmap_create` 创建。在 3D 底部视口栏中切换到任一 GridMap 工具（**Paint**、**Erase**、**Pick** 或 **Box**）、**View > Tools** 或命令面板（`CmdGridMapPaint`、`CmdGridMapErase`、`CmdGridMapPick`、`CmdGridMapBoxFill`）时，若尚未打开网格地图则会自动打开所选对象引用的 `gridMap`；`MoveFile` 也会同步跟踪打开的 GridMap 路径及其 `meshLibrary` 引用。
 - **带 3D 缩略图的调色板**：在 3D 视图启用 GridMap 工具时，视口右侧会显示 `GridMapPaletteView`（`GridMapPalette()`），为 glTF `meshLibrary` 中的每个瓦片渲染等轴测着色 3D 缩略图，并提供当前层高与 24 朝向控制按钮。
 - **层高与 24 种朝向**：按 `]` / `PageUp` 与 `[` / `PageDown`（`SetGridMapFloor`、`StepGridMapFloor`）将当前水平绘制平面上下移动一格。按 `X`、`Y`、`Z`（配合 `Shift` 反向旋转）或 `Q` / `Shift+Q`（`RotateGridMapOrientation`、`StepGridMapOrientation`、`SetGridMapOrientation`）在全部 24 种立方体正交朝向之间旋转当前瓦片（`world3d.RotateGridOrientation`）。
 - **绘制、擦除、拾取与矩形填充**：指针悬停在 3D 视口上时会将视线射线投射到当前层高平面（`ScreenToGridMapCell`），并实时绘制悬停格预览（拖动 **Box** 填充时绘制虚线矩形预览）。单击或拖动会把经过的所有格子作为单个可撤销笔画绘制或擦除（`BeginGridMapStroke`、`ContinueGridMapStroke`、`EndGridMapStroke`、`CancelGridMapStroke`，按 `Escape` 取消）；**Pick**（或 Alt+单击）拾取指针下格子的瓦片与朝向；**Box** 在当前层高上拖出填充矩形（`FillGridMapBox`）。
@@ -1334,7 +1340,7 @@ func main() {
 
 编辑器通过视口下方的 `RigPanelView` 直接打开、编辑、预览、保存并在场景中放置版本 1 的 `.skel.yaml` 2D 骨骼文件（`game/skeletal`）：
 
-- **打开与无损往返**：在文件浏览器（`FilesView`）中选中 `*.skel.yaml` 或 `*.skel.yml` 文件后双击或点击 **Open Rig**（`OpenRigProjectFile`、`OpenRigFile`、`OpenRigYAML`），或通过 `NewRig` 创建新骨骼。打开已有骨骼后未做改动（或将所有编辑撤销回打开时的状态）直接保存会原封不动地写出原始字节（`SaveRigYAML`、`SaveRigFile`、`Editor.OnSaveRig`）；经过编辑的骨骼则通过 `skeletal.Encode` 以确定性规范 YAML 保存。
+- **创建、打开与无损往返**：可通过 **File > New > 新建骨骼…**、顶栏文件菜单、命令面板（`CmdNewRig`）或文件浏览器右键菜单创建新的 `*.skel.yaml`（选择项目路径、可选名称与源图集，`NewRigProjectFile`），或在文件浏览器（`FilesView`）中选中已有 `*.skel.yaml` / `*.skel.yml` 双击或点击 **打开骨骼**（`OpenRigProjectFile`）。新建骨骼保存后，提示条会立即提供 **放入场景** 操作，与面板中的 **Place in Scene** 按钮（`PlaceOpenRig`）一致；智能体也可通过 `rig_create` 创建并放置骨骼。打开已有骨骼后未做改动（或将所有编辑撤销回打开时的状态）直接保存会原封不动地写出原始字节（`SaveRigYAML`、`SaveRigFile`、`Editor.OnSaveRig`）；经过编辑的骨骼则通过 `skeletal.Encode` 以确定性规范 YAML 保存。
 - **交互式骨骼画布与手柄**：`DrawRigViewport` 通过运行时 `skeletal.Skeleton.Draw` 绘制附件，并在其上叠加骨骼层级和交互手柄：
   - **骨骼平移手柄（`RigHandleBoneMove`）**：拖拽骨骼关节圆点，在绑定姿势下修改父骨骼局部坐标，或在选中动画时在当前播放头打下 `translate` 关键帧。
   - **骨骼旋转手柄（`RigHandleBoneRotate`）**：拖拽骨骼周围的旋转环调整旋转角度（绑定姿势或当前动画的 `rotate` 关键帧）。
@@ -1867,7 +1873,7 @@ func main() {
 
 `pkg/editor/agentdir`（实验性）把本地代理发现结果记录在版本化的 `agents-cache.yaml` 中：每个代理的路径、`--version` 调用输出的版本、登录状态，以及模型 ID 与推理力度，不会读取代理凭据。`agentdir.Probe` 只查询版本，因此登录状态保持 `unknown`。模型 ID 与推理力度在加载和保存时都必须符合固定的字符集与长度，因此从缓存读出的值可以安全地传回代理的命令行。
 
-新的项目资源辅助方法（`Editor.NewRigProjectFile`、`Editor.NewGridMapProjectFile`）会在打开的项目下用规范扩展名创建并保存骨骼绑定和网格地图，并创建路径中缺少的文件夹。路径在项目之外或该位置已有文件时，它们会在打开任何内容之前拒绝。
+新的创作资产命令（**File > New > 新建骨骼…** / `CmdNewRig`、**新建网格地图…** / `CmdNewGridMap` 与 **新建图块集…** / `CmdNewTileset`，同时位于顶栏文件菜单、命令面板、文件浏览器右键菜单以及编辑器 MCP 工具 `rig_create`、`gridmap_create`、`tileset_create`）通过 `Editor.NewRigProjectFile`、`Editor.NewGridMapProjectFile` 与 `Editor.NewTilesetProjectFile` 在打开的项目下创建规范的 `*.skel.yaml`、`*.gridmap.yaml` 与 `*.tileset.yaml` 文件。它们经由 `os.OpenRoot` 安全创建缺少的父目录，在打开任何内容之前拒绝项目外路径或已有文件，在对应编辑器中打开新资产，并在新建骨骼或网格地图保存后立即提示 **放入场景**。
 
 ## 编辑器诊断
 

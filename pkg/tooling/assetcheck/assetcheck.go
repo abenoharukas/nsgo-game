@@ -43,6 +43,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/ktx2"
 	"github.com/nsgo-dev/game/pkg/particles"
 	"github.com/nsgo-dev/game/pkg/project"
+	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/tilemap"
 	"github.com/nsgo-dev/game/pkg/tooling/refs"
@@ -144,11 +145,13 @@ func CheckWith(fsys fs.FS, opts Options) (*Report, error) {
 		materials:       make(map[string]bool),
 		clips:           make(map[string]*clipCacheEntry),
 		statesDocs:      make(map[string]*animclip.StateMachineDoc),
+		soundDocs:       make(map[string]*resource.Sound),
 		particles:       make(map[string]*particles.Config),
 		effects:         make(map[string]*particles.Effect),
 		hdrs:            make(map[string]bool),
 		reflProbes:      make(map[string]bool),
 		probeGrids:      make(map[string]bool),
+		lightmaps:       make(map[string]bool),
 		meshLibs:        make(map[string]*meshLibInfo),
 		models:          make(map[string]*gltf.Document),
 		tilesetDocs:     make(map[string]*tilemap.TilesetDoc),
@@ -159,7 +162,7 @@ func CheckWith(fsys fs.FS, opts Options) (*Report, error) {
 		tagsByRoot:      make(map[string]*projectTags),
 		schedulesByRoot: make(map[string]*projectSchedules),
 	}
-	var scenes, cutscenes, screens, statesFiles, animGraphFiles, soundFiles, varsFiles, tagsFiles, cuesFiles, scheduleFiles, wireFiles, spawnFiles, yarnFiles, gridMaps, terrains, foliages, tiledMaps, tilesets, yamlTilesets, ldtks, jsons, otherYAMLs, gameYAMLs []string
+	var scenes, cutscenes, screens, statesFiles, animGraphFiles, soundFiles, varsFiles, tagsFiles, cuesFiles, scheduleFiles, wireFiles, spawnFiles, yarnFiles, gridMaps, terrains, foliages, lightmapFiles, tiledMaps, tilesets, yamlTilesets, ldtks, jsons, otherYAMLs, gameYAMLs []string
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if p == "." {
@@ -210,6 +213,8 @@ func CheckWith(fsys fs.FS, opts Options) (*Report, error) {
 			terrains = append(terrains, p)
 		case strings.HasSuffix(name, ".foliage.yaml"), strings.HasSuffix(name, ".foliage.yml"):
 			foliages = append(foliages, p)
+		case strings.HasSuffix(name, ".lightmaps.yaml"), strings.HasSuffix(name, ".lightmaps.yml"):
+			lightmapFiles = append(lightmapFiles, p)
 		case strings.HasSuffix(name, ".tmj"):
 			tiledMaps = append(tiledMaps, p)
 		case strings.HasSuffix(name, ".tsj"):
@@ -266,6 +271,9 @@ func CheckWith(fsys fs.FS, opts Options) (*Report, error) {
 	for _, p := range scenes {
 		c.checkScene(p)
 	}
+	for _, p := range lightmapFiles {
+		c.checkLightmapSidecar(p, nil)
+	}
 	for _, p := range cutscenes {
 		c.checkCutscene(p)
 	}
@@ -291,7 +299,7 @@ func CheckWith(fsys fs.FS, opts Options) (*Report, error) {
 		c.checkVars(p)
 	}
 	c.checkCuesFiles(cuesFiles, otherYAMLs)
-	c.checkTags(tagsFiles, gameYAMLs, append(slices.Clone(otherYAMLs), cuesFiles...))
+	c.checkTags(tagsFiles, gameYAMLs, append(slices.Clone(otherYAMLs), cuesFiles...), scenes)
 	for _, p := range scheduleFiles {
 		c.checkSchedule(p)
 	}
@@ -329,6 +337,8 @@ type checker struct {
 	clips map[string]*clipCacheEntry
 	// statesDocs caches parsed *.states.yaml files (nil when invalid).
 	statesDocs map[string]*animclip.StateMachineDoc
+	// soundDocs caches parsed *.sound.yaml resource files (nil when invalid).
+	soundDocs map[string]*resource.Sound
 	// particles caches each particle emitter file checked, nil for one that did not parse.
 	particles map[string]*particles.Config
 	// effects caches each particle effect file checked, nil for one that did not parse.
@@ -339,6 +349,8 @@ type checker struct {
 	reflProbes map[string]bool
 	// probeGrids marks the baked light probe grid YAML files already checked.
 	probeGrids map[string]bool
+	// lightmaps marks the baked lightmap sidecar YAML files already checked.
+	lightmaps map[string]bool
 	// meshLibs caches parsed glTF 2.0 mesh libraries referenced by *.gridmap.yaml files.
 	meshLibs map[string]*meshLibInfo
 	// models holds each glTF model loaded so far, nil for one that does not load.
@@ -361,6 +373,8 @@ type checker struct {
 	actionsByRoot map[string]map[string]bool
 	// audioByRoot caches declared audio concurrency groups from game.yaml per project root.
 	audioByRoot map[string]*soundProjectAudio
+	// visLayersByRoot caches declared visibility layer tables from game.yaml per project root.
+	visLayersByRoot map[string]*sceneformat.VisibilityLayerTable
 	// varsByRoot caches declared flow variables per project root for validating dialogue scripts.
 	varsByRoot map[string]*projectVars
 	// tagsByRoot caches declared gameplay tag registries per project root for validating tags across YAML formats.

@@ -607,20 +607,26 @@ func TestObjectOverrideCoversEveryObjectField(t *testing.T) {
 				case reflect.String:
 					v, ok := look[key]
 					if !ok {
-						v = "v"
+						if key == "modulate" || key == "selfModulate" {
+							v = "#ff8040"
+						} else {
+							v = "v"
+						}
 					}
 					if v == "" {
 						continue
 					}
 					e.SetString(v)
+				case reflect.Slice:
+					if e.Type() == reflect.TypeFor[[]string]() {
+						e.Set(reflect.ValueOf([]string{"p1"}))
+					}
 				case reflect.Float32:
 					e.SetFloat(0.25)
 				case reflect.Int:
 					e.SetInt(2)
 				case reflect.Bool:
 					e.SetBool(true)
-				case reflect.Slice:
-					e.Set(reflect.ValueOf([]string{"group_a"}))
 				case reflect.Struct:
 					switch e.Type() {
 					case reflect.TypeFor[sceneformat.SpriteRef]():

@@ -78,6 +78,13 @@
         }
       ]
     },
+    "visibilityLayers": {
+      "description": "VisibilityLayers maps human-readable visibility layer names (such as \"p1\", \"p2\", or \"minimap\") to bit indices in [0, 31], shared by scene objects, layers, and split-screen viewport cull masks.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/VisibilityLayer"
+      }
+    },
     "autoload": {
       "description": "Autoload lists the scenes and resources loaded at startup; nil loads nothing.",
       "allOf": [
@@ -123,6 +130,14 @@
       "allOf": [
         {
           "$ref": "#/definitions/Tags"
+        }
+      ]
+    },
+    "portal": {
+      "description": "Portal configures web-portal SDK integration (Poki, CrazyGames, or automatic page-host detection); nil disables portal SDK loading.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/Portal"
         }
       ]
     },
@@ -2060,6 +2075,27 @@
       ],
       "additionalProperties": false
     },
+    "Portal": {
+      "description": "Portal configures web-portal SDK integration for browser builds.",
+      "type": "object",
+      "properties": {
+        "provider": {
+          "description": "Provider selects the web portal SDK: \"auto\" (detect from the page host), \"none\" (disabled), \"poki\", or \"crazygames\". Empty defaults to \"auto\" when portal is present.",
+          "type": "string",
+          "enum": [
+            "auto",
+            "none",
+            "poki",
+            "crazygames"
+          ]
+        },
+        "scriptURL": {
+          "description": "ScriptURL optionally overrides the portal SDK script URL loaded on web builds (such as a local SDK stub); empty uses the provider's official CDN script.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
     "Preset": {
       "description": "Preset is the export preset of one platform.",
       "type": "object",
@@ -2472,6 +2508,26 @@
           "items": {
             "$ref": "#/definitions/Modifier"
           }
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "VisibilityLayer": {
+      "description": "VisibilityLayer assigns a human-readable visibility layer name (such as \"p1\", \"p2\", or \"minimap\") to a bit index in [0, 31], referenced by scene objects and layers and matched against viewport cull masks.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Name uniquely identifies the visibility layer.",
+          "type": "string"
+        },
+        "bit": {
+          "description": "Bit is the visibility bit index in [0, 31], matching 1 << Bit.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31
         }
       },
       "required": [

@@ -382,6 +382,9 @@ var builtinEditorComponents = func() *sceneformat.ComponentRegistry {
 	if err := sceneformat.RegisterMesh2DComponents(reg); err != nil {
 		panic(err)
 	}
+	if err := sceneformat.RegisterSmartObjectComponent(reg); err != nil {
+		panic(err)
+	}
 	if err := sceneformat.RegisterTimerComponent(reg); err != nil {
 		panic(err)
 	}
@@ -556,13 +559,7 @@ func inspectorSchemaKey(ed *Editor) string {
 					b.WriteString(f.Name)
 					if f.Editor != "" {
 						b.WriteByte('@')
-						if _, owner, _, st := ed.lookupFieldDrawer(f.Editor, f.Kind); st == fieldDrawerOK {
-							b.WriteString(owner)
-							b.WriteByte('\x00')
-							b.WriteString(f.Editor)
-						} else {
-							b.WriteString("fallback")
-						}
+						b.WriteString(ed.fieldDrawerSchemaTag(f.Editor, f.Kind))
 					}
 					b.WriteByte(',')
 				}
@@ -2981,6 +2978,18 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 									},
 								})
 							}
+							if cn == sceneformat.SmartObjectComponentName {
+								compRows = append(compRows, ui.Button{
+									TestID:   "inspector-smart-object-add-slot",
+									Text:     ed.T("inspector.smartObjectAddSlot"),
+									Size:     ui.SizeSmall,
+									Variant:  ui.ButtonSecondary,
+									Disabled: disabled,
+									OnPress: func() {
+										ed.report(ed.AddSmartSlot(objID, sceneformat.SmartSlotDoc{Behavior: "interact"}))
+									},
+								})
+							}
 						}
 						fNames := fieldNames
 						nodes = append(nodes, inspectorTitledSection(
@@ -3675,6 +3684,31 @@ func registeredFieldControlFor(
 						}
 						set(append(next, pt))
 					},
+				},
+			},
+		}
+	case sceneformat.FieldSmartSlots:
+		return ui.HStack{
+			Gap: 6,
+			Children: []core.Node{
+				core.Text{
+					TestID: testID,
+					ContentFunc: func() string {
+						slots, _ := sceneformat.ParseSmartSlots(get())
+						if len(slots) == 0 {
+							return ed.T("inspector.smartObjectSlotsEmpty")
+						}
+						names := make([]string, len(slots))
+						for i, sl := range slots {
+							if sl.Behavior != "" {
+								names[i] = sl.ID + " (" + sl.Behavior + ")"
+							} else {
+								names[i] = sl.ID
+							}
+						}
+						return ed.T("inspector.smartObjectSlotsCount", l10n.Param("count", len(slots)), l10n.Param("list", strings.Join(names, ", ")))
+					},
+					Style: core.Style{FontSize: 12},
 				},
 			},
 		}

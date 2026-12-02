@@ -26,6 +26,10 @@
       "description": "NavMesh optionally names the scene's baked navigation mesh file by its slash-separated path from the project root, such as \"levels/level1.navmesh.yaml\": a navbake3d file with one mesh per agent type, which the game navmesh command writes from the scene's geometry. In a scene that inherits another, a NavMesh set replaces the base's. Both versions accept it.",
       "type": "string"
     },
+    "lightmaps": {
+      "description": "Lightmaps optionally names the scene's baked lightmap sidecar file by its slash-separated path from the project root, such as \"levels/level1.lightmaps.yaml\", written by `game bake lightmaps`. In a scene that inherits another, a Lightmaps set replaces the base's.",
+      "type": "string"
+    },
     "virtualWidth": {
       "description": "VirtualWidth and VirtualHeight are the scene's virtual viewport size in points. Both must be 0 or both positive.",
       "type": "number",
@@ -44,6 +48,10 @@
     },
     "ambientColor": {
       "description": "AmbientColor is an optional CSS color string parsed with core.ParseColor (for example \"rgba(12, 16, 30, 0.85)\" or \"#0c101ed8\") that sets the 2D lighting ambient darkness tint (lights2d.Scene.Ambient). Both versions accept it.",
+      "type": "string"
+    },
+    "modulate": {
+      "description": "Modulate is an optional hex color (\"#rrggbb\" or \"#rrggbbaa\") multiplying every layer of the scene; empty leaves the scene untinted.",
       "type": "string"
     },
     "camera": {
@@ -705,6 +713,47 @@
           "description": "Visible controls whether the layer draws; nil defaults to true.",
           "type": "boolean"
         },
+        "tint": {
+          "description": "Tint is an optional hex color (\"#rrggbb\" or \"#rrggbbaa\") multiplying every item in this layer; empty leaves the layer untinted.",
+          "type": "string"
+        },
+        "opacity": {
+          "description": "Opacity multiplies the opacity of every item in this layer, in [0, 1]; nil defaults to 1.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "autoscrollX": {
+          "description": "AutoscrollX scrolls the layer horizontally in layer points per second during Update; wraps with RepeatWidth when RepeatX is true.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "autoscrollY": {
+          "description": "AutoscrollY scrolls the layer vertically in layer points per second during Update; wraps with RepeatHeight when RepeatY is true.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "scale": {
+          "description": "Scale uniformly scales the layer about its origin; nil defaults to 1.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "rotation": {
+          "description": "Rotation turns the layer clockwise in radians about its origin.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "visibilityLayers": {
+          "description": "VisibilityLayers lists named visibility layers (from game.yaml) matched against viewport cull masks; empty draws in every viewport.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "tilemap": {
           "description": "Tilemap optionally attaches a tilemap (by Ref, external Source, or inline grid) drawn beneath Objects.",
           "allOf": [
@@ -747,6 +796,47 @@
         "visible": {
           "description": "Visible replaces the layer's visibility when set.",
           "type": "boolean"
+        },
+        "tint": {
+          "description": "Tint replaces the layer's hex tint color (\"#rrggbb\" or \"#rrggbbaa\") when set; \"\" clears it.",
+          "type": "string"
+        },
+        "opacity": {
+          "description": "Opacity replaces the layer's opacity in [0, 1] when set.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "autoscrollX": {
+          "description": "AutoscrollX replaces the layer's horizontal autoscroll speed in layer points per second when set.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "autoscrollY": {
+          "description": "AutoscrollY replaces the layer's vertical autoscroll speed in layer points per second when set.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "scale": {
+          "description": "Scale replaces the layer's uniform scale factor when set.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "rotation": {
+          "description": "Rotation replaces the layer's clockwise rotation in radians when set.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "visibilityLayers": {
+          "description": "VisibilityLayers replaces the layer's named visibility layers (from game.yaml) when set; an empty slice clears them to all viewports.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "tilemap": {
           "description": "Tilemap replaces the layer's tilemap when set.",
@@ -1170,6 +1260,25 @@
           "minimum": 0,
           "maximum": 1
         },
+        "modulate": {
+          "description": "Modulate is an optional hex color (\"#rrggbb\" or \"#rrggbbaa\") multiplying this object and its children; empty defaults to opaque white.",
+          "type": "string"
+        },
+        "selfModulate": {
+          "description": "SelfModulate is an optional hex color (\"#rrggbb\" or \"#rrggbbaa\") multiplying only this object's own drawables (not inherited by children); empty defaults to opaque white.",
+          "type": "string"
+        },
+        "visible": {
+          "description": "Visible controls whether this object and its entire subtree are drawn and hit-tested; nil defaults to true.",
+          "type": "boolean"
+        },
+        "visibilityLayers": {
+          "description": "VisibilityLayers lists named visibility layers (from game.yaml) matched against viewport cull masks; empty draws in every viewport.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "z": {
           "description": "Z orders objects within the layer, children included; lower Z draws first, and ties keep document order with each parent before its children.",
           "type": "integer",
@@ -1567,6 +1676,25 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "modulate": {
+          "description": "Modulate replaces the object's modulate hex color (\"#rrggbb\" or \"#rrggbbaa\"); \"\" clears it.",
+          "type": "string"
+        },
+        "selfModulate": {
+          "description": "SelfModulate replaces the object's self-modulate hex color (\"#rrggbb\" or \"#rrggbbaa\"); \"\" clears it.",
+          "type": "string"
+        },
+        "visible": {
+          "description": "Visible replaces whether the object and its subtree are visible.",
+          "type": "boolean"
+        },
+        "visibilityLayers": {
+          "description": "VisibilityLayers replaces the object's named visibility layers (from game.yaml); an empty slice clears them to all viewports.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "z": {
           "description": "Z replaces the object's draw order within its layer.",
@@ -2188,6 +2316,12 @@
           "description": "Loop repeats the sound until the emitter stops.",
           "type": "boolean"
         },
+        "near": {
+          "description": "Near is the distance in world units up to which the emitter plays at full volume; 0 uses the sound resource or listener default.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3.4028234663852886e+38
+        },
         "far": {
           "description": "Far is the listener distance in world units beyond which the emitter is culled; 0 sets no limit.",
           "type": "number",
@@ -2203,6 +2337,16 @@
         "doppler": {
           "description": "Doppler shifts the pitch with the emitter's velocity relative to the listener.",
           "type": "boolean"
+        },
+        "bus": {
+          "description": "Bus optionally overrides the mixer bus the emitter plays on.",
+          "type": "string"
+        },
+        "volume": {
+          "description": "Volume scales the emitter's playback volume in [0, 1]; 0 uses 1.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       },
       "additionalProperties": false
@@ -2226,6 +2370,31 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "sendBus": {
+          "description": "SendBus optionally names the auxiliary send bus driven by ReverbSend; empty defaults to \"reverb\".",
+          "type": "string"
+        },
+        "priority": {
+          "description": "Priority resolves overlapping sound zones; higher values win.",
+          "type": "integer",
+          "minimum": -9223372036854776000,
+          "maximum": 9223372036854776000
+        },
+        "size": {
+          "description": "Size is the optional local box extent [width, height, depth] centered on the object; zero uses the object's scale.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "radius": {
+          "description": "Radius, when positive, shapes the zone as a circle (2D) or sphere (3D) centered on the object instead of a box.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3.4028234663852886e+38
         }
       },
       "additionalProperties": false

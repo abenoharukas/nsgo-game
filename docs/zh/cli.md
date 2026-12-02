@@ -50,6 +50,7 @@ go tool game help
 | `credits` | 写出 `release` 随发布附带的署名文件：每个资源的作者和许可证，取自它旁边的导入设置附属文件，有资源缺少署名时失败 |
 | `pixelfx` | 把 pixelfx 特效或其表演版本渲染为 PNG 精灵表和供 `sprite.LoadAtlas` 读取的 Aseprite JSON |
 | `navmesh` | 把场景的 glTF 关卡几何体为 `game.yaml` 声明的每种代理类型烘焙成导航网格，写入场景的 `navMesh` 指定的文件 |
+| `bake` | 把场景的 CSG 子树烘焙为 `.glb` 模型（`bake csg`），或将静态场景光照贴图与光照探针烘焙为 `*.lightmaps.yaml` 附属文件（`bake lightmaps`） |
 | `merge` | 为 Git 按对象合并场景 YAML 文件，或在项目中配置与检查 `nsgo-scene` Git 合并驱动 |
 | `schema` | 输出项目的场景 JSON Schema（含项目注册的组件与插件），项目没有自己的编辑器命令时输出内置场景 Schema |
 | `admin` | 向服务的运维人员文件添加运维人员、设置其密码、为其启用 TOTP 登录，或吊销其持有者令牌 |
@@ -460,7 +461,7 @@ assets:
 
 `dataTables` 目标通过项目编辑器命令中注册的 Go 行类型（`editorcmd.Options.DataTables`）过滤 `in` 目录下的每份 `.yaml`/`.yml` 数据表，剥离标记为另一端的列并在 `out` 下写出规范的 `version: 1` YAML（见 [datatable](datatable.md#服务端与客户端专用列)）。由于需要项目的行类型，只要配置了 `dataTables`，`go tool game assets` 就会委托给项目编辑器命令（`-assets`）执行，且 `in` 下出现任何未匹配已注册行类型的数据表都会直接失败，避免数据未经裁剪被打包。缓存键同时覆盖表文件与匹配行类型的列和端侧定义，`-check` 会检出并由构建清理 `out` 中多余的 YAML 文件。
 
-配置 `remote` 后，`go tool game assets` 会把散装资源复制到 `remote.out` 下的内容哈希文件名（`<name>.<hash8>.<ext>`），并写出按 URI 排序且带版本号的 `remote.yaml` 清单，将每个 URI（默认前缀 `"asset:"`，或 `remote.prefix` 加相对路径）映射到其哈希路径、字节大小与 SHA-256，并将 `remote.base` 记为默认源站地址供 [`assets.WithRemote`](assets.md#远程资源) 使用。它扫描 `remote.in`，省略时使用 `manifest.in`（两者都未设置时取其余构建目标的输出），跳过以点开头的文件、`.go` 文件与 `*.import.yaml` 附属文件，并可用 `remote.include` 按前缀或通配符筛选。内容变动后旧的哈希文件会自动清理；`-resources` 会重定向 `remote.in` 而保持 `remote.out` 不变。
+配置 `remote` 后，`go tool game assets` 会把散装资源复制到 `remote.out` 下的内容哈希文件名（`<name>.<hash8>.<ext>`），并写出按 URI 排序且带版本号的 `remote.yaml` 清单，将每个 URI（默认前缀 `"asset:"`，或 `remote.prefix` 加相对路径）映射到其哈希路径、字节大小与 SHA-256，并将 `remote.base` 记为默认源站地址供 `pkg/assets/remote` 的 [`remote.With`](assets.md#远程资源) 使用。它扫描 `remote.in`，省略时使用 `manifest.in`（两者都未设置时取其余构建目标的输出），跳过以点开头的文件、`.go` 文件与 `*.import.yaml` 附属文件，并可用 `remote.include` 按前缀或通配符筛选。内容变动后旧的哈希文件会自动清理；`-resources` 会重定向 `remote.in` 而保持 `remote.out` 不变。
 
 每个目标由什么构建而来记录在缓存里，默认是 `.game/assets-cache.yaml`，`assets.cache` 可指定其他路径。缓存是 YAML：为每个目标记录一个 SHA-256 键，覆盖它的设置、构建它的游戏层版本、每个输入（包括模型的缓冲区和图片）及其旁边导入设置附属文件的路径和内容，以及 AAC 和 MP3 所用的外部编码器及其版本，并记录它写出的每个文件的路径和 SHA-256。键相同且输出仍以同样内容留在磁盘上时目标才算最新，因此修改或删除某个输出会让它重建，换装另一个编码器也会。图集需要的页面比上次少时，不再写出的页面会被删除，它文件夹里同名的其他页面文件也会被删除。目标被改名、改到别的输出位置或从 `game.yaml` 中删除时，它上次写出的文件会在生成资源清单之前被删除。资源清单不需要缓存条目：它每次都会生成，生成时不读取任何文件内容，只有与现有文件不同时才写入。缓存缺失或损坏只会导致一次完整重建。请把 `.game` 文件夹加入 `.gitignore`。
 
@@ -673,6 +674,19 @@ go tool game navmesh -out build/level1.navmesh.yaml scenes/level1.scene.yaml
 ```
 
 烘焙一个 3D 场景的[导航网格](navbake3d.md)：它解析该场景实例化和继承的场景，从项目根目录加载每个对象的 `mesh` 指定的 glTF 模型（`.gltf` 或 `.glb`），放在对象的 3D 变换处，再按[项目文件](project.md)中 `navigation` 部分的设置，为其中的每种代理类型各烘焙一次；没有该部分时，用默认设置烘焙一种名为 `default` 的代理类型。它把[导航网格文件](formats.md#3d-导航网格)写到 `-out`，或写到场景的 `navMesh` 从项目根目录指定的文件，并输出该文件以及每种代理类型的多边形数。项目目录为 `-in`，或工作目录及其上级目录中最近一个含有 `game.yaml`、`nsgo.yaml` 或 `go.mod` 的目录，场景必须位于其中。同样的场景和设置总是写出同样的字节，因此该文件应与场景一起纳入版本控制，未改变任何东西的烘焙不会产生差异。场景没有 `navMesh` 且未给出 `-out` 时退出码为 2，没有可烘焙的几何体时退出码为 1。
+
+### bake
+
+```sh
+go tool game bake csg scenes/level.scene.yaml room
+go tool game bake lightmaps scenes/level.scene.yaml
+go tool game bake -res 512 -samples 64 -bounces 2 -format rgbm lightmaps scenes/level.scene.yaml
+```
+
+以纯 Go 离线烘焙 3D 场景资源：
+
+- `bake csg <scene.yaml> <object>` 将场景中的 CSG 子树求值并导出为静态 `.glb` 网格（默认写入场景旁的 `<object>.glb` 或 `-out`），并把场景文件中的 CSG 子树替换为 `model:` 引用。
+- `bake lightmaps <scene.yaml>` 对场景中所有静态对象（`lightmap.static: true`）与静态光源（`bake: static`）运行 `pkg/render3d/lightbake`：为缺少 `TEXCOORD_1` 的网格展开 UV2 并写出 glTF 风格的 `.uv2.bin` 缓冲区，通过 CPU 路径追踪计算直接光、多反弹间接光、自发光、天空光、环境光遮蔽与可选的 L1 球谐方向图（`-directional`），输出 RGBM PNG（`-format rgbm`）或 Radiance `.hdr`（`-format hdr`）图集、供动态物体使用的 `LightProbeGrid`（`*.probes.yaml`，除非指定 `-no-probes`），以及位于场景旁（或 `-out`）的带版本号 `<scene>.lightmaps.yaml` 附属文件。固定 `-seed` 下输出逐字节确定，场景改动导致 `sceneHash` 失配时 `game check` 会报告附属文件过期。
 
 ### merge
 

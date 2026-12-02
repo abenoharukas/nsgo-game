@@ -50,6 +50,7 @@ Running the command as `nsgo game` through NSGo's generic extension mechanism (a
 | `credits` | Writes the credits file `release` ships: every asset's author and license, from the import settings sidecar beside it, failing when an asset has none |
 | `pixelfx` | Renders a pixelfx effect, or the effect acted out, to a PNG sprite sheet and Aseprite JSON for `sprite.LoadAtlas` |
 | `navmesh` | Bakes a scene's glTF level geometry into a navigation mesh for each agent type `game.yaml` declares, written to the file the scene's `navMesh` names |
+| `bake` | Bakes a scene's CSG subtree into a `.glb` model (`bake csg`) or bakes static scene lightmaps and light probes into a `*.lightmaps.yaml` sidecar (`bake lightmaps`) |
 | `merge` | Merges scene YAML files object by object for Git, or sets up and checks the `nsgo-scene` Git merge driver in a project |
 | `schema` | Writes the project's scene JSON Schema, including its registered components and plugins, or the built-in scene schema when the project has no editor command of its own |
 | `admin` | Adds an operator to a service's operators file, sets its password, enrolls it for TOTP sign-in, or revokes its bearer tokens |
@@ -460,7 +461,7 @@ A model target packs a glTF model into one binary glTF file that [gltf](3d-model
 
 A `dataTables` target filters every `.yaml`/`.yml` table under `in` through the Go row types registered in the project's editor command (`editorcmd.Options.DataTables`), stripping columns tagged for the opposite side and writing canonical `version: 1` YAML under `out` ([datatable](datatable.md#server-only-and-client-only-columns)). Because it needs the project's row types, `go tool game assets` delegates to the project's editor command (`-assets`) whenever `dataTables` is configured, and fails when any table under `in` matches no registered row type so nothing ships unfiltered by accident. The cache key covers both the table files and the matched row types' columns and sides, and any stray YAML file left in `out` is reported by `-check` and removed on build.
 
-When `remote` is configured, `go tool game assets` copies loose assets into `remote.out` under content-hashed filenames (`<name>.<hash8>.<ext>`) and writes a sorted, versioned `remote.yaml` manifest mapping each URI (`remote.prefix`, `"asset:"` by default, plus relative path) to its hashed path, byte size and SHA-256, with `remote.base` recorded as the default origin URL for [`assets.WithRemote`](assets.md#remote-assets). It scans `remote.in`, or `manifest.in` when `remote.in` is omitted (or the outputs of the build targets when neither is set), skipping dotfiles, `.go` files and `*.import.yaml` sidecars, and optionally filtering by `remote.include` prefixes or globs. Previous hashed files whose content changed are removed automatically, and `-resources` redirects `remote.in` while keeping `remote.out` intact.
+When `remote` is configured, `go tool game assets` copies loose assets into `remote.out` under content-hashed filenames (`<name>.<hash8>.<ext>`) and writes a sorted, versioned `remote.yaml` manifest mapping each URI (`remote.prefix`, `"asset:"` by default, plus relative path) to its hashed path, byte size and SHA-256, with `remote.base` recorded as the default origin URL for [`remote.With`](assets.md#remote-assets) (`pkg/assets/remote`). It scans `remote.in`, or `manifest.in` when `remote.in` is omitted (or the outputs of the build targets when neither is set), skipping dotfiles, `.go` files and `*.import.yaml` sidecars, and optionally filtering by `remote.include` prefixes or globs. Previous hashed files whose content changed are removed automatically, and `-resources` redirects `remote.in` while keeping `remote.out` intact.
 
 What each target was built from is kept in a cache, `.game/assets-cache.yaml` unless `assets.cache` names another path. It is YAML: for each target, a SHA-256 key over its settings, the version of the game layer that built it, the path and content of every input, a model's buffers and images included, and of the import settings sidecar beside it and, for AAC and MP3, the external encoder and its version, and the path and SHA-256 of every file it wrote. A target is up to date when its key matches and its outputs are still on disk with that content, so editing or deleting an output also rebuilds it, and so does installing another encoder. When an atlas needs fewer pages than before, the pages it no longer writes are deleted, and so are other page files of its name in its folder. When a target is renamed, moved to another output or removed from `game.yaml`, the files it last wrote are deleted before the manifest is generated. The manifest needs no cache entry: it is generated each run, which reads no file's content, and written only when it differs. A missing or damaged cache only costs a full rebuild. Add the `.game` folder to `.gitignore`.
 
@@ -673,6 +674,19 @@ go tool game navmesh -out build/level1.navmesh.yaml scenes/level1.scene.yaml
 ```
 
 Bakes the [navigation meshes](navbake3d.md) of a 3D scene: it resolves the scenes the scene instances and inherits, loads the glTF model (`.gltf` or `.glb`) each object's `mesh` names, from the project root, at the object's 3D transform, and bakes the triangles once for each agent type in the `navigation` section of the [project file](project.md), with that section's settings; without one, it bakes one agent type called `default` with the default settings. It writes the [navigation mesh file](formats.md#3d-navigation-meshes) to `-out`, or to the file the scene's `navMesh` names from the project root, and prints the file and each agent type's number of polygons. The project directory is `-in`, or the nearest directory at or above the working directory that holds `game.yaml`, `nsgo.yaml` or `go.mod`, and the scene must be inside it. The same scene and settings always write the same bytes, so the file belongs in version control beside the scene, and a bake that changes nothing shows no diff. A scene without a `navMesh` and no `-out` exits with 2, and one with no geometry to bake exits with 1.
+
+### bake
+
+```sh
+go tool game bake csg scenes/level.scene.yaml room
+go tool game bake lightmaps scenes/level.scene.yaml
+go tool game bake -res 512 -samples 64 -bounces 2 -format rgbm lightmaps scenes/level.scene.yaml
+```
+
+Bakes offline 3D scene assets in pure Go:
+
+- `bake csg <scene.yaml> <object>` evaluates a scene's CSG subtree into a static `.glb` mesh (defaulting to `<object>.glb` beside the scene, or `-out`) and replaces the CSG subtree in the scene file with a `model:` reference.
+- `bake lightmaps <scene.yaml>` runs `pkg/render3d/lightbake` over all static objects (`lightmap.static: true`) and static lights (`bake: static`), unwrapping missing UV2 channels into a glTF-style `.uv2.bin` buffer, path-tracing direct and indirect lighting, emissives, sky, ambient occlusion, and optional L1 SH directional maps (`-directional`), writing RGBM PNG (`-format rgbm`) or Radiance `.hdr` (`-format hdr`) atlases, a `LightProbeGrid` (`*.probes.yaml`, unless `-no-probes`), and a versioned `<scene>.lightmaps.yaml` sidecar beside the scene (or at `-out`). Output is deterministic for a fixed `-seed`, and `game check` reports a stale sidecar whenever the scene's `sceneHash` no longer matches.
 
 ### merge
 
