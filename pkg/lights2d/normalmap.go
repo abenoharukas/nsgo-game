@@ -100,6 +100,18 @@ func shadeNormalMapInto(dst, diffuse, normalMap *image.NRGBA, spriteX, spriteY f
 		return
 	}
 
+	if !isFinite32(spriteX) || !isFinite32(spriteY) {
+		for y := rect.Min.Y; y < rect.Max.Y; y++ {
+			dRow := (y - rect.Min.Y) * diffuse.Stride
+			oRow := (y - dst.Rect.Min.Y) * dst.Stride
+			copy(dst.Pix[oRow:oRow+w*4], diffuse.Pix[dRow:dRow+w*4])
+		}
+		return
+	}
+	if !isFinite32(lightZ) || lightZ <= 0 {
+		lightZ = defaultLightZ
+	}
+
 	ar, ag, ab, aa := ambient.Components()
 	ambR, ambG, ambB := ar*aa, ag*aa, ab*aa
 
@@ -108,7 +120,8 @@ func shadeNormalMapInto(dst, diffuse, normalMap *image.NRGBA, spriteX, spriteY f
 
 	active := make([]activeNormalLight, 0, len(lights))
 	for _, l := range lights {
-		if l == nil || !l.Enabled || l.Radius <= 0 || l.Intensity <= 0 {
+		if l == nil || !l.Enabled || !isFinite32(l.X) || !isFinite32(l.Y) ||
+			!isFinite32(l.Radius) || !isFinite32(l.Intensity) || l.Radius <= 0 || l.Intensity <= 0 {
 			continue
 		}
 		if !itemMatchesMask(itemMask, l.ItemMask) {
@@ -123,7 +136,7 @@ func shadeNormalMapInto(dst, diffuse, normalMap *image.NRGBA, spriteX, spriteY f
 			continue
 		}
 		lz := float64(lightZ)
-		if l.Height > 0 {
+		if isFinite32(l.Height) && l.Height > 0 {
 			lz = float64(l.Height)
 		}
 		al := activeNormalLight{
@@ -137,7 +150,10 @@ func shadeNormalMapInto(dst, diffuse, normalMap *image.NRGBA, spriteX, spriteY f
 		if l.CastShadows && len(occluders) > 0 {
 			maskSegs := appendOccluderSegmentsForMask(nil, occluders, l.ShadowMask)
 			if len(maskSegs) > 0 {
-				pad := float64(max(l.ShadowSoftness, 0))
+				var pad float64
+				if isFinite32(l.ShadowSoftness) && l.ShadowSoftness > 0 {
+					pad = float64(l.ShadowSoftness)
+				}
 				bMinX := math.Min(lx-pad, sx0)
 				bMaxX := math.Max(lx+pad, sx1)
 				bMinY := math.Min(ly-pad, sy0)
@@ -155,7 +171,7 @@ func shadeNormalMapInto(dst, diffuse, normalMap *image.NRGBA, spriteX, spriteY f
 
 	activeDirs := make([]activeNormalDirLight, 0, len(dirLights))
 	for _, dl := range dirLights {
-		if dl == nil || dl.Disabled || dl.Energy <= 0 {
+		if dl == nil || dl.Disabled || !isFinite32(dl.Energy) || dl.Energy <= 0 || !isFinite32(dl.Angle) {
 			continue
 		}
 		if !itemMatchesMask(itemMask, dl.ItemMask) {
@@ -167,7 +183,7 @@ func shadeNormalMapInto(dst, diffuse, normalMap *image.NRGBA, spriteX, spriteY f
 		}
 		sinA, cosA := math.Sincos(float64(dl.Angle))
 		hz := float64(dl.Height)
-		if hz <= 0 {
+		if !isFinite64(hz) || hz <= 0 {
 			hz = defaultDirectionalHeight
 		}
 		lx, ly, lz := -cosA, -sinA, hz
@@ -299,11 +315,15 @@ func shadeNormalMapInto(dst, diffuse, normalMap *image.NRGBA, spriteX, spriteY f
 				}
 				vis := 1.0
 				if len(ad.occSegs) > 0 {
+					maxDist := float64(ad.dl.MaxDistance)
+					if !isFinite64(maxDist) {
+						maxDist = 0
+					}
 					angles, count := softDirectionalAngles(ad.dl.Angle, ad.dl.ShadowSoftness)
 					hits := 0
 					for i := range count {
 						sinA, cosA := math.Sincos(angles[i])
-						if directionalVisible(px64, py64, cosA, sinA, float64(ad.dl.MaxDistance), ad.occSegs) {
+						if directionalVisible(px64, py64, cosA, sinA, maxDist, ad.occSegs) {
 							hits++
 						}
 					}

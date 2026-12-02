@@ -522,6 +522,115 @@ func TestGPUNormalMapShaderCompilesAndMatchesCPU(t *testing.T) {
 	}
 }
 
+// TestNonFiniteAndZeroSizeGuards verifies NaN, Inf, and zero-size inputs are
+// ignored cleanly across visibility, light buffer drawing, evaluation, and
+// CPU/GPU normal-map shading, and that textured lights with Radius==0 still
+// honor ShadowColor.
+func TestNonFiniteAndZeroSizeGuards(t *testing.T) {
+	nan := float32(math.NaN())
+	inf := float32(math.Inf(1))
+
+	if poly := lights2d.VisibilityPolygon(core.Point{X: core.Points(nan), Y: 0}, 100, nil); poly != nil {
+		t.Fatalf("VisibilityPolygon(NaN) = %v, want nil", poly)
+	}
+	if poly := lights2d.VisibilityPolygon(core.Point{}, inf, nil); poly != nil {
+		t.Fatalf("VisibilityPolygon(Inf) = %v, want nil", poly)
+	}
+
+	nanLight := lights2d.NewLight(nan, 20, 80, core.RGB(0xffffff))
+	if att := nanLight.AttenuationAt(10, 20); att != 0 {
+		t.Fatalf("nanLight.AttenuationAt = %v, want 0", att)
+	}
+	infLight := lights2d.NewLight(10, 20, inf, core.RGB(0xffffff))
+	if att := infLight.AttenuationAt(10, 20); att != 0 {
+		t.Fatalf("infLight.AttenuationAt = %v, want 0", att)
+	}
+
+	badIntensity := lights2d.NewLight(40, 40, 60, core.RGB(0xff0000))
+	badIntensity.Intensity = nan
+	badDir := &lights2d.DirectionalLight{Angle: nan, Color: core.RGB(0xffffff), Energy: inf}
+
+	sc := &lights2d.Scene{
+		Ambient:           core.RGB(0x202020),
+		BufferScale:       nan,
+		Lights:            []*lights2d.Light{nanLight, infLight, badIntensity},
+		DirectionalLights: []*lights2d.DirectionalLight{badDir},
+		Occluders: []lights2d.Occluder{
+			{Vertices: []core.Point{{X: core.Points(nan), Y: 0}, {X: 10, Y: 10}}},
+		},
+	}
+
+	r, g, b := sc.EvaluateAt(40, 40)
+	if math.IsNaN(float64(r)) || math.IsNaN(float64(g)) || math.IsNaN(float64(b)) {
+		t.Fatalf("EvaluateAt produced NaN: (%v, %v, %v)", r, g, b)
+	}
+	if r, g, b := sc.EvaluateAt(nan, 40); math.IsNaN(float64(r)) || math.IsNaN(float64(g)) || math.IsNaN(float64(b)) {
+		t.Fatalf("EvaluateAt(NaN) produced NaN: (%v, %v, %v)", r, g, b)
+	}
+
+	// Zero-size bounds and NaN bounds must be no-ops.
+	d := core.NewDrawing(nil)
+	sc.Draw(d, core.Bounds{})
+	sc.Draw(d, core.Bounds{Size: core.Size{Width: core.Points(nan), Height: 100}})
+	if len(d.Ops) != 0 {
+		t.Fatalf("invalid bounds Draw recorded %d ops, want 0", len(d.Ops))
+	}
+
+	// Valid bounds with NaN/Inf lights must still draw cleanly without panic.
+	sc.Draw(d, core.Bounds{Size: core.Size{Width: 100, Height: 100}})
+	if len(d.Ops) == 0 {
+		t.Fatal("valid bounds Draw recorded 0 ops")
+	}
+
+	// CPU and GPU normal maps must ignore NaN/Inf lights and NaN sprite coords cleanly.
+	diff, norm := makeHemisphereSprite(8)
+	shaded := sc.ShadeNormalMap(diff, norm, 0, 0, nan)
+	if shaded == nil {
+		t.Fatal("ShadeNormalMap returned nil")
+	}
+	if _, ok := sc.NormalMapPaint(core.ImageSource{}, nan, 0, 8, 8, 32, 0); ok {
+		t.Fatal("NormalMapPaint(NaN spriteX) succeeded, want false")
+	}
+	if paint, ok := sc.NormalMapPaint(core.ImageSource{}, 0, 0, 8, 8, nan, 0); !ok || paint == (core.ShaderPaint{}) {
+		t.Fatal("NormalMapPaint with NaN lightZ fallback failed")
+	}
+
+	// Textured light with Radius==0 + CastShadows + ShadowColor must still render colored shadow.
+	const W, H = 120, 100
+	cookie := image.NewRGBA(image.Rect(0, 0, 32, 32))
+	for y := range 32 {
+		for x := range 32 {
+			cookie.SetRGBA(x, y, color.RGBA{255, 255, 255, 255})
+		}
+	}
+	texLight := &lights2d.Light{
+		X:            30,
+		Y:            50,
+		Color:        core.RGB(0xffffff),
+		Intensity:    1,
+		Falloff:      1,
+		Texture:      core.ImageSource{Pixels: cookie, Version: 1, Size: core.Size{Width: 32, Height: 32}},
+		TextureScale: 3, // 96x96
+		CastShadows:  true,
+		ShadowColor:  core.RGBA(0x3020c0, 0.85),
+		Enabled:      true,
+	}
+	wall := lights2d.RectOccluder(core.Bounds{Origin: core.Point{X: 50, Y: 35}, Size: core.Size{Width: 8, Height: 30}})
+	texSc := &lights2d.Scene{
+		Ambient:   core.RGB(0x080808),
+		Lights:    []*lights2d.Light{texLight},
+		Occluders: []lights2d.Occluder{wall},
+	}
+	dTex := core.NewDrawing(nil)
+	dTex.SetFillColor(core.RGB(0xffffff)).FillRect(0, 0, W, H)
+	texSc.Draw(dTex, core.Bounds{Size: core.Size{Width: W, Height: H}})
+	img := renderSceneOrSkip(t, dTex, W, H)
+	pShad := img.RGBAAt(64, 50)
+	if pShad.B <= pShad.R+25 {
+		t.Errorf("textured Radius==0 colored shadow pixel = %+v, want blue-tinted shadow", pShad)
+	}
+}
+
 // BenchmarkLights2D32Lights200NormalSprites measures a full frame with 32 lights
 // (point, spot, shadow-casting, and directional) plus 200 GPU normal-mapped
 // sprites on a 640x360 playground scene.

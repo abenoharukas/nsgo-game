@@ -252,18 +252,18 @@ func NewDirectionalLight(angle float32, color core.Color, energy float32) *Direc
 }
 
 func (l *Light) isSpotlight() bool {
-	return l.ConeSpread > 0 && l.ConeSpread < twoPi
+	return isFinite32(l.ConeSpread) && l.ConeSpread > 0 && l.ConeSpread < twoPi && isFinite32(l.ConeAngle)
 }
 
 func (l *Light) effectiveFalloff() float64 {
-	if l.Falloff > 0 {
+	if isFinite32(l.Falloff) && l.Falloff > 0 {
 		return float64(l.Falloff)
 	}
 	return defaultFalloff
 }
 
 func (l *Light) effectiveTextureScale() float32 {
-	if l.TextureScale > 0 {
+	if isFinite32(l.TextureScale) && l.TextureScale > 0 {
 		return l.TextureScale
 	}
 	return 1
@@ -279,7 +279,7 @@ func (l *Light) textureDimensions() (w, h float32) {
 	if l.Texture.Pixels != nil && !l.Texture.Pixels.Rect.Empty() {
 		return float32(l.Texture.Pixels.Rect.Dx()) * scale, float32(l.Texture.Pixels.Rect.Dy()) * scale
 	}
-	if l.Radius > 0 {
+	if isFinite32(l.Radius) && l.Radius > 0 {
 		d := 2 * l.Radius * scale
 		return d, d
 	}
@@ -289,12 +289,17 @@ func (l *Light) textureDimensions() (w, h float32) {
 // effectiveReach returns the bounding radius of the light for culling and
 // visibility-polygon clipping.
 func (l *Light) effectiveReach() float32 {
-	r := l.Radius
+	var r float32
+	if isFinite32(l.Radius) && l.Radius > 0 {
+		r = l.Radius
+	}
 	if !l.Texture.Empty() {
 		w, h := l.textureDimensions()
-		halfDiag := float32(math.Hypot(float64(w)*0.5, float64(h)*0.5))
-		if halfDiag > r {
-			r = halfDiag
+		if isFinite32(w) && isFinite32(h) && w > 0 && h > 0 {
+			halfDiag := float32(math.Hypot(float64(w)*0.5, float64(h)*0.5))
+			if isFinite32(halfDiag) && halfDiag > r {
+				r = halfDiag
+			}
 		}
 	}
 	return r
@@ -302,10 +307,12 @@ func (l *Light) effectiveReach() float32 {
 
 // AttenuationAt returns the combined distance and spotlight-cone attenuation
 // factor in [0, 1] at world point (x, y). It returns 0 when the light is
-// disabled, has non-positive Radius or Intensity, or (x, y) lies outside the
-// light's radius or spotlight cone.
+// disabled, has non-positive Radius or Intensity, or any coordinate is
+// non-finite, or (x, y) lies outside the light's radius or spotlight cone.
 func (l *Light) AttenuationAt(x, y float32) float32 {
-	if l == nil || !l.Enabled || l.Radius <= 0 || l.Intensity <= 0 {
+	if l == nil || !l.Enabled || !isFinite32(x) || !isFinite32(y) ||
+		!isFinite32(l.X) || !isFinite32(l.Y) || !isFinite32(l.Radius) || !isFinite32(l.Intensity) ||
+		l.Radius <= 0 || l.Intensity <= 0 {
 		return 0
 	}
 	dx := float64(x - l.X)
@@ -444,7 +451,9 @@ func (s *Scene) drawForMask(d *core.Drawing, bounds core.Bounds, itemMask uint32
 	if s == nil || d == nil {
 		return
 	}
-	if bounds.Size.Width <= 0 || bounds.Size.Height <= 0 {
+	if !isFinite32(float32(bounds.Origin.X)) || !isFinite32(float32(bounds.Origin.Y)) ||
+		!isFinite32(float32(bounds.Size.Width)) || !isFinite32(float32(bounds.Size.Height)) ||
+		bounds.Size.Width <= 0 || bounds.Size.Height <= 0 {
 		return
 	}
 
@@ -543,14 +552,15 @@ func (s *Scene) drawLightsInto(d *core.Drawing, bounds core.Bounds, itemMask uin
 	allOccs := s.shadowOccluders()
 
 	for _, l := range s.Lights {
-		if l == nil || !l.Enabled || l.Intensity <= 0 {
+		if l == nil || !l.Enabled || !isFinite32(l.Intensity) || l.Intensity <= 0 ||
+			!isFinite32(l.X) || !isFinite32(l.Y) {
 			continue
 		}
 		if !itemMatchesMask(itemMask, l.ItemMask) {
 			continue
 		}
 		reach := l.effectiveReach()
-		if reach <= 0 {
+		if !isFinite32(reach) || reach <= 0 {
 			continue
 		}
 		// Cull lights whose bounding box does not overlap bounds.
@@ -571,7 +581,7 @@ func (s *Scene) drawLightsInto(d *core.Drawing, bounds core.Bounds, itemMask uin
 
 	// Draw directional lights.
 	for di, dl := range s.DirectionalLights {
-		if dl == nil || dl.Disabled || dl.Energy <= 0 {
+		if dl == nil || dl.Disabled || !isFinite32(dl.Energy) || dl.Energy <= 0 || !isFinite32(dl.Angle) {
 			continue
 		}
 		if !itemMatchesMask(itemMask, dl.ItemMask) {
@@ -612,13 +622,15 @@ func drawSingleLight(d *core.Drawing, l *Light, reach float32, bounds core.Bound
 		origins = softPointOffsets(l.X, l.Y, l.ShadowSoftness)
 	}
 
+	soft := float32(0)
+	if isFinite32(l.ShadowSoftness) && l.ShadowSoftness > 0 {
+		soft = l.ShadowSoftness
+	}
+
 	// Precompute visibility polygons when casting shadows.
 	var polys [7][]core.Point
 	if hasShadows {
-		polyRadius := reach
-		if l.ShadowSoftness > 0 {
-			polyRadius += l.ShadowSoftness
-		}
+		polyRadius := reach + soft
 		for i := range samples {
 			polys[i] = VisibilityPolygon(origins[i], polyRadius, occs)
 		}
@@ -705,9 +717,12 @@ func drawSingleLight(d *core.Drawing, l *Light, reach float32, bounds core.Bound
 			shadLight.Color = core.RGBA(uint32(l.ShadowColor)>>8, float32(stepAlpha))
 			shadLight.Intensity = 1
 			shadLight.Texture = core.ImageSource{}
-			outerX := l.X - reach - l.ShadowSoftness - 2
-			outerY := l.Y - reach - l.ShadowSoftness - 2
-			outerS := 2*(reach+l.ShadowSoftness) + 4
+			if !isFinite32(shadLight.Radius) || shadLight.Radius <= 0 {
+				shadLight.Radius = reach
+			}
+			outerX := l.X - reach - soft - 2
+			outerY := l.Y - reach - soft - 2
+			outerS := 2*(reach+soft) + 4
 			for i := range samples {
 				d.Save()
 				d.SetComposite(core.CompositeSourceOver)
@@ -835,7 +850,7 @@ func drawDirectionalLight(d *core.Drawing, dl *DirectionalLight, bounds core.Bou
 	}
 
 	dist := float64(dl.MaxDistance)
-	if dist <= 0 {
+	if !isFinite64(dist) || dist <= 0 {
 		dist = math.Hypot(float64(bw), float64(bh))
 	}
 
@@ -1047,6 +1062,9 @@ func (s *Scene) EvaluateAtMask(x, y float32, itemMask uint32) (r, g, b float32) 
 	rf := ar * aa
 	gf := ag * aa
 	bf := ab * aa
+	if !isFinite32(x) || !isFinite32(y) {
+		return float32(rf), float32(gf), float32(bf)
+	}
 
 	allOccs := s.shadowOccluders()
 
@@ -1113,7 +1131,7 @@ func (s *Scene) EvaluateAtMask(x, y float32, itemMask uint32) (r, g, b float32) 
 	}
 
 	for _, dl := range s.DirectionalLights {
-		if dl == nil || dl.Disabled || dl.Energy <= 0 {
+		if dl == nil || dl.Disabled || !isFinite32(dl.Energy) || dl.Energy <= 0 || !isFinite32(dl.Angle) {
 			continue
 		}
 		if !itemMatchesMask(itemMask, dl.ItemMask) {
@@ -1124,6 +1142,10 @@ func (s *Scene) EvaluateAtMask(x, y float32, itemMask uint32) (r, g, b float32) 
 			continue
 		}
 
+		maxDist := float64(dl.MaxDistance)
+		if !isFinite64(maxDist) {
+			maxDist = 0
+		}
 		vis := 1.0
 		if dl.CastShadows && len(allOccs) > 0 {
 			segs := appendOccluderSegmentsForMask(nil, allOccs, dl.ShadowMask)
@@ -1132,7 +1154,7 @@ func (s *Scene) EvaluateAtMask(x, y float32, itemMask uint32) (r, g, b float32) 
 				hits := 0
 				for i := range count {
 					sinA, cosA := math.Sincos(angles[i])
-					if directionalVisible(float64(x), float64(y), cosA, sinA, float64(dl.MaxDistance), segs) {
+					if directionalVisible(float64(x), float64(y), cosA, sinA, maxDist, segs) {
 						hits++
 					}
 				}

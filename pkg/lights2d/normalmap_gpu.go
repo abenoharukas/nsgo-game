@@ -234,11 +234,14 @@ func (s *Scene) normalMapPaintInto(bufs *normalShaderUniformBufs, normalMap core
 	if err != nil || prog == nil {
 		return core.ShaderPaint{}, false
 	}
+	if !isFinite32(spriteX) || !isFinite32(spriteY) {
+		return core.ShaderPaint{}, false
+	}
 
 	if itemMask == 0 {
 		itemMask = ^uint32(0)
 	}
-	if lightZ <= 0 {
+	if !isFinite32(lightZ) || lightZ <= 0 {
 		lightZ = defaultLightZ
 	}
 
@@ -246,9 +249,12 @@ func (s *Scene) normalMapPaintInto(bufs *normalShaderUniformBufs, normalMap core
 	lightCount := 0
 	dirCount := 0
 
+	cullByBounds := isFinite32(spriteW) && isFinite32(spriteH) && spriteW > 0 && spriteH > 0
 	sx0, sy0 := float64(spriteX), float64(spriteY)
-	sx1, sy1 := sx0+float64(max(spriteW, 0)), sy0+float64(max(spriteH, 0))
-	cullByBounds := spriteW > 0 && spriteH > 0
+	var sx1, sy1 float64
+	if cullByBounds {
+		sx1, sy1 = sx0+float64(spriteW), sy0+float64(spriteH)
+	}
 
 	if s != nil {
 		ambient = s.Ambient
@@ -256,7 +262,8 @@ func (s *Scene) normalMapPaintInto(bufs *normalShaderUniformBufs, normalMap core
 			if lightCount >= MaxGPUNormalLights {
 				break
 			}
-			if l == nil || !l.Enabled || l.Radius <= 0 || l.Intensity <= 0 {
+			if l == nil || !l.Enabled || !isFinite32(l.X) || !isFinite32(l.Y) ||
+				!isFinite32(l.Radius) || !isFinite32(l.Intensity) || l.Radius <= 0 || l.Intensity <= 0 {
 				continue
 			}
 			if !itemMatchesMask(itemMask, l.ItemMask) {
@@ -276,15 +283,24 @@ func (s *Scene) normalMapPaintInto(bufs *normalShaderUniformBufs, normalMap core
 			bufs.posRadiusHeight[base+0] = l.X
 			bufs.posRadiusHeight[base+1] = l.Y
 			bufs.posRadiusHeight[base+2] = l.Radius
-			bufs.posRadiusHeight[base+3] = l.Height
+			if isFinite32(l.Height) && l.Height > 0 {
+				bufs.posRadiusHeight[base+3] = l.Height
+			} else {
+				bufs.posRadiusHeight[base+3] = 0
+			}
 
 			bufs.colorScale[base+0] = float32(lr)
 			bufs.colorScale[base+1] = float32(lg)
 			bufs.colorScale[base+2] = float32(lb)
 			bufs.colorScale[base+3] = float32(la * float64(l.Intensity))
 
-			bufs.coneFalloffBlend[base+0] = l.ConeAngle
-			bufs.coneFalloffBlend[base+1] = l.ConeSpread
+			if l.isSpotlight() {
+				bufs.coneFalloffBlend[base+0] = l.ConeAngle
+				bufs.coneFalloffBlend[base+1] = l.ConeSpread
+			} else {
+				bufs.coneFalloffBlend[base+0] = 0
+				bufs.coneFalloffBlend[base+1] = 0
+			}
 			bufs.coneFalloffBlend[base+2] = float32(l.effectiveFalloff())
 			bufs.coneFalloffBlend[base+3] = float32(l.Blend)
 			lightCount++
@@ -294,7 +310,7 @@ func (s *Scene) normalMapPaintInto(bufs *normalShaderUniformBufs, normalMap core
 			if dirCount >= MaxGPUDirectionalLights {
 				break
 			}
-			if dl == nil || dl.Disabled || dl.Energy <= 0 {
+			if dl == nil || dl.Disabled || !isFinite32(dl.Energy) || dl.Energy <= 0 || !isFinite32(dl.Angle) {
 				continue
 			}
 			if !itemMatchesMask(itemMask, dl.ItemMask) {
@@ -306,7 +322,7 @@ func (s *Scene) normalMapPaintInto(bufs *normalShaderUniformBufs, normalMap core
 			}
 			sinA, cosA := math.Sincos(float64(dl.Angle))
 			hz := float64(dl.Height)
-			if hz <= 0 {
+			if !isFinite64(hz) || hz <= 0 {
 				hz = defaultDirectionalHeight
 			}
 			lx, ly, lz := -cosA, -sinA, hz

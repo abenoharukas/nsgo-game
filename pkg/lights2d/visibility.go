@@ -105,7 +105,18 @@ type seg64 struct {
 	maxY   float64
 }
 
+func isFinite32(v float32) bool {
+	return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0)
+}
+
+func isFinite64(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
 func makeSeg64(ax, ay, bx, by float64) (seg64, bool) {
+	if !isFinite64(ax) || !isFinite64(ay) || !isFinite64(bx) || !isFinite64(by) {
+		return seg64{}, false
+	}
 	dx, dy := bx-ax, by-ay
 	if dx*dx+dy*dy < 1e-18 {
 		return seg64{}, false
@@ -180,9 +191,9 @@ func filterOccludersByMask(occluders []Occluder, shadowMask uint32) []Occluder {
 // the bounding square [origin.X-radius, origin.X+radius] x [origin.Y-radius, origin.Y+radius]
 // against occluders using radial ray casting.
 //
-// It returns nil when radius <= 0.
+// It returns nil when radius <= 0 or any input is non-finite.
 func VisibilityPolygon(origin core.Point, radius float32, occluders []Occluder) []core.Point {
-	if radius <= 0 {
+	if !isFinite32(float32(origin.X)) || !isFinite32(float32(origin.Y)) || !isFinite32(radius) || radius <= 0 {
 		return nil
 	}
 	ox, oy := float64(origin.X), float64(origin.Y)
@@ -428,7 +439,7 @@ func directionalVisible(px, py, dx, dy, maxDist float64, segs []seg64) bool {
 func softPointOffsets(cx, cy, softness float32) [7]core.Point {
 	var pts [7]core.Point
 	pts[0] = core.Point{X: core.Points(cx), Y: core.Points(cy)}
-	if softness <= 0 {
+	if !isFinite32(softness) || softness <= 0 {
 		return pts
 	}
 	r := float64(softness)
@@ -444,7 +455,7 @@ func softPointOffsets(cx, cy, softness float32) [7]core.Point {
 }
 
 func softPointSampleCount(softness float32) int {
-	if softness > 0 {
+	if isFinite32(softness) && softness > 0 {
 		return 7
 	}
 	return 1
@@ -455,7 +466,7 @@ func softPointSampleCount(softness float32) int {
 // evenly spaced angles span [angle-softness, angle+softness].
 func softDirectionalAngles(angle, softness float32) ([5]float64, int) {
 	var out [5]float64
-	if softness <= 0 {
+	if !isFinite32(softness) || softness <= 0 {
 		out[0] = float64(angle)
 		return out, 1
 	}
