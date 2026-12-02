@@ -1,0 +1,3 @@
+### Added
+
+- `pkg/sceneformat`, `pkg/tooling/assetcheck`, `pkg/tooling/refs`, `pkg/editor`, `pkg/jsonschema`, `tools/gameschema`: add typed `FieldObject`, `FieldScene`, `FieldResource` (with `Field.ResourceKind`) and `FieldColor` component field kinds with strict YAML validation, instanced `ResolveWith` / `BuiltScene.Instantiate` object-ID prefixing, two-pass `SpawnEntitiesWith` entity resolution (including forward references), `game check` file/line/field diagnostics, `refs.PlanMove` / `game index` and `Editor.MoveFile` path rewrites, single-undo `Editor.SetObjectID` rewrites, default inspector controls, and `ColorHex`/`ObjectRef`/`SceneRef`/`ResourceRef` JSON schemas (#1358).

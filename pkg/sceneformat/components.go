@@ -15,6 +15,9 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// ColorHexPattern is the regular expression accepted for non-empty FieldColor values ("#rrggbb" or "#rrggbbaa").
+const ColorHexPattern = "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+
 // FieldKind is the value type of one registered component field.
 type FieldKind uint8
 
@@ -45,11 +48,17 @@ const (
 	FieldBezierPoints
 	// FieldEventPages holds a list of map-event pages (flow.EventPage) and decodes to a Go []flow.EventPage.
 	FieldEventPages
-	// FieldColor holds a CSS color string parsed with core.ParseColor (such as "#ff4040" or "rgba(255, 64, 64, 1)") and decodes to a Go string; empty is unset.
+	// FieldObject holds an object ID in the same scene (relative IDs inside an instanced scene are rewritten with the instance prefix by ResolveWith and BuiltScene.Instantiate). ComponentRegistry.Resolve decodes it to an ObjectRef, and SpawnEntitiesWith / BuiltScene.Instantiate populate ObjectRef.Entity and ObjectRef.Layer.
+	FieldObject
+	// FieldScene holds a slash-separated project-relative path to a .scene.yaml (or .scene.yml) file and decodes to a Go string.
+	FieldScene
+	// FieldResource holds a slash-separated project-relative path to a resource file (optionally restricted by Field.ResourceKind) and decodes to a Go string.
+	FieldResource
+	// FieldColor holds a hex color string ("#rrggbb" or "#rrggbbaa", or empty for unset) and decodes to a core.Color in ComponentRegistry.Resolve.
 	FieldColor
 )
 
-// String returns the kind's name as written in error messages: "bool", "int", "float", "string", "[]string", "[][2]float64", "point", "rect", "circle", "polygon", "smart_slots", "bezier_points", "event_pages" or "color".
+// String returns the kind's name as written in error messages: "bool", "int", "float", "string", "[]string", "[][2]float64", "point", "rect", "circle", "polygon", "smart_slots", "bezier_points", "event_pages", "object", "scene", "resource" or "color".
 func (k FieldKind) String() string {
 	switch k {
 	case FieldBool:
@@ -78,6 +87,12 @@ func (k FieldKind) String() string {
 		return "bezier_points"
 	case FieldEventPages:
 		return "event_pages"
+	case FieldObject:
+		return "object"
+	case FieldScene:
+		return "scene"
+	case FieldResource:
+		return "resource"
 	case FieldColor:
 		return "color"
 	default:
@@ -105,6 +120,8 @@ type Field struct {
 	Step float64
 	// Enum optionally restricts a FieldString value to one of the listed strings. Refused on other kinds.
 	Enum []string
+	// ResourceKind optionally restricts a FieldResource value to a specific resource kind, such as "curve", "material", "sound", "image", or a plugin kind ("<plugin>.<name>"). Empty accepts any resource file. Refused on other kinds.
+	ResourceKind string
 	// Doc is a one-line description shown by tools such as the editor's inspector.
 	Doc string
 	// Editor names how tools present the value, as "name" or "name:arg", e.g. "multiline",
@@ -242,6 +259,14 @@ func normalizeFields(owner, noun string, fields []Field) ([]Field, error) {
 		}
 		if len(f.Enum) > 0 && f.Kind != FieldString {
 			return nil, fmt.Errorf("sceneformat: %s is %v and cannot have an enum", where, f.Kind)
+		}
+		if f.ResourceKind != "" {
+			if f.Kind != FieldResource {
+				return nil, fmt.Errorf("sceneformat: %s is %v and cannot have a resource kind", where, f.Kind)
+			}
+			if strings.IndexFunc(f.ResourceKind, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+				return nil, fmt.Errorf("sceneformat: %s resource kind %q must have no spaces or control characters", where, f.ResourceKind)
+			}
 		}
 		if f.Min != nil || f.Max != nil {
 			if !f.Kind.IsNumeric() {
@@ -418,7 +443,7 @@ func (r *ComponentRegistry) CheckComponent(component string, value any) error {
 	return nil
 }
 
-// Resolve checks data against component and returns a new map holding every registered field: the value from data where it is set and the registered default otherwise. Use it at runtime to read a component without repeating its defaults; the scene document itself keeps only the fields its author wrote.
+// Resolve checks data against component and returns a new map holding every registered field: the value from data where it is set and the registered default otherwise, decoded to its runtime Go type (ObjectRef for FieldObject, core.Color for FieldColor, string for FieldScene and FieldResource, and the corresponding Go type for the other kinds). Use it at runtime to read a component without repeating its defaults; the scene document itself keeps only the fields its author wrote.
 func (r *ComponentRegistry) Resolve(component string, data map[string]any) (map[string]any, error) {
 	if data == nil {
 		data = map[string]any{}
@@ -431,23 +456,27 @@ func (r *ComponentRegistry) Resolve(component string, data map[string]any) (map[
 	for _, f := range t.Fields {
 		if v, ok := data[f.Name]; ok {
 			norm, _ := f.check(v)
-			out[f.Name] = norm
+			out[f.Name] = f.decode(norm)
 			continue
 		}
-		out[f.Name] = cloneFieldDefault(f.Default)
+		out[f.Name] = f.decode(cloneFieldDefault(f.Default))
 	}
 	return out, nil
 }
 
-// ValidateComponents checks the components of every object in doc, children included, against reg: unregistered component types, unknown fields, wrong kinds and out-of-range values are refused. Objects are checked in document order and components and fields in ascending name order. The returned error is a *ComponentError naming the object; it carries no line because doc holds none, so prefer ParseWith with ParseOptions.Components when loading files.
+// ValidateComponents checks the components of every object in doc, children included, against reg: unregistered component types, unknown fields, wrong kinds, out-of-range values, and (when doc does not refer to other scene files) FieldObject references to missing objects are refused. Objects are checked in document order and components and fields in ascending name order. The returned error is a *ComponentError naming the object; it carries no line because doc holds none, so prefer ParseWith with ParseOptions.Components when loading files.
 func ValidateComponents(doc *SceneDoc, reg *ComponentRegistry) error {
 	if doc == nil || reg == nil {
 		return nil
 	}
+	var objIDs map[string]struct{}
+	if !doc.RefersToScenes() {
+		objIDs = collectObjectIDSet(doc)
+	}
 	var err error
 	for li := range doc.Layers {
 		WalkObjects(doc.Layers[li].Objects, func(o, _ *ObjectDoc) bool {
-			err = validateObjectComponents(o, reg)
+			err = validateObjectComponents(o, reg, objIDs)
 			return err == nil
 		})
 		if err != nil {
@@ -457,7 +486,7 @@ func ValidateComponents(doc *SceneDoc, reg *ComponentRegistry) error {
 	return nil
 }
 
-func validateObjectComponents(o *ObjectDoc, reg *ComponentRegistry) error {
+func validateObjectComponents(o *ObjectDoc, reg *ComponentRegistry, objIDs map[string]struct{}) error {
 	names := make([]string, 0, len(o.Components))
 	for n := range o.Components {
 		names = append(names, n)
@@ -471,8 +500,105 @@ func validateObjectComponents(o *ObjectDoc, reg *ComponentRegistry) error {
 			}
 			return err
 		}
+		if objIDs != nil {
+			if err := validateComponentObjectRefs(o.ID, n, o.Components[n], reg, objIDs); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
+}
+
+func validateComponentObjectRefs(objID, compName string, raw any, reg *ComponentRegistry, objIDs map[string]struct{}) error {
+	t := reg.lookup(compName)
+	if t == nil {
+		return nil
+	}
+	m, ok := raw.(map[string]any)
+	if !ok {
+		return nil
+	}
+	for _, f := range t.Fields {
+		if f.Kind != FieldObject {
+			continue
+		}
+		var target string
+		if v, present := m[f.Name]; present {
+			norm, _ := f.check(v)
+			target, _ = norm.(string)
+		} else {
+			target, _ = f.Default.(string)
+		}
+		if target != "" {
+			if _, exists := objIDs[target]; !exists {
+				return &ComponentError{
+					Object:    objID,
+					Component: compName,
+					Field:     f.Name,
+					Msg:       fmt.Sprintf("unknown object %q in scene", target),
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func collectObjectIDSet(doc *SceneDoc) map[string]struct{} {
+	ids := make(map[string]struct{})
+	for li := range doc.Layers {
+		WalkObjects(doc.Layers[li].Objects, func(o, _ *ObjectDoc) bool {
+			ids[o.ID] = struct{}{}
+			return true
+		})
+	}
+	return ids
+}
+
+// prefixObjectFieldRefs rewrites relative FieldObject component values on objs and their descendants by prepending prefix+"/". When origSet is non-nil, only IDs present in origSet are prefixed (used by runtime Instantiate so references to outer scene objects stay untouched); when origSet is nil, every non-empty FieldObject value is prefixed (used by static ResolveWith for self-contained instanced scenes).
+func prefixObjectFieldRefs(objs []ObjectDoc, prefix string, reg *ComponentRegistry, origSet map[string]struct{}) {
+	if reg == nil || prefix == "" {
+		return
+	}
+	WalkObjects(objs, func(c, _ *ObjectDoc) bool {
+		if len(c.Components) == 0 {
+			return true
+		}
+		for compName, raw := range c.Components {
+			t := reg.lookup(compName)
+			if t == nil {
+				continue
+			}
+			m, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			for _, f := range t.Fields {
+				if f.Kind != FieldObject {
+					continue
+				}
+				var id string
+				if v, present := m[f.Name]; present {
+					norm, msg := f.check(v)
+					if msg != "" {
+						continue
+					}
+					id, _ = norm.(string)
+				} else {
+					id, _ = f.Default.(string)
+				}
+				if id == "" {
+					continue
+				}
+				if origSet != nil {
+					if _, internal := origSet[id]; !internal {
+						continue
+					}
+				}
+				m[f.Name] = prefix + "/" + id
+			}
+		}
+		return true
+	})
 }
 
 // ComponentError reports a component value that does not match its registered type. File, Line and Column locate it in a scene file when it came from ParseWith; they are empty or zero otherwise.
@@ -602,8 +728,6 @@ func zeroValue(k FieldKind) any {
 		return []SmartSlotDoc(nil)
 	case FieldBezierPoints:
 		return []PathPoint2D(nil)
-	case FieldEventPages:
-		return []flow.EventPage(nil)
 	default:
 		return ""
 	}
@@ -710,26 +834,155 @@ func (f Field) check(v any) (any, string) {
 			return nil, msg
 		}
 		return pts, ""
-	case FieldEventPages:
-		pages, msg := checkEventPages(v)
-		if msg != "" {
-			return nil, msg
+	case FieldObject:
+		switch x := v.(type) {
+		case string:
+			return x, ""
+		case ObjectRef:
+			return x.ID, ""
+		default:
+			return nil, "want object id string, got " + describeValue(v)
 		}
-		return pages, ""
-	case FieldColor:
+	case FieldScene:
 		s, ok := v.(string)
 		if !ok {
-			return nil, "want color string, got " + describeValue(v)
+			return nil, "want scene path string, got " + describeValue(v)
 		}
-		if s != "" {
-			if _, err := core.ParseColor(s); err != nil {
-				return nil, fmt.Sprintf("invalid color %q: %v", s, err)
+		if s == "" {
+			return "", ""
+		}
+		if !isValidResourcePath(s) {
+			return nil, fmt.Sprintf("scene path %q must be a slash-separated path relative to the project root", s)
+		}
+		if !isScenePathSuffix(s) {
+			return nil, fmt.Sprintf("scene path %q must end with .scene.yaml or .scene.yml", s)
+		}
+		return s, ""
+	case FieldResource:
+		s, ok := v.(string)
+		if !ok {
+			return nil, "want resource path string, got " + describeValue(v)
+		}
+		if s == "" {
+			return "", ""
+		}
+		if !isValidResourcePath(s) {
+			return nil, fmt.Sprintf("resource path %q must be a slash-separated path relative to the project root", s)
+		}
+		return s, ""
+	case FieldColor:
+		switch x := v.(type) {
+		case string:
+			if x == "" {
+				return "", ""
 			}
+			if !isValidHexColor(x) {
+				return nil, fmt.Sprintf("color %q must be #rrggbb or #rrggbbaa", x)
+			}
+			return x, ""
+		case core.Color:
+			return formatHexColor(x), ""
+		default:
+			return nil, "want hex color string (#rrggbb or #rrggbbaa), got " + describeValue(v)
+		}
+		return pages, ""
+	case FieldObject:
+		s, ok := v.(string)
+		if !ok { return nil, "want object ID string, got " + describeValue(v) }
+		if s != "" && strings.ContainsAny(s, "\\\n\r\t") { return nil, "object ID must not contain whitespace" }
+		return s, ""
+	case FieldScene:
+		s, ok := v.(string)
+		if !ok { return nil, "want scene path string, got " + describeValue(v) }
+		if s == "" { return "", "" }
+		if !isScenePathSuffix(s) { return nil, fmt.Sprintf("scene path %q must end with .scene.yaml or .scene.yml", s) }
+		return s, ""
+	case FieldResource:
+		s, ok := v.(string)
+		if !ok { return nil, "want resource path string, got " + describeValue(v) }
+		if s == "" { return "", "" }
+		if !isValidResourcePath(s) { return nil, fmt.Sprintf("resource path %q must be a slash-separated path relative to the project root", s) }
+		return s, ""
+	case FieldColor:
+		s, ok := v.(string)
+		if !ok { return nil, "want color string, got " + describeValue(v) }
+		if s != "" {
+			if _, err := core.ParseColor(s); err != nil { return nil, fmt.Sprintf("invalid color %q: %v", s, err) }
 		}
 		return s, ""
 	default:
 		return nil, fmt.Sprintf("unknown kind %v", f.Kind)
 	}
+}
+
+// decode converts a normalized YAML/storage field value into the runtime Go value returned by ComponentRegistry.Resolve.
+func (f Field) decode(norm any) any {
+	switch f.Kind {
+	case FieldObject:
+		s, _ := norm.(string)
+		return ObjectRef{ID: s}
+	case FieldColor:
+		s, _ := norm.(string)
+		if s == "" {
+			return core.Color(0)
+		}
+		c, err := ParseHexColor(s)
+		if err != nil {
+			return core.Color(0)
+		}
+		return c
+	default:
+		return norm
+	}
+}
+
+// ParseHexColor parses a strict "#rrggbb" or "#rrggbbaa" hex color string into a core.Color.
+func ParseHexColor(s string) (core.Color, error) {
+	if !isValidHexColor(s) {
+		return 0, fmt.Errorf("sceneformat: color %q must be #rrggbb or #rrggbbaa", s)
+	}
+	c, err := core.ParseColor(s)
+	if err != nil {
+		return 0, fmt.Errorf("sceneformat: color %q: %w", s, err)
+	}
+	return c, nil
+}
+
+func isValidHexColor(s string) bool {
+	if (len(s) != 7 && len(s) != 9) || s[0] != '#' {
+		return false
+	}
+	for i := 1; i < len(s); i++ {
+		c := s[i]
+		isHex := (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+		if !isHex {
+			return false
+		}
+	}
+	return true
+}
+
+func formatHexColor(c core.Color) string {
+	if c == 0 {
+		return ""
+	}
+	r := uint8(c >> 24)
+	g := uint8(c >> 16)
+	b := uint8(c >> 8)
+	a := uint8(c)
+	if a == 0xff {
+		return fmt.Sprintf("#%02x%02x%02x", r, g, b)
+	}
+	return fmt.Sprintf("#%02x%02x%02x%02x", r, g, b, a)
+}
+
+func isValidResourcePath(s string) bool {
+	return validFilePath(s) && !strings.ContainsRune(s, '\\')
+}
+
+func isScenePathSuffix(s string) bool {
+	lower := strings.ToLower(s)
+	return strings.HasSuffix(lower, ".scene.yaml") || strings.HasSuffix(lower, ".scene.yml")
 }
 
 func (f Field) checkRange(x float64) string {
@@ -833,11 +1086,15 @@ func checkComponentNodes(root *yaml.Node, doc *SceneDoc, reg *ComponentRegistry)
 	if layers == nil || layers.Kind != yaml.SequenceNode {
 		return nil
 	}
+	var objIDs map[string]struct{}
+	if !doc.RefersToScenes() {
+		objIDs = collectObjectIDSet(doc)
+	}
 	for li, ln := range layers.Content {
 		if li >= len(doc.Layers) {
 			break
 		}
-		if err := checkObjectNodes(mappingValue(resolveAlias(ln), "objects"), doc.Layers[li].Objects, reg); err != nil {
+		if err := checkObjectNodes(mappingValue(resolveAlias(ln), "objects"), doc.Layers[li].Objects, reg, objIDs); err != nil {
 			return err
 		}
 	}
@@ -845,7 +1102,7 @@ func checkComponentNodes(root *yaml.Node, doc *SceneDoc, reg *ComponentRegistry)
 }
 
 // checkObjectNodes checks the components of objs and, recursively, their children against the matching sequence node.
-func checkObjectNodes(seq *yaml.Node, objs []ObjectDoc, reg *ComponentRegistry) error {
+func checkObjectNodes(seq *yaml.Node, objs []ObjectDoc, reg *ComponentRegistry, objIDs map[string]struct{}) error {
 	if seq == nil || seq.Kind != yaml.SequenceNode {
 		return nil
 	}
@@ -856,18 +1113,18 @@ func checkObjectNodes(seq *yaml.Node, objs []ObjectDoc, reg *ComponentRegistry) 
 		obj := &objs[oi]
 		on = resolveAlias(on)
 		if comps := mappingValue(on, "components"); comps != nil && comps.Kind == yaml.MappingNode {
-			if err := checkComponentsNode(comps, obj, reg); err != nil {
+			if err := checkComponentsNode(comps, obj, reg, objIDs); err != nil {
 				return err
 			}
 		}
-		if err := checkObjectNodes(mappingValue(on, "children"), obj.Children, reg); err != nil {
+		if err := checkObjectNodes(mappingValue(on, "children"), obj.Children, reg, objIDs); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func checkComponentsNode(comps *yaml.Node, obj *ObjectDoc, reg *ComponentRegistry) error {
+func checkComponentsNode(comps *yaml.Node, obj *ObjectDoc, reg *ComponentRegistry, objIDs map[string]struct{}) error {
 	at := func(n *yaml.Node, component, field, msg string) error {
 		return &ComponentError{Line: n.Line, Column: n.Column, Object: obj.ID, Component: component, Field: field, Msg: msg}
 	}
@@ -895,8 +1152,31 @@ func checkComponentsNode(comps *yaml.Node, obj *ObjectDoc, reg *ComponentRegistr
 			if !ok {
 				return at(fk, name, fk.Value, unknownFieldMsg(t, fk.Value))
 			}
-			if _, msg := f.check(fields[fk.Value]); msg != "" {
+			norm, msg := f.check(fields[fk.Value])
+			if msg != "" {
 				return at(fv, name, fk.Value, msg)
+			}
+			if f.Kind == FieldObject && objIDs != nil {
+				if target, _ := norm.(string); target != "" {
+					if _, exists := objIDs[target]; !exists {
+						return at(fv, name, fk.Value, fmt.Sprintf("unknown object %q in scene", target))
+					}
+				}
+			}
+		}
+		if objIDs != nil {
+			for _, f := range t.Fields {
+				if f.Kind != FieldObject {
+					continue
+				}
+				if _, present := fields[f.Name]; present {
+					continue
+				}
+				if target, _ := f.Default.(string); target != "" {
+					if _, exists := objIDs[target]; !exists {
+						return at(k, name, f.Name, fmt.Sprintf("unknown object %q in scene", target))
+					}
+				}
 			}
 		}
 	}

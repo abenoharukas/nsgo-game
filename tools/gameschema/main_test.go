@@ -173,6 +173,24 @@ func TestSceneSchemaShape(t *testing.T) {
 	if poly := s.Definitions["Polygon"]; poly == nil || poly.Description == "" || poly.Items == nil || poly.Items.Ref != "#/definitions/Point" {
 		t.Fatalf("definition Polygon = %+v", poly)
 	}
+	if col := s.Definitions["ColorHex"]; col == nil || col.Pattern != sceneformat.ColorHexPattern || col.Description == "" {
+		t.Fatalf("definition ColorHex = %+v, want pattern %q", col, sceneformat.ColorHexPattern)
+	}
+	if err := s.Definitions["ColorHex"].Validate("#ffcc00"); err != nil {
+		t.Fatalf("ColorHex rejected #ffcc00: %v", err)
+	}
+	if err := s.Definitions["ColorHex"].Validate("#ffcc0080"); err != nil {
+		t.Fatalf("ColorHex rejected #ffcc0080: %v", err)
+	}
+	if err := s.Definitions["ColorHex"].Validate("red"); err == nil {
+		t.Fatal("ColorHex accepted 'red'")
+	}
+	for _, refDef := range []string{"ObjectRef", "SceneRef", "ResourceRef"} {
+		def := s.Definitions[refDef]
+		if def == nil || def.Description == "" || len(def.Types) != 1 || def.Types[0] != jsonschema.TypeString {
+			t.Fatalf("definition %s = %+v, want string with description", refDef, def)
+		}
+	}
 	if obj := s.Definitions["ObjectDoc"]; obj == nil || obj.Property("components").Property(sceneformat.NavRegion2DComponentName) == nil {
 		t.Fatal("ObjectDoc.components missing navregion2d property")
 	}

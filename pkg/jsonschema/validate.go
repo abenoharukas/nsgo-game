@@ -7,6 +7,7 @@ import (
 	"io"
 	"math"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -323,6 +324,14 @@ func (val *validator) check(s *Schema, v any, path string, depth int) {
 	case string:
 		if s.MinLength != nil && utf8.RuneCountInString(v) < *s.MinLength {
 			val.fail(path, "string is shorter than %d characters", *s.MinLength)
+		}
+		if s.Pattern != "" {
+			re, err := regexp.Compile(s.Pattern)
+			if err != nil {
+				val.fail(path, "invalid schema pattern %q: %v", s.Pattern, err)
+			} else if !re.MatchString(v) {
+				val.fail(path, "string %q does not match pattern %q", v, s.Pattern)
+			}
 		}
 	case []any:
 		if s.MinItems != nil && len(v) < *s.MinItems {

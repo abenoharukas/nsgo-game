@@ -718,7 +718,7 @@ func validatePlugin(p *Plugin) error {
 			return fmt.Errorf("%s: field drawer %q has no View", where, fd.Name)
 		}
 		for _, k := range fd.Kinds {
-			if k < sceneformat.FieldBool || k > sceneformat.FieldPolygon {
+			if k < sceneformat.FieldBool || k > sceneformat.FieldColor {
 				return fmt.Errorf("%s: field drawer %q has unknown FieldKind %v", where, fd.Name, k)
 			}
 		}
