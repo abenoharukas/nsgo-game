@@ -224,6 +224,77 @@ func Each2Opt[A, B, C any](w *World, fn func(Entity, *A, *B, *C) bool) {
 	}
 }
 
+// Each3Opt visits entities carrying A, B and C, passing an optional D pointer
+// which is nil when that component is absent.
+func Each3Opt[A, B, C, D any](w *World, fn func(Entity, *A, *B, *C, *D) bool) {
+	sa, sb, sc := existingStore[A](w), existingStore[B](w), existingStore[C](w)
+	if sa == nil || sb == nil || sc == nil {
+		return
+	}
+	sd := existingStore[D](w)
+	sa.iterDepth++
+	sb.iterDepth++
+	sc.iterDepth++
+	if sd != nil {
+		sd.iterDepth++
+	}
+	w.queryDepth++
+	defer func() {
+		sa.iterDepth--
+		sb.iterDepth--
+		sc.iterDepth--
+		if sd != nil {
+			sd.iterDepth--
+		}
+		w.queryDepth--
+		if len(w.deferredHooks) > 0 {
+			w.flushDeferredHooks()
+		}
+	}()
+	driver := 0
+	n := len(sa.dense)
+	if len(sb.dense) < n {
+		driver, n = 1, len(sb.dense)
+	}
+	if len(sc.dense) < n {
+		driver, n = 2, len(sc.dense)
+	}
+	dense := func() []Entity {
+		switch driver {
+		case 0:
+			return sa.dense
+		case 1:
+			return sb.dense
+		default:
+			return sc.dense
+		}
+	}
+	for i := 0; ; {
+		d := dense()
+		if i >= len(d) {
+			return
+		}
+		e := d[i]
+		ja, oka := sa.denseIndex(e)
+		jb, okb := sb.denseIndex(e)
+		jc, okc := sc.denseIndex(e)
+		if oka && okb && okc {
+			var pd *D
+			if sd != nil {
+				if jd, ok := sd.denseIndex(e); ok {
+					pd = &sd.values[jd]
+				}
+			}
+			if !fn(e, &sa.values[ja], &sb.values[jb], &sc.values[jc], pd) {
+				return
+			}
+		}
+		if d = dense(); i < len(d) && d[i] == e {
+			i++
+		}
+	}
+}
+
 // Each3 visits every live entity in w carrying A, B and C until fn returns false.
 // It drives iteration from the smallest of the three sparse sets and checks membership in the other two in O(1) time, with deterministic order, no reflection and zero heap allocations.
 //
@@ -457,6 +528,154 @@ func Each4[A, B, C, D any](w *World, fn func(Entity, *A, *B, *C, *D) bool) {
 		jc, okC := sc.denseIndex(e)
 		jd, okD := sd.denseIndex(e)
 		if okA && okB && okC && okD && !fn(e, &sa.values[ja], &sb.values[jb], &sc.values[jc], &sd.values[jd]) {
+			return
+		}
+		if d = dense(); i < len(d) && d[i] == e {
+			i++
+		}
+	}
+}
+
+// Each5 visits every live entity carrying five components in deterministic order.
+func Each5[A, B, C, D, E any](w *World, fn func(Entity, *A, *B, *C, *D, *E) bool) {
+	sa, sb, sc, sd, se := existingStore[A](w), existingStore[B](w), existingStore[C](w), existingStore[D](w), existingStore[E](w)
+	if sa == nil || sb == nil || sc == nil || sd == nil || se == nil || len(sa.dense) == 0 || len(sb.dense) == 0 || len(sc.dense) == 0 || len(sd.dense) == 0 || len(se.dense) == 0 {
+		return
+	}
+	sa.iterDepth++
+	sb.iterDepth++
+	sc.iterDepth++
+	sd.iterDepth++
+	se.iterDepth++
+	w.queryDepth++
+	defer func() {
+		sa.iterDepth--
+		sb.iterDepth--
+		sc.iterDepth--
+		sd.iterDepth--
+		se.iterDepth--
+		w.queryDepth--
+		if len(w.deferredHooks) > 0 {
+			w.flushDeferredHooks()
+		}
+	}()
+	driver, n := 0, len(sa.dense)
+	if len(sb.dense) < n {
+		driver, n = 1, len(sb.dense)
+	}
+	if len(sc.dense) < n {
+		driver, n = 2, len(sc.dense)
+	}
+	if len(sd.dense) < n {
+		driver, n = 3, len(sd.dense)
+	}
+	if len(se.dense) < n {
+		driver = 4
+	}
+	dense := func() []Entity {
+		switch driver {
+		case 0:
+			return sa.dense
+		case 1:
+			return sb.dense
+		case 2:
+			return sc.dense
+		case 3:
+			return sd.dense
+		default:
+			return se.dense
+		}
+	}
+	for i := 0; ; {
+		d := dense()
+		if i >= len(d) {
+			return
+		}
+		e := d[i]
+		ja, oka := sa.denseIndex(e)
+		jb, okb := sb.denseIndex(e)
+		jc, okc := sc.denseIndex(e)
+		jd, okd := sd.denseIndex(e)
+		je, oke := se.denseIndex(e)
+		if oka && okb && okc && okd && oke && !fn(e, &sa.values[ja], &sb.values[jb], &sc.values[jc], &sd.values[jd], &se.values[je]) {
+			return
+		}
+		if d = dense(); i < len(d) && d[i] == e {
+			i++
+		}
+	}
+}
+
+// Each6 visits every live entity carrying six components in deterministic order.
+func Each6[A, B, C, D, E, F any](w *World, fn func(Entity, *A, *B, *C, *D, *E, *F) bool) {
+	sa, sb, sc, sd, se, sf := existingStore[A](w), existingStore[B](w), existingStore[C](w), existingStore[D](w), existingStore[E](w), existingStore[F](w)
+	if sa == nil || sb == nil || sc == nil || sd == nil || se == nil || sf == nil || len(sa.dense) == 0 || len(sb.dense) == 0 || len(sc.dense) == 0 || len(sd.dense) == 0 || len(se.dense) == 0 || len(sf.dense) == 0 {
+		return
+	}
+	sa.iterDepth++
+	sb.iterDepth++
+	sc.iterDepth++
+	sd.iterDepth++
+	se.iterDepth++
+	sf.iterDepth++
+	w.queryDepth++
+	defer func() {
+		sa.iterDepth--
+		sb.iterDepth--
+		sc.iterDepth--
+		sd.iterDepth--
+		se.iterDepth--
+		sf.iterDepth--
+		w.queryDepth--
+		if len(w.deferredHooks) > 0 {
+			w.flushDeferredHooks()
+		}
+	}()
+	driver, n := 0, len(sa.dense)
+	if len(sb.dense) < n {
+		driver, n = 1, len(sb.dense)
+	}
+	if len(sc.dense) < n {
+		driver, n = 2, len(sc.dense)
+	}
+	if len(sd.dense) < n {
+		driver, n = 3, len(sd.dense)
+	}
+	if len(se.dense) < n {
+		driver, n = 4, len(se.dense)
+	}
+	if len(sf.dense) < n {
+		driver = 5
+	}
+	dense := func() []Entity {
+		switch driver {
+		case 0:
+			return sa.dense
+		case 1:
+			return sb.dense
+		case 2:
+			return sc.dense
+		case 3:
+			return sd.dense
+		case 4:
+			return se.dense
+		default:
+			return sf.dense
+		}
+	}
+	for i := 0; ; {
+		d := dense()
+		if i >= len(d) {
+			return
+		}
+		e := d[i]
+		ja, oka := sa.denseIndex(e)
+		jb, okb := sb.denseIndex(e)
+		jc, okc := sc.denseIndex(e)
+		jd, okd := sd.denseIndex(e)
+		je, oke := se.denseIndex(e)
+		jf, okf := sf.denseIndex(e)
+		if oka && okb && okc && okd && oke && okf && !fn(e, &sa.values[ja], &sb.values[jb], &sc.values[jc], &sd.values[jd], &se.values[je], &sf.values[jf]) {
 			return
 		}
 		if d = dense(); i < len(d) && d[i] == e {

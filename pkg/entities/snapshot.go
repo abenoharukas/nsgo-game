@@ -38,7 +38,8 @@ type componentCodec struct {
 
 // WorldSnapshot is a deterministic, JSON-serializable snapshot of a World's live entities and registered components.
 type WorldSnapshot struct {
-	Entities []EntitySnapshot `json:"entities"`
+	Entities  []EntitySnapshot   `json:"entities"`
+	Resources []ResourceSnapshot `json:"resources,omitempty"`
 }
 
 // EntitySnapshot captures one live entity's generational handle and its serialized components in sorted type-name order.
@@ -282,7 +283,18 @@ func (w *World) Snapshot() (WorldSnapshot, error) {
 		return WorldSnapshot{}, ErrWorldDisposed
 	}
 	snap := WorldSnapshot{
-		Entities: make([]EntitySnapshot, 0, w.count),
+		Entities:  make([]EntitySnapshot, 0, w.count),
+		Resources: make([]ResourceSnapshot, 0, len(w.resourceOrder)),
+	}
+	for _, name := range w.resourceOrder {
+		rc := w.resourceCodecs[name]
+		raw, ok, err := rc.encode(w)
+		if err != nil {
+			return WorldSnapshot{}, fmt.Errorf("entities: encode resource %s: %w", name, err)
+		}
+		if ok {
+			snap.Resources = append(snap.Resources, ResourceSnapshot{Name: name, Data: raw})
+		}
 	}
 	for i := 0; i < len(w.states); i++ {
 		if w.states[i] != slotAlive {
@@ -471,6 +483,16 @@ func (w *World) prepareRestore(snap WorldSnapshot) (*restored, error) {
 			}
 		}
 	}
+	for i, rs := range snap.Resources {
+		at := loaderr.Path("resources", i)
+		rc, ok := w.resourceCodecs[rs.Name]
+		if !ok {
+			return nil, loaderr.Errorf(loaderr.Join(at, "name"), "register the resource codec before loading, or remove the resource", "resource %q: %w", rs.Name, ErrUnknownCodec)
+		}
+		if err := rc.decode(tmp, rs.Data); err != nil {
+			return nil, loaderr.Errorf(loaderr.Join(at, "data"), "write the data as the resource JSON", "decode %q: %w", rs.Name, err)
+		}
+	}
 	return &restored{tmp: tmp, links: links}, nil
 }
 
@@ -498,6 +520,7 @@ func (w *World) commitRestore(r *restored) error {
 	w.nextSpawnSeq = tmp.nextSpawnSeq
 	w.groupIndex = tmp.groupIndex
 	w.count = tmp.count
+	w.resources = tmp.resources
 
 	for _, existing := range w.stores {
 		if next, ok := tmp.byType[existing.key()]; ok {

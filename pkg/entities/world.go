@@ -77,6 +77,11 @@ type World struct {
 	codecOrder []string
 	codecByKey map[typeKey]string
 
+	resources          map[typeKey]any
+	resourceCodecs     map[string]resourceCodec
+	resourceOrder      []string
+	resourceCodecByKey map[typeKey]string
+
 	hierarchy *Hierarchy2D
 	commands  Commands
 
@@ -610,5 +615,6 @@ func (w *World) Reset() {
 	w.free = nil
 	w.floorGens = nil
 	w.count = 0
+	w.resources = nil
 	w.changes = w.changes[:0]
 }

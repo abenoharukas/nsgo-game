@@ -48,7 +48,7 @@ world.Alive(hero) // false，即使槽位被复用后仍为 false
 每种组件类型 `T` 保存在独立的强类型稀疏集合 `*Store[T]` 中。顶层泛型函数直接操作 `*World`，也可以通过 `Component[T](w)` 获取 `*Store[T]` 在紧密循环中直接访问。
 
 - `Set[T](w, e, v)`、`Get[T](w, e)`、`Has[T](w, e)` 和 `Remove[T](w, e)` 以 O(1) 复杂度添加、读取、判断和移除组件。
-- `Each1[A]`、`Each2[A, B]`、`Each3[A, B, C]` 和 `Each4[A, B, C, D]` 从最小的稀疏集合出发，在其余集合中做 O(1) 成员检查，按确定顺序访问精确匹配的实体，零反射且零堆分配。回调返回 `false` 即可提前结束遍历。组件指针只在回调内有效，并且在回调为被遍历的组件类型新增组件后失效：新增可能让存储扩容并移动数据，因此建议改用 `w.Commands()`（或先收集实体，遍历结束后再处理）。回调可以销毁传入的实体，但不能增删被遍历存储中的其他实体，请改用 `w.Commands()` 记录延迟操作。
+- `Each1[A]`、`Each2[A, B]`、`Each3[A, B, C]`、`Each4[A, B, C, D]`、`Each5[A, B, C, D, E]` 和 `Each6[A, B, C, D, E, F]` 从最小的稀疏集合出发，在其余集合中做 O(1) 成员检查，按确定顺序访问精确匹配的实体，零反射且零堆分配。回调返回 `false` 即可提前结束遍历。组件指针只在回调内有效，并且在回调为被遍历的组件类型新增组件后失效：新增可能让存储扩容并移动数据，因此建议改用 `w.Commands()`（或先收集实体，遍历结束后再处理）。回调可以销毁传入的实体，但不能增删被遍历存储中的其他实体，请改用 `w.Commands()` 记录延迟操作。
 
 ```go
 type Position struct{ X, Y float64 }
@@ -63,6 +63,8 @@ entities.Each2[Position, Velocity](world, func(e entities.Entity, p *Position, v
 	return true
 })
 ```
+
+世界级状态可以使用 `SetResource[T]` 保存、使用 `Resource[T]` 读取、使用 `RemoveResource[T]` 删除。资源在 `Clear` 后保留，在 `Reset` 后删除。注册 `RegisterResourceCodec[T]` 名称后，资源会按确定性顺序写入快照，并和实体及组件一起原子恢复。`Each2Opt` 和 `Each3Opt` 在可选组件缺失时传入 nil，同时只遍历必需组件存储。
 
 ## 系统与更新顺序
 
@@ -268,7 +270,7 @@ _ = sched.AddSystem("combat", func(w *entities.World, _ time.Duration) {
 每次注册都会返回一个幂等的 `remove` 取消函数。钩子按注册顺序执行：
 
 - **销毁顺序**：销毁实体时先为其每个组件运行 `OnRemove`，再运行 `OnDestroy`。在 `Hierarchy2D` 的 `RemoveCascade` 策略下，后代节点先于父节点执行 `OnRemove` 和 `OnDestroy`（同级保持子节点顺序）；在 `RemoveDetach` 和 `RemoveDetachKeepWorld` 策略下，子节点保持存活，仅被销毁的父节点触发移除与销毁钩子。
-- **查询安全**：钩子绝不会在同一种组件的存储正在被查询时运行（`Store.Each`、`Each1`、`Each1Without`、`Each2`、`Each2Without`、`Each2Opt`、`Each3`、`Each3Without`、`Each4`、`Each1Slice`、`Each2Slice`、`Each3Slice`）。若回调直接修改了正在遍历的存储，相关钩子会延后到该查询退出时按因果顺序执行。
+- **查询安全**：钩子绝不会在同一种组件的存储正在被查询时运行（`Store.Each`、`Each1`、`Each1Without`、`Each2`、`Each2Without`、`Each2Opt`、`Each3Opt`、`Each3`、`Each3Without`、`Each4`、`Each5`、`Each6`、`Each1Slice`、`Each2Slice`、`Each3Slice`）。若回调直接修改了正在遍历的存储，相关钩子会延后到该查询退出时按因果顺序执行。
 - **批量状态切换**：`Restore`、`Clear`、`Reset` 和 `Dispose` **不会**触发钩子；已注册在 `w` 上的钩子在 `Clear`、`Reset` 和 `Restore` 之后继续保持有效。
 
 ## 模拟细节层级（LOD）

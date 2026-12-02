@@ -48,7 +48,7 @@ world.Alive(hero) // false, even after the slot is recycled
 Each component type `T` is stored in a typed sparse set (`*Store[T]`). Top-level generic functions operate directly on a `*World`, and `Component[T](w)` returns the underlying `*Store[T]` for direct inner-loop access.
 
 - `Set[T](w, e, v)`, `Get[T](w, e)`, `Has[T](w, e)` and `Remove[T](w, e)` attach, read, check and detach components in O(1) time.
-- `Each1[A]`, `Each2[A, B]`, `Each3[A, B, C]` and `Each4[A, B, C, D]` iterate over the smallest sparse set and check O(1) membership in the others, visiting exact matches in deterministic order with zero reflection and zero heap allocations. Returning `false` stops iteration early. The component pointers are valid only inside the callback and only until it adds a component of an iterated type: adding can grow the store and move its values, so prefer `w.Commands()` (or collect entities and act after the loop). A callback may destroy the entity it was handed, but not add or remove other entities of the iterated stores; record those on `w.Commands()` instead.
+- `Each1[A]`, `Each2[A, B]`, `Each3[A, B, C]`, `Each4[A, B, C, D]`, `Each5[A, B, C, D, E]` and `Each6[A, B, C, D, E, F]` iterate over the smallest sparse set and check O(1) membership in the others, visiting exact matches in deterministic order with zero reflection and zero heap allocations. Returning `false` stops iteration early. The component pointers are valid only inside the callback and only until it adds a component of an iterated type: adding can grow the store and move its values, so prefer `w.Commands()` (or collect entities and act after the loop). A callback may destroy the entity it was handed, but not add or remove other entities of the iterated stores; record those on `w.Commands()` instead.
 
 ```go
 type Position struct{ X, Y float64 }
@@ -63,6 +63,8 @@ entities.Each2[Position, Velocity](world, func(e entities.Entity, p *Position, v
 	return true
 })
 ```
+
+World-level state can be stored with `SetResource[T]`, read with `Resource[T]` and removed with `RemoveResource[T]`. Resources survive `Clear` and are removed by `Reset`. Register a `RegisterResourceCodec[T]` name to include a resource in deterministic snapshots and restore it atomically with entities and components. `Each2Opt` and `Each3Opt` pass nil for an absent optional component while iterating the required stores.
 
 ## Systems and update order
 
@@ -268,7 +270,7 @@ Register hooks to release engine resources (sprites, audio voices, physics bodie
 Every registration returns an idempotent `remove` function. Hooks execute in registration order:
 
 - **Destroy order**: `OnRemove` runs for each of the entity's components before `OnDestroy`. Under `Hierarchy2D`'s `RemoveCascade` policy, descendants run their `OnRemove` and `OnDestroy` hooks before their parents (children in sibling order); under `RemoveDetach` and `RemoveDetachKeepWorld`, children stay alive and only the destroyed parent runs its removal and destroy hooks.
-- **Query safety**: hooks never run while the same component's store is being queried (`Store.Each`, `Each1`, `Each1Without`, `Each2`, `Each2Without`, `Each2Opt`, `Each3`, `Each3Without`, `Each4`, `Each1Slice`, `Each2Slice`, `Each3Slice`). If a callback mutates a queried store directly, its hooks wait and run in causal order as soon as the query exits.
+- **Query safety**: hooks never run while the same component's store is being queried (`Store.Each`, `Each1`, `Each1Without`, `Each2`, `Each2Without`, `Each2Opt`, `Each3Opt`, `Each3`, `Each3Without`, `Each4`, `Each5`, `Each6`, `Each1Slice`, `Each2Slice`, `Each3Slice`). If a callback mutates a queried store directly, its hooks wait and run in causal order as soon as the query exits.
 - **Bulk state transitions**: `Restore`, `Clear`, `Reset` and `Dispose` do **not** run hooks. Hooks registered on `w` remain registered across `Clear`, `Reset` and `Restore`.
 
 ## Simulation level of detail
