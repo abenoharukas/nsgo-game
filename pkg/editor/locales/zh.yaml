@@ -3035,6 +3035,11 @@ strings:
   palette.pluginToolDesc: 插件工具（{plugin}）
   palette.projectFile: 项目文件
   palette.searchLabel: 搜索命令、节点与文件
+  parameters.boundChip: 已绑定到参数 {name}；编辑将更新其默认值
+  parameters.inheritedSection: 基础场景参数
+  parameters.promote: 提升为参数
+  parameters.reset: 将 {name} 还原为默认值
+  parameters.section: 参数
   particles.addBurst: + 添加爆发
   particles.addStop: + 控制点
   particles.addSubEmitter: + 添加子发射器

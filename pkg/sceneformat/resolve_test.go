@@ -663,6 +663,11 @@ func TestObjectOverrideCoversEveryObjectField(t *testing.T) {
 				}
 				f.Set(p)
 			case reflect.Map:
+				if key == "parameters" {
+					// ObjectDoc.Parameters requires ObjectDoc.Scene, which a resolved base object cannot hold.
+					set[key] = true
+					continue
+				}
 				f.Set(reflect.ValueOf(map[string]any{"k": 1}))
 			}
 		}

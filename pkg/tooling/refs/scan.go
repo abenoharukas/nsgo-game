@@ -132,7 +132,31 @@ const (
 	FieldTerrainTexture   = "terrain texture"
 	FieldTerrainMesh      = "terrain foliage mesh"
 	FieldTerrainDensity   = "terrain density map"
+	// FieldParameterAsset is an asset path supplied as a scene parameter default or instance/inheriting parameter value.
+	FieldParameterAsset = "parameter asset"
+	// FieldParameterBind is a reusable scene parameter binding to an inner object ID.
+	FieldParameterBind = "parameter bind"
 )
+
+// ParameterBindRef is one binding of a reusable scene parameter to an object field in a scene file.
+type ParameterBindRef struct {
+	// File is the slash-separated path of the scene file that declares the parameter.
+	File string
+	// Line and Column are where the bound object ID is written in File (both 1-based).
+	Line, Column int
+	// Parameter is the declared parameter's name.
+	Parameter string
+	// Object is the bound object ID inside File.
+	Object string
+	// Component optionally names the bound component.
+	Component string
+	// Property optionally names the bound property.
+	Property string
+	// Field is the bound field name.
+	Field string
+
+	span span
+}
 
 // TextKeyRef is one occurrence of a localization text key in a project file: a screen node's key reference, a registered data table `textkey` cell, or a string table's key definition.
 type TextKeyRef struct {
@@ -219,6 +243,8 @@ type Project struct {
 	TextKeys []TextKeyRef
 	// Tags are the gameplay tag definitions and references found across tag registries and gameplay YAML files, in file order and then document order.
 	Tags []TagRef
+	// ParameterBinds are the reusable scene parameter object bindings found in scene files, in file order and then document order.
+	ParameterBinds []ParameterBindRef
 	// Problems are what makes the references unsafe to follow or rewrite: a game.yaml or an index that does not parse, and a uid two files of one project share. A reference to a file that is gone is not one of them; Check reports those.
 	Problems []Problem
 
@@ -406,10 +432,12 @@ func ScanWith(fsys fs.FS, opts ScanOptions) (*Project, error) {
 	}
 	p.pending = stillPending
 	p.scanTags(yamls)
+	p.scanSceneParameterValues()
 	slices.SortFunc(p.Files, func(a, b *File) int { return cmp.Compare(a.Path, b.Path) })
 	slices.SortStableFunc(p.Refs, func(a, b Ref) int { return cmp.Compare(a.File, b.File) })
 	slices.SortStableFunc(p.TextKeys, func(a, b TextKeyRef) int { return cmp.Compare(a.File, b.File) })
 	slices.SortStableFunc(p.Tags, func(a, b TagRef) int { return cmp.Compare(a.File, b.File) })
+	slices.SortStableFunc(p.ParameterBinds, func(a, b ParameterBindRef) int { return cmp.Compare(a.File, b.File) })
 	for _, f := range p.Files {
 		if f.UID == "" {
 			continue
@@ -1036,6 +1064,7 @@ func (p *Project) sceneRefs(f *File, doc *yaml.Node) {
 		p.ref(f, field(field(kv[1], "lightProbeGrid"), "data"), FieldLightProbeGrid)
 		p.skeletalComponentRef(f, kv[1])
 	}
+	p.sceneParameterDeclRefs(f, field(doc, "parameters"))
 	for _, l := range items(field(doc, "layers")) {
 		p.tilemapRefs(f, field(l, "tilemap"))
 		p.objectRefs(f, field(l, "objects"), 0)

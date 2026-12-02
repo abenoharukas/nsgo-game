@@ -58,6 +58,14 @@ func (c *checker) checkScene(p string) {
 	if doc.Environment != nil && doc.Environment.Sky != nil && doc.Environment.Sky.HDR != "" {
 		s.skyHDR(doc.Environment.Sky.HDR, "environment", "sky", "hdr")
 	}
+	for i := range doc.Parameters {
+		p := &doc.Parameters[i]
+		if p.Type == sceneformat.ParameterAsset {
+			if ref, ok := p.Default.(string); ok && ref != "" {
+				s.checkParameterAsset(p, ref, "parameters", strconv.Itoa(i), "default")
+			}
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(doc.Tilemaps)) {
 		s.tilemap(doc.Tilemaps[name], "tilemaps", name)
 	}
@@ -189,6 +197,7 @@ func (s *sceneCheck) sceneRefs(doc *sceneformat.SceneDoc, reg *sceneformat.Compo
 			}
 		})
 	}
+	s.checkSceneParameterValues(doc, files)
 	if !ownLocalWarn || !ownDirWarn {
 		s.checkResolvedSceneLights(doc, resolved, ownLocalWarn, ownDirWarn)
 	}
@@ -336,7 +345,7 @@ func (s *sceneCheck) overrides(doc *sceneformat.SceneDoc) []objectOverride {
 	return out
 }
 
-// unresolved reports err, why own (doc without its connections) does not resolve, at the instance that causes it when resolving each instance alone finds one, and otherwise at the inherits line, or at line 0 for a scene that inherits nothing.
+// unresolved reports err, why own (doc without its connections) does not resolve, at the instance that causes it when resolving each instance alone finds one, and otherwise at the FieldError path or inherits line, or at line 0 for a scene that inherits nothing.
 func (s *sceneCheck) unresolved(own *sceneformat.SceneDoc, files *sceneFiles, err error) {
 	found := false
 	walkInstances(own, func(o *sceneformat.ObjectDoc, steps []string) {
@@ -348,6 +357,11 @@ func (s *sceneCheck) unresolved(own *sceneformat.SceneDoc, files *sceneFiles, er
 			return
 		}
 		found = true
+		if fe, ok := errors.AsType[*sceneformat.FieldError](ierr); ok && len(fe.Path) >= 4 && fe.Path[0] == "layers" && fe.Path[2] == "objects" {
+			line, col := s.pos(append(slices.Clip(steps), fe.Path[4:]...)...)
+			s.problemOnObject(s.path, line, col, o.ID, "%v", ierr)
+			return
+		}
 		field := "scene"
 		if len(o.Overrides) > 0 && strings.Contains(ierr.Error(), " overrides ") {
 			field = "overrides"
@@ -357,11 +371,82 @@ func (s *sceneCheck) unresolved(own *sceneformat.SceneDoc, files *sceneFiles, er
 	if found {
 		return
 	}
+	if fe, ok := errors.AsType[*sceneformat.FieldError](err); ok && len(fe.Path) > 0 {
+		line, col := s.pos(fe.Path...)
+		s.problemAt(s.path, line, col, "%v", err)
+		return
+	}
 	line := 0
 	if own.Inherits != "" {
 		line = s.line("inherits")
 	}
 	s.problem(s.path, line, "%v", err)
+}
+
+func (s *sceneCheck) checkParameterAsset(p *sceneformat.SceneParameter, ref string, steps ...string) {
+	checkedKind := false
+	for _, b := range p.Bind {
+		if b.Component != "" || b.Property != "" {
+			continue
+		}
+		switch b.Field {
+		case "material":
+			s.material(ref, steps...)
+			checkedKind = true
+		case "gridMap":
+			s.gridMap(ref, s.line(steps...))
+			checkedKind = true
+		}
+	}
+	if !checkedKind {
+		s.fileRef(s.path, s.line(steps...), s.project, ref, "parameter asset")
+	}
+}
+
+func (s *sceneCheck) checkSceneParameterValues(doc *sceneformat.SceneDoc, files *sceneFiles) {
+	checkMap := func(scenePath string, values map[string]any, objID string, baseSteps []string) {
+		if len(values) == 0 || scenePath == "" {
+			return
+		}
+		raw, err := files.Scene(scenePath)
+		if err != nil {
+			return
+		}
+		res, err := sceneformat.Resolve(raw, files)
+		if err != nil {
+			res = raw
+		}
+		byName := make(map[string]*sceneformat.SceneParameter, len(res.Parameters))
+		for i := range res.Parameters {
+			byName[res.Parameters[i].Name] = &res.Parameters[i]
+		}
+		for _, name := range slices.Sorted(maps.Keys(values)) {
+			p := byName[name]
+			if p == nil || p.Type != sceneformat.ParameterAsset {
+				continue
+			}
+			ref, ok := values[name].(string)
+			if !ok || ref == "" {
+				continue
+			}
+			steps := append(slices.Clip(baseSteps), name)
+			if objID != "" {
+				s.withObject(s.path, objID, func() {
+					s.checkParameterAsset(p, ref, steps...)
+				})
+			} else {
+				s.checkParameterAsset(p, ref, steps...)
+			}
+		}
+	}
+	if doc.Inherits != "" && len(doc.ParameterValues) > 0 {
+		checkMap(doc.Inherits, doc.ParameterValues, "", []string{"parameterValues"})
+	}
+	walkInstances(doc, func(o *sceneformat.ObjectDoc, steps []string) {
+		if len(o.Parameters) > 0 {
+			checkMap(o.Scene, o.Parameters, o.ID, append(slices.Clip(steps), "parameters"))
+		}
+	})
 }
 
 // walkInstances calls fn for every object of doc's own layers, at any depth, that instances a scene file, with the steps to it in the scene file, in document order.

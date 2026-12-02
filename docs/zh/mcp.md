@@ -348,7 +348,7 @@ claude mcp add game-editor -- go tool game mcp
 
 | 工具 | 动作 | 参数 | 作用 |
 | --- | --- | --- | --- |
-| `scene_read` | read | `file`、`offset`、`limit`、`objects`（均可选） | 以从 1 开始编号的行读取项目中的场景、预制体、数据表或其他文本文件，或 `game.yaml`。编辑器对打开的场景或 `game.yaml` 有未保存的编辑、或待确认智能体回合在内存中暂存了改动时，该文件按编辑器当前持有的内容读取，回复会注明这一点并说明其行号与磁盘上的文件不同；否则，以及其他任何文件，都从磁盘读取，保留注释，行号与 `game_check` 报告的一致。不给 `file` 时读取打开的场景。路径必须相对于项目根目录，且不能离开项目。读取打开的场景并设置 `objects` 时，结构化结果会增加 `objects`：解析后场景中的每个对象，包括场景实例和基础场景带来的对象，每项给出 `origin`（`local`、`instanced` 或 `inherited`）、`sourceScene`（定义实例化或继承对象的场景文件，或本地对象所实例化的场景），以及实例化或继承对象的 `recordsIn`：覆盖写入的文件 `file`、存放该条目的 `overrides` 所属实例 `instance`（继承对象为空，其条目在场景自身的 `overrides` 中）和 `overridesKey`。对其他文件设置 `objects` 会被拒绝。读取打开的场景时，结构化结果还包含 `version`，供 `scene_edit` 和 `object_set_field` 作为 `baseVersion` 传入（见[过期写入与重试](#过期写入与重试)）。`scene_read` 的结构化结果会包含当前打开可复用场景声明的类型化参数。编辑实例前可以先检查参数绑定和默认值。 |
+| `scene_read` | read | `file`、`offset`、`limit`、`objects`（均可选） | 以从 1 开始编号的行读取项目中的场景、预制体、数据表或其他文本文件，或 `game.yaml`。编辑器对打开的场景或 `game.yaml` 有未保存的编辑、或待确认智能体回合在内存中暂存了改动时，该文件按编辑器当前持有的内容读取，回复会注明这一点并说明其行号与磁盘上的文件不同；否则，以及其他任何文件，都从磁盘读取，保留注释，行号与 `game_check` 报告的一致。不给 `file` 时读取打开的场景。路径必须相对于项目根目录，且不能离开项目。读取打开的场景并设置 `objects` 时，结构化结果会增加 `objects`：解析后场景中的每个对象，包括场景实例和基础场景带来的对象，每项给出 `origin`（`local`、`instanced` 或 `inherited`）、`sourceScene`（定义实例化或继承对象的场景文件，或本地对象所实例化的场景），以及实例化或继承对象的 `recordsIn`：覆盖写入的文件 `file`、存放该条目的 `overrides` 所属实例 `instance`（继承对象为空，其条目在场景自身的 `overrides` 中）和 `overridesKey`。对其他文件设置 `objects` 会被拒绝。读取打开的场景时，结构化结果还包含 `version`，供 `scene_edit` 和 `object_set_field` 作为 `baseVersion` 传入（见[过期写入与重试](#过期写入与重试)）。`scene_read` 的结构化结果会包含当前打开可复用场景声明的类型化参数（`parameters`）、继承场景传入的参数值（`parameterValues`）以及各场景实例的参数值（`instanceParameters`）；设置 `objects` 时，每个场景实例对象还会携带其已设置的 `parameters` 以及被复用场景声明的 `declaredParameters`。 |
 | `scene_edit` | edit | `edits`（必填）、`file`、`label`、`why`、`baseVersion`、`requestId`（可选；每项编辑也可单独带 `why`） | 按顺序把编辑应用到打开的场景（或在智能体回合进行中，在内存中应用到项目中的任意场景或预制体），不写入磁盘。在活跃回合内，这些编辑归入同一个待确认回合，并把 `why` 说明记录到对应的派生变更上；在回合之外则记录为一条标签为 `label` 的普通撤销步骤。改动在保留并保存前一直不落盘。结构化结果包含 `changed`、场景的新 `version` 以及 `changes` 回执。调用中的所有编辑都是无操作时 `changed` 为 false，且不会新增撤销步骤。 |
 | `turn_start` | edit | `prompt`、`step`（可选） | 开启一个待确认智能体回合，使随后的 `scene_edit`、`object_set_field` 与 `file_edit` 跨文件编辑合并为同一个可审查回合，并在用户保留时成为单个撤销步骤。 |
 | `turn_end` | edit | `summary`、`step`（可选） | 将当前进行中的回合标记为待用户审查状态，附带可选的完成摘要（以及可选的进度步骤），并返回当前派生回合快照。 |
@@ -449,6 +449,8 @@ claude mcp add game-editor -- go tool game mcp
 | `set_property`、`remove_property` | `id`、`key`、`value` | `SetProperty`、`DeleteProperty` |
 | `reparent` | `id`、`parent`、`index` | `ReparentObject` |
 | `move_to_layer` | `id`、`layer`、`index` | `MoveObjectToLayer` |
+| `set_parameter` | `id`（编辑继承参数或声明默认值时可省略）、`name`、`value`（或 `null` 以还原默认值） | `SetInstanceParameter` / `SetSceneParameterDefault` |
+| `promote_parameter` | `id`、`component`?、`property`?、`field`、`name`?、`description`? | `PromoteFieldToParameter` |
 
 `add` 的对象由场景格式自己的读取器配合编辑器的组件注册表读取，因此会像打开文件时那样被拒绝。一次调用中只要有一项编辑被编辑器拒绝，所有编辑都不生效：场景、其撤销历史和磁盘上的文件都保持原样，工具错误会写出文件、编辑序号、对象、组件和字段以及修正方法，例如 `scene_edit: scenes/room.scene.yaml: edit 2 (set) on object "hero" component "body" field "sped": unknown field (registered: friction, layer, solid, speed); use a component and fields the project registers, as the message lists them. Nothing was changed.` 结构化结果以 `editormcp.EditError` 的形式包含同样的信息。
 

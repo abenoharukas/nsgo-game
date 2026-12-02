@@ -105,6 +105,8 @@ type SceneDoc struct {
 	LayerOverrides map[string]LayerOverride `yaml:"layerOverrides,omitempty"`
 	// Overrides changes the inherited objects whose IDs are its keys, nested children and the objects of instanced scenes (such as "enemy_1/body") included; it requires Inherits. Version 2.
 	Overrides map[string]ObjectOverride `yaml:"overrides,omitempty"`
+	// ParameterValues supplies values for parameters declared by the base scene named in Inherits; it requires Inherits. Resolve applies them before Overrides. Version 2.
+	ParameterValues map[string]any `yaml:"parameterValues,omitempty"`
 	// Parameters declares the typed values exposed by this reusable scene.
 	Parameters []SceneParameter `yaml:"parameters,omitempty"`
 	// Layers are the scene's layers, drawn lowest Order first and in slice order for equal Order. In a scene that inherits another, a layer named like one of the base's adds its objects to that layer and may set nothing else (LayerOverrides changes the layer itself), and any other layer is added after the base's layers.
@@ -996,6 +998,14 @@ func ParseWith(data []byte, opts ParseOptions) (*SceneDoc, error) {
 // fixScene is the fix for a scene document error that has no more specific one.
 const fixScene = "correct the scene document to match its version's schema in docs/en/scene.md"
 
+// LocateError turns a *FieldError (such as one returned by Validate or Resolve) into a *loaderr.Error pointing at file and the 1-based line and column in data. Errors without a *FieldError are returned with file attached via loaderr.WithFile.
+func LocateError(err error, file string, data []byte) error {
+	if err == nil {
+		return nil
+	}
+	return loaderr.Locate(fieldError(err, data), file, data, fixScene)
+}
+
 // fieldError returns err as a *loaderr.Error about the field a *FieldError in its chain names, which wraps err, or err itself when it holds no FieldError.
 func fieldError(err error, data []byte) error {
 	var fe *FieldError
@@ -1063,7 +1073,7 @@ func parse(data []byte, reg *ComponentRegistry, layers *PhysicsLayerTable) (*Sce
 		}
 		return nil, fmt.Errorf("sceneformat: decode: %w", err)
 	}
-	if err := Validate(&doc); err != nil {
+	if err := validateDoc(&doc, reg); err != nil {
 		return nil, err
 	}
 	var root yaml.Node
@@ -1222,13 +1232,17 @@ func at(base []string, steps ...string) []string {
 
 // Validate checks that doc conforms to the schema rules of its version. It checks a scene's references to other scene files only for their form; Resolve loads them and validates the result. Every error it returns is a *FieldError naming the field at fault. When several fields are wrong it reports the first in document order, taking the entries of Tilemaps in key order.
 func Validate(doc *SceneDoc) error {
+	return validateDoc(doc, nil)
+}
+
+func validateDoc(doc *SceneDoc, reg *ComponentRegistry) error {
 	if doc == nil {
 		return fieldErr(nil, "sceneformat: nil scene document")
 	}
 	if doc.Version < MinVersion || doc.Version > CurrentVersion {
 		return fieldErr([]string{"version"}, "sceneformat: unsupported version %d (want %d to %d)", doc.Version, MinVersion, CurrentVersion)
 	}
-	if err := validateSceneParameters(doc); err != nil {
+	if err := validateSceneParametersWithRegistry(doc, reg); err != nil {
 		return err
 	}
 	if doc.UID != "" && !resource.ValidUID(doc.UID) {
