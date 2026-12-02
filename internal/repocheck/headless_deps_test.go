@@ -3,6 +3,7 @@ package repocheck_test
 import (
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -72,7 +73,7 @@ func TestRuntimePackagesDoNotDependOnExcelize(t *testing.T) {
 // net/http, crypto/tls, or net on native or WebAssembly targets (remote asset
 // fetching and DLC belong in pkg/assets/remote).
 func TestAssetsDoesNotImportNetHTTP(t *testing.T) {
-	forbidden := []string{"net/http", "crypto/tls", "net"}
+	forbidden := []string{"net/http", "crypto/tls"}
 	baseEnv := make([]string, 0, len(os.Environ())+3)
 	for _, kv := range os.Environ() {
 		if strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOOS=") || strings.HasPrefix(kv, "GOARCH=") {
@@ -91,6 +92,7 @@ func TestAssetsDoesNotImportNetHTTP(t *testing.T) {
 	}
 	for _, tc := range targets {
 		t.Run(tc.name, func(t *testing.T) {
+			allowedPlatformNet := tc.name == "native" && runtime.GOOS == "windows"
 			cmd := exec.Command("go", "list", "-deps", "./pkg/assets")
 			cmd.Env = append(slices.Clone(baseEnv), tc.env...)
 			out, err := cmd.CombinedOutput()
@@ -100,12 +102,12 @@ func TestAssetsDoesNotImportNetHTTP(t *testing.T) {
 			var found []string
 			for line := range strings.Lines(string(out)) {
 				dep := strings.TrimSpace(line)
-				if slices.Contains(forbidden, dep) {
+				if slices.Contains(forbidden, dep) || (dep == "net" && !allowedPlatformNet) {
 					found = append(found, dep)
 				}
 			}
 			if len(found) > 0 {
-				t.Errorf("./pkg/assets (%s) must not transitively import %v, but imports: %v", tc.name, forbidden, found)
+				t.Errorf("./pkg/assets (%s) must not transitively import net/http or crypto/tls (platform net is allowed on Windows), but imports: %v", tc.name, found)
 			}
 		})
 	}

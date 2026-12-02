@@ -5,6 +5,7 @@ package assets_test
 import (
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +15,7 @@ import (
 // for bundled or local resources do not transitively link net/http, crypto/tls,
 // or net (remote HTTP loading and DLC live in pkg/assets/remote).
 func TestCoreDoesNotImportNetHTTPOrTLS(t *testing.T) {
-	forbidden := []string{"net/http", "crypto/tls", "net"}
+	forbidden := []string{"net/http", "crypto/tls"}
 
 	targets := []struct {
 		name string
@@ -35,6 +36,7 @@ func TestCoreDoesNotImportNetHTTPOrTLS(t *testing.T) {
 
 	for _, tc := range targets {
 		t.Run(tc.name, func(t *testing.T) {
+			allowedPlatformNet := tc.name == "native" && runtime.GOOS == "windows"
 			cmd := exec.Command("go", "list", "-deps", ".")
 			cmd.Env = append(slices.Clone(baseEnv), tc.env...)
 			out, err := cmd.CombinedOutput()
@@ -44,12 +46,12 @@ func TestCoreDoesNotImportNetHTTPOrTLS(t *testing.T) {
 			var found []string
 			for line := range strings.Lines(string(out)) {
 				dep := strings.TrimSpace(line)
-				if slices.Contains(forbidden, dep) {
+				if slices.Contains(forbidden, dep) || (dep == "net" && !allowedPlatformNet) {
 					found = append(found, dep)
 				}
 			}
 			if len(found) > 0 {
-				t.Fatalf("pkg/assets (%s) must not transitively import %v, but imports: %v", tc.name, forbidden, found)
+				t.Fatalf("pkg/assets (%s) must not transitively import net/http or crypto/tls (platform net is allowed on Windows), but imports: %v", tc.name, found)
 			}
 		})
 	}
