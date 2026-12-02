@@ -1,0 +1,7 @@
+### Added
+
+- `game/lights2d`: multiplied offscreen light buffer (`Mode: Multiply`, default, with `BufferScale` and content-hashed `OffscreenCanvas` caching) composited via `core.CompositeMultiply`, preserving `Mode: Overlay` for low-power devices (#1375).
+- `game/lights2d`: textured cookie lights (`Light.Texture`, `TextureScale`), `BlendMode` (`BlendAdd`, `BlendSubtract`, `BlendMix`), `ShadowColor`, multi-origin soft-shadow penumbra (`ShadowSoftness`), per-light `Height` for normal maps, `ItemMask`/`ShadowMask`, `Occluder.LightMask`, `Scene.DrawMask`/`EvaluateAtMask`, and parallel `DirectionalLight{Angle, Color, Energy, MaxDistance}` (#1375).
+- `game/lights2d`: GPU Kage normal-map fragment shader (`NormalMapShader`, `Scene.NormalMapPaint`, up to 32 point/spot lights and 4 directional lights per pass) used by `NormalSprite.Draw` with automatic fallback to cached CPU `ShadeNormalMap` when shaders are unavailable or `PreferCPU` is set (#1375).
+- `game/scene`: `Layer.LightMask` (`SetLightMask`, `EffectiveLightMask`) and `Scene.DrawLit` partitioning lit world layers by light mask while drawing unlit (`LightMask == 0`) and screen-space layers after the light pass (#1375).
+- `game/sceneformat`: `light2d` component version 2 (`Lights2DComponentVersion = 2`, backward-compatible with `version: 1`), `occluder2d` `lightMask`, layer/object/override `lightMask`, `light2d.texture` image dependency tracking, and published `Light2DComponent` / `Occluder2DComponent` definitions in `scene.v*.json` (#1375).

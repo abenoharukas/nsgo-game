@@ -4,11 +4,19 @@ package scene
 import (
 	"cmp"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/game/pkg/tilemap"
 	"github.com/nsgo-dev/nsgo/core"
+)
+
+const sceneLitOffscreenIDBase uint64 = (1 << 62) | (1 << 60)
+
+var (
+	nextSceneLitOffscreenID  atomic.Uint64
+	nextSceneLitOffscreenVer atomic.Uint64
 )
 
 // Space names the coordinate system a Layer draws and hit-tests in.
@@ -107,6 +115,9 @@ type Layer struct {
 	Rotation float32
 	// VisibilityLayers is a 32-bit bitmask of visibility layers this layer belongs to; 0 matches every viewport cull mask.
 	VisibilityLayers uint32
+	// LightMask is a 32-bit bitmask of 2D light masks affecting this layer; 0 marks an unlit layer drawn after the light pass.
+	// On a struct literal without SetLightMask/NewLayer/NewParallaxLayer, a zero value defaults to 1.
+	LightMask uint32
 
 	// DepthSort controls how items and sprites within the layer are depth-sorted during Draw and HitTest.
 	DepthSort SortMode
@@ -120,6 +131,7 @@ type Layer struct {
 	parallaxSet       bool
 	opacitySet        bool
 	scaleSet          bool
+	lightMaskSet      bool
 	order             []Item
 	entries           []drawEntry
 	ysortTiles        []tilemap.YSortTile
@@ -135,17 +147,19 @@ type Layer struct {
 // NewLayer returns a visible Layer with the given name, coordinate space, and draw order.
 func NewLayer(name string, space Space, order int) *Layer {
 	return &Layer{
-		Name:        name,
-		Space:       space,
-		Visible:     true,
-		Order:       order,
-		ParallaxX:   1,
-		ParallaxY:   1,
-		Opacity:     1,
-		Scale:       1,
-		parallaxSet: true,
-		opacitySet:  true,
-		scaleSet:    true,
+		Name:         name,
+		Space:        space,
+		Visible:      true,
+		Order:        order,
+		ParallaxX:    1,
+		ParallaxY:    1,
+		Opacity:      1,
+		Scale:        1,
+		LightMask:    1,
+		parallaxSet:  true,
+		opacitySet:   true,
+		scaleSet:     true,
+		lightMaskSet: true,
 	}
 }
 
@@ -252,6 +266,7 @@ type Scene struct {
 
 	order      []*Layer
 	spriteHits map[*sprite.Sprite]HitOptions
+	litOffBase uint64
 }
 
 // NewScene returns an empty Scene using cam for its world-space layers.
@@ -324,4 +339,111 @@ func (s *Scene) Draw(d *core.Drawing) {
 		}
 		l.drawWithStatsAndTint(d, s.Camera, s.Stats, s.Tint)
 	}
+}
+
+// DrawLit draws visible layers with per-layer 2D lighting partitioned by Layer.EffectiveLightMask.
+// Lit world-space layers (SpaceWorld with EffectiveLightMask() != 0) draw first and invoke
+// drawLight(d, mask) for each contiguous light-mask group (isolating later groups via an offscreen
+// surface when Camera carries positive Width and Height so earlier lit layers are not re-multiplied).
+// Unlit world-space layers (EffectiveLightMask() == 0) draw unaffected after the light pass,
+// followed by screen-space layers (SpaceScreen). When drawLight is nil, DrawLit behaves like Draw.
+func (s *Scene) DrawLit(d *core.Drawing, drawLight func(d *core.Drawing, mask uint32)) {
+	if s == nil || d == nil {
+		return
+	}
+	if drawLight == nil {
+		s.Draw(d)
+		return
+	}
+	if s.Tint != 0 && s.Tint&0xff == 0 {
+		return
+	}
+	layers := s.sortedLayers()
+	defer clear(s.order)
+
+	var litWorld []*Layer
+	var unlitWorld []*Layer
+	var screenLayers []*Layer
+	for _, l := range layers {
+		if l == nil || !l.Visible || !layerVisibleForMask(l.VisibilityLayers, s.CullMask) {
+			continue
+		}
+		if l.Space == SpaceScreen {
+			screenLayers = append(screenLayers, l)
+			continue
+		}
+		if l.EffectiveLightMask() == 0 {
+			unlitWorld = append(unlitWorld, l)
+			continue
+		}
+		litWorld = append(litWorld, l)
+	}
+
+	// Group contiguous lit world layers by EffectiveLightMask so single-mask scenes
+	// draw directly into d with zero extra offscreen surfaces.
+	if len(litWorld) > 0 {
+		canIsolate := s.Camera != nil && s.Camera.Width > 0 && s.Camera.Height > 0
+		runIdx := 0
+		for start := 0; start < len(litWorld); {
+			mask := litWorld[start].EffectiveLightMask()
+			end := start + 1
+			for end < len(litWorld) && litWorld[end].EffectiveLightMask() == mask {
+				end++
+			}
+			group := litWorld[start:end]
+			if runIdx == 0 || !canIsolate {
+				for _, l := range group {
+					l.drawWithStatsAndTint(d, s.Camera, s.Stats, s.Tint)
+				}
+				drawLight(d, mask)
+			} else {
+				s.drawIsolatedLitRun(d, group, mask, runIdx, drawLight)
+			}
+			runIdx++
+			start = end
+		}
+	}
+
+	// Unlit world layers draw unaffected after the light pass.
+	for _, l := range unlitWorld {
+		l.drawWithStatsAndTint(d, s.Camera, s.Stats, s.Tint)
+	}
+	// Screen-space layers draw last, unaffected by world lights.
+	for _, l := range screenLayers {
+		l.drawWithStatsAndTint(d, s.Camera, s.Stats, s.Tint)
+	}
+}
+
+func (s *Scene) drawIsolatedLitRun(d *core.Drawing, group []*Layer, mask uint32, runIdx int, drawLight func(d *core.Drawing, mask uint32)) {
+	vw, vh := s.Camera.Width, s.Camera.Height
+	size := core.Size{Width: core.Points(vw), Height: core.Points(vh)}
+	if s.litOffBase == 0 {
+		s.litOffBase = sceneLitOffscreenIDBase | nextSceneLitOffscreenID.Add(1)
+	}
+	ver := nextSceneLitOffscreenVer.Add(1)
+	layerID := s.litOffBase ^ (uint64(runIdx)*0x9e3779b97f4a7c15 + 1)
+	litID := s.litOffBase ^ (uint64(runIdx)*0x9e3779b97f4a7c15 + 2)
+
+	layerDraw := core.NewDrawing(nil)
+	for _, l := range group {
+		l.drawWithStatsAndTint(layerDraw, s.Camera, s.Stats, s.Tint)
+	}
+	layerOff := &core.OffscreenCanvas{ID: layerID, Version: ver, Size: size, Scale: 1, Drawing: layerDraw}
+	layerSrc := core.ImageSource{Offscreen: layerOff, Size: size, Version: ver}
+
+	litDraw := core.NewDrawing(nil)
+	litDraw.SetComposite(core.CompositeSourceOver)
+	litDraw.SetFillColor(core.Color(0x000000ff))
+	litDraw.FillRect(0, 0, vw, vh)
+	litDraw.DrawImageIn(layerSrc, 0, 0, vw, vh)
+	drawLight(litDraw, mask)
+	litDraw.SetComposite(core.CompositeDestinationIn)
+	litDraw.DrawImageIn(layerSrc, 0, 0, vw, vh)
+
+	litOff := &core.OffscreenCanvas{ID: litID, Version: ver, Size: size, Scale: 1, Drawing: litDraw}
+	litSrc := core.ImageSource{Offscreen: litOff, Size: size, Version: ver}
+	d.Save()
+	d.SetComposite(core.CompositeSourceOver)
+	d.DrawImageIn(litSrc, 0, 0, vw, vh)
+	d.Restore()
 }

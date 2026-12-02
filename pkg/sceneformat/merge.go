@@ -1065,6 +1065,7 @@ func (m *sceneMerger) mergeLayerOverrides(base, ours, theirs map[string]LayerOve
 				Scale:            mergePtr(m, &st, ctx, "scale", b.Scale, o.Scale, t.Scale),
 				Rotation:         mergePtr(m, &st, ctx, "rotation", b.Rotation, o.Rotation, t.Rotation),
 				VisibilityLayers: mergeStringSlicePtr(m, &st, ctx, "visibilityLayers", b.VisibilityLayers, o.VisibilityLayers, t.VisibilityLayers),
+				LightMask:        mergePtr(m, &st, ctx, "lightMask", b.LightMask, o.LightMask, t.LightMask),
 				RepeatX:          mergePtr(m, &st, ctx, "repeatX", b.RepeatX, o.RepeatX, t.RepeatX),
 				RepeatY:          mergePtr(m, &st, ctx, "repeatY", b.RepeatY, o.RepeatY, t.RepeatY),
 				RepeatWidth:      mergePtr(m, &st, ctx, "repeatWidth", b.RepeatWidth, o.RepeatWidth, t.RepeatWidth),
@@ -1238,6 +1239,8 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 		Visible:          mergePtr(m, st, ctx, fn("visible"), b.Visible, o.Visible, t.Visible),
 		VisibilityLayers: mergeStringSlicePtr(m, st, ctx, fn("visibilityLayers"), b.VisibilityLayers, o.VisibilityLayers, t.VisibilityLayers),
 		Tint:             mergePtr(m, st, ctx, fn("tint"), b.Tint, o.Tint, t.Tint),
+		LightMask:        mergePtr(m, st, ctx, fn("lightMask"), b.LightMask, o.LightMask, t.LightMask),
+
 		Z:                mergePtr(m, st, ctx, fn("z"), b.Z, o.Z, t.Z),
 		Sprite:           m.mergeSprite(st, ctx, fn("sprite"), b.Sprite, o.Sprite, t.Sprite),
 		Material:         mergePtr(m, st, ctx, fn("material"), b.Material, o.Material, t.Material),
@@ -2396,6 +2399,7 @@ func (m *sceneMerger) mergeLayerMetaFields(st *sideTracker, ctx conflictCtx, b, 
 		Scale:            mergePtr(m, st, ctx, "scale", b.Scale, o.Scale, t.Scale),
 		Rotation:         mergeScalar(m, st, ctx, "rotation", b.Rotation, o.Rotation, t.Rotation),
 		VisibilityLayers: mergeStringSlice(m, st, ctx, "visibilityLayers", b.VisibilityLayers, o.VisibilityLayers, t.VisibilityLayers),
+		LightMask:        mergePtr(m, st, ctx, "lightMask", b.LightMask, o.LightMask, t.LightMask),
 		RepeatX:          mergeScalar(m, st, ctx, "repeatX", b.RepeatX, o.RepeatX, t.RepeatX),
 		RepeatY:          mergeScalar(m, st, ctx, "repeatY", b.RepeatY, o.RepeatY, t.RepeatY),
 		RepeatWidth:      mergeScalar(m, st, ctx, "repeatWidth", b.RepeatWidth, o.RepeatWidth, t.RepeatWidth),
@@ -2443,6 +2447,8 @@ func (m *sceneMerger) mergeObjectFields(st *sideTracker, ctx conflictCtx, b, o, 
 		Visible:          mergePtr(m, st, ctx, "visible", b.Visible, o.Visible, t.Visible),
 		VisibilityLayers: mergeStringSlice(m, st, ctx, "visibilityLayers", b.VisibilityLayers, o.VisibilityLayers, t.VisibilityLayers),
 		Tint:             mergeScalar(m, st, ctx, "tint", b.Tint, o.Tint, t.Tint),
+		LightMask:        mergePtr(m, st, ctx, "lightMask", b.LightMask, o.LightMask, t.LightMask),
+
 		Z:                mergeScalar(m, st, ctx, "z", b.Z, o.Z, t.Z),
 		Sprite:           m.mergeSprite(st, ctx, "sprite", b.Sprite, o.Sprite, t.Sprite),
 		Material:         mergeScalar(m, st, ctx, "material", b.Material, o.Material, t.Material),
@@ -2975,6 +2981,7 @@ func layerMetaEqual(a, b *LayerDoc) bool {
 		a.AutoscrollX == b.AutoscrollX && a.AutoscrollY == b.AutoscrollY &&
 		ptrEqual(a.Scale, b.Scale) && a.Rotation == b.Rotation &&
 		slices.Equal(a.VisibilityLayers, b.VisibilityLayers) &&
+		ptrEqual(a.LightMask, b.LightMask) &&
 		a.RepeatX == b.RepeatX && a.RepeatY == b.RepeatY &&
 		a.RepeatWidth == b.RepeatWidth && a.RepeatHeight == b.RepeatHeight &&
 		tilemapEqual(a.Tilemap, b.Tilemap)
@@ -2988,6 +2995,7 @@ func layerOverrideEqual(a, b LayerOverride) bool {
 		ptrEqual(a.AutoscrollX, b.AutoscrollX) && ptrEqual(a.AutoscrollY, b.AutoscrollY) &&
 		ptrEqual(a.Scale, b.Scale) && ptrEqual(a.Rotation, b.Rotation) &&
 		stringSlicePtrEqual(a.VisibilityLayers, b.VisibilityLayers) &&
+		ptrEqual(a.LightMask, b.LightMask) &&
 		ptrEqual(a.RepeatX, b.RepeatX) && ptrEqual(a.RepeatY, b.RepeatY) &&
 		ptrEqual(a.RepeatWidth, b.RepeatWidth) && ptrEqual(a.RepeatHeight, b.RepeatHeight) &&
 		tilemapEqual(a.Tilemap, b.Tilemap)
@@ -3030,6 +3038,8 @@ func objectOverrideEqual(a, b ObjectOverride) bool {
 		ptrEqual(a.Visible, b.Visible) &&
 		stringSlicePtrEqual(a.VisibilityLayers, b.VisibilityLayers) &&
 		ptrEqual(a.Tint, b.Tint) &&
+		ptrEqual(a.LightMask, b.LightMask) &&
+
 		ptrEqual(a.Z, b.Z) &&
 		spriteEqual(a.Sprite, b.Sprite) &&
 		ptrEqual(a.Material, b.Material) &&
@@ -3094,6 +3104,8 @@ func objectOwnEqual(a, b *ObjectDoc) bool {
 		ptrEqual(a.Visible, b.Visible) &&
 		slices.Equal(a.VisibilityLayers, b.VisibilityLayers) &&
 		a.Tint == b.Tint &&
+		ptrEqual(a.LightMask, b.LightMask) &&
+
 		a.Z == b.Z &&
 		spriteEqual(a.Sprite, b.Sprite) &&
 		a.Material == b.Material &&
@@ -3198,6 +3210,7 @@ func cloneLayerMeta(l *LayerDoc) *LayerDoc {
 		Scale:            clonePtr(l.Scale),
 		Rotation:         l.Rotation,
 		VisibilityLayers: slices.Clone(l.VisibilityLayers),
+		LightMask:        clonePtr(l.LightMask),
 		RepeatX:          l.RepeatX,
 		RepeatY:          l.RepeatY,
 		RepeatWidth:      l.RepeatWidth,
@@ -3220,6 +3233,7 @@ func cloneLayerOverride(o LayerOverride) LayerOverride {
 		Scale:            clonePtr(o.Scale),
 		Rotation:         clonePtr(o.Rotation),
 		VisibilityLayers: cloneStringSlicePtr(o.VisibilityLayers),
+		LightMask:        clonePtr(o.LightMask),
 		RepeatX:          clonePtr(o.RepeatX),
 		RepeatY:          clonePtr(o.RepeatY),
 		RepeatWidth:      clonePtr(o.RepeatWidth),
@@ -3266,6 +3280,8 @@ func cloneObjectOverride(o ObjectOverride) ObjectOverride {
 		Visible:          clonePtr(o.Visible),
 		VisibilityLayers: cloneStringSlicePtr(o.VisibilityLayers),
 		Tint:             clonePtr(o.Tint),
+		LightMask:        clonePtr(o.LightMask),
+
 		Z:                clonePtr(o.Z),
 		Sprite:           cloneSprite(o.Sprite),
 		Material:         clonePtr(o.Material),
@@ -3317,6 +3333,7 @@ func cloneObjectOwn(o *ObjectDoc) *ObjectDoc {
 	cp.Alpha = clonePtr(o.Alpha)
 	cp.Visible = clonePtr(o.Visible)
 	cp.VisibilityLayers = slices.Clone(o.VisibilityLayers)
+	cp.LightMask = clonePtr(o.LightMask)
 	cp.Sprite = cloneSprite(o.Sprite)
 	cp.Occluder = cloneOccluder(o.Occluder)
 	cp.VisibilityRange = o.VisibilityRange.Clone()

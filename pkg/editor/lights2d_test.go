@@ -206,42 +206,57 @@ func TestEditorPlacedLightAndOccluderMatchGameShadowAndRoundTrip(t *testing.T) {
 	}
 
 	// Verify rendered canvas ops: both the editor viewport (with preview ON) and the game draw
-	// the exact same radial light gradient and shadow visibility clip, while toggling preview OFF removes them.
+	// the exact same radial light gradient and shadow visibility clip inside their Multiply light buffer,
+	// while toggling preview OFF removes them.
 	vw, vh := ed.ViewportSize()
 	wPt, hPt := core.Points(vw), core.Points(vh)
+	var countGradDrawing func(d *core.Drawing) int
+	countGradDrawing = func(d *core.Drawing) int {
+		if d == nil {
+			return 0
+		}
+		n := 0
+		for _, op := range d.Ops {
+			if op.Kind == core.DrawFillGradient && op.Gradient != nil && op.Gradient.Radial {
+				n++
+			}
+		}
+		for _, img := range d.Images {
+			if img.Offscreen != nil && img.Offscreen.Drawing != nil {
+				n += countGradDrawing(img.Offscreen.Drawing)
+			}
+		}
+		return n
+	}
+	var editorLitGrads, editorUnlitGrads, gameLitGrads int
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return core.View{Children: []core.Node{
 			core.Canvas{TestID: "editor-lit", Style: core.Style{Width: core.Pt(wPt), Height: core.Pt(hPt)}, Draw: func(d *core.Drawing, sz core.Size) {
 				ed.SetShowLightingPreview(true)
 				ed.DrawViewport(d, sz)
+				editorLitGrads = countGradDrawing(d)
 			}},
 			core.Canvas{TestID: "editor-unlit", Style: core.Style{Width: core.Pt(wPt), Height: core.Pt(hPt)}, Draw: func(d *core.Drawing, sz core.Size) {
 				ed.SetShowLightingPreview(false)
 				ed.DrawViewport(d, sz)
+				editorUnlitGrads = countGradDrawing(d)
 			}},
 			core.Canvas{TestID: "game-lit", Style: core.Style{Width: core.Pt(wPt), Height: core.Pt(hPt)}, Draw: func(d *core.Drawing, _ core.Size) {
 				gameBuilt.Draw(d)
+				gameLitGrads = countGradDrawing(d)
 			}},
 		}}
 	})
+	_ = app.Find("editor-lit")
 
-	countGrad := func(ops []core.DrawOp) int {
-		n := 0
-		for _, op := range ops {
-			if op.Kind == core.DrawFillGradient && op.Gradient != nil && op.Gradient.Radial {
-				n++
-			}
-		}
-		return n
+	if editorLitGrads != 1 {
+		t.Fatalf("editor-lit radial light gradients = %d, want 1", editorLitGrads)
 	}
-	if n := countGrad(app.Find("editor-lit").Ops); n != 1 {
-		t.Fatalf("editor-lit radial light gradients = %d, want 1", n)
+	if gameLitGrads != 1 {
+		t.Fatalf("game-lit radial light gradients = %d, want 1", gameLitGrads)
 	}
-	if n := countGrad(app.Find("game-lit").Ops); n != 1 {
-		t.Fatalf("game-lit radial light gradients = %d, want 1", n)
-	}
-	if n := countGrad(app.Find("editor-unlit").Ops); n != 0 {
-		t.Fatalf("editor-unlit radial light gradients = %d, want 0 when lighting preview is off", n)
+	if editorUnlitGrads != 0 {
+		t.Fatalf("editor-unlit radial light gradients = %d, want 0 when lighting preview is off", editorUnlitGrads)
 	}
 }
 
