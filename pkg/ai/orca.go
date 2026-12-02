@@ -23,6 +23,10 @@ const (
 	ORCAMaskAll uint32 = ^uint32(0)
 
 	orcaEps = 1e-9
+
+	// orcaMaxGridCoord caps scaled cell coordinates so floor((pos +/- radius) * invCellSize)
+	// and maxC - minC + 1 never overflow signed 32-bit or 64-bit int on any architecture.
+	orcaMaxGridCoord = 5e8
 )
 
 // ORCAConfig tunes an ORCASolver. Zero or non-finite fields use sensible defaults.
@@ -706,6 +710,7 @@ func (s *ORCASolver) initBuckets(minBuckets int) {
 func (s *ORCASolver) rebuildGrid(agents []ORCAAgent, cellSize float64) {
 	s.cellSize = cellSize
 	s.invCellSize = 1.0 / cellSize
+	s.gridOverflow = false
 	needBuckets := len(agents) * 2
 	if len(s.buckets) == 0 || needBuckets > len(s.buckets) {
 		s.initBuckets(needBuckets)
@@ -725,8 +730,14 @@ func (s *ORCASolver) rebuildGrid(agents []ORCAAgent, cellSize float64) {
 	}
 	for i := len(agents) - 1; i >= 0; i-- {
 		p := sanitizeVec2(agents[i].Pos)
-		cx := int(math.Floor(p.x * s.invCellSize))
-		cy := int(math.Floor(p.y * s.invCellSize))
+		fx := p.x * s.invCellSize
+		fy := p.y * s.invCellSize
+		if !isFinite64(fx) || !isFinite64(fy) || math.Abs(fx) > orcaMaxGridCoord || math.Abs(fy) > orcaMaxGridCoord {
+			s.gridOverflow = true
+			return
+		}
+		cx := int(math.Floor(fx))
+		cy := int(math.Floor(fy))
 		b := hashCell2D(cx, cy, s.mask)
 		head := s.buckets[b]
 		if head == -1 {
@@ -749,17 +760,23 @@ func (s *ORCASolver) queryNeighbors(selfIdx int, pos vec2, mask uint32, radius f
 	}
 	rSq := radius * radius
 	cellSize := s.cellSize
-	overflowCoords := math.Abs(pos.x)*s.invCellSize > 1e15 ||
-		math.Abs(pos.y)*s.invCellSize > 1e15 ||
-		radius*s.invCellSize > 1e15
-	minCX := int(math.Floor((pos.x - radius) * s.invCellSize))
-	maxCX := int(math.Floor((pos.x + radius) * s.invCellSize))
-	minCY := int(math.Floor((pos.y - radius) * s.invCellSize))
-	maxCY := int(math.Floor((pos.y + radius) * s.invCellSize))
-
-	spanX := maxCX - minCX + 1
-	spanY := maxCY - minCY + 1
-	if overflowCoords || spanX <= 0 || spanY <= 0 || spanX > len(agents) || spanY > len(agents) || spanX*spanY > len(agents) {
+	overflowCoords := s.gridOverflow ||
+		!isFinite64(pos.x) || !isFinite64(pos.y) || !isFinite64(radius) ||
+		math.Abs(pos.x)*s.invCellSize > orcaMaxGridCoord ||
+		math.Abs(pos.y)*s.invCellSize > orcaMaxGridCoord ||
+		radius*s.invCellSize > orcaMaxGridCoord
+	var minCX, maxCX, minCY, maxCY int
+	useLinear := overflowCoords
+	if !useLinear {
+		minCX = int(math.Floor((pos.x - radius) * s.invCellSize))
+		maxCX = int(math.Floor((pos.x + radius) * s.invCellSize))
+		minCY = int(math.Floor((pos.y - radius) * s.invCellSize))
+		maxCY = int(math.Floor((pos.y + radius) * s.invCellSize))
+		spanX := maxCX - minCX + 1
+		spanY := maxCY - minCY + 1
+		useLinear = spanX <= 0 || spanY <= 0 || spanX > len(agents) || spanY > len(agents) || int64(spanX)*int64(spanY) > int64(len(agents))
+	}
+	if useLinear {
 		for j := range agents {
 			if j == selfIdx {
 				continue

@@ -13,11 +13,15 @@
 | `Node.process_mode`（`PAUSABLE`、`WHEN_PAUSED`、`ALWAYS`、`DISABLED`）、`Engine.time_scale`、`create_timer(..., process_always, ignore_time_scale)` | `Loop.PausedUpdate` / `Loop.RealUpdate`、`Loop.TimeScale`、`entities.Mode`（`ProcessPausable`、`ProcessWhenPaused`、`ProcessAlways`）、`Scheduler.StepPaused`、`Scheduler.SetEnabled`，以及带 `UpdateReal` 的 `flow.Timers.AfterOn(flow.ClockReal, ...)` | [Loop](loop.md#暂停时或忽略时间缩放的更新pausedupdaterealupdate)、[实体](entities.md#系统与更新顺序)、[flow](flow.md#游戏时钟与真实时钟-timers) |
 | `.tscn` 场景、`PackedScene` | YAML 场景文档（`sceneformat`），构建为图层 | [编辑器与场景格式](editor.md) |
 | `get_tree().change_scene_to_file()` | 带过渡效果的 `scene.Manager.Switch` | [scene](scene.md) |
-| `Node2D` 树、`CanvasLayer` | 世界空间或屏幕空间的 `scene.Scene` 图层 | [scene](scene.md) |
+| `Node2D` 树、`CanvasLayer` | 世界空间或屏幕空间的 `scene.Scene` 图层（支持 `Tint`、`Opacity`、`Scale`、`Rotation`、`AutoscrollX`/`AutoscrollY` 与 `VisibilityLayers`） | [scene](scene.md) |
+| `CanvasItem.modulate`、`self_modulate`、`visible`、`visibility_layer`、`CanvasModulate`、`Viewport.canvas_cull_mask`、`Parallax2D.autoscroll` | 场景 `modulate`、对象 `modulate`/`selfModulate`/`visible`/`visibilityLayers`（`BuiltObject.WorldModulate`、`WorldVisible`）、图层 `tint`/`opacity`/`autoscrollX`/`autoscrollY`/`scale`/`rotation`/`visibilityLayers`、`Scene.Tint`/`CullMask` 以及 `SplitViewport.CullMask` | [scene](scene.md)、[编辑器与场景格式](editor.md) |
+| `Line2D` | `sprite.Line`（或内置 `line2d` 场景组件），支持宽度曲线、渐变色、平铺/拉伸纹理、折角、端帽与闭合回路 | [sprite](sprite.md#纹理折线与多边形) |
+| `Polygon2D` | `sprite.Polygon`（或内置 `polygon2d` 场景组件），支持凹多边形耳切三角化、逐顶点颜色、显式或平移/旋转/缩放平铺 UV 以及反转填充 | [sprite](sprite.md#纹理折线与多边形) |
 | `VisibleOnScreenNotifier2D`、`VisibleOnScreenEnabler2D` | 场景对象的内置 `on_screen` 组件（`entered`/`exited` 事件与 `pause` 列表），或 Go 中的 `scene.ScreenNotifier` | [scene](scene.md#场景文件中的在屏通知器) |
-| `Node3D` 树、分组 | `scene3d.Node` 树、`FindByTag` | [scene3d](scene3d.md) |
+| `Node3D` 树、分组 | `scene3d.Node` 树（`FindByTag`、`FindByName`）；场景对象 `groups`（`BuiltScene.InGroup`、`World.InGroup`/`FirstInGroup`/`AddToGroup`/`RemoveFromGroup`，以及 `BuildNodes3D` 自动设置的节点标签） | [scene3d](scene3d.md)、[实体](entities.md#分组)、[编辑器与场景格式](editor.md) |
+| `get_node("Body/Sprite")`、`move_child`、`get_index`、`is_ancestor_of` | `BuiltObject.Find("body/sprite")`（或 `"Body/Sprite"`）、`Hierarchy2D.MoveChild`、`Index`、`EachDescendant` 与 `IsAncestor` | [实体](entities.md#2d-变换层级)、[编辑器与场景格式](editor.md) |
 | `CSGCombiner3D`、`CSGBox3D`、`CSGSphere3D`、`CSGCylinder3D`、`CSGTorus3D`、`CSGPolygon3D`、`CSGMesh3D` | `pkg/world3d/csg` 布尔运算与多边形 Depth/Spin/Path 挤出，由 `scenemodel.Build` 按子树哈希缓存并生成 `TriMeshCollider`，支持 `go tool game bake csg` 烘焙为 `.glb` | [3D 世界](world3d.md#csg-灰盒建模world3dcsg) |
-| `LightmapGI`、`LightmapGIData` | 场景 `lightmap` 参与和光源 `bake` 模式字段 | [3D 渲染](render3d.md) |
+| `LightmapGI`、`LightmapGIData` | `game bake lightmaps <scene.yaml>`（`pkg/render3d/lightbake`）、`*.lightmaps.yaml` 附属文件、对象 `lightmap: {static, texelScale}`、光源 `bake: static\|dynamic\|off` 与 `scenemodel` PBR 光照贴图渲染 | [3D 渲染](render3d.md) |
 | `Control`、`TextureProgressBar` | [gameui](gameui.md) 控件；`gameui.ImageProgress` 用 under/progress/over 三层图像按方向或径向填充进度 | [gameui](gameui.md) |
 | `OptionButton` | `gameui.Dropdown`，显示当前选中的 `MenuItem`（图标与文字），并在 `Layers` 上打开适配安全区的弹窗或手机端 `MenuSheet`，支持键盘、手柄、指针与触控 | [gameui](gameui.md#下拉与弹出菜单) |
 | `PopupMenu` | 通过 `Layers.OpenMenu`（`MenuAt`、`MenuAtPoint`、`MenuSheet`）或控件 `OnContextMenu`（右键 / 触控长按）打开的 `gameui.Menu`，支持图标、分隔线、禁用项、复选框、单选框、首字母定位与嵌套子菜单 | [gameui](gameui.md#下拉与弹出菜单) |
@@ -27,8 +31,8 @@
 | `LabelSettings` | 通过 `resource.Library.LabelStyle` 共享的 `resource.LabelStyle`（`type: labelStyle` YAML 资源），将字体、字号、颜色与 `text.TextEffects`（描边、投影、下划线、删除线）应用到标签和平台文本 | [resource](resources.md#labelstyle)、[text](text.md#文本效果) |
 | `DisplayServer` 剪贴板、虚拟键盘与输入法位置（`clipboard_get`/`set`、`virtual_keyboard_show`/`hide`/`get_height`、`window_set_ime_position`） | `core.Scope.ReadClipboard`/`SetClipboard`/`ReadClipboardItems`/`WriteClipboardItems`/`DismissKeyboard`、`core.Env.KeyboardHeight`，以及 `gameui.Root.AttachInput`（`IMEBounds`、`KeyboardOffset`、`DismissKeyboard`、`OnScreenKeyboard`） | [gameui](gameui.md#文本框输入法剪贴板与屏幕键盘) |
 | `Decal`、`GPUParticles3D`、`Sprite3D`、`Label3D`、`Path3D` | 场景对象的 `decal`、`particles3d`、`sprite3d`、`label3d` 与 `path3d` 记录 | [3D 场景](scene3d.md) |
-| 把场景当模板实例化 | `entities.Prefab`，或场景对象的 `prefab` 字段 | [实体](entities.md) |
-| `queue_free()`、`call_deferred()`、`_enter_tree()` / `_exit_tree()` | `world.Commands()`（`Destroy`、`Spawn`、`Defer`、`SetLater`、`RemoveLater`，由 `ApplyCommands` / `Scheduler.Step` / `FlushAfter` 应用）与生命周期钩子（`OnSpawn`、`OnDestroy`、`OnAdd`、`OnRemove`） | [实体](entities.md#延迟命令) |
+| 在运行时实例化场景（`PackedScene.instantiate()`） | `BuiltScene.Instantiate`（高频稳态生成可用 `BuiltScene.NewInstancePool`）、`entities.Prefab`，或场景对象的 `scene` / `prefab` 字段 | [场景](scene.md#运行时场景实例化)、[实体](entities.md) |
+| `queue_free()`、`call_deferred()`、`_enter_tree()` / `_exit_tree()` | `BuiltScene.Free` / `QueueFree`（在 `Update`/`Step`/`PhysicsScene.Step` 期间自动延后到步末执行）、`world.Commands()`（`Destroy`、`Spawn`、`Defer`、`SetLater`、`RemoveLater`，由 `ApplyCommands` / `Scheduler.Step` / `FlushAfter` 应用）与生命周期钩子（`OnSpawn`、`OnDestroy`、`OnAdd`、`OnRemove`） | [场景](scene.md#运行时场景实例化)、[实体](entities.md#延迟命令) |
 | `Sprite3D` | `render3d.Sprite3D` 生成深度测试的 `BillboardBatch` / `GPUBillboardBatch` 实例，支持帧网格、区域或 `sprite.Atlas` 帧、`PixelSize`、居中、偏移、翻转、镂空/预通道/哈希透明、`Shaded`、`NoDepthTest` 与 `FixedSize` | [3D 渲染](render3d.md#深度测试-gpu-公告板sprite3danimatedsprite3d-与-label3d) |
 | `AnimatedSprite3D` | `render3d.AnimatedSprite3D` 由 `animclip` 翻页剪辑（`FromFrames`、`FromAsepriteTag`、`FromSpriteAnimation`）驱动 `Sprite3D`，支持 `Play`、`Seek`、`Update` 与 `OnEvent` | [3D 渲染](render3d.md#深度测试-gpu-公告板sprite3danimatedsprite3d-与-label3d) |
 | `Label3D` | `render3d.Label3D`、`GPUSDFTextAtlas` 与 `GPUSDFTextBatch`，基于 `text.SDFFont.AppendWorldQuads` 实现深度测试的 SDF/MSDF/MTSDF 3D 文本，支持描边、投影、固定屏幕尺寸与可选 `LightRig` 光照 | [3D 渲染](render3d.md#深度测试-gpu-公告板sprite3danimatedsprite3d-与-label3d)、[text](text.md#3d-世界空间中的文字) |

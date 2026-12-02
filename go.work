@@ -13,6 +13,7 @@ use (
 	./examples/netarena
 	./examples/observatory
 	./examples/slidegem
+	./examples/squadhost
 	./examples/starburst
 	./examples/tutorial
 	./template
