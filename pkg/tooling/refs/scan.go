@@ -1246,6 +1246,9 @@ func (p *Project) screenRefs(f *File, nodes *yaml.Node, depth int) {
 	}
 	for _, n := range items(nodes) {
 		p.ref(f, field(n, "screen"), FieldScreen)
+		if kind := field(n, "type"); kind != nil && kind.Value == "list" {
+			p.ref(f, field(n, "item"), FieldScreen)
+		}
 		p.ref(f, field(n, "sprite"), FieldScreenSprite)
 		p.ref(f, field(n, "under"), FieldScreenSprite)
 		p.ref(f, field(n, "progress"), FieldScreenSprite)
