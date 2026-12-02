@@ -122,8 +122,12 @@ const (
 	FieldEffectGrantTag = "effect grant tag"
 	// FieldEffectImmuneTag is a gameplay tag a stats effect grants immunity to.
 	FieldEffectImmuneTag = "effect immune tag"
+	// FieldEffectCue is a gameplay cue tag fired by a stats effect.
+	FieldEffectCue = "effect cue"
 	// FieldAbilityTag is a gameplay tag on an ability definition.
 	FieldAbilityTag = "ability tag"
+	// FieldAbilityCue is a gameplay cue tag fired by an ability definition.
+	FieldAbilityCue = "ability cue"
 	// FieldTagQuery is a gameplay tag referenced inside a tag query YAML document.
 	FieldTagQuery         = "tag query"
 	FieldTerrainHeightmap = "terrain heightmap"
@@ -584,6 +588,15 @@ func (p *Project) readYAML(name string, asScene bool) bool {
 		p.add(f)
 		if field(doc, "type").Value == string(resource.KindMaterial) {
 			p.ref(f, field(doc, "texture"), FieldTexture)
+			if nm := field(doc, "normalMap"); nm != nil {
+				p.ref(f, field(nm, "texture"), FieldTexture)
+			}
+			p.ref(f, field(doc, "ormMap"), FieldTexture)
+			p.ref(f, field(doc, "metallicMap"), FieldTexture)
+			p.ref(f, field(doc, "roughnessMap"), FieldTexture)
+			if em := field(doc, "emissiveMap"); em != nil {
+				p.ref(f, field(em, "texture"), FieldTexture)
+			}
 		}
 		return true
 	case isCutsceneName(name):
@@ -750,6 +763,7 @@ func (p *Project) prefabRefs(f *File, doc *yaml.Node) {
 	p.ref(f, field(doc, "gridMap"), FieldGridMap)
 	p.animatorRefs(f, field(doc, "components"))
 	p.ref(f, field(field(doc, "particles"), "file"), FieldParticles)
+	p.ref(f, field(field(doc, "particles"), "effect"), FieldParticles)
 	p.skeletalComponentRef(f, doc)
 	for _, l := range items(field(doc, "layers")) {
 		p.tilemapRefs(f, field(l, "tilemap"))
@@ -1060,6 +1074,7 @@ func (p *Project) sceneRefs(f *File, doc *yaml.Node) {
 		p.ref(f, field(kv[1], "gridMap"), FieldGridMap)
 		p.animatorRefs(f, field(kv[1], "components"))
 		p.ref(f, field(field(kv[1], "particles"), "file"), FieldParticles)
+		p.ref(f, field(field(kv[1], "particles"), "effect"), FieldParticles)
 		p.ref(f, field(field(kv[1], "reflectionProbe"), "cubemap"), FieldReflectionProbe)
 		p.ref(f, field(field(kv[1], "lightProbeGrid"), "data"), FieldLightProbeGrid)
 		p.skeletalComponentRef(f, kv[1])
@@ -1128,6 +1143,7 @@ func (p *Project) objectRefs(f *File, objs *yaml.Node, depth int) {
 		p.ref(f, field(o, "gridMap"), FieldGridMap)
 		p.animatorRefs(f, field(o, "components"))
 		p.ref(f, field(field(o, "particles"), "file"), FieldParticles)
+		p.ref(f, field(field(o, "particles"), "effect"), FieldParticles)
 		p.ref(f, field(field(o, "reflectionProbe"), "cubemap"), FieldReflectionProbe)
 		p.ref(f, field(field(o, "lightProbeGrid"), "data"), FieldLightProbeGrid)
 		p.skeletalComponentRef(f, o)
@@ -1140,6 +1156,7 @@ func (p *Project) objectRefs(f *File, objs *yaml.Node, depth int) {
 			p.ref(f, field(kv[1], "gridMap"), FieldGridMap)
 			p.animatorRefs(f, field(kv[1], "components"))
 			p.ref(f, field(field(kv[1], "particles"), "file"), FieldParticles)
+			p.ref(f, field(field(kv[1], "particles"), "effect"), FieldParticles)
 			p.ref(f, field(field(kv[1], "reflectionProbe"), "cubemap"), FieldReflectionProbe)
 			p.ref(f, field(field(kv[1], "lightProbeGrid"), "data"), FieldLightProbeGrid)
 			p.skeletalComponentRef(f, kv[1])

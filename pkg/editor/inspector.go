@@ -379,6 +379,9 @@ var builtinEditorComponents = func() *sceneformat.ComponentRegistry {
 	if err := sceneformat.RegisterNavRegion2DComponent(reg); err != nil {
 		panic(err)
 	}
+	if err := sceneformat.RegisterMesh2DComponents(reg); err != nil {
+		panic(err)
+	}
 	if err := sceneformat.RegisterTimerComponent(reg); err != nil {
 		panic(err)
 	}
@@ -514,6 +517,16 @@ func inspectorSchemaKey(ed *Editor) string {
 		b.WriteString(obj.Scene)
 	}
 
+	if len(obj.Groups) > 0 {
+		gs := slices.Clone(obj.Groups)
+		slices.Sort(gs)
+		b.WriteString("|G:")
+		for _, g := range gs {
+			b.WriteString(g)
+			b.WriteByte(',')
+		}
+	}
+
 	if len(obj.Properties) > 0 {
 		keys := sortedMapKeys(obj.Properties)
 		b.WriteString("|P:")
@@ -537,8 +550,22 @@ func inspectorSchemaKey(ed *Editor) string {
 				b.WriteByte(0)
 			} else if t, ok := ed.lookupComponentType(cn); ok {
 				// A registered component always shows every field, so setting an unset one must not remount its controls.
+				// Include the resolved drawer owner for any field carrying an Editor hint so enabling or disabling a plugin remounts that field.
 				b.WriteString("registered:")
-				b.WriteString(strings.Join(t.FieldNames(), ","))
+				for _, f := range t.Fields {
+					b.WriteString(f.Name)
+					if f.Editor != "" {
+						b.WriteByte('@')
+						if _, owner, _, st := ed.lookupFieldDrawer(f.Editor, f.Kind); st == fieldDrawerOK {
+							b.WriteString(owner)
+							b.WriteByte('\x00')
+							b.WriteString(f.Editor)
+						} else {
+							b.WriteString("fallback")
+						}
+					}
+					b.WriteByte(',')
+				}
 			} else if m, ok := obj.Components[cn].(map[string]any); ok {
 				for _, fk := range sortedMapKeys(m) {
 					b.WriteString(fk)
@@ -2575,6 +2602,11 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 
 		obj, _ := ed.FindResolvedObject(objID)
 
+		// GROUPS titled section.
+		if gNode := inspectorGroupsSection(cx, ed, rev, objID, obj, filtering, q, disabled, controlWithRevert); gNode != nil {
+			nodes = append(nodes, gNode)
+		}
+
 		// PROPERTIES titled section.
 		{
 			propTitle := ed.T("inspector.section.properties")
@@ -2831,6 +2863,28 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 								ed.Status = err.Error()
 								ed.notify()
 							}
+						}
+						if drawerCtrl, ok := ed.fieldDrawerControl(cx, rev, fieldDrawerCallOpts{
+							testID:    testID,
+							label:     cn + "." + field.Name,
+							objectID:  objID,
+							component: cn,
+							field:     field,
+							disabled:  disabled,
+							get:       get,
+							set:       set,
+						}); ok {
+							lbl := labelWithOverride(ovKey, withTooltip(core.Text{
+								TestID:   labelID,
+								Content:  field.Name,
+								MaxLines: 1,
+								Style:    core.Style{FlexShrink: core.Shrink(1), FontSize: 12, Color: spec.TextMuted},
+							}, tip))
+							if isLocal {
+								lbl = plainLabel(field.Name, labelID, tip)
+							}
+							compRows = append(compRows, inspectorFieldRow(cx, ed, rev, objID, cn, field.Name, testID, lbl, controlWithRevert(ovKey, field.Name, drawerCtrl)))
+							continue
 						}
 						if field.Kind == sceneformat.FieldInt || field.Kind == sceneformat.FieldFloat {
 							isInt := field.Kind == sceneformat.FieldInt

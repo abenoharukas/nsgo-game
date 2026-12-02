@@ -1053,6 +1053,7 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 	return ObjectOverride{
 		Name:            mergePtr(m, st, ctx, fn("name"), b.Name, o.Name, t.Name),
 		Prefab:          mergePtr(m, st, ctx, fn("prefab"), b.Prefab, o.Prefab, t.Prefab),
+		Groups:          m.mergeGroupsPtr(st, ctx, fn("groups"), b.Groups, o.Groups, t.Groups),
 		X:               mergePtr(m, st, ctx, fn("x"), b.X, o.X, t.X),
 		Y:               mergePtr(m, st, ctx, fn("y"), b.Y, o.Y, t.Y),
 		PosZ:            mergePtr(m, st, ctx, fn("posZ"), b.PosZ, o.PosZ, t.PosZ),
@@ -1097,6 +1098,101 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 		Properties:      m.mergeAnyMap(st, ctx, fn("properties"), b.Properties, o.Properties, t.Properties),
 		Parameters:      m.mergeAnyMap(st, ctx, fn("parameters"), b.Parameters, o.Parameters, t.Parameters),
 	}
+}
+
+func groupsEqual(a, b []string) bool {
+	return slices.Equal(canonicalGroupList(a), canonicalGroupList(b))
+}
+
+func groupsPtrEqual(a, b *[]string) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return groupsEqual(*a, *b)
+}
+
+func (m *sceneMerger) mergeGroups(st *sideTracker, ctx conflictCtx, field string, base, ours, theirs []string) []string {
+	if groupsEqual(ours, theirs) {
+		if !groupsEqual(ours, base) {
+			st.mark(true, true)
+		}
+		return canonicalGroupList(ours)
+	}
+	if groupsEqual(ours, base) {
+		st.mark(false, true)
+		return canonicalGroupList(theirs)
+	}
+	if groupsEqual(theirs, base) {
+		st.mark(true, false)
+		return canonicalGroupList(ours)
+	}
+	var baseVal any
+	if m.hasBase && len(base) > 0 {
+		baseVal = canonicalGroupList(base)
+	}
+	m.addConflict(MergeConflict{
+		Kind:   ConflictField,
+		Scope:  ctx.scope,
+		Layer:  ctx.layer,
+		Object: ctx.object,
+		Target: ctx.target,
+		Field:  field,
+		Base:   toYAMLValue(baseVal),
+		Ours:   toYAMLValue(canonicalGroupList(ours)),
+		Theirs: toYAMLValue(canonicalGroupList(theirs)),
+	})
+	return canonicalGroupList(ours)
+}
+
+func (m *sceneMerger) mergeGroupsPtr(st *sideTracker, ctx conflictCtx, field string, base, ours, theirs *[]string) *[]string {
+	if groupsPtrEqual(ours, theirs) {
+		if !groupsPtrEqual(ours, base) {
+			st.mark(true, true)
+		}
+		return cloneStringSlicePtr(ours)
+	}
+	if groupsPtrEqual(ours, base) {
+		st.mark(false, true)
+		return cloneStringSlicePtr(theirs)
+	}
+	if groupsPtrEqual(theirs, base) {
+		st.mark(true, false)
+		return cloneStringSlicePtr(ours)
+	}
+	var baseVal, oursVal, theirsVal any
+	if m.hasBase && base != nil {
+		if norm := canonicalGroupList(*base); norm != nil {
+			baseVal = norm
+		} else {
+			baseVal = []string{}
+		}
+	}
+	if ours != nil {
+		if norm := canonicalGroupList(*ours); norm != nil {
+			oursVal = norm
+		} else {
+			oursVal = []string{}
+		}
+	}
+	if theirs != nil {
+		if norm := canonicalGroupList(*theirs); norm != nil {
+			theirsVal = norm
+		} else {
+			theirsVal = []string{}
+		}
+	}
+	m.addConflict(MergeConflict{
+		Kind:   ConflictField,
+		Scope:  ctx.scope,
+		Layer:  ctx.layer,
+		Object: ctx.object,
+		Target: ctx.target,
+		Field:  field,
+		Base:   toYAMLValue(baseVal),
+		Ours:   toYAMLValue(oursVal),
+		Theirs: toYAMLValue(theirsVal),
+	})
+	return cloneStringSlicePtr(ours)
 }
 
 func (m *sceneMerger) mergeSprite(st *sideTracker, ctx conflictCtx, prefix string, base, ours, theirs *SpriteRef) *SpriteRef {
@@ -1243,8 +1339,10 @@ func (m *sceneMerger) mergeParticles(st *sideTracker, ctx conflictCtx, prefix st
 		b = &ParticlesRef{}
 	}
 	return &ParticlesRef{
-		File:  mergeScalar(m, st, ctx, prefix+".file", b.File, ours.File, theirs.File),
-		Atlas: mergeScalar(m, st, ctx, prefix+".atlas", b.Atlas, ours.Atlas, theirs.Atlas),
+		File:   mergeScalar(m, st, ctx, prefix+".file", b.File, ours.File, theirs.File),
+		Effect: mergeScalar(m, st, ctx, prefix+".effect", b.Effect, ours.Effect, theirs.Effect),
+		Atlas:  mergeScalar(m, st, ctx, prefix+".atlas", b.Atlas, ours.Atlas, theirs.Atlas),
+		Params: m.mergeAnyMap(st, ctx, prefix+".params", b.Params, ours.Params, theirs.Params),
 	}
 }
 
@@ -2048,6 +2146,7 @@ func (m *sceneMerger) mergeObjectFields(st *sideTracker, ctx conflictCtx, b, o, 
 		ID:              o.ID,
 		Name:            mergeScalar(m, st, ctx, "name", b.Name, o.Name, t.Name),
 		Prefab:          mergeScalar(m, st, ctx, "prefab", b.Prefab, o.Prefab, t.Prefab),
+		Groups:          m.mergeGroups(st, ctx, "groups", b.Groups, o.Groups, t.Groups),
 		X:               mergeScalar(m, st, ctx, "x", b.X, o.X, t.X),
 		Y:               mergeScalar(m, st, ctx, "y", b.Y, o.Y, t.Y),
 		PosZ:            mergeScalar(m, st, ctx, "posZ", b.PosZ, o.PosZ, t.PosZ),
@@ -2537,7 +2636,7 @@ func particlesEqual(a, b *ParticlesRef) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
-	return *a == *b
+	return a.File == b.File && a.Effect == b.Effect && a.Atlas == b.Atlas && reflect.DeepEqual(a.Params, b.Params)
 }
 
 func layerMetaEqual(a, b *LayerDoc) bool {
@@ -2564,6 +2663,7 @@ func layerOverrideEqual(a, b LayerOverride) bool {
 func objectOverrideEqual(a, b ObjectOverride) bool {
 	return ptrEqual(a.Name, b.Name) &&
 		ptrEqual(a.Prefab, b.Prefab) &&
+		groupsPtrEqual(a.Groups, b.Groups) &&
 		ptrEqual(a.X, b.X) &&
 		ptrEqual(a.Y, b.Y) &&
 		ptrEqual(a.PosZ, b.PosZ) &&
@@ -2615,6 +2715,7 @@ func objectOwnEqual(a, b *ObjectDoc) bool {
 	return a.ID == b.ID &&
 		a.Name == b.Name &&
 		a.Prefab == b.Prefab &&
+		groupsEqual(a.Groups, b.Groups) &&
 		a.X == b.X &&
 		a.Y == b.Y &&
 		a.PosZ == b.PosZ &&
@@ -2715,7 +2816,12 @@ func occluderEqual(a, b *OccluderDoc) bool {
 }
 
 func cloneParticles(p *ParticlesRef) *ParticlesRef {
-	return clonePtr(p)
+	if p == nil {
+		return nil
+	}
+	out := *p
+	out.Params = cloneAnyMap(p.Params)
+	return &out
 }
 func cloneLayerMeta(l *LayerDoc) *LayerDoc {
 	if l == nil {
@@ -2755,6 +2861,7 @@ func cloneObjectOverride(o ObjectOverride) ObjectOverride {
 	return ObjectOverride{
 		Name:            clonePtr(o.Name),
 		Prefab:          clonePtr(o.Prefab),
+		Groups:          cloneStringSlicePtr(o.Groups),
 		X:               clonePtr(o.X),
 		Y:               clonePtr(o.Y),
 		PosZ:            clonePtr(o.PosZ),
@@ -2820,6 +2927,7 @@ func cloneObjectOwn(o *ObjectDoc) *ObjectDoc {
 		return nil
 	}
 	cp := *o
+	cp.Groups = slices.Clone(o.Groups)
 	cp.ScaleX = clonePtr(o.ScaleX)
 	cp.ScaleY = clonePtr(o.ScaleY)
 	cp.ScaleZ = clonePtr(o.ScaleZ)

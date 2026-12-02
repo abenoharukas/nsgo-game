@@ -2,7 +2,7 @@
 
 `game/mcp` 通过 NSGo 的 `github.com/nsgo-dev/nsgo/automation` 包，把运行中游戏的场景、图层、实体、组件、固定步长主循环控制、游戏坐标输入注入、可调参数、调试控制台、已加载资源组以及热重载能力暴露给 MCP 智能体。
 
-NSGo 内置的 `nsgo mcp` 服务器只能看到原生视图，而游戏通常绘制在单个 `Canvas` 或 GPU 视图中。把 `mcp.Bridge` 挂载到 `core.Scope` 上后，它会通过 `automation.Register` 在引擎响应式图上注册游戏专用工具；当应用在 `go tool nsgo dev -automation` 或 `go tool nsgo test` 下运行时，`nsgo mcp` 会自动将这些工具与内置工具一并提供。在普通构建与发布构建中，`automation.Register` 为空操作，不会引入运行时协议开销。
+NSGo 内置的 `nsgo mcp` 服务器只能看到原生视图，而游戏通常绘制在单个 `Canvas` 或 GPU 视图中。把 `mcp.Bridge` 挂载到 `core.Scope` 上后，它会通过 `automation.Register` 在引擎响应式图上注册游戏专用工具；当应用在 `go tool nsgo dev -automation` 或 `go tool nsgo test` 下运行时，`nsgo mcp` 会自动将这些工具与内置工具一并提供。在 `-tags release` 下（`go tool game release` 会自动附加该标签；当 `nsgo.yaml` 配置了 `build.release_tags: [release]` 时——所有项目模板均已默认配置——`go tool nsgo build -release`、`-channel store` 与 `-channel steam` 也会自动应用），`mcp.Attach` 与 `mcp.New` 会编译为轻量级空操作桥接器，不链接任何工具实现或 Web 桥接代码；游戏代码无需任何条件编译即可照常调用 `mcp.Attach`，同时 `Bridge.Camera`、`Bridge.Camera3D`、`Bridge.WithDrawCamera`、`ReplayController` 与 `LogBuffer` 会继续透传调用方配置的对象。
 
 ```go
 import "github.com/nsgo-dev/game/pkg/mcp"
@@ -361,6 +361,7 @@ claude mcp add game-editor -- go tool game mcp
 | `asset_candidates` | read | 可选 `requestId` | 列出生成请求和候选项 ID。 |
 | `asset_vary` | run | `requestId`、`candidateId` | 请求候选项变体。选入项目仍由用户完成。 |
 | `game_check` | run | 无 | 运行问题面板的检查（使用编辑器组件注册表的 `assetcheck`，以及 `project.Check`，并包含编辑器中打开且未保存的文档），返回其中的可见问题，每条带文件、从 1 开始的行号、列号（可定位时）和消息。 |
+| `game_frame_capture` | read | `max_draws`、`pass`、`include_images`（均可选） | 逐通道与逐绘制调用捕获一帧 3D 渲染，返回每条绘制调用的着色器、材质、管线、混合/深度状态、三角形数、降采样通道目标 PNG 缩略图，以及与 `RenderStats` 字节总计一致的实时 `render3d.Resources()` 列表。传入 `max_draws` 可在第 N 次绘制后停止（"绘制至此处"拖动），传入 `pass` 可只附加指定（从 0 开始）通道的目标图，传入 `include_images` 为 `false` 时省略 PNG 图像内容。 |
 | `problem_propose_fix` | read | `problem`（必填）、`explanation`（必填）、`edit`（必填） | 在克隆场景上校验针对实时问题的修复建议，计算精确的 `-`/`+` YAML 差异，并在编辑器的 Agent 面板展示审查卡片（含应用修复、定位查看、忽略与提问）。绝不自动应用修复或修改任何文件——没有任何 MCP 工具会直接应用修复。 |
 | `history_list` | read | `author`（`all`、`you`、`agent`）、`limit`（1–500，默认 50）（均可选） | 读取编辑器统一的 History 时间线（按最新优先排列），包含手动编辑、智能体回合、外部 Git 重载与保存点的作者、摘要、详情、涉及文件、时间戳、变更/保留计数、未保存状态以及当前预览条目 ID。 |
 | `checkpoint_list` | read | `filter`（`all`、`you`、`agent`；默认 `all`）、`limit`（1–200，默认 50）（均可选） | 按最新优先列出最近的项目历史与保存在 `.nsgo/checkpoints` 中的持久回合检查点，包括每项的操作者、类型、标题、详情、涉及文件，以及是否持久保存和可以还原。 |
@@ -463,7 +464,7 @@ claude mcp add game-editor -- go tool game mcp
 选区是上下文，绝不是写入目标：用户与智能体共用同一个编辑器，智能体工作期间用户的一次点击不能把它的写入改投到别的对象上。`object_set_field`、`object_duplicate`、`object_group`、`object_move_under` 与 `object_visibility` 在为并行任务持有对象之前只解析一次要编辑的对象，持有、写入与报告的都是这同一组对象：
 
 - 给出 `id`（或 `ids`）时，编辑所指定的对象。
-- 省略时，若处于打开的智能体回合中，编辑用户发送请求时固定下来的对象，即 `agent_turn_get` 返回的 `selectionIds`，与当前选中了什么无关。只编辑一个对象的工具遇到固定了多个对象的请求会拒绝，并要求传入 `id`。
+- 省略时，若处于打开的智能体回合中（`⌘L`、智能体面板、发送后的排队请求、后台任务或自动化运行），编辑该请求在发送或排队时固定下来的对象，即 `agent_turn_get` 返回的 `selectionIds`，与当前选中了什么无关。后台任务与自动化各自通过任务会话（`NSGO_EDITOR_TASK_ID`）解析自身的固定回合，不会覆盖前台回合。只编辑一个对象的工具遇到固定了多个对象的请求会拒绝，并要求传入 `id`。
 - 省略时，若不在回合中，返回修复建议为 `pass id; selection_get shows the selected object` 的 `EditError`，不做任何改动；若回合的请求没有固定任何对象，修复建议改为指向 `agent_turn_get`。
 - 固定的对象已不在打开的场景中时，以问题 `the object the request was about was removed or renamed` 拒绝，并建议用 `scene_read` 重新读取场景，与未知 `id` 的错误不同。
 
