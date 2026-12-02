@@ -9,13 +9,14 @@
 //   - account_codes: id, account_id, kind, email, secret_hash, created_at, expires_at
 //   - account_monthly_spend: account_id, month ("YYYY-MM" CST), total_fen
 //
-// Times are Unix milliseconds. Uniqueness is enforced by the database's constraints, so concurrent services sharing one database cannot give one email address or identity to two accounts.
+// Times are Unix milliseconds. Uniqueness is enforced by the database's constraints, so concurrent services sharing one database cannot give one email address, identity or username to two accounts.
 package sqlstore
 
 import (
 	"context"
 	"crypto/subtle"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -583,9 +584,14 @@ func (s *Store) DeleteSession(ctx context.Context, id string) error {
 	return nil
 }
 
-// DeleteAccount implements accounts.Store. Foreign-key cascades remove all identities and sessions atomically.
+// DeleteAccount implements accounts.Store. Foreign-key cascades remove all identities, sessions and codes, and the transaction removes any public profile and frees its username atomically.
 func (s *Store) DeleteAccount(ctx context.Context, id string) error {
-	res, err := s.db.ExecContext(ctx, s.q(`DELETE FROM accounts WHERE id = ?`), id)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return s.wrap("delete account", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, s.q(`DELETE FROM accounts WHERE id = ?`), id)
 	if err != nil {
 		return s.wrap("delete account", err)
 	}
@@ -596,7 +602,10 @@ func (s *Store) DeleteAccount(ctx context.Context, id string) error {
 	if n == 0 {
 		return accounts.ErrNotFound
 	}
-	return nil
+	if _, err := tx.ExecContext(ctx, s.q(`DELETE FROM account_public_profiles WHERE account_id = ?`), id); err != nil {
+		return s.wrap("delete account", err)
+	}
+	return s.wrap("delete account", tx.Commit())
 }
 
 // SearchAccounts implements accounts.Store. A prefix is compared with substr rather than LIKE, so '%' and '_' in it match only themselves. Pages are ordered by the database's ordering of IDs, which for the service's lowercase hex IDs is their byte order.

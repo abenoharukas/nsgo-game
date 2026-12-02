@@ -88,6 +88,14 @@ type PurchasesOptions struct {
 	PreCheckAsync func(product string, quantity int, done func(error))
 	// OnError hears failures that no Buy or Restore answers: a transaction from the store's updates refused, unsaved or not finished, or entitlements the store could not answer.
 	OnError func(tr core.Transaction, err error)
+	// AgeGate, when set and in ChildMode, requires ParentalGate to succeed before Buy or BuyOffer
+	// opens the store's sheet. If ChildMode is true and ParentalGate is nil, Buy and BuyOffer refuse
+	// immediately with ErrParentalGateRequired.
+	AgeGate *AgeGate
+	// ParentalGate challenges the user (for example gameui.ParentalGate.Ask) before Buy or BuyOffer
+	// proceeds while AgeGate is in ChildMode. A failed or cancelled gate answers BuyFailed with
+	// ErrParentalGateFailed without opening the store sheet.
+	ParentalGate ParentalGateFunc
 }
 
 // Purchases sells a game's in-app products over NSGo's purchase services: it credits consumables into the save exactly once, keeps unlocks and subscriptions from the store's entitlements, restores them, follows purchases waiting for approval and hands each transaction to an optional server before delivering it. Its methods run on the scope's goroutine, as NSGo's callbacks do.

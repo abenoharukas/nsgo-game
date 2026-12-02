@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// MemoryStore is a Store held in memory, for tests and single-process prototypes. Its records are lost when the process ends.
+// MemoryStore is a Store and PublicProfileStore held in memory, for tests and single-process prototypes. Its records are lost when the process ends.
 type MemoryStore struct {
 	mu         sync.Mutex
 	accounts   map[string]memoryAccount
@@ -27,6 +27,11 @@ var _ RealNameStore = (*MemoryStore)(nil)
 type memoryAccount struct {
 	a            Account
 	passwordHash string
+}
+
+type memoryPublicProfile struct {
+	profile         PublicProfile
+	usernameChanged time.Time
 }
 
 // account returns a copy of the account that shares nothing with the store.

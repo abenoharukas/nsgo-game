@@ -135,10 +135,15 @@ func (s *Service) DataExport(ctx context.Context, accountID string) (Export, err
 	return Export{Account: p.Account, Identities: p.Identities}, nil
 }
 
-// DeleteAccount permanently removes the account, its identities and all sessions, so its sessions no longer refresh; tokens already issued stay valid until they expire. Callers must authenticate the request with a service-audience bearer token before invoking it.
+// DeleteAccount permanently removes the account, its identities, all sessions and any public profile and username claim, so its sessions no longer refresh and another account can claim the freed username; tokens already issued stay valid until they expire. Callers must authenticate the request with a service-audience bearer token before invoking it.
 func (s *Service) DeleteAccount(ctx context.Context, accountID string) error {
 	if err := s.store.DeleteAccount(ctx, accountID); err != nil {
 		return s.storeError("delete account", err)
+	}
+	if s.public != nil {
+		if err := s.public.Delete(ctx, accountID); err != nil {
+			return s.storeError("delete public profile", err)
+		}
 	}
 	s.log.InfoContext(ctx, "accounts: account deleted", "account", accountID)
 	return nil

@@ -57,10 +57,12 @@ var onlineHelperSubpackages = map[string]string{
 	"pkg/online/leaderboard/selfhost/storetest":   "pkg/online/leaderboard/selfhost",
 	"pkg/online/liveops/analytics":                "pkg/online/liveops",
 	"pkg/online/liveops/analytics/pgstore":        "pkg/online/liveops",
+	"pkg/online/liveops/consent":                  "pkg/online/liveops",
 	"pkg/online/liveops/crashreport":              "pkg/online/liveops",
 	"pkg/online/liveops/schedule":                 "pkg/online/liveops",
 	"pkg/online/netplay/roomstate":                "pkg/online/netplay",
 	"pkg/online/netplay/wire":                     "pkg/online/netplay",
+	"pkg/online/netplay/worldsync":                "pkg/online/netplay",
 }
 
 func parseShippingChinaOnlineTable(lang string, content string) ([]onlinePackageRow, []string) {
@@ -238,11 +240,13 @@ func TestShippingChinaOnlineTableDetectsDrift(t *testing.T) {
 		"pkg/online/liveops",
 		"pkg/online/liveops/analytics",
 		"pkg/online/liveops/analytics/pgstore",
+		"pkg/online/liveops/consent",
 		"pkg/online/liveops/crashreport",
 		"pkg/online/liveops/schedule",
 		"pkg/online/netplay",
 		"pkg/online/netplay/roomstate",
 		"pkg/online/netplay/wire",
+		"pkg/online/netplay/worldsync",
 	}
 
 	makeClean := func(t *testing.T) string {
