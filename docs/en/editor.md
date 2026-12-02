@@ -52,6 +52,8 @@ import "github.com/nsgo-dev/game/pkg/sceneformat"
 | `tilemaps` | map | Optional named tilemaps referenced from layers via `tilemap.ref`. |
 | `layerOverrides` | map | Changes to inherited layers by name: `space`, `order`, `visible`, `tilemap` (version 2+), plus `parallaxX`, `parallaxY`, `repeatX`, `repeatY`, `repeatWidth`, `repeatHeight` (version 3, requires `inherits`). |
 | `overrides` | map | Changes to inherited objects by ID (version 2+, requires `inherits`). |
+| `parameterValues` | map | Values supplied for parameters declared by the base scene named in `inherits` (version 2+, requires `inherits`); `Resolve` applies them before `overrides`. |
+| `parameters` | list | Ordered list of typed reusable-scene parameter declarations (`name`, `type`, `default`, optional `description`, `bind: [{object, component?, property?, field}]`). |
 | `layers` | list | Ordered list of layers drawn lowest `order` first, preserving document order on ties. |
 | `connections` | list | Optional connections from one object's events to another object's handlers, written after the layers (all versions, see [Connections](#connections-490)). |
 
@@ -1458,7 +1460,9 @@ The object Inspector (`InspectorView`), styled with `design/editor/Spec.dc.html`
 
 ## Reusable scene parameters (#1936)
 
-Scenes may declare typed parameters (`SceneParameter`) with defaults and bindings to fields on their own objects. An instance stores per-use values in its object `parameters` map, while validation rejects duplicate names, unsupported types, wrong defaults, empty bindings, and bindings to missing objects. Existing raw overrides remain available until parameter resolution and inspector/MCP controls are added.
+Scenes may declare typed parameters (`SceneDoc.Parameters`) with `name`, `type` (`float`, `int`, `bool`, `string`, `color`, `vec2`, `vec3`, `asset`), `default`, optional `description`, and one or more bindings (`bind: [{object, component?, property?, field}]`) to fields on their own objects. An instancing object sets per-instance values in `ObjectDoc.Parameters` (`parameters`), and an inheriting scene sets values for its base scene's parameters in `SceneDoc.ParameterValues` (`parameterValues`). Validation and `Resolve` refuse duplicate or unknown parameter names, wrong types, asset-kind mismatches (for example a non-glTF asset bound to `model`), empty bindings, and bindings to missing objects, components, properties, or fields with the file and line number (`sceneformat.LocateError` and `assetcheck`). `Resolve` writes each parameter's effective value (instance/inheriting value or declared `default`) to every bound field **before** raw `overrides`, so explicit overrides still win and existing scenes resolve unchanged. `Encode` preserves fixed key order and float kinds for byte-identical round-trips, and `Clone` and 3-way `Merge` handle both declarations and values.
+
+In the editor, eligible inspector fields on local objects offer a **Promote to parameter** action (`Editor.PromoteFieldToParameter`) that declares a parameter with the field's current value as its default and binds the field in one undo step without changing the resolved scene (one `Undo` removes both). Bound fields display a chip with the parameter's name and edit its default (`Editor.SetSceneParameterDefault`). Selecting a scene instance lists the reused scene's declared parameters (`PARAMETERS`) above raw overrides, with per-parameter reset to default (`Editor.SetInstanceParameter`). Renaming a bound inner object (`Editor.SetObjectID` or `refs.PlanRenameSceneObject`) updates its parameter bindings, moving an `asset`-typed parameter's file (`refs.PlanMove`) updates both defaults and instance/inheriting values, and missing declarations or assets are reported in the Problems panel and `game check`.
 
 ## Generated assets through MCP generator servers (#1053)
 

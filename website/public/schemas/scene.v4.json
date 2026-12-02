@@ -83,6 +83,11 @@
         "$ref": "#/definitions/ObjectOverride"
       }
     },
+    "parameterValues": {
+      "description": "ParameterValues supplies values for parameters declared by the base scene named in Inherits; it requires Inherits. Resolve applies them before Overrides. Version 2.",
+      "type": "object",
+      "additionalProperties": {}
+    },
     "parameters": {
       "description": "Parameters declares the typed values exposed by this reusable scene.",
       "type": "array",

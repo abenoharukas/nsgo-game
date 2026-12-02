@@ -3047,6 +3047,11 @@ strings:
   palette.pluginToolDesc: Plugin tool ({plugin})
   palette.projectFile: Project file
   palette.searchLabel: Search commands, nodes, and files
+  parameters.boundChip: Bound to parameter {name}; editing updates its default
+  parameters.inheritedSection: BASE PARAMETERS
+  parameters.promote: Promote to parameter
+  parameters.reset: Reset {name} to default
+  parameters.section: PARAMETERS
   particles.addBurst: + Add Burst
   particles.addStop: + Stop
   particles.addSubEmitter: + Add Sub-Emitter

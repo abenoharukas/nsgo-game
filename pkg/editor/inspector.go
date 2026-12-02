@@ -1404,6 +1404,11 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 		if overrideKey == "" {
 			return fieldRow(label, control)
 		}
+		isInst := isLocal && info.SourceScene != ""
+		ctrl := controlWithRevert(overrideKey, label, control)
+		if isLocal && !isInst {
+			ctrl = controlWithParamAdornment(cx, ed, rev, isLocal, isInst, objID, "", "", overrideKey, formatParamBindingKey("", "", overrideKey), disabled, ctrl)
+		}
 		return inspectorFieldRow(
 			cx, ed, rev, objID, "", overrideKey, "inspector-"+overrideKey,
 			labelWithOverride(overrideKey, withTooltip(core.Text{
@@ -1415,7 +1420,7 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 					Color:      spec.TextMuted,
 				},
 			}, "")),
-			controlWithRevert(overrideKey, label, control),
+			ctrl,
 		)
 	}
 
@@ -1467,6 +1472,16 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 			}
 		}
 		ctrl := controlWithRevert(overrideKey, label, inspectorNumberBox(cx, ed, cfg))
+		isInst := isLocal && info.SourceScene != ""
+		if isLocal && !isInst {
+			propKey := ""
+			bindField := fieldKey
+			if strings.HasPrefix(fieldKey, "prop:") {
+				propKey = strings.TrimPrefix(fieldKey, "prop:")
+				bindField = propKey
+			}
+			ctrl = controlWithParamAdornment(cx, ed, rev, isLocal, isInst, objID, component, propKey, bindField, formatParamBindingKey(component, propKey, bindField), disabled, ctrl)
+		}
 		return inspectorFieldRow(cx, ed, rev, objID, component, fieldKey, cfg.TestID, lbl, ctrl)
 	}
 
@@ -1877,6 +1892,13 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 						ui.Wrap{Children: actionBtns},
 					},
 				})
+			}
+		}
+
+		// Declared parameters of the reused scene appear above raw overrides on an instance.
+		if isLocal && info.SourceScene != "" {
+			if pSec := instanceParametersSection(cx, ed, rev, objID, info.SourceScene, q, filtering, disabled); pSec != nil {
+				nodes = append(nodes, pSec)
 			}
 		}
 
@@ -2590,7 +2612,14 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 								return 0
 							},
 							OnChange: func(v float64) {
-								ed.report(ed.SetProperty(objID, key, int(math.Round(v))))
+								iv := int(math.Round(v))
+								if isLocal {
+									if p, bound := ed.ParameterBindingFor(objID, "", key, key); bound {
+										ed.report(ed.SetSceneParameterDefault(p.Name, iv))
+										return
+									}
+								}
+								ed.report(ed.SetProperty(objID, key, iv))
 							},
 						}
 						lblInner := inspectorScrubHandle(
@@ -2605,7 +2634,9 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 								Children: []core.Node{lblInner},
 							}
 						}
-						propRows = append(propRows, inspectorFieldRow(cx, ed, rev, objID, "", "prop:"+key, cfg.TestID, lbl, controlWithRevert(ovKey, key, withTrailing(inspectorNumberBox(cx, ed, cfg), del))))
+						isInst := isLocal && info.SourceScene != ""
+						ctrl := controlWithParamAdornment(cx, ed, rev, isLocal, isInst, objID, "", key, key, formatParamBindingKey("", key, key), disabled, controlWithRevert(ovKey, key, withTrailing(inspectorNumberBox(cx, ed, cfg), del)))
+						propRows = append(propRows, inspectorFieldRow(cx, ed, rev, objID, "", "prop:"+key, cfg.TestID, lbl, ctrl))
 					case float64, float32:
 						cfg := inspectorNumberFieldCfg{
 							TestID:   "inspector-prop-" + key,
@@ -2628,6 +2659,12 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 								return 0
 							},
 							OnChange: func(v float64) {
+								if isLocal {
+									if p, bound := ed.ParameterBindingFor(objID, "", key, key); bound {
+										ed.report(ed.SetSceneParameterDefault(p.Name, v))
+										return
+									}
+								}
 								ed.report(ed.SetProperty(objID, key, v))
 							},
 						}
@@ -2643,7 +2680,9 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 								Children: []core.Node{lblInner},
 							}
 						}
-						propRows = append(propRows, inspectorFieldRow(cx, ed, rev, objID, "", "prop:"+key, cfg.TestID, lbl, controlWithRevert(ovKey, key, withTrailing(inspectorNumberBox(cx, ed, cfg), del))))
+						isInst := isLocal && info.SourceScene != ""
+						ctrl := controlWithParamAdornment(cx, ed, rev, isLocal, isInst, objID, "", key, key, formatParamBindingKey("", key, key), disabled, controlWithRevert(ovKey, key, withTrailing(inspectorNumberBox(cx, ed, cfg), del)))
+						propRows = append(propRows, inspectorFieldRow(cx, ed, rev, objID, "", "prop:"+key, cfg.TestID, lbl, ctrl))
 					default:
 						ctrl := typedFieldControl(
 							"inspector-prop-"+key,
@@ -2658,6 +2697,12 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 								return nil
 							},
 							func(val any) {
+								if isLocal {
+									if p, bound := ed.ParameterBindingFor(objID, "", key, key); bound {
+										ed.report(ed.SetSceneParameterDefault(p.Name, val))
+										return
+									}
+								}
 								ed.report(ed.SetProperty(objID, key, val))
 							},
 						)
@@ -2669,7 +2714,9 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 						if isLocal {
 							lbl = plainLabel(key, "", "")
 						}
-						propRows = append(propRows, inspectorFieldRow(cx, ed, rev, objID, "", "prop:"+key, "inspector-prop-"+key, lbl, controlWithRevert(ovKey, key, withTrailing(ctrl, del))))
+						isInst := isLocal && info.SourceScene != ""
+						wrapped := controlWithParamAdornment(cx, ed, rev, isLocal, isInst, objID, "", key, key, formatParamBindingKey("", key, key), disabled, controlWithRevert(ovKey, key, withTrailing(ctrl, del)))
+						propRows = append(propRows, inspectorFieldRow(cx, ed, rev, objID, "", "prop:"+key, "inspector-prop-"+key, lbl, wrapped))
 					}
 				}
 			}
@@ -2758,6 +2805,15 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 							return field.Default
 						}
 						set := func(val any) {
+							if isLocal {
+								if p, bound := ed.ParameterBindingFor(objID, cn, "", field.Name); bound {
+									if err := ed.SetSceneParameterDefault(p.Name, val); err != nil {
+										ed.Status = err.Error()
+										ed.notify()
+									}
+									return
+								}
+							}
 							if cn == sceneformat.Occluder2DComponentName && field.Name == "shape" {
 								if s, ok := val.(string); ok && s == "polygon" {
 									if err := ed.ConvertOccluderToPolygon(objID); err != nil {
@@ -2840,7 +2896,9 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 						if isLocal {
 							lbl = plainLabel(field.Name, labelID, tip)
 						}
-						compRows = append(compRows, inspectorFieldRow(cx, ed, rev, objID, cn, field.Name, testID, lbl, controlWithRevert(ovKey, field.Name, ctrl)))
+						isInst := isLocal && info.SourceScene != ""
+						wrapped := controlWithParamAdornment(cx, ed, rev, isLocal, isInst, objID, cn, "", field.Name, formatParamBindingKey(cn, "", field.Name), disabled, controlWithRevert(ovKey, field.Name, ctrl))
+						compRows = append(compRows, inspectorFieldRow(cx, ed, rev, objID, cn, field.Name, testID, lbl, wrapped))
 					}
 					matchedFields := len(compRows)
 					if matchedFields > 0 {
@@ -2957,7 +3015,14 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 								return 0
 							},
 							OnChange: func(v float64) {
-								ed.report(ed.SetComponentField(objID, cn, fk, int(math.Round(v))))
+								iv := int(math.Round(v))
+								if isLocal {
+									if p, bound := ed.ParameterBindingFor(objID, cn, "", fk); bound {
+										ed.report(ed.SetSceneParameterDefault(p.Name, iv))
+										return
+									}
+								}
+								ed.report(ed.SetComponentField(objID, cn, fk, iv))
 							},
 						}
 						compRows = append(compRows, scrubFieldRow(ovKey, fk, labelID, "", cn, fk, cfg))
@@ -2980,6 +3045,12 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 								return 0
 							},
 							OnChange: func(v float64) {
+								if isLocal {
+									if p, bound := ed.ParameterBindingFor(objID, cn, "", fk); bound {
+										ed.report(ed.SetSceneParameterDefault(p.Name, v))
+										return
+									}
+								}
 								ed.report(ed.SetComponentField(objID, cn, fk, v))
 							},
 						}
@@ -3000,6 +3071,12 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 								return nil
 							},
 							func(val any) {
+								if isLocal {
+									if p, bound := ed.ParameterBindingFor(objID, cn, "", fk); bound {
+										ed.report(ed.SetSceneParameterDefault(p.Name, val))
+										return
+									}
+								}
 								ed.report(ed.SetComponentField(objID, cn, fk, val))
 							},
 						)
@@ -3012,7 +3089,9 @@ func inspectorFieldsView(cx *core.Scope, ed *Editor, rev *core.Signal[uint64], o
 						if isLocal {
 							lbl = plainLabel(fk, labelID, "")
 						}
-						compRows = append(compRows, inspectorFieldRow(cx, ed, rev, objID, cn, fk, testID, lbl, controlWithRevert(ovKey, fk, ctrl)))
+						isInst := isLocal && info.SourceScene != ""
+						wrapped := controlWithParamAdornment(cx, ed, rev, isLocal, isInst, objID, cn, "", fk, formatParamBindingKey(cn, "", fk), disabled, controlWithRevert(ovKey, fk, ctrl))
+						compRows = append(compRows, inspectorFieldRow(cx, ed, rev, objID, cn, fk, testID, lbl, wrapped))
 					}
 				}
 				if len(compRows) > 0 || (!filtering && len(m) == 0) || (filtering && matchesInspectorFilter(q, compTitle, cn)) {

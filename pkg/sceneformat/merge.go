@@ -133,7 +133,8 @@ func (m *sceneMerger) run() *MergeResult {
 	out.AmbientColor = mergeScalar(m, &sceneSide, conflictCtx{scope: "scene"}, "ambientColor", m.base.AmbientColor, m.ours.AmbientColor, m.theirs.AmbientColor)
 	out.Camera = m.mergeCamera(&sceneSide, m.base.Camera, m.ours.Camera, m.theirs.Camera)
 	out.Environment = m.mergeEnvironment(&sceneSide, m.base.Environment, m.ours.Environment, m.theirs.Environment)
-	out.Parameters = mergeSceneParameters(m.base.Parameters, m.ours.Parameters, m.theirs.Parameters)
+	out.ParameterValues = m.mergeAnyMap(&sceneSide, conflictCtx{scope: "scene"}, "parameterValues", m.base.ParameterValues, m.ours.ParameterValues, m.theirs.ParameterValues)
+	out.Parameters = m.mergeSceneParameters(&sceneSide, m.base.Parameters, m.ours.Parameters, m.theirs.Parameters)
 	if side := sceneSide.side(); side != "" {
 		m.addMerged("scene", "", side, "changed")
 	}
@@ -217,14 +218,37 @@ func (s *sideTracker) side() string {
 // version across base, ours and theirs (never dropping below base) and never
 // emits a field conflict on version itself. Compatibility of the combined
 // document at that version is enforced by the post-merge Validate gate.
-func mergeSceneParameters(base, ours, theirs []SceneParameter) []SceneParameter {
-	if slices.EqualFunc(ours, theirs, func(a, b SceneParameter) bool { return reflect.DeepEqual(a, b) }) {
-		return slices.Clone(ours)
+func (m *sceneMerger) mergeSceneParameters(st *sideTracker, base, ours, theirs []SceneParameter) []SceneParameter {
+	eq := func(a, b []SceneParameter) bool {
+		return slices.EqualFunc(a, b, func(x, y SceneParameter) bool { return reflect.DeepEqual(x, y) })
 	}
-	if reflect.DeepEqual(ours, base) {
-		return slices.Clone(theirs)
+	if eq(ours, theirs) {
+		if !eq(ours, base) {
+			st.mark(true, true)
+		}
+		return cloneSceneParameters(ours)
 	}
-	return slices.Clone(ours)
+	if eq(ours, base) {
+		st.mark(false, true)
+		return cloneSceneParameters(theirs)
+	}
+	if eq(theirs, base) {
+		st.mark(true, false)
+		return cloneSceneParameters(ours)
+	}
+	var baseVal any
+	if m.hasBase {
+		baseVal = toYAMLValue(base)
+	}
+	m.addConflict(MergeConflict{
+		Kind:   ConflictField,
+		Scope:  "scene",
+		Field:  "parameters",
+		Base:   baseVal,
+		Ours:   toYAMLValue(ours),
+		Theirs: toYAMLValue(theirs),
+	})
+	return cloneSceneParameters(ours)
 }
 
 func mergeVersion(st *sideTracker, base, ours, theirs int) int {

@@ -52,6 +52,8 @@ import "github.com/nsgo-dev/game/pkg/sceneformat"
 | `tilemaps` | 映射 | 可选的命名瓦片地图定义，供图层通过 `tilemap.ref` 引用。 |
 | `layerOverrides` | 映射 | 按名称修改继承来的图层：`space`、`order`、`visible`、`tilemap`（版本 2 及以上），以及 `parallaxX`、`parallaxY`、`repeatX`、`repeatY`、`repeatWidth`、`repeatHeight`（版本 3，需要 `inherits`）。 |
 | `overrides` | 映射 | 按 ID 修改继承来的对象（版本 2 及以上，需要 `inherits`）。 |
+| `parameterValues` | 映射 | 传给 `inherits` 所指基础场景声明的参数值（版本 2 及以上，需要 `inherits`）；`Resolve` 会在 `overrides` 之前应用它们。 |
+| `parameters` | 列表 | 可复用场景声明的类型化参数有序列表（`name`、`type`、`default`、可选 `description` 与 `bind: [{object, component?, property?, field}]`）。 |
 | `layers` | 列表 | 有序图层列表，按 `order` 从小到大绘制，`order` 相同时保持文档顺序。 |
 | `connections` | 列表 | 可选，把一个对象的事件连接到另一个对象的处理函数，写在图层之后（所有版本均可用，见[连接](#连接490)）。 |
 
@@ -1458,7 +1460,9 @@ func main() {
 
 ## 可复用场景参数（#1936）
 
-场景可以声明带默认值、绑定到自身对象字段的类型化参数（`SceneParameter`）。实例在对象的 `parameters` 映射中保存每次使用的值；验证会拒绝重复名称、不支持的类型、错误默认值、空绑定及绑定到不存在对象的情况。在参数解析与检查器/MCP 控件完成前，现有原始覆盖仍可使用。
+场景可通过 `SceneDoc.Parameters` 声明类型化参数，包含 `name`、`type`（`float`、`int`、`bool`、`string`、`color`、`vec2`、`vec3`、`asset`）、`default`、可选的 `description`，以及一条或多条指向自身对象字段的绑定（`bind: [{object, component?, property?, field}]`）。实例化对象通过 `ObjectDoc.Parameters`（`parameters`）传入单实例参数值，继承场景通过 `SceneDoc.ParameterValues`（`parameterValues`）传入基础场景的参数值。校验与 `Resolve` 会拒绝重复或未知参数名、错误类型、资源种类不匹配（例如把非 glTF 资源绑定到 `model`）、空绑定以及绑定到不存在的对象、组件、属性或字段，并报告具体文件与行号（`sceneformat.LocateError` 与 `assetcheck`）。`Resolve` 在应用原始 `overrides` **之前**把每个参数的有效值（传入值或声明的 `default`）写入所有绑定字段，因此显式覆盖仍然优先，现有场景的解析结果保持完全不变。`Encode` 保持固定键顺序与浮点数类型以保证逐字节往返一致，`Clone` 与三方 `Merge` 均完整支持参数声明与参数值。
+
+在编辑器中，当前场景自身对象的可提升检查器字段提供 **提升为参数** 操作（`Editor.PromoteFieldToParameter`），在单个撤销步骤内以字段当前值为默认值声明参数并绑定该字段，且不改变解析后的场景输出（一次 `Undo` 即可同时移除声明与绑定）。已绑定的字段会显示参数名标签芯片，编辑该字段即更新参数默认值（`Editor.SetSceneParameterDefault`）。选中场景实例时，检查器会在原始覆盖上方列出被复用场景声明的参数（**参数**），并支持按参数还原为默认值（`Editor.SetInstanceParameter`）。重命名内部绑定对象（`Editor.SetObjectID` 或 `refs.PlanRenameSceneObject`）会自动更新参数绑定，移动 `asset` 类型参数引用的文件（`refs.PlanMove`）会同时更新默认值与实例/继承参数值，缺失参数声明或缺失资源会在问题面板与 `game check` 中报告。
 
 ## 通过 MCP 生成器服务器生成资源（#1053）
 
