@@ -2456,10 +2456,10 @@ troops:
 
 | Files | Version | Read and written by | Fields |
 | --- | --- | --- | --- |
-| Any `.yaml` file the game embeds, such as `achievements.yaml` | `version: 1` or `2` | `achievements.Parse`, `achievements.Encode` | [achievements](achievements.md) |
+| Any `.yaml` file the game embeds, such as `achievements.yaml` | `version: 1`, `2`, or `3` | `achievements.Parse`, `achievements.Encode` | [achievements](achievements.md) |
 
 ```yaml
-version: 2
+version: 3
 achievements:
   - id: gem-collector
     title: Gem Collector
@@ -2475,6 +2475,9 @@ achievements:
           - 100
           - 250
       newgrounds: "12345"
+      epic:
+        achievement: EPIC_GEMS
+        stat: gems_cleared
 ```
 
 <!-- format: online/leaderboard -->
@@ -2482,10 +2485,10 @@ achievements:
 
 | Files | Version | Read and written by | Fields |
 | --- | --- | --- | --- |
-| Any `.yaml` file the game embeds, such as `leaderboards.yaml` | `version: 1` or `2` | `leaderboard.Parse`, `leaderboard.Catalog.Encode` | [leaderboard](leaderboard.md) |
+| Any `.yaml` file the game embeds, such as `leaderboards.yaml` | `version: 1`, `2`, or `3` | `leaderboard.Parse`, `leaderboard.Catalog.Encode` | [leaderboard](leaderboard.md) |
 
 ```yaml
-version: 2
+version: 3
 leaderboards:
   - name: high-score
     gameCenter: dev.nsgo.game.example.high_score
@@ -2494,6 +2497,9 @@ leaderboards:
       name: global_high
       sort: desc
       display: numeric
+    epic:
+      id: high_score_board
+      stat: high_score_stat
     miniGame:
       key: best
       order: desc
