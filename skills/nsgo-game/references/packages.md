@@ -31,6 +31,7 @@ Every non-internal package under `github.com/nsgo-dev` (shown relative to that p
 | `game/pkg/entities` | Experimental | Generational ECS `World`, typed component stores, indexed `Groups` (`InGroup`/`FirstInGroup`), `Transform2D`/`Hierarchy2D` navigation, `Prefab`, codecs |
 | `game/pkg/expr` | Stable | Deterministic expression language with typed game functions, parse-time type checking and node and depth cost limits |
 | `game/pkg/assets` | Experimental | Async per-scene asset groups, `Manager`, reactive loading progress, `LoadingScreen`, DLC manifests |
+| `game/pkg/assets/remote` | Experimental | Remote asset and DLC catalog loading over HTTP with cache and integrity validation |
 | `game/pkg/resource` | Experimental | Shared YAML resources (materials, curves, gradients, clips, UI themes, physics materials) and `Library` |
 | `game/pkg/text` | Experimental | AngelCode BMFont bitmap fonts, 2D/3D MSDF/SDF fonts and `DrawPlatform` |
 | `game/pkg/particles` | Experimental | Seeded deterministic 2D `Emitter`, spawn shapes, bursts and YAML definitions |
@@ -83,6 +84,7 @@ Every non-internal package under `github.com/nsgo-dev` (shown relative to that p
 | `game/pkg/math3d` | Experimental | 3D vectors, matrices, quaternions, transforms, AABBs, rays and frustums |
 | `game/pkg/scene3d` | Experimental | 3D node tree, sockets/attachments, dynamic BVH, Orbit/FPS/ThirdPerson cameras, picking, decals |
 | `game/pkg/render3d` | Experimental | GPU mesh buffers, textures/samplers, culling, sorting, 0-alloc instancing, LODs, gizmos, trails, `RenderStats`, GPU debug groups, `FrameCapture` and live `Resources()` |
+| `game/pkg/render3d/lightbake` | Experimental | Deterministic lightmap baking for scene-model meshes with UV2 validation and sidecar output |
 | `game/pkg/scenemodel` | Experimental | Scene file objects drawn in 3D: built-in primitives (`mesh`) and glTF models (`model`, `modelNode`, `modelMesh`) with material overrides, built into a `scene3d` tree with bounds, and a lit, textured `Renderer` |
 | `game/pkg/anim3d` | Experimental | 3D pose state machines, 1D/2D blend spaces, bone masks, clip events, IK, skeleton modifier stack (look-at, two-bone/chain CCD & FABRIK IK with joint limits, foot placement), YAML graphs, root motion |
 | `game/pkg/physics3d` | Experimental | 3D rigid bodies, shapes, raycasts, sweeps and character movement |
@@ -99,6 +101,7 @@ Every non-internal package under `github.com/nsgo-dev` (shown relative to that p
 | Package | Status | Purpose |
 | --- | --- | --- |
 | `game/pkg/ai` | Stable | Steering behaviors, ORCA avoidance, 2D `NavCrowd`, behavior trees, utility AI, GOAP, tactical queries and perception (sight, hearing, memory) |
+| `game/pkg/ai/smart3d` | Experimental | 3D smart-object queries and scoring helpers for agent decision making |
 | `game/pkg/ai/cover3d` | Experimental | `ai` cover points generated from the colliders of a `physics3d` world on the XZ plane |
 | `game/pkg/ai/perception3d` | Experimental | `ai` perception for 3D agents on `math3d.Vec3`, with `physics3d` line of sight |
 | `game/pkg/pathfind` | Stable | Grid `AStar`, HPA*, JPS, graph and waypoint search, 2D `NavMesh` with `NavAgent`, tiled meshes and budgeted path queues |
@@ -151,6 +154,7 @@ Every non-internal package under `github.com/nsgo-dev` (shown relative to that p
 | `game/pkg/online/gameserver` | Experimental | Headless fixed-step `Runner` for dedicated game servers with multiple match loops |
 | `game/pkg/online/gameserver/loadtest` | Experimental | Headless network load-test bot runner (`Client`, `Load`, `Run`, `RunWith`, `Main`) over WebSocket and UDP with deterministic YAML reports and `/metrics` sampling |
 | `game/pkg/online/liveops` | Experimental | Cloud sync interfaces (`CloudSync`), conflict handling and liveops helpers |
+| `game/pkg/online/liveops/consent` | Experimental | Consent purposes, records and policy evaluation for liveops services |
 | `game/pkg/online/liveops/analytics` | Experimental | NSGo-free analytics wire contract, YAML event catalog, daily JSON Lines sink, HTTP collector and server-side event emission |
 | `game/pkg/online/liveops/analytics/pgstore` | Experimental | PostgreSQL JSONB sink for `game/pkg/online/liveops/analytics` |
 | `game/cmd/analyticsd` | Experimental | Self-hosted analytics collector daemon |
@@ -168,6 +172,7 @@ Every non-internal package under `github.com/nsgo-dev` (shown relative to that p
 | `game/pkg/online/lan` | Experimental | LAN game advertisements (`Game`) with validated player counts and deterministic TXT metadata |
 | `game/pkg/online/portmap` | Experimental | Gateway port-mapping contract (`Request`, `Mapping`, `Provider`) for player-hosted servers |
 | `game/pkg/online/antiaddiction` | Experimental | Mainland China minor play windows (`Window`) and spending caps (`SpendAllowed`) on the server's clock and holiday calendar |
+| `game/pkg/online/antiaddiction/nppa` | Experimental | NPPA real-name and minor-protection adapter contracts for mainland China releases |
 | `game/pkg/online/storeverify` | Experimental | NSGo-free server verification of App Store StoreKit 2 JWS transactions and Server Notifications V2 (`AppStore`, `NotificationHandler`) plus ES256 promotional offer signing (`SignPromotionalOffer`) |
 | `game/pkg/online/storeverify/wechatpay` | Experimental | NSGo-free server side of WeChat mini game payments: signed orders and idempotent delivery notifications |
 | `game/pkg/online/accounts` | Experimental | Self-hosted player accounts, guest upgrades, OAuth/email, argon2id passwords |
