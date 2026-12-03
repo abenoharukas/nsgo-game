@@ -297,6 +297,7 @@ type BuildReleaseSnapshot struct {
 	ReleaseNotesSinceRef   string                      `json:"releaseNotesSinceRef"`
 	PermissionProfile      AgentPermissionProfile      `json:"permissionProfile"`
 	UploadReview           ReleaseUploadReviewSnapshot `json:"uploadReview"`
+	MiniPrograms           []MiniProgramStatus         `json:"miniPrograms,omitempty"`
 	Preflight              BuildPreflightSummary       `json:"preflight"`
 	StoreWarnings          []BuildReadinessItem        `json:"storeWarnings,omitempty"`
 	Presets                []BuildPresetEntry          `json:"presets"`
@@ -359,6 +360,7 @@ type buildReleaseState struct {
 	permissionProfile      AgentPermissionProfile
 	keychainAccounts       map[PublishDestination]string
 	uploadReview           releaseUploadReviewState
+	miniPrograms           miniProgramState
 	preflight              BuildPreflightSummary
 	storeWarnings          []BuildReadinessItem
 	baseline               LastReleaseBaseline
@@ -606,6 +608,7 @@ func (e *Editor) BuildReleaseSnapshot() BuildReleaseSnapshot {
 		ReleaseNotesSinceRef:   e.buildRelease.notesSinceRef,
 		PermissionProfile:      profile,
 		UploadReview:           uploadReviewSnap,
+		MiniPrograms:           e.miniProgramStatusesLocked(),
 		Preflight:              e.buildRelease.preflight,
 		StoreWarnings:          slices.Clone(e.buildRelease.storeWarnings),
 		Presets:                presets,
@@ -2607,6 +2610,7 @@ func (e *Editor) stopReleaseBuild() {
 		return
 	}
 	e.CancelReleaseUpload()
+	e.CancelMiniProgramTask()
 	e.buildRelease.mu.Lock()
 	run := e.buildRelease.run
 	e.buildRelease.run = nil
@@ -2639,6 +2643,7 @@ func (e *Editor) resetBuildReleaseForProject() {
 	e.buildRelease.notesInitialized = false
 	e.buildRelease.keychainAccounts = nil
 	e.buildRelease.uploadReview = releaseUploadReviewState{}
+	e.buildRelease.miniPrograms = miniProgramState{}
 	e.buildRelease.preflight = BuildPreflightSummary{}
 	e.buildRelease.storeWarnings = nil
 	e.buildRelease.baseline = LastReleaseBaseline{}
