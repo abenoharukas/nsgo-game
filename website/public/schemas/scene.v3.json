@@ -2168,7 +2168,6 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 4294967295
-
         },
         "z": {
           "description": "Z orders objects within the layer, children included; lower Z draws first, and ties keep document order with each parent before its children.",
@@ -2720,7 +2719,6 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 4294967295
-
         },
         "z": {
           "description": "Z replaces the object's draw order within its layer.",
