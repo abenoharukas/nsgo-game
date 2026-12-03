@@ -214,3 +214,21 @@ func TestSetNSGoMiniProgramAppIDRefusesBadInput(t *testing.T) {
 		t.Fatalf("new file = %q, %v", out, err)
 	}
 }
+
+func TestSetNSGoMiniGameAppIDKeepsTheMiniProgramOne(t *testing.T) {
+	in := []byte("name: Demo\nminiprogram:\n  appid:\n    wechat: wxd678efh567hg6787\n")
+	out, err := project.SetNSGoMiniGameAppID(in, "wechat", "wx0123456789abcdef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "name: Demo\nminiprogram:\n  appid:\n    wechat: wxd678efh567hg6787\nminigame:\n  appid:\n    wechat: wx0123456789abcdef\n"; string(out) != want {
+		t.Fatalf("out =\n%s\nwant\n%s", out, want)
+	}
+	out, err = project.SetNSGoMiniGameAppID(out, "wechat", "")
+	if err != nil || !bytes.Equal(out, in) {
+		t.Fatalf("removing the mini game AppID = %q, %v; want the input back", out, err)
+	}
+	if _, err := project.SetNSGoMiniGameAppID(nil, "qq", "x"); err == nil {
+		t.Fatal("a mini game platform NSGo has no target for was accepted")
+	}
+}

@@ -132,10 +132,19 @@ func (e *CapExceededError) Error() string {
 // it returns false, subpackage mappings collapse into the main package.
 func SupportsSubpackages(platformOrTarget string) bool {
 	p := strings.TrimSpace(platformOrTarget)
-	if p == "miniprogram" || strings.HasPrefix(p, "miniprogram_") || p == "minigame" || strings.HasPrefix(p, "minigame_") {
+	if p == "miniprogram" || strings.HasPrefix(p, "miniprogram_") || isMiniGame(p) {
 		return true
 	}
 	return false
+}
+
+// MiniGameModuleSubpackage is the subpackage NSGo puts a mini game's Go module in, so a delivery subpackage of a minigame target may not take its name.
+const MiniGameModuleSubpackage = "nsgo-app"
+
+// isMiniGame reports whether platformOrTarget is the minigame platform or one of its targets.
+func isMiniGame(platformOrTarget string) bool {
+	p := strings.TrimSpace(platformOrTarget)
+	return p == "minigame" || strings.HasPrefix(p, "minigame_")
 }
 
 // LayoutOptions configures LayoutWithOptions.
@@ -224,6 +233,9 @@ func LayoutWithOptions(opts LayoutOptions) (Report, error) {
 			}
 			if name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
 				return out, fmt.Errorf("assets: subpackage name %q must be a single path segment", name)
+			}
+			if name == MiniGameModuleSubpackage && isMiniGame(opts.Platform) {
+				return out, fmt.Errorf("assets: subpackage name %q is reserved for the mini game's Go module", name)
 			}
 			gs := delivery.Subpackages[name]
 			for _, g := range gs {

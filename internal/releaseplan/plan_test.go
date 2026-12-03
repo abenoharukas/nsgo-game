@@ -470,3 +470,30 @@ func TestBuildVersionAndSigningOverrides(t *testing.T) {
 		t.Fatalf("Args = %q, want %q", plan.Args, wantArgs)
 	}
 }
+
+func TestReadNSGoSettingsMiniGameAppID(t *testing.T) {
+	dir := t.TempDir()
+	yamlText := "name: Demo\nid: dev.example.demo\nversion: 1.0.0\nminiprogram:\n  appid:\n    wechat: wxd678efh567hg6787\nminigame:\n  appid:\n    wechat: ' wx0123456789abcdef '\n  subpackages: [{name: levels, resources: [levels]}]\n"
+	if err := os.WriteFile(filepath.Join(dir, project.NSGoFileName), []byte(yamlText), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadNSGoSettings(dir)
+	if err != nil {
+		t.Fatalf("ReadNSGoSettings: %v", err)
+	}
+	if want := map[string]string{"wechat": "wx0123456789abcdef"}; !reflect.DeepEqual(got.MiniGameAppID, want) {
+		t.Fatalf("MiniGameAppID = %v, want %v", got.MiniGameAppID, want)
+	}
+	if want := map[string]string{"wechat": "wxd678efh567hg6787"}; !reflect.DeepEqual(got.MiniProgramAppID, want) {
+		t.Fatalf("MiniProgramAppID = %v, want %v", got.MiniProgramAppID, want)
+	}
+}
+
+func TestMiniGameIsExperimental(t *testing.T) {
+	for _, target := range []string{"minigame_wechat", "minigame_douyin"} {
+		info, ok := Experimental[PlatformOf(target)]
+		if !ok || info.Platform != MiniGamePlatform || !strings.Contains(info.IssueURL, "/issues/2671") {
+			t.Fatalf("Experimental[PlatformOf(%q)] = %+v, %v", target, info, ok)
+		}
+	}
+}

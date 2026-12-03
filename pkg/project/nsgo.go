@@ -226,6 +226,19 @@ func SetNSGoMiniProgramAppID(nsgoYAML []byte, platform, appID string) ([]byte, e
 	if !slices.Contains(nsgoTargets, "miniprogram_"+platform) {
 		return nil, fmt.Errorf("project: unknown mini program platform %q", platform)
 	}
+	return setNSGoAppID(nsgoYAML, "miniprogram", platform, appID)
+}
+
+// SetNSGoMiniGameAppID returns nsgoYAML, an nsgo.yaml's contents (empty for a new one), with minigame.appid.<platform> set to appID, or removed when appID is empty. platform is the name after minigame_ in an NSGo target (wechat, douyin). Every other key and comment is kept. A mini game is registered apart from its mini program, and NSGo builds the mini game target with this AppID.
+func SetNSGoMiniGameAppID(nsgoYAML []byte, platform, appID string) ([]byte, error) {
+	if !slices.Contains(nsgoTargets, "minigame_"+platform) {
+		return nil, fmt.Errorf("project: unknown mini game platform %q", platform)
+	}
+	return setNSGoAppID(nsgoYAML, "minigame", platform, appID)
+}
+
+// setNSGoAppID sets section.appid.<platform> in nsgoYAML to appID, removing it and any section it leaves empty when appID is empty.
+func setNSGoAppID(nsgoYAML []byte, section, platform, appID string) ([]byte, error) {
 	var doc yaml.Node
 	if len(bytes.TrimSpace(nsgoYAML)) > 0 {
 		if err := yaml.Unmarshal(nsgoYAML, &doc); err != nil {
@@ -239,9 +252,9 @@ func SetNSGoMiniProgramAppID(nsgoYAML []byte, platform, appID string) ([]byte, e
 		return nil, fmt.Errorf("project: %s is not a YAML mapping", NSGoFileName)
 	}
 	root := doc.Content[0]
-	mini := mappingValue(root, "miniprogram")
+	mini := mappingValue(root, section)
 	if isNull(mini) {
-		deleteKey(root, "miniprogram")
+		deleteKey(root, section)
 		mini = nil
 	}
 	if mini == nil {
@@ -249,10 +262,10 @@ func SetNSGoMiniProgramAppID(nsgoYAML []byte, platform, appID string) ([]byte, e
 			return nsgoYAML, nil
 		}
 		mini = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-		root.Content = append(root.Content, scalarNode("miniprogram"), mini)
+		root.Content = append(root.Content, scalarNode(section), mini)
 	}
 	if mini.Kind != yaml.MappingNode {
-		return nil, fmt.Errorf("project: %s miniprogram is not a mapping", NSGoFileName)
+		return nil, fmt.Errorf("project: %s %s is not a mapping", NSGoFileName, section)
 	}
 	ids := mappingValue(mini, "appid")
 	if isNull(ids) {
@@ -264,14 +277,14 @@ func SetNSGoMiniProgramAppID(nsgoYAML []byte, platform, appID string) ([]byte, e
 		mini.Content = append(mini.Content, scalarNode("appid"), ids)
 	}
 	if ids.Kind != yaml.MappingNode {
-		return nil, fmt.Errorf("project: %s miniprogram.appid is not a mapping", NSGoFileName)
+		return nil, fmt.Errorf("project: %s %s.appid is not a mapping", NSGoFileName, section)
 	}
 	setScalar(ids, platform, appID)
 	if len(ids.Content) == 0 {
 		deleteKey(mini, "appid")
 	}
 	if len(mini.Content) == 0 {
-		deleteKey(root, "miniprogram")
+		deleteKey(root, section)
 	}
 
 	var buf bytes.Buffer

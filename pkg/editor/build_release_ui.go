@@ -3252,7 +3252,7 @@ func buildReviewUploadItemRow(cx *core.Scope, p theme.Palette, ed *Editor, it Re
 	if mini && it.AppID != "" {
 		trackText.Content = ed.T("buildRelease.miniAppID", l10n.Param("appid", it.AppID), l10n.Param("track", it.Track))
 	} else if mini {
-		trackText = core.Text{TestID: "build-upload-appid-missing-" + plat, Content: ed.T("buildRelease.miniAppIDMissing", l10n.Param("provider", provider)), Style: core.Style{FontSize: 11, Color: p.Warning.Fg}}
+		trackText = core.Text{TestID: "build-upload-appid-missing-" + plat, Content: ed.T("buildRelease.miniAppIDMissing", l10n.Param("key", miniAppIDKey(it.Platform, provider))), Style: core.Style{FontSize: 11, Color: p.Warning.Fg}}
 	}
 
 	rowChildren := []core.Node{

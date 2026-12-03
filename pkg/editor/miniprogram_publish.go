@@ -15,13 +15,16 @@ import (
 
 	"github.com/nsgo-dev/game/internal/releaseplan"
 	"github.com/nsgo-dev/game/pkg/project"
+	"github.com/nsgo-dev/nsgo/targets"
 )
 
 // MiniProgramPreflight contains the non-secret inputs checked before a
 // developer-tool upload starts. The upload key itself is never returned in a
 // readiness item or error.
 type MiniProgramPreflight struct {
-	Provider    string
+	Provider string
+	// MiniGame is true for a mini game upload, whose AppID nsgo.yaml keeps under minigame.appid rather than miniprogram.appid.
+	MiniGame    bool
 	AppID       string
 	Version     string
 	Description string
@@ -51,8 +54,42 @@ func miniProgramProvider(dest PublishDestination) (string, bool) {
 	}
 }
 
+// miniAppIDSection is the nsgo.yaml section that keeps the AppID of an upload row for platform: minigame for a mini game preset, which is registered apart from its mini program, else miniprogram.
+func miniAppIDSection(platform string) string {
+	if platform == releaseplan.MiniGamePlatform {
+		return releaseplan.MiniGamePlatform
+	}
+	return targets.MiniProgram
+}
+
+// miniAppIDKey is the nsgo.yaml key of provider's AppID for an upload row of platform, such as minigame.appid.wechat.
+func miniAppIDKey(platform, provider string) string {
+	return miniAppIDSection(platform) + ".appid." + provider
+}
+
+// miniPublishTarget returns the provider and the NSGo target that dest uploads for an export preset of platform that built builtTargets. A minigame preset uploads its minigame_<provider> target and a mini program preset its miniprogram_<provider> target; a minigame preset whose builtTargets name neither that target nor the whole minigame platform is refused, since it built no package for that provider.
+func miniPublishTarget(platform string, dest PublishDestination, builtTargets []string) (provider, target string, err error) {
+	provider, ok := miniProgramProvider(dest)
+	if !ok {
+		return "", "", fmt.Errorf("%w: %q", ErrInvalidPublishDestination, dest)
+	}
+	if platform != releaseplan.MiniGamePlatform {
+		return provider, targets.MiniProgram + "_" + provider, nil
+	}
+	target = releaseplan.MiniGamePlatform + "_" + provider
+	if len(builtTargets) > 0 && !slices.Contains(builtTargets, target) && !slices.Contains(builtTargets, releaseplan.MiniGamePlatform) {
+		return "", "", fmt.Errorf("editor: this minigame preset builds %s, not %s; add %s to its targets before uploading to %s", strings.Join(builtTargets, ", "), target, target, dest.DisplayName())
+	}
+	return provider, target, nil
+}
+
 // ValidateMiniProgramAppID checks that appID looks like an AppID the provider ("wechat" or "douyin") issues: its prefix (wx or tt) followed by ASCII letters and digits only. The error names nsgo.yaml's miniprogram.appid key, where the AppID is kept.
 func ValidateMiniProgramAppID(provider, appID string) error {
+	return validateMiniAppID(targets.MiniProgram, provider, appID)
+}
+
+// validateMiniAppID is ValidateMiniProgramAppID for an AppID nsgo.yaml keeps under section (miniprogram or minigame), which the missing-AppID error names.
+func validateMiniAppID(section, provider, appID string) error {
 	var prefix string
 	switch strings.ToLower(strings.TrimSpace(provider)) {
 	case "wechat":
@@ -63,7 +100,7 @@ func ValidateMiniProgramAppID(provider, appID string) error {
 		return fmt.Errorf("editor: unsupported mini-program provider %q", provider)
 	}
 	if appID == "" {
-		return fmt.Errorf("editor: mini-program app id is required: set miniprogram.appid.%s in nsgo.yaml", provider)
+		return fmt.Errorf("editor: mini-program app id is required: set %s.appid.%s in nsgo.yaml", section, provider)
 	}
 	ok := strings.HasPrefix(appID, prefix) && len(appID) > len(prefix) && len(appID) <= maxMiniProgramAppIDLen
 	for i := 0; ok && i < len(appID); i++ {
@@ -98,7 +135,11 @@ func ValidateMiniProgramPreflight(p MiniProgramPreflight) error {
 	if provider != "wechat" && provider != "douyin" {
 		return fmt.Errorf("editor: unsupported mini-program provider %q", p.Provider)
 	}
-	if err := ValidateMiniProgramAppID(provider, p.AppID); err != nil {
+	section := targets.MiniProgram
+	if p.MiniGame {
+		section = releaseplan.MiniGamePlatform
+	}
+	if err := validateMiniAppID(section, provider, p.AppID); err != nil {
 		return err
 	}
 	version := strings.TrimSpace(p.Version)
@@ -232,6 +273,11 @@ func isMajorMinorPatch(version string) bool {
 
 // miniProgramAppID returns the AppID nsgo.yaml beside the open project sets for dest under miniprogram.appid, or "" when dest is not a mini program destination or none is set.
 func (e *Editor) miniProgramAppID(dest PublishDestination) string {
+	return e.miniAppID(targets.MiniProgram, dest)
+}
+
+// miniAppID returns the AppID nsgo.yaml beside the open project sets for dest under the section an upload row of platform reads (miniAppIDSection): minigame.appid for a minigame preset, else miniprogram.appid; "" when dest is not a mini program destination or none is set.
+func (e *Editor) miniAppID(platform string, dest PublishDestination) string {
 	provider, ok := miniProgramProvider(dest)
 	if !ok || e == nil || e.ProjectPath == "" {
 		return ""
@@ -240,11 +286,24 @@ func (e *Editor) miniProgramAppID(dest PublishDestination) string {
 	if err != nil {
 		return ""
 	}
+	if miniAppIDSection(platform) == releaseplan.MiniGamePlatform {
+		return cfg.MiniGameAppID[provider]
+	}
 	return cfg.MiniProgramAppID[provider]
 }
 
-// SetMiniProgramAppID validates appID and saves it as the AppID of dest (PublishDestWeChat or PublishDestDouyin) in nsgo.yaml's miniprogram.appid beside the open project, the AppID NSGo builds the mini program with, keeping every other key and comment. The AppID is not a secret, so it lives in the project; the upload key stays in the system keychain.
+// SetMiniProgramAppID validates appID and saves it as the AppID of dest (PublishDestWeChat or PublishDestDouyin) in nsgo.yaml's miniprogram.appid beside the open project, the AppID NSGo builds the mini program with, keeping every other key and comment. The AppID is not a secret, so it lives in the project; the upload key stays in the system keychain. Mini game rows keep their own AppID (SetMiniGameAppID).
 func (e *Editor) SetMiniProgramAppID(dest PublishDestination, appID string) error {
+	return e.setMiniAppID(targets.MiniProgram, dest, appID)
+}
+
+// SetMiniGameAppID is SetMiniProgramAppID for a mini game: it saves appID under nsgo.yaml's minigame.appid, the AppID NSGo builds and uploads the minigame_<provider> target with, and sets it on the minigame rows of Review uploads that point at dest.
+func (e *Editor) SetMiniGameAppID(dest PublishDestination, appID string) error {
+	return e.setMiniAppID(releaseplan.MiniGamePlatform, dest, appID)
+}
+
+// setMiniAppID saves appID as dest's AppID under nsgo.yaml's section (miniprogram or minigame) and sets it on the Review uploads rows that point at dest and read that section.
+func (e *Editor) setMiniAppID(section string, dest PublishDestination, appID string) error {
 	if e == nil || e.ProjectPath == "" {
 		return ErrNoProject
 	}
@@ -253,7 +312,7 @@ func (e *Editor) SetMiniProgramAppID(dest PublishDestination, appID string) erro
 		return fmt.Errorf("editor: %s is not a mini-program destination", dest.DisplayName())
 	}
 	appID = strings.TrimSpace(appID)
-	if err := ValidateMiniProgramAppID(provider, appID); err != nil {
+	if err := validateMiniAppID(section, provider, appID); err != nil {
 		return err
 	}
 	target, err := resolveBuildReleasePath(filepath.Dir(e.ProjectPath), project.NSGoFileName, true)
@@ -264,7 +323,11 @@ func (e *Editor) SetMiniProgramAppID(dest PublishDestination, appID string) erro
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	updated, err := project.SetNSGoMiniProgramAppID(existing, provider, appID)
+	set := project.SetNSGoMiniProgramAppID
+	if section == releaseplan.MiniGamePlatform {
+		set = project.SetNSGoMiniGameAppID
+	}
+	updated, err := set(existing, provider, appID)
 	if err != nil {
 		return err
 	}
@@ -274,11 +337,32 @@ func (e *Editor) SetMiniProgramAppID(dest PublishDestination, appID string) erro
 	e.filesRev++
 	e.buildRelease.mu.Lock()
 	for i := range e.buildRelease.uploadReview.items {
-		if e.buildRelease.uploadReview.items[i].Destination == dest {
-			e.buildRelease.uploadReview.items[i].AppID = appID
+		it := &e.buildRelease.uploadReview.items[i]
+		if it.Destination == dest && miniAppIDSection(it.Platform) == section {
+			it.AppID = appID
 		}
 	}
 	e.buildRelease.rev++
 	e.buildRelease.mu.Unlock()
 	return nil
+}
+
+// miniAppIDSectionFor is the nsgo.yaml section an AppID typed for dest is saved under: minigame when every Review uploads row pointing at dest is a minigame preset's, else miniprogram.
+func (e *Editor) miniAppIDSectionFor(dest PublishDestination) string {
+	e.buildRelease.mu.Lock()
+	defer e.buildRelease.mu.Unlock()
+	game := false
+	for _, it := range e.buildRelease.uploadReview.items {
+		if it.Destination != dest {
+			continue
+		}
+		if miniAppIDSection(it.Platform) != releaseplan.MiniGamePlatform {
+			return targets.MiniProgram
+		}
+		game = true
+	}
+	if game {
+		return releaseplan.MiniGamePlatform
+	}
+	return targets.MiniProgram
 }

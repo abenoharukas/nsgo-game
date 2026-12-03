@@ -188,14 +188,15 @@ HarmonyOS NEXT 仅运行原生鸿蒙安装包（`.hap` / `.app`），无法运�
 
 ### 小程序与小游戏（微信、QQ、抖音、支付宝）
 
-NSGo 提供实验性小程序目标 `miniprogram_wechat`、`miniprogram_qq`、`miniprogram_alipay` 与 `miniprogram_douyin`，以及小游戏目标 `minigame_wechat` 与 `minigame_douyin`，在 `dist/releases/miniprogram/<platform>` 生成对应开发者工具工程，并在 `nsgo.yaml` 的 `miniprogram.appid` 中填写各平台 AppID：
+NSGo 提供实验性小程序目标 `miniprogram_wechat`、`miniprogram_qq`、`miniprogram_alipay` 与 `miniprogram_douyin`，以及小游戏目标 `minigame_wechat` 与 `minigame_douyin`。每个目标都生成对应平台开发者工具的工程：小程序写到 `dist/releases/miniprogram/<platform>`，AppID 填在 `nsgo.yaml` 的 `miniprogram.appid` 中；小游戏写到 `dist/releases/minigame/<platform>`，因为小游戏与小程序分开注册，它的 AppID 单独填在 `minigame.appid` 中：
 
 ```sh
 GOFLAGS=-tags=release go tool nsgo build -target miniprogram_wechat
+GOFLAGS=-tags=release go tool nsgo build -target minigame_wechat
 ```
 
 - **备案与审核**：小程序通过各宿主平台后台直接办理小程序备案。商业化/含内购的小游戏同样需要软著与版号（仅广告变现或非内购小游戏的最新规则请查阅各宿主平台官方文档）。
-- **NSGo `v0.3.4` 实验阶段限制**：如[平台支持](platforms.md)所述，小程序受 2 MB 压缩包体上限约束，且当前缺少 3D GPU 视图、音频、着色器（`nsgo_noshader`）、手柄，以及浏览器标准 `fetch`/`WebSocket` 全局对象（[nsgo#1505](https://github.com/nsgo-dev/nsgo/issues/1505)）。本地存档可通过 `save.StorageBackend(cx.Storage(), ...)` 写入宿主存储，NSGo 亦提供 `core.SignInMiniProgram` 用于宿主登录。
+- **NSGo `v0.3.4` 实验阶段限制**：如[平台支持](platforms.md)所述，小程序受 2 MB 压缩包体上限约束，且当前缺少 3D GPU 视图、音频、着色器（`nsgo_noshader`）、手柄，以及浏览器标准 `fetch`/`WebSocket` 全局对象（[nsgo#1505](https://github.com/nsgo-dev/nsgo/issues/1505)）。本地存档可通过 `save.StorageBackend(cx.Storage(), ...)` 写入宿主存储，NSGo 亦提供 `core.SignInMiniProgram` 用于宿主登录。小游戏则运行带 WebGL 画布和音频的 `game.js`，主包上限 4 MB，并且需要包含 [nsgo#3099](https://github.com/nsgo-dev/nsgo/pull/3099) 的 NSGo。
 
 ## 官方参考链接
 

@@ -92,8 +92,7 @@ HarmonyOS, tvOS, watchOS, and mini programs are outside the first stage of NSGo 
 - **tvOS**: shares the iOS backend with gamepads, Game Center, StoreKit, and iCloud, but `ios/env.go` disables audio and GPU views until tvOS verification finishes ([nsgo#1317](https://github.com/nsgo-dev/nsgo/issues/1317)).
 - **watchOS**: SwiftUI host with 2D `Canvas`, touch, motion sensors, local saves, and local notifications, but no Metal/GPU view, no audio, no gamepads, no haptics, no iCloud, and no Game Center ([nsgo#1318](https://github.com/nsgo-dev/nsgo/issues/1318)).
 - **Mini programs** (WeChat, QQ, Alipay, Douyin): logic-layer `js/wasm` with `nsgo_noshader` and a 2 MB package cap; no GPU view, no audio, no gamepads, no haptics, no motion sensors, and no standard browser `fetch` or `WebSocket` globals ([nsgo#1505](https://github.com/nsgo-dev/nsgo/issues/1505)).
-
-- **Mini games** (WeChat and Douyin): use the same logic-layer runtime and package delivery constraints through `minigame_wechat` and `minigame_douyin`; asset subpackages are laid out before the package cap check ([nsgo#2671](https://github.com/nsgo-dev/nsgo/issues/2671)).
+- **Mini games** (WeChat and Douyin, `minigame_wechat` and `minigame_douyin`): a `game.js` game project whose views Go paints onto the game's on-screen WebGL canvas, with audio, `fetch` and `WebSocket` over the host's APIs and a 4 MB main package; NSGo moves resources into subpackages from `minigame.subpackages` in `nsgo.yaml` and keeps the Go module in the `nsgo-app` subpackage. No gamepads, and neither platform's developer tool has run one yet. These targets come with [nsgo#3099](https://github.com/nsgo-dev/nsgo/pull/3099) ([nsgo#2671](https://github.com/nsgo-dev/nsgo/issues/2671)); an NSGo without it refuses them.
 
 ## Upstream gaps
 

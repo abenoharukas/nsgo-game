@@ -69,10 +69,13 @@ var Experimental = map[string]ExperimentalInfo{
 	},
 	"minigame": {
 		Platform: "minigame",
-		Missing:  "no audio, no GPU view, no gamepad, and not tested in CI",
+		Missing:  "no gamepad, not yet run in either platform's developer tool, and not tested in CI",
 		IssueURL: "https://github.com/nsgo-dev/nsgo/issues/2671",
 	},
 }
+
+// MiniGamePlatform is the platform of NSGo's WeChat and Douyin mini game targets (minigame_wechat, minigame_douyin), which a game.yaml export preset may name.
+const MiniGamePlatform = "minigame"
 
 // PlatformOf returns the NSGo platform name that target belongs to (the segment before the first underscore, or target itself when there is none).
 func PlatformOf(target string) string {
@@ -344,6 +347,8 @@ type NSGoSettings struct {
 	Apple NSGoAppleConfig
 	// MiniProgramAppID is miniprogram.appid, each mini program platform's AppID keyed by the name after miniprogram_ in its target (wechat, douyin, qq, alipay), trimmed; nil when none is set. NSGo writes it into the developer tool's project file when it builds the target.
 	MiniProgramAppID map[string]string
+	// MiniGameAppID is minigame.appid, each mini game platform's AppID keyed by the name after minigame_ in its target (wechat, douyin), trimmed; nil when none is set. A mini game is registered apart from its mini program, so NSGo builds and uploads it with this AppID, not miniprogram.appid.
+	MiniGameAppID map[string]string
 }
 
 // ReadNSGoSettings reads dir's nsgo.yaml. The file is nsgo's, which validates it when it builds, so fields game release does not read are left alone rather than refused.
@@ -381,6 +386,9 @@ func parseNSGoSettings(path string, data []byte) (NSGoSettings, error) {
 		MiniProgram struct {
 			AppID map[string]string `yaml:"appid"`
 		} `yaml:"miniprogram"`
+		MiniGame struct {
+			AppID map[string]string `yaml:"appid"`
+		} `yaml:"minigame"`
 	}
 	if err := yaml.Unmarshal(data, &file); err != nil {
 		return NSGoSettings{}, fmt.Errorf("%s: %w", path, err)
@@ -414,6 +422,7 @@ func parseNSGoSettings(path string, data []byte) (NSGoSettings, error) {
 		Apple:        file.Apple,
 
 		MiniProgramAppID: trimmedNonEmpty(file.MiniProgram.AppID),
+		MiniGameAppID:    trimmedNonEmpty(file.MiniGame.AppID),
 	}, nil
 }
 

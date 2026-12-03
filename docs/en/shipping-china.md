@@ -188,14 +188,15 @@ HarmonyOS NEXT runs native HarmonyOS packages (`.hap` / `.app`) exclusively—An
 
 ### Mini programs and mini games (WeChat, QQ, Douyin, Alipay)
 
-NSGo provides experimental mini-program targets `miniprogram_wechat`, `miniprogram_qq`, `miniprogram_alipay`, and `miniprogram_douyin`, plus mini-game targets `minigame_wechat` and `minigame_douyin`, writing a project for each platform's DevTools under `dist/releases/miniprogram/<platform>` with AppIDs configured under `miniprogram.appid` in `nsgo.yaml`:
+NSGo provides experimental mini-program targets `miniprogram_wechat`, `miniprogram_qq`, `miniprogram_alipay`, and `miniprogram_douyin`, plus mini-game targets `minigame_wechat` and `minigame_douyin`. Each writes a project for the platform's developer tool: a mini program under `dist/releases/miniprogram/<platform>` with its AppID under `miniprogram.appid` in `nsgo.yaml`, and a mini game under `dist/releases/minigame/<platform>` with its own AppID under `minigame.appid`, since a mini game is registered apart from its mini program:
 
 ```sh
 GOFLAGS=-tags=release go tool nsgo build -target miniprogram_wechat
+GOFLAGS=-tags=release go tool nsgo build -target minigame_wechat
 ```
 
 - **Filing and review**: mini programs complete mini-program filing (小程序备案) through their host platform console. Commercial/monetized mini-games also require software copyright and NPPA approval (check each host platform's current policies for non-IAP or ad-supported mini-games).
-- **Experimental limitations in NSGo `v0.3.4`**: as documented in [Platform support](platforms.md), mini programs enforce a 2 MB compressed package limit and currently lack 3D GPU views, audio, shaders (`nsgo_noshader`), gamepads, and standard browser `fetch`/`WebSocket` globals ([nsgo#1505](https://github.com/nsgo-dev/nsgo/issues/1505)). Local saves persist via `save.StorageBackend(cx.Storage(), ...)`, and NSGo exposes `core.SignInMiniProgram` for host sign-in.
+- **Experimental limitations in NSGo `v0.3.4`**: as documented in [Platform support](platforms.md), mini programs enforce a 2 MB compressed package limit and currently lack 3D GPU views, audio, shaders (`nsgo_noshader`), gamepads, and standard browser `fetch`/`WebSocket` globals ([nsgo#1505](https://github.com/nsgo-dev/nsgo/issues/1505)). Local saves persist via `save.StorageBackend(cx.Storage(), ...)`, and NSGo exposes `core.SignInMiniProgram` for host sign-in. Mini games instead run a `game.js` with a WebGL canvas, audio and a 4 MB main package, and need an NSGo that includes [nsgo#3099](https://github.com/nsgo-dev/nsgo/pull/3099).
 
 ## Official resources
 

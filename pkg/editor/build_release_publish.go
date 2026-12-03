@@ -188,14 +188,18 @@ func DefaultPublishDestinationForPlatform(platform string) (PublishDestination, 
 	}
 }
 
-// defaultPublishDestinationForPreset returns the default store destination and track label of an export preset for platform whose NSGo targets resolve to resolvedTargets (expandPublishTargets). A miniprogram preset publishes to the destination of the first WeChat or Douyin target among resolvedTargets, so one that lists only miniprogram_douyin defaults to Douyin, and one that lists no targets, which NSGo builds for every mini program in its own order, defaults to WeChat. Every other preset, and a miniprogram preset with neither target, uses DefaultPublishDestinationForPlatform(platform).
+// defaultPublishDestinationForPreset returns the default store destination and track label of an export preset for platform whose NSGo targets resolve to resolvedTargets (expandPublishTargets). A miniprogram preset publishes to the destination of the first WeChat or Douyin target among resolvedTargets, so one that lists only miniprogram_douyin defaults to Douyin, and one that lists no targets, which NSGo builds for every mini program in its own order, defaults to WeChat. A minigame preset does the same with its minigame_wechat and minigame_douyin targets, and defaults to WeChat when it names neither. Every other preset, and a miniprogram preset with neither target, uses DefaultPublishDestinationForPlatform(platform).
 func defaultPublishDestinationForPreset(platform string, resolvedTargets []string) (PublishDestination, string) {
-	if platform == targets.MiniProgram || platform == "minigame" {
+	if platform == targets.MiniProgram || platform == releaseplan.MiniGamePlatform {
 		for _, t := range resolvedTargets {
 			if dest, track := DefaultPublishDestinationForPlatform(t); dest == PublishDestWeChat || dest == PublishDestDouyin {
 				return dest, track
 			}
 		}
+	}
+	if platform == releaseplan.MiniGamePlatform {
+		// A mini game is built only for WeChat and Douyin, so one whose targets did not expand (an NSGo without the minigame group) still defaults to WeChat, which NSGo builds first.
+		return DefaultPublishDestinationForPlatform(releaseplan.MiniGamePlatform + "_wechat")
 	}
 	return DefaultPublishDestinationForPlatform(platform)
 }
@@ -316,7 +320,7 @@ type ReleaseUploadItem struct {
 	StatusMessage     string              `json:"statusMessage,omitempty"`
 	ResultURL         string              `json:"resultUrl,omitempty"`
 	Err               string              `json:"err,omitempty"`
-	// AppID is the mini program AppID from nsgo.yaml's miniprogram.appid for a WeChat or Douyin destination, empty for other destinations or when nsgo.yaml sets none. It is not a secret.
+	// AppID is the AppID from nsgo.yaml's miniprogram.appid (minigame.appid for a minigame preset) for a WeChat or Douyin destination, empty for other destinations or when nsgo.yaml sets none. It is not a secret.
 	AppID string `json:"appId,omitempty"`
 	// Description is a WeChat or Douyin upload's version description (SetReleaseUploadDescription).
 	Description string `json:"description,omitempty"`
@@ -1022,7 +1026,7 @@ func (e *Editor) StorePublishCredential(dest PublishDestination, account, secret
 	}
 	if _, mini := miniProgramProvider(dest); mini && strings.TrimSpace(account) != "" {
 		// For a mini program the account field is its AppID, which is project data kept in nsgo.yaml, not in the keychain.
-		if err := e.SetMiniProgramAppID(dest, account); err != nil {
+		if err := e.setMiniAppID(e.miniAppIDSectionFor(dest), dest, account); err != nil {
 			return err
 		}
 	}
@@ -1206,7 +1210,7 @@ func (e *Editor) SetReleaseUploadDestination(platform string, dest PublishDestin
 	}
 	hasCred := e.HasPublishCredential(dest)
 	acc := e.PublishCredentialAccount(dest)
-	appID := e.miniProgramAppID(dest)
+	appID := e.miniAppID(platform, dest)
 
 	e.buildRelease.mu.Lock()
 	if e.buildRelease.uploadReview.run != nil {
@@ -1424,6 +1428,9 @@ func (e *Editor) buildReviewUploadItems() []ReleaseUploadItem {
 		var appID string
 		if provider, ok := miniProgramProvider(dest); ok {
 			appID = nsgoCfg.MiniProgramAppID[provider]
+			if miniAppIDSection(p.Platform) == releaseplan.MiniGamePlatform {
+				appID = nsgoCfg.MiniGameAppID[provider]
+			}
 		}
 		items = append(items, ReleaseUploadItem{
 			Platform:          p.Platform,
@@ -1658,6 +1665,7 @@ func (e *Editor) executeConfirmedReleaseUploads(
 		if provider, ok := miniProgramProvider(item.Destination); ok {
 			if err := ValidateMiniProgramPreflight(MiniProgramPreflight{
 				Provider:    provider,
+				MiniGame:    miniAppIDSection(item.Platform) == releaseplan.MiniGamePlatform,
 				AppID:       item.AppID,
 				Version:     item.Version,
 				Description: item.Description,
@@ -2110,17 +2118,9 @@ func buildNSGoPublishArgs(req ReleaseUploadRequest) ([]string, error) {
 		return []string{"publish", "ios", safePositionalArg(projectRelativeArg(req.ProjectDir, ipaPath))}, nil
 
 	case PublishDestWeChat, PublishDestDouyin:
-		provider := "wechat"
-		target := "miniprogram_wechat"
-		if req.Destination == PublishDestDouyin {
-			provider = "douyin"
-			target = "miniprogram_douyin"
-		}
-		for _, candidate := range req.Targets {
-			if strings.HasPrefix(candidate, "minigame_") && strings.HasSuffix(candidate, provider) {
-				target = candidate
-				break
-			}
+		provider, target, err := miniPublishTarget(req.Platform, req.Destination, req.Targets)
+		if err != nil {
+			return nil, err
 		}
 		args := []string{"publish", "miniprogram", "-target", target}
 		switch req.MiniProgramAction {
@@ -2140,6 +2140,7 @@ func buildNSGoPublishArgs(req ReleaseUploadRequest) ([]string, error) {
 			}
 			args = append(args, "-version", version)
 			if desc := strings.TrimSpace(req.Description); desc != "" {
+				// The = form keeps a description that starts with a dash a value, not a flag.
 				args = append(args, "-description="+desc)
 			}
 		default:

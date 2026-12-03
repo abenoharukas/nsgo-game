@@ -532,6 +532,8 @@ To also build `android_x64` (for x86_64 emulators or Chromebooks), install an An
 
 Review uploads on the Build and Release screen has WeChat and Douyin mini program destinations (`PublishDestWeChat`, `PublishDestDouyin`). A `miniprogram` export preset's row uploads to the destination of the first `miniprogram_wechat` or `miniprogram_douyin` target the preset lists; a preset that lists no targets builds every mini program, WeChat first, so it uploads to WeChat. `SetReleaseUploadDestination` points a row at another destination. The mini program's AppID is read from `miniprogram.appid.wechat` or `miniprogram.appid.douyin` in `nsgo.yaml`, the same key NSGo builds the developer tool's project with (see [Releasing in Mainland China](shipping-china.md)), and the row shows it or names the missing key. The AppID is not a secret: the AppID typed into the key form's account field, or passed to `SetMiniProgramAppID`, is checked (`wx` or `tt` followed by letters and digits) and written to `nsgo.yaml` with its other keys and comments kept, while the upload key goes only to the system keychain.
 
+A `minigame` export preset builds the WeChat and Douyin mini games (`minigame_wechat`, `minigame_douyin`), which NSGo writes to `dist/releases/minigame/<platform>`. Its row works the same way with three differences. It uploads the `minigame_<platform>` target, and refuses a destination whose target the preset does not build, so a preset that lists only `minigame_wechat` cannot be pointed at Douyin. A preset that lists neither target defaults to WeChat. A mini game is registered apart from its mini program, so its AppID is read from `minigame.appid.wechat` or `minigame.appid.douyin` and never from `miniprogram.appid`: the AppID typed with the key is saved there (`SetMiniGameAppID`) when every row pointing at that destination is a mini game's, and the preflight names that key when it is missing. The upload key is kept per destination, so a project that uploads both a mini program and a mini game to the same platform shares one key slot. Preview on phone and Check upload IP stay mini program only.
+
 The row has three more controls:
 
 - **Version description** (`SetReleaseUploadDescription`): one line of at most 200 characters, sent with the upload.
@@ -686,8 +688,3 @@ Set an entry to `true` after completing its questionnaire. A matching `-channel 
 - Complete the [age rating questionnaire](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating) and [App Privacy details](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy) in App Store Connect. Answer the encryption export-compliance question as [Apple privacy manifest and export compliance](#apple-privacy-manifest-and-export-compliance) describes.
 - Complete [Data safety](https://support.google.com/googleplay/android-developer/answer/10787469) in Play Console. Apps distributed exclusively on the internal testing track are exempt.
 - Complete the [Content Survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) in Steamworks before submitting the game for review.
-
-
-### Mini games (WeChat and Douyin)
-
-Use a `minigame` export preset with `minigame_wechat` or `minigame_douyin` targets. Asset delivery subpackages are laid out before NSGo checks the host package limits, so resources assigned under `delivery.subpackages` remain in platform subpackages. The editor Build and Release screen publishes the resulting directory through `nsgo publish miniprogram` using the selected destination.

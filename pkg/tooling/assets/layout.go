@@ -280,7 +280,7 @@ func miniProgramPageExts(target string) (markup, style string) {
 		return "qml", "qss"
 	case "miniprogram_alipay":
 		return "axml", "acss"
-	case "miniprogram_douyin", "minigame_douyin":
+	case "miniprogram_douyin":
 		return "ttml", "ttss"
 	default:
 		return "wxml", "wxss"

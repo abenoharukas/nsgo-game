@@ -531,6 +531,8 @@ go tool nsgo build -target android_arm64
 
 “构建与发布”界面的上传审核提供微信与抖音小程序目标（`PublishDestWeChat`、`PublishDestDouyin`）。`miniprogram` 导出预设的条目上传到该预设所列第一个 `miniprogram_wechat` 或 `miniprogram_douyin` 目标对应的目的地；未列出目标的预设会构建全部小程序（微信在前），因此上传到微信。`SetReleaseUploadDestination` 可以把条目改指其他目的地。小程序的 AppID 从 `nsgo.yaml` 的 `miniprogram.appid.wechat` 或 `miniprogram.appid.douyin` 读取，NSGo 生成开发者工具工程时用的也是这个键（见[在中国大陆发布](shipping-china.md)）；该行会显示 AppID，缺失时指出要设置的键。AppID 不是机密：在密钥表单的账号栏中输入的 AppID，或传给 `SetMiniProgramAppID` 的 AppID，会先经过校验（`wx` 或 `tt` 开头，后接字母和数字），再写入 `nsgo.yaml`，其他键和注释保持不变；上传密钥只保存在系统钥匙串中。
 
+`minigame` 导出预设构建微信与抖音小游戏（`minigame_wechat`、`minigame_douyin`），NSGo 把它们写到 `dist/releases/minigame/<platform>`。它的条目用法相同，区别有三点。它上传 `minigame_<platform>` 目标，并拒绝该预设没有构建对应目标的目的地，因此只列出 `minigame_wechat` 的预设不能改指抖音。两个目标都未列出的预设默认上传到微信。小游戏与小程序分开注册，因此它的 AppID 从 `minigame.appid.wechat` 或 `minigame.appid.douyin` 读取，从不读取 `miniprogram.appid`：当指向该目的地的条目全部是小游戏时，随密钥输入的 AppID 会保存到这个键（`SetMiniGameAppID`），缺失时预检报错也会指出这个键。上传密钥按目的地保存，因此同一平台上同时上传小程序和小游戏的项目共用一个密钥位置。手机预览和检查上传 IP 仍只适用于小程序。
+
 该行另有三个控件：
 
 - **版本描述**（`SetReleaseUploadDescription`）：一行，至多 200 个字符，随上传一起发送。

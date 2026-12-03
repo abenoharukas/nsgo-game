@@ -1006,7 +1006,7 @@ strings:
   buildRelease.mcpBridgeDevice: MCP bridge · {device}
   buildRelease.metaLine: from {commit} on {branch} · last release {lastRelease}
   buildRelease.miniAppID: AppID {appid} · {track}
-  buildRelease.miniAppIDMissing: 'No AppID: set miniprogram.appid.{provider} in nsgo.yaml'
+  buildRelease.miniAppIDMissing: 'No AppID: set {key} in nsgo.yaml'
   buildRelease.miniCheckIP: Check upload IP
   buildRelease.miniDescription: Version description
   buildRelease.miniIPAllowed: '{dest} accepts uploads from this address'

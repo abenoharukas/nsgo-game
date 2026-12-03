@@ -994,3 +994,16 @@ func FuzzParseReleaseSettings(f *testing.F) {
 		}
 	})
 }
+
+func TestParseReleaseSettingsAcceptsMiniGamePresets(t *testing.T) {
+	settings, err := parseReleaseSettings([]byte("version: 2\nexport:\n  presets:\n    - platform: minigame\n      targets: [minigame_wechat, minigame_douyin]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"minigame_wechat", "minigame_douyin"}; !reflect.DeepEqual(settings.Targets, want) {
+		t.Fatalf("targets %q, want %q", settings.Targets, want)
+	}
+	if _, err := parseReleaseSettings([]byte("version: 2\nexport:\n  presets:\n    - platform: minigame\n      targets: [miniprogram_wechat]\n")); err == nil {
+		t.Fatal("a minigame preset accepted a mini program target")
+	}
+}

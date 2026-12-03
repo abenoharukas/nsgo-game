@@ -363,3 +363,16 @@ func TestLayoutForMinigameKeepsSubpackages(t *testing.T) {
 		t.Fatalf("minigame report = %+v, want an uncollapsed subpackage", rep)
 	}
 }
+
+func TestLayoutReservesMiniGameModuleSubpackage(t *testing.T) {
+	d := &project.AssetDelivery{Subpackages: map[string][]string{MiniGameModuleSubpackage: {"levels"}}}
+	groups := []Group{{Name: "levels", Files: []File{{Path: "levels/a", Bytes: 4}}}}
+	for _, platform := range []string{"minigame", "minigame_douyin"} {
+		if _, err := LayoutForPlatform(platform, d, groups); err == nil || !strings.Contains(err.Error(), "reserved for the mini game's Go module") {
+			t.Fatalf("LayoutForPlatform(%s) with a %s subpackage: %v", platform, MiniGameModuleSubpackage, err)
+		}
+	}
+	if _, err := LayoutForPlatform("miniprogram_wechat", d, groups); err != nil {
+		t.Fatalf("a mini program may name a subpackage %s: %v", MiniGameModuleSubpackage, err)
+	}
+}

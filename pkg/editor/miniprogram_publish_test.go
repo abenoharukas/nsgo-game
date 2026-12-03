@@ -328,3 +328,89 @@ func TestMiniProgramAppIDSavedToNSGoYAMLKeyToKeychain(t *testing.T) {
 		t.Fatal("SetMiniProgramAppID accepted a non mini program destination")
 	}
 }
+
+// TestMiniGameAppIDIsKeptApartFromTheMiniProgramOne: a minigame preset's row reads and uploads with nsgo.yaml's minigame.appid, an AppID typed with its key is saved there without touching miniprogram.appid, and the upload runs the minigame_<provider> target.
+func TestMiniGameAppIDIsKeptApartFromTheMiniProgramOne(t *testing.T) {
+	dir := writeBuildReleaseProject(t, `export:
+  presets:
+    - platform: minigame
+      targets: [minigame_wechat]
+`)
+	const miniGameAppID = "wx0123456789abcdef"
+	nsgoPath := filepath.Join(dir, project.NSGoFileName)
+	if err := os.WriteFile(nsgoPath, []byte("name: Demo\nid: dev.example.demo\nversion: 1.0.0\nminiprogram:\n  appid:\n    wechat: "+testWeChatAppID+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	kc := keychain.NewMemory()
+	ed, err := editor.New(nil, testResolver())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ed.Close() })
+	ed.Keychain = kc
+	ed.ReleaseCheckRunner = func(context.Context, string) ([]assetcheck.Problem, time.Duration, error) {
+		return nil, time.Millisecond, nil
+	}
+	ed.ReleaseReadinessInspector = func(string, string, *project.File) []editor.BuildReadinessItem { return nil }
+	if err := ed.OpenProject(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := ed.OpenBuildReleaseScreen(); err != nil {
+		t.Fatal(err)
+	}
+	if err := ed.ReviewReleaseUploads(); err != nil {
+		t.Fatal(err)
+	}
+	item := func() editor.ReleaseUploadItem {
+		t.Helper()
+		for _, it := range ed.BuildReleaseSnapshot().UploadReview.Items {
+			if it.Platform == "minigame" {
+				return it
+			}
+		}
+		t.Fatalf("no minigame item in Review uploads: %+v", ed.BuildReleaseSnapshot().UploadReview.Items)
+		return editor.ReleaseUploadItem{}
+	}
+	if it := item(); it.Destination != editor.PublishDestWeChat || it.AppID != "" {
+		t.Fatalf("minigame item = %+v, want WeChat without the mini program's AppID", it)
+	}
+
+	const uploadKey = "wechat-upload-key-0123456789"
+	if err := ed.StorePublishCredential(editor.PublishDestWeChat, miniGameAppID, uploadKey); err != nil {
+		t.Fatal(err)
+	}
+	if got := item().AppID; got != miniGameAppID {
+		t.Fatalf("item AppID = %q after saving, want %q", got, miniGameAppID)
+	}
+	data, err := os.ReadFile(nsgoPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"miniprogram:\n  appid:\n    wechat: " + testWeChatAppID + "\n", "minigame:\n  appid:\n    wechat: " + miniGameAppID + "\n"} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("nsgo.yaml lacks %q:\n%s", want, data)
+		}
+	}
+
+	var (
+		mu   sync.Mutex
+		reqs []editor.ReleaseUploadRequest
+	)
+	ed.ReleaseUploader = editor.ReleaseUploaderFunc(func(_ context.Context, req editor.ReleaseUploadRequest, _ func(editor.ReleaseUploadProgress)) (editor.ReleaseUploadResult, error) {
+		mu.Lock()
+		reqs = append(reqs, req)
+		mu.Unlock()
+		return editor.ReleaseUploadResult{Destination: req.Destination, Platform: req.Platform, Version: req.Version}, nil
+	})
+	if err := ed.ConfirmReleaseUploads(ed.BuildReleaseSnapshot().UploadReview.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	if err := ed.WaitReleaseUpload(); err != nil {
+		t.Fatalf("mini game upload failed: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(reqs) != 1 || reqs[0].Platform != "minigame" || reqs[0].AppID != miniGameAppID {
+		t.Fatalf("uploader requests = %+v, want one minigame request with AppID %q", reqs, miniGameAppID)
+	}
+}
