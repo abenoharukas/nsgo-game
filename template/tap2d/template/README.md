@@ -33,3 +33,13 @@ go tool nsgo dev -target native -debug
 Attach from VS Code with the `Attach to game` configuration in `.vscode/launch.json`, replacing `40000` with the port in Delve's `API server listening at` line, or from GoLand with a **Go Remote** configuration at the same host and port.
 
 Run the headless tests with `go tool nsgo test ./...`, or launch the template with `go tool nsgo dev`. Replace the procedural rectangles in `game.go` with the game's art and connect an ad or analytics service at the `tapGame` hooks when those platform packages are available.
+
+## Performance and retry budget
+
+The fixed-step loop is benchmarked without a renderer:
+
+```sh
+go tool nsgo test -run '^$' -bench '^BenchmarkRunStep$' ./...
+```
+
+The benchmark resets the run at game over, so it includes the same in-memory retry path used by a player. `TestRetryIsPlayableOnTheNextFixedFrame` advances exactly one 60 Hz step after a game-over tap and verifies that the next tap is playable without a loading screen. Keep the web build small by retaining the procedural art and the single gameplay asset group. Measure a release build with `go tool game size -kind wasm` before adding a dependency.

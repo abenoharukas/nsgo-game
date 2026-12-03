@@ -121,3 +121,13 @@ func TestCanvasResolutionScaleFollowsDeviceQuality(t *testing.T) {
 		t.Fatalf("recent iPhone canvas resolution scale = %v, want 1", got)
 	}
 }
+
+func TestRetryIsPlayableOnTheNextFixedFrame(t *testing.T) {
+	app := startTapApp(t)
+	app.Advance(5 * time.Second)
+	app.Press("game-canvas")
+	app.Advance(time.Second / 60)
+	app.Find("text:Score: 0")
+	app.Press("game-canvas")
+	app.Find("text:Score: 1")
+}
