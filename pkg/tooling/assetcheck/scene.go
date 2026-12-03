@@ -23,6 +23,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/game/pkg/skeletal"
 	"github.com/nsgo-dev/game/pkg/tilemap"
 	"github.com/nsgo-dev/game/pkg/tooling/refs"
 	"github.com/nsgo-dev/game/pkg/world3d"
@@ -366,6 +367,24 @@ func (s *sceneCheck) componentResourceField(objID, compName, fieldName, resource
 		if _, err := particles.UnmarshalConfigYAML(data); err != nil {
 			s.problemOnObject(s.path, line, col, objID, "sceneformat: object %q component %q field %q: resource %q does not parse as particles: %v", objID, compName, fieldName, ref, err)
 		}
+	case "effect":
+		data, err := fs.ReadFile(s.fsys, p)
+		if err != nil {
+			s.problemOnObject(s.path, line, col, objID, "sceneformat: object %q component %q field %q: resource %q: %v", objID, compName, fieldName, ref, unwrapPathError(err))
+			return
+		}
+		if _, err := particles.UnmarshalEffectYAML(data); err != nil {
+			s.problemOnObject(s.path, line, col, objID, "sceneformat: object %q component %q field %q: resource %q does not parse as effect: %v", objID, compName, fieldName, ref, err)
+		}
+	case "skeleton":
+		data, err := fs.ReadFile(s.fsys, p)
+		if err != nil {
+			s.problemOnObject(s.path, line, col, objID, "sceneformat: object %q component %q field %q: resource %q: %v", objID, compName, fieldName, ref, unwrapPathError(err))
+			return
+		}
+		if _, err := skeletal.Load(data); err != nil {
+			s.problemOnObject(s.path, line, col, objID, "sceneformat: object %q component %q field %q: resource %q does not parse as skeleton: %v", objID, compName, fieldName, ref, err)
+		}
 	case "model":
 		ext := strings.ToLower(path.Ext(p))
 		if ext != ".gltf" && ext != ".glb" {
@@ -464,6 +483,7 @@ func isNonResourceYAMLFile(lower string) bool {
 	for _, suf := range []string{
 		".scene.yaml", ".scene.yml",
 		".particles.yaml", ".particles.yml",
+		".effect.yaml", ".effect.yml",
 		".states.yaml", ".states.yml",
 		".tileset.yaml", ".tileset.yml",
 		".cutscene.yaml", ".cutscene.yml",

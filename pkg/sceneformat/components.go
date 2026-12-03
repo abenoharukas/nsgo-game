@@ -977,7 +977,32 @@ func formatHexColor(c core.Color) string {
 }
 
 func isValidResourcePath(s string) bool {
-	return validFilePath(s) && !strings.ContainsRune(s, '\\')
+	if !validFilePath(s) || strings.ContainsRune(s, '\\') {
+		return false
+	}
+	if hasDrivePrefix(s) || hasPathScheme(s) {
+		return false
+	}
+	return strings.IndexFunc(s, unicode.IsControl) < 0
+}
+
+func hasDrivePrefix(s string) bool {
+	return len(s) >= 2 && s[1] == ':' && ('a' <= s[0]|0x20 && s[0]|0x20 <= 'z')
+}
+
+func hasPathScheme(s string) bool {
+	i := strings.IndexByte(s, ':')
+	if i < 2 {
+		return false
+	}
+	for j := range i {
+		b := s[j]
+		letter := 'a' <= b|0x20 && b|0x20 <= 'z'
+		if !letter && (j == 0 || !('0' <= b && b <= '9' || b == '+' || b == '-' || b == '.')) {
+			return false
+		}
+	}
+	return true
 }
 
 func isScenePathSuffix(s string) bool {

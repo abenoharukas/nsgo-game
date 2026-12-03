@@ -220,6 +220,8 @@ func resourceKindExtensions(kind string) string {
 		return ".json"
 	case "particles":
 		return ".particles.yaml,.particles.yml"
+	case "effect":
+		return ".effect.yaml,.effect.yml"
 	case "model":
 		return ".gltf,.glb"
 	case "tileset":

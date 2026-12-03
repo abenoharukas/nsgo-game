@@ -1954,6 +1954,17 @@ func (s *BuiltScene) NewInstancePool(doc *SceneDoc, resolver AssetResolver, opts
 		origIDs:  origIDs,
 	}
 
+	var validPoolIDs map[string]struct{}
+	if compReg != nil {
+		validPoolIDs = make(map[string]struct{}, len(s.Objects)+len(origIDs))
+		for id := range s.Objects {
+			validPoolIDs[id] = struct{}{}
+		}
+		for _, id := range origIDs {
+			validPoolIDs[id] = struct{}{}
+		}
+	}
+
 	// Node 0 is the instance root container.
 	p.nodes = append(p.nodes, poolNodeTemplate{parentIdx: -1})
 	origToIdx := make(map[string]int, len(origIDs))
@@ -2018,6 +2029,9 @@ func (s *BuiltScene) NewInstancePool(doc *SceneDoc, resolver AssetResolver, opts
 					if errors.As(err, &ce) {
 						ce.Object = od.ID
 					}
+					return err
+				}
+				if err := validateComponentObjectRefs(od.ID, name, raw, compReg, validPoolIDs); err != nil {
 					return err
 				}
 				ct := compReg.lookup(name)

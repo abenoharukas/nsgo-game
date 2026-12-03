@@ -131,3 +131,56 @@ layers:
 		t.Fatalf("PlanIndex did not repair spawnScene:\n%s", roomData)
 	}
 }
+
+func TestNilRegistryFallbackSkipsNonResourceFiles(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"game.yaml":              "version: 1\nid: dev.example.test\nname: test\nappVersion: 0.1.0\nwindow:\n  width: 320\n  height: 180\n",
+		"README.md":              "# readme\n",
+		"notes/info.txt":         "hello\n",
+		"items/sword.item.yaml":  "version: 1\nkind: rpg.item\ndata:\n  power: 5\n",
+		"sprites/hero.png":       "\x89PNG\r\n\x1a\n",
+		"scenes/room.scene.yaml": "version: 1\nlayers:\n  - name: actors\n    objects:\n      - id: npc\n        components:\n          info:\n            doc: README.md\n            manifest: game.yaml\n            notes: notes/info.txt\n            target: enemy_1/body\n            item: items/sword.item.yaml\n            icon: sprites/hero.png\n",
+	}
+	for rel, content := range files {
+		full := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Moving README.md or notes/info.txt without a ComponentRegistry must NOT rewrite arbitrary string fields.
+	pl, err := refs.PlanMove(os.DirFS(dir), "README.md", "notes/README.md")
+	if err != nil {
+		t.Fatalf("PlanMove(README.md): %v", err)
+	}
+	if len(pl.Updated) != 0 {
+		t.Fatalf("PlanMove(README.md) falsely updated refs: %+v", pl.Updated)
+	}
+	plTxt, err := refs.PlanMove(os.DirFS(dir), "notes/info.txt", "notes/archive.txt")
+	if err != nil {
+		t.Fatalf("PlanMove(notes/info.txt): %v", err)
+	}
+	if len(plTxt.Updated) != 0 {
+		t.Fatalf("PlanMove(notes/info.txt) falsely updated refs: %+v", plTxt.Updated)
+	}
+
+	// Moving custom resource YAML and PNG assets without a ComponentRegistry MUST still rewrite them.
+	plItem, err := refs.PlanMove(os.DirFS(dir), "items/sword.item.yaml", "items/weapons/sword.item.yaml")
+	if err != nil {
+		t.Fatalf("PlanMove(sword.item.yaml): %v", err)
+	}
+	if len(plItem.Updated) != 1 || plItem.Updated[0].Field != refs.FieldComponentResource {
+		t.Fatalf("PlanMove(sword.item.yaml) Updated = %+v, want 1 FieldComponentResource", plItem.Updated)
+	}
+	plIcon, err := refs.PlanMove(os.DirFS(dir), "sprites/hero.png", "sprites/actors/hero.png")
+	if err != nil {
+		t.Fatalf("PlanMove(hero.png): %v", err)
+	}
+	if len(plIcon.Updated) != 1 || plIcon.Updated[0].Field != refs.FieldComponentResource {
+		t.Fatalf("PlanMove(hero.png) Updated = %+v, want 1 FieldComponentResource", plIcon.Updated)
+	}
+}

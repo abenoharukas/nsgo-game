@@ -88,6 +88,12 @@ func TestTypedFieldKindStringsAndRegistration(t *testing.T) {
 		{"bad scene default traversal", sceneformat.Field{Name: "a", Kind: sceneformat.FieldScene, Default: "../enemy.scene.yaml"}, "relative to the project root"},
 		{"bad resource default abs", sceneformat.Field{Name: "a", Kind: sceneformat.FieldResource, Default: "/curves/a.curve.yaml"}, "relative to the project root"},
 		{"bad resource default backslash", sceneformat.Field{Name: "a", Kind: sceneformat.FieldResource, Default: `curves\a.curve.yaml`}, "relative to the project root"},
+		{"bad scene drive prefix slash", sceneformat.Field{Name: "a", Kind: sceneformat.FieldScene, Default: "C:/scenes/enemy.scene.yaml"}, "relative to the project root"},
+		{"bad resource drive prefix rel", sceneformat.Field{Name: "a", Kind: sceneformat.FieldResource, Default: "C:curves/a.curve.yaml"}, "relative to the project root"},
+		{"bad scene URI scheme", sceneformat.Field{Name: "a", Kind: sceneformat.FieldScene, Default: "file:scenes/enemy.scene.yaml"}, "relative to the project root"},
+		{"bad resource URI scheme", sceneformat.Field{Name: "a", Kind: sceneformat.FieldResource, Default: "asset:curves/a.curve.yaml"}, "relative to the project root"},
+		{"bad resource control char", sceneformat.Field{Name: "a", Kind: sceneformat.FieldResource, Default: "curves/a\x00.curve.yaml"}, "relative to the project root"},
+		{"bad scene newline char", sceneformat.Field{Name: "a", Kind: sceneformat.FieldScene, Default: "scenes/a\n.scene.yaml"}, "relative to the project root"},
 		{"enum on object", sceneformat.Field{Name: "a", Kind: sceneformat.FieldObject, Enum: []string{"x"}}, "cannot have an enum"},
 		{"range on color", sceneformat.Field{Name: "a", Kind: sceneformat.FieldColor, Min: sceneformat.Float64(0)}, "cannot have a range"},
 	}
@@ -556,6 +562,130 @@ layers:
 	}
 	if odl.TargetID != "global_switch" || odl.Target != mainEntities["global_switch"] {
 		t.Fatalf("kit1/outer_door link = (%q, %v), want (global_switch, %v)", odl.TargetID, odl.Target, mainEntities["global_switch"])
+	}
+}
+
+func TestInstancePoolValidatesAndResolvesFieldObject(t *testing.T) {
+	type doorLink struct {
+		TargetID string
+		Target   entities.Entity
+	}
+
+	failSpawn := false
+	reg := sceneformat.NewComponentRegistry()
+	reg.MustRegister(sceneformat.ComponentType{
+		Name: "door",
+		Fields: []sceneformat.Field{
+			{Name: "target", Kind: sceneformat.FieldObject},
+		},
+		Spawn: func(w *entities.World, e entities.Entity, fields map[string]any) error {
+			if failSpawn {
+				return errors.New("boom")
+			}
+			ref := fields["target"].(sceneformat.ObjectRef)
+			entities.Set(w, e, doorLink{TargetID: ref.ID, Target: ref.Entity})
+			return nil
+		},
+	})
+	reg.MustRegister(sceneformat.ComponentType{Name: "switch"})
+
+	mainDoc, err := sceneformat.Parse([]byte(`version: 1
+layers:
+  - name: world
+    objects:
+      - id: global_switch
+        components:
+          switch: {}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, err := sceneformat.Build(mainDoc, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := entities.NewWorld()
+	mainEntities, err := sceneformat.SpawnEntitiesWith(built.Doc, w, sceneformat.SpawnOptions{Components: reg})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Pool creation must refuse missing FieldObject targets.
+	badKit, err := sceneformat.Parse([]byte(`version: 1
+layers:
+  - name: world
+    objects:
+      - id: door
+        components:
+          door:
+            target: nonexistent
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := built.NewInstancePool(badKit, nil, sceneformat.InstanceOptions{
+		Layer:      "world",
+		Prefix:     "bad",
+		World:      w,
+		Components: reg,
+	}); err == nil || !strings.Contains(err.Error(), `unknown object "nonexistent"`) {
+		t.Fatalf("NewInstancePool(bad target) = %v, want unknown object error", err)
+	}
+
+	// Valid pool with forward internal ref and outer scene ref.
+	kitDoc, err := sceneformat.Parse([]byte(`version: 1
+layers:
+  - name: world
+    objects:
+      - id: door
+        components:
+          door:
+            target: switch
+      - id: outer_door
+        components:
+          door:
+            target: global_switch
+      - id: switch
+        components:
+          switch: {}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := built.NewInstancePool(kitDoc, nil, sceneformat.InstanceOptions{
+		Layer:      "world",
+		Prefix:     "pooled",
+		World:      w,
+		Components: reg,
+	})
+	if err != nil {
+		t.Fatalf("NewInstancePool: %v", err)
+	}
+
+	inst, err := pool.Spawn(10, 20)
+	if err != nil {
+		t.Fatalf("pool.Spawn: %v", err)
+	}
+	doorID := inst.Root.ID + "/door"
+	switchID := inst.Root.ID + "/switch"
+	outerDoorID := inst.Root.ID + "/outer_door"
+	dl, ok := entities.Get[doorLink](w, inst.Entities[doorID])
+	if !ok || dl.TargetID != switchID || dl.Target != inst.Entities[switchID] {
+		t.Fatalf("pooled door link = (%+v, ok=%v), want (%q, %v)", dl, ok, switchID, inst.Entities[switchID])
+	}
+	odl, ok := entities.Get[doorLink](w, inst.Entities[outerDoorID])
+	if !ok || odl.TargetID != "global_switch" || odl.Target != mainEntities["global_switch"] {
+		t.Fatalf("pooled outer_door link = (%+v, ok=%v), want (global_switch, %v)", odl, ok, mainEntities["global_switch"])
+	}
+
+	// Spawn error rolls back all entities created for the failed slot.
+	countBefore := w.Count()
+	failSpawn = true
+	if _, err := pool.Spawn(30, 40); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("pool.Spawn(fail) = %v, want boom", err)
+	}
+	if w.Count() != countBefore {
+		t.Fatalf("world count after failed pool.Spawn = %d, want %d", w.Count(), countBefore)
 	}
 }
 

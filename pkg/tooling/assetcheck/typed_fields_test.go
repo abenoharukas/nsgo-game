@@ -230,3 +230,81 @@ overrides:
 		}
 	}
 }
+
+func TestCheckTypedComponentSkeletonAndEffectResources(t *testing.T) {
+	reg := sceneformat.NewComponentRegistry()
+	reg.MustRegister(sceneformat.ComponentType{
+		Name: "visual",
+		Fields: []sceneformat.Field{
+			{Name: "rig", Kind: sceneformat.FieldResource, ResourceKind: "skeleton"},
+			{Name: "fx", Kind: sceneformat.FieldResource, ResourceKind: "effect"},
+		},
+	})
+
+	validSkel := `version: 1
+bones:
+  - name: root
+`
+	validEffect := `version: 1
+emitters:
+  - file: fx/sparks.particles.yaml
+`
+	validParticles := `version: 1
+maxParticles: 16
+`
+	fsys := fstest.MapFS{
+		"rigs/hero.skel.yaml":      &fstest.MapFile{Data: []byte(validSkel)},
+		"fx/boom.effect.yaml":      &fstest.MapFile{Data: []byte(validEffect)},
+		"fx/sparks.particles.yaml": &fstest.MapFile{Data: []byte(validParticles)},
+		"curves/door.curve.yaml":   &fstest.MapFile{Data: []byte(validCurveYAML)},
+		"scenes/ok.scene.yaml": &fstest.MapFile{Data: []byte(`version: 1
+layers:
+  - name: actors
+    objects:
+      - id: hero
+        components:
+          visual:
+            rig: rigs/hero.skel.yaml
+            fx: fx/boom.effect.yaml
+`)},
+		"scenes/bad.scene.yaml": &fstest.MapFile{Data: []byte(`version: 1
+layers:
+  - name: actors
+    objects:
+      - id: broken
+        components:
+          visual:
+            rig: curves/door.curve.yaml
+            fx: curves/door.curve.yaml
+`)},
+	}
+
+	rep, err := assetcheck.CheckWith(fsys, assetcheck.Options{Components: reg})
+	if err != nil {
+		t.Fatalf("CheckWith: %v", err)
+	}
+	for _, p := range rep.Problems {
+		if p.File == "scenes/ok.scene.yaml" {
+			t.Errorf("unexpected problem in ok.scene.yaml: %v", p)
+		}
+	}
+	wantBad := []struct {
+		line     int
+		contains string
+	}{
+		{8, "does not parse as skeleton"},
+		{9, "does not parse as effect"},
+	}
+	for _, w := range wantBad {
+		found := false
+		for _, p := range rep.Problems {
+			if p.File == "scenes/bad.scene.yaml" && p.Line == w.line && p.Object == "broken" && strings.Contains(p.Message, w.contains) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("missing expected problem at bad.scene.yaml:%d containing %q; got:\n%v", w.line, w.contains, rep.Problems)
+		}
+	}
+}

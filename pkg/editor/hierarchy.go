@@ -835,6 +835,7 @@ func applyCompObjRefRenames(doc *sceneformat.SceneDoc, renames []compObjRefRenam
 		}
 	}
 }
+
 type objectIDCmd struct {
 	ed           *Editor
 	oldID, newID string

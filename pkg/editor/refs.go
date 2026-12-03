@@ -391,6 +391,9 @@ func moveComponentPaths(comps map[string]any, reg *sceneformat.ComponentRegistry
 			if f.Kind != sceneformat.FieldScene && f.Kind != sceneformat.FieldResource {
 				continue
 			}
+			if (compName == sceneformat.SkeletalComponentName && f.Name == "rig") || (compName == sceneformat.AnimatorComponentName && f.Name == "states") {
+				continue
+			}
 			if v, ok := m[f.Name].(string); ok && v != "" {
 				move(&v)
 				m[f.Name] = v
