@@ -28,6 +28,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/online/liveops/remoteconfig"
 	"github.com/nsgo-dev/game/pkg/particles"
 	"github.com/nsgo-dev/game/pkg/pathfind3d/navbake3d"
+	"github.com/nsgo-dev/game/pkg/placement"
 	"github.com/nsgo-dev/game/pkg/project"
 	"github.com/nsgo-dev/game/pkg/quest"
 	"github.com/nsgo-dev/game/pkg/render3d"
@@ -1479,6 +1480,8 @@ func TestAuthoredFormatSchemasValidateFixtures(t *testing.T) {
 		{quest.SchemaURL, "pkg/quest/testdata/village.yaml"},
 		{quest.SchemaURLV2, "pkg/quest/testdata/content-updates.yaml"},
 		{loot.SchemaURL, "pkg/loot/testdata/chest.yaml"},
+		{placement.SchemaURL, "pkg/placement/testdata/farm.yaml"},
+		{placement.SchemaURL, "pkg/placement/testdata/hex.yaml"},
 		{rhythm.SchemaURL, "pkg/rhythm/testdata/opening.beatmap.yaml"},
 		{gameui.CreditsSchemaURL, "pkg/gameui/testdata/caverun.credits.yaml"},
 	}
@@ -1512,6 +1515,7 @@ func TestAuthoredSchemaDocsExamplesValidate(t *testing.T) {
 		"inventory":             inventory.SchemaURLV2,
 		"quest":                 quest.SchemaURLV2,
 		"loot":                  loot.SchemaURL,
+		"placement":             placement.SchemaURL,
 		"rhythm":                rhythm.SchemaURL,
 		"gameui#credits":        gameui.CreditsSchemaURL,
 	}
