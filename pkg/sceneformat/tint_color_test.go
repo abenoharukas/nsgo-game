@@ -70,15 +70,17 @@ func TestFieldColorRegistrationAndValidation(t *testing.T) {
 		t.Fatalf("Register FieldColor: %v", err)
 	}
 	resolved, err := reg.Resolve("glow", nil)
-	if err != nil || resolved["color"] != "#ffffff" {
-		t.Fatalf("Resolve default = %v, %v; want #ffffff", resolved, err)
+	wantDefault, _ := core.ParseColor("#ffffff")
+	if err != nil || resolved["color"] != wantDefault {
+		t.Fatalf("Resolve default = %v, %v; want %v", resolved, err, wantDefault)
 	}
-	resolved, err = reg.Resolve("glow", map[string]any{"color": "rgba(255, 64, 64, 0.5)"})
-	if err != nil || resolved["color"] != "rgba(255, 64, 64, 0.5)" {
-		t.Fatalf("Resolve custom = %v, %v", resolved, err)
+	resolved, err = reg.Resolve("glow", map[string]any{"color": "#ff404080"})
+	wantCustom, _ := core.ParseColor("#ff404080")
+	if err != nil || resolved["color"] != wantCustom {
+		t.Fatalf("Resolve custom = %v, %v; want %v", resolved, err, wantCustom)
 	}
-	if _, err := reg.Resolve("glow", map[string]any{"color": "notacolor"}); err == nil {
-		t.Fatal("expected invalid FieldColor value to be refused")
+	if _, err := reg.Resolve("glow", map[string]any{"color": "rgba(255, 64, 64, 0.5)"}); err == nil {
+		t.Fatal("expected non-hex FieldColor value to be refused")
 	}
 	if _, err := reg.Resolve("glow", map[string]any{"color": 123}); err == nil {
 		t.Fatal("expected non-string FieldColor value to be refused")

@@ -728,6 +728,8 @@ func zeroValue(k FieldKind) any {
 		return []SmartSlotDoc(nil)
 	case FieldBezierPoints:
 		return []PathPoint2D(nil)
+	case FieldEventPages:
+		return []flow.EventPage(nil)
 	default:
 		return ""
 	}
@@ -834,6 +836,12 @@ func (f Field) check(v any) (any, string) {
 			return nil, msg
 		}
 		return pts, ""
+	case FieldEventPages:
+		pages, msg := checkEventPages(v)
+		if msg != "" {
+			return nil, msg
+		}
+		return pages, ""
 	case FieldObject:
 		switch x := v.(type) {
 		case string:
@@ -885,31 +893,6 @@ func (f Field) check(v any) (any, string) {
 		default:
 			return nil, "want hex color string (#rrggbb or #rrggbbaa), got " + describeValue(v)
 		}
-		return pages, ""
-	case FieldObject:
-		s, ok := v.(string)
-		if !ok { return nil, "want object ID string, got " + describeValue(v) }
-		if s != "" && strings.ContainsAny(s, "\\\n\r\t") { return nil, "object ID must not contain whitespace" }
-		return s, ""
-	case FieldScene:
-		s, ok := v.(string)
-		if !ok { return nil, "want scene path string, got " + describeValue(v) }
-		if s == "" { return "", "" }
-		if !isScenePathSuffix(s) { return nil, fmt.Sprintf("scene path %q must end with .scene.yaml or .scene.yml", s) }
-		return s, ""
-	case FieldResource:
-		s, ok := v.(string)
-		if !ok { return nil, "want resource path string, got " + describeValue(v) }
-		if s == "" { return "", "" }
-		if !isValidResourcePath(s) { return nil, fmt.Sprintf("resource path %q must be a slash-separated path relative to the project root", s) }
-		return s, ""
-	case FieldColor:
-		s, ok := v.(string)
-		if !ok { return nil, "want color string, got " + describeValue(v) }
-		if s != "" {
-			if _, err := core.ParseColor(s); err != nil { return nil, fmt.Sprintf("invalid color %q: %v", s, err) }
-		}
-		return s, ""
 	default:
 		return nil, fmt.Sprintf("unknown kind %v", f.Kind)
 	}

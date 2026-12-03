@@ -201,7 +201,9 @@ func fieldSchema(f Field) *jsonschema.Schema {
 	case FieldResource:
 		fs.Types = []jsonschema.Type{jsonschema.TypeString}
 		note := "Project-relative path to a resource file."
-		if f.ResourceKind != "" { note = fmt.Sprintf("Project-relative path to a %s resource file.", f.ResourceKind) }
+		if f.ResourceKind != "" {
+			note = fmt.Sprintf("Project-relative path to a %s resource file.", f.ResourceKind)
+		}
 		fs.Description = appendFormatNote(f.Doc, note)
 	case FieldColor:
 		fs.Types = []jsonschema.Type{jsonschema.TypeString}
