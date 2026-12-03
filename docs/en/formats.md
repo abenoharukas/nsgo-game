@@ -488,7 +488,7 @@ Merge-game chain data can use `pkg/mergegame`'s versioned YAML document. It keep
 
 | Files | Version | Read and written by | Fields |
 | --- | --- | --- | --- |
-| `game.index.yaml` beside `game.yaml`, kept by `game index`, `game mv` and the editor | `version: 1` | `refs.ParseIndex`, `refs.EncodeIndex` | [Stable references](project.md#stable-references) |
+| `game.index.yaml` beside `game.yaml`, kept by `game index`, `game mv` and the editor (merged by `nsgo-index` without line conflicts; recoverable via `game index -rebuild`) | `version: 1` | `refs.ParseIndex`, `refs.EncodeIndex`, `refs.ResolveIndexMerge` | [Stable references](project.md#stable-references) |
 
 ```yaml
 # The stable IDs of this project's files, kept by game index, game mv and the editor. Keep it in version control.
@@ -650,6 +650,78 @@ description: Spawns a slime every five seconds.
 tags: [gameplay, survival]
 visibility: public
 preview: preview.png
+```
+
+<!-- format: modding#modkit -->
+### Mod kit surface
+
+| Files | Version | Read and written by | Fields |
+| --- | --- | --- | --- |
+| `modkit.yaml` at the root of a game's generated mod kit | `version: 1` | `modding.ParseSurface`, `modding.EncodeSurface` | [modding](modding.md) |
+
+```yaml
+version: 1
+game: Cave Run
+gameId: dev.nsgo.game.examples.caverun
+gameVersion: 0.1.0
+capabilities: [readState, writeState, spawnEntity, emitEvent, ui, audio, storage]
+events:
+  - name: gem_collected
+    doc: Fired when the explorer collects a gem.
+    payload:
+      - name: score
+        type: number
+      - name: value
+        type: number
+prefabs:
+  - name: gem
+    doc: Collectible cave gem.
+state:
+  - key: score
+    type: number
+    writable: true
+    default: 0
+    doc: Current run score.
+sounds:
+  - name: gem
+    doc: Gem pickup chime.
+slots:
+  - name: hud
+    doc: In-game HUD overlay slot.
+```
+
+<!-- format: modding/modtest -->
+### Mod test suite
+
+| Files | Version | Read and written by | Fields |
+| --- | --- | --- | --- |
+| `mod.test.yaml` or `*.test.yaml` inside a mod directory | `version: 1` | `modtest.ParseSuite`, `modtest.EncodeSuite` | [modding](modding.md), [Modding Guide for Players](modding-for-players.md) |
+
+```yaml
+version: 1
+name: Boss Rush sample mod
+mod: .
+gameVersion: 0.2.0
+state:
+  score: 250
+cases:
+  - name: spawns slime after five seconds
+    steps:
+      - step:
+          count: 5
+          dt: 1
+      - emit:
+          name: boss_defeated
+          payload:
+            name: King Slime
+    expect:
+      spawns:
+        - prefab: slime
+          x: 120
+          "y": 80
+      spawnCount: 1
+      logs:
+        - contains: 'Defeated: King Slime score: 250'
 ```
 
 <!-- format: gameplugin/manifest -->
@@ -909,7 +981,7 @@ shots:
 
 | Files | Version | Read and written by | Fields |
 | --- | --- | --- | --- |
-| `*.scene.yaml`, such as `scenes/cave_room.scene.yaml` | `version: 1`, `version: 2` (instancing, inheritance, glTF models, particle emitters, layered tilemaps, LDtk levels), `version: 3` (parallax and repeating layers, tilemap offsets), or `version: 4` (3D lights, scene environment, 3D cameras, reflection probes, light probe grids, local fog volumes, 3D terrains); built-in physics components `version: 1`; built-in 2D lighting components `version: 1`; built-in 2D navigation region component `version: 1`; built-in virtual camera components `vcam` / `vcam_trigger` `version: 1`; typed component fields include `FieldObject`, `FieldScene`, `FieldResource` (with `ResourceKind`), and `FieldColor` (`#rrggbb`/`#rrggbbaa`) | `sceneformat.Parse`, `sceneformat.Encode` | [Editor & Scene Format](editor.md); schemas `https://nsgo.games/schemas/scene.v1.json`, `scene.v2.json`, `scene.v3.json` and `scene.v4.json` (with `ColorHex`, `ObjectRef`, `SceneRef` and `ResourceRef` definitions) |
+| `*.scene.yaml`, such as `scenes/cave_room.scene.yaml` | `version: 1`, `version: 2` (instancing, inheritance, glTF models, particle emitters, layered tilemaps, LDtk levels), `version: 3` (parallax and repeating layers, tilemap offsets), or `version: 4` (3D lights with `lightMask`/`shadowMask`, scene environment, 3D cameras, reflection probes, light probe grids, local fog volumes, 3D terrains, per-object `castShadow`, `layers`, `visibilityRange`, `skipOcclusion`, `extraCullMargin`); built-in physics components `version: 1`; built-in 2D lighting components `version: 1`; built-in 2D navigation region component `version: 1`; built-in virtual camera components `vcam` / `vcam_trigger` `version: 1` | `sceneformat.Parse`, `sceneformat.Encode` | [Editor & Scene Format](editor.md); schemas `https://nsgo.games/schemas/scene.v1.json`, `scene.v2.json`, `scene.v3.json` and `scene.v4.json` |
 
 ```yaml
 # yaml-language-server: $schema=https://nsgo.games/schemas/scene.v1.json
@@ -1060,6 +1132,94 @@ nodes:
             focusOrder: 2
 ```
 
+```yaml
+# yaml-language-server: $schema=https://nsgo.games/schemas/screen.v1.json
+version: 1
+name: mail
+designWidth: 640
+designHeight: 360
+animations:
+  mail_read: anims/mail_read.animation.yaml
+nodes:
+  - id: mail_row
+    type: hbox
+    anchor: center
+    width: 360
+    height: 44
+    states:
+      read:
+        default: unread
+        transition: mail_read
+        values:
+          read:
+            dot:
+              visible: false
+            title:
+              textColor: '#8a8a8a'
+          unread: {}
+      reward:
+        default: unclaimed
+        values:
+          claimed:
+            claim_button:
+              visible: false
+            claimed_tag:
+              visible: true
+          unclaimed:
+            claimed_tag:
+              visible: false
+    children:
+      - id: dot
+        type: color_rect
+        width: 8
+        height: 8
+        background: '#f5b82e'
+      - id: title
+        type: label
+        width: 180
+        height: 20
+        textKey: mail.welcome.title
+      - id: claim_button
+        type: button
+        width: 76
+        height: 24
+        textKey: mail.claim
+      - id: claimed_tag
+        type: label
+        width: 76
+        height: 20
+        textKey: mail.claimed
+```
+
+<!-- format: gameui#credits -->
+### Credits
+
+| Files | Version | Read and written by | Fields |
+| --- | --- | --- | --- |
+| `credits.yaml`, embedded beside the game's assets | `version: 1` | `gameui.ParseCreditsFile`, `gameui.MarshalCreditsFile` | [gameui](gameui.md#credits-resources); schema `https://nsgo.games/schemas/credits.v1.json` |
+
+`team` and `entries` keep the order they are written in; `Credits.Sorted` returns the entries by name for display.
+
+```yaml
+# yaml-language-server: $schema=https://nsgo.games/schemas/credits.v1.json
+version: 1
+title: Cave Run
+appVersion: 1.2.3
+build: "42"
+team:
+  - name: Ada
+    role: Design
+  - name: Lin
+    role: Programming
+entries:
+  - name: Kenney Pixel Font
+    author: Kenney
+    license: CC0-1.0
+    url: https://kenney.nl/assets/kenney-fonts
+  - name: go.yaml.in/yaml/v3
+    license: MIT
+```
+
 <!-- format: input#touch -->
 ### Touch control layout
 
@@ -1121,7 +1281,7 @@ devices:
 
 | Files | Version | Read and written by | Fields |
 | --- | --- | --- | --- |
-| Written by `game merge` (overwriting the unmerged `*.scene.yaml` or `-conflict-out`) when a three-way scene merge has conflicts | `version: 1` | `sceneformat.ParseConflict`, `sceneformat.EncodeConflict` | [Editor & Scene Format](editor.md#merging-scene-files-in-git-1058), [Command Line](cli.md#merge) |
+| Written by `game merge` (overwriting the unmerged `*.scene.yaml` or keyed YAML file, or `-conflict-out`) when a three-way scene (`nsgo-scene`) or keyed YAML (`nsgo-yaml`) merge has conflicts; `scope` accepts `scene`, `layer`, `object`, `connection`, `tilemap`, `override`, `layerOverride`, `document`, `entry`, and `item` | `version: 1` | `sceneformat.ParseConflict`, `sceneformat.EncodeConflict` | [Editor & Scene Format](editor.md#merging-scene-files-in-git-1058), [Command Line](cli.md#merge) |
 
 ```yaml
 version: 1
@@ -1887,6 +2047,45 @@ tracks:
         duration: 10s
         source: audio/cellar_theme.ogg
         fadeIn: 2s
+  - id: signals
+    name: Signals
+    kind: signal
+    markers:
+      - id: sig1
+        at: 4.2s
+        name: gate_open
+        args:
+          gate: north
+        onSkip: fire
+  - id: door_vis
+    kind: activation
+    target: door
+    clips:
+      - id: act1
+        start: 4.2s
+        duration: 7.8s
+  - id: knight_wave
+    kind: animation
+    target: knight
+    clips:
+      - id: an1
+        start: 5s
+        duration: 2s
+        animation: anims/knight_wave.anim.yaml
+        easeIn: 200ms
+        easeOut: 200ms
+  - id: fx
+    kind: control
+    target: door
+    clips:
+      - id: fx1
+        start: 4.2s
+        duration: 2s
+        particles: particles/sparks.particles.yaml
+      - id: sub1
+        start: 6.2s
+        duration: 3s
+        cutscene: cutscenes/door_reveal.cutscene.yaml
 ```
 
 ```yaml
@@ -2602,10 +2801,10 @@ troops:
 
 | Files | Version | Read and written by | Fields |
 | --- | --- | --- | --- |
-| Any `.yaml` file the game embeds, such as `achievements.yaml` | `version: 1` or `2` | `achievements.Parse`, `achievements.Encode` | [achievements](achievements.md) |
+| Any `.yaml` file the game embeds, such as `achievements.yaml` | `version: 1`, `2`, or `3` | `achievements.Parse`, `achievements.Encode` | [achievements](achievements.md) |
 
 ```yaml
-version: 2
+version: 3
 achievements:
   - id: gem-collector
     title: Gem Collector
@@ -2621,6 +2820,9 @@ achievements:
           - 100
           - 250
       newgrounds: "12345"
+      epic:
+        achievement: EPIC_GEMS
+        stat: gems_cleared
 ```
 
 <!-- format: online/leaderboard -->
@@ -2629,11 +2831,9 @@ achievements:
 | Files | Version | Read and written by | Fields |
 | --- | --- | --- | --- |
 | Any `.yaml` file the game embeds, such as `leaderboards.yaml` | `version: 1`, `2`, `3` or `4` | `leaderboard.Parse`, `leaderboard.Catalog.Encode` | [leaderboard](leaderboard.md) |
-| Any `.yaml` file the game embeds, such as `leaderboards.yaml` | `version: 1`, `2`, or `3` | `leaderboard.Parse`, `leaderboard.Catalog.Encode` | [leaderboard](leaderboard.md) |
-| Any `.yaml` file the game embeds, such as `leaderboards.yaml` | `version: 1` or `2` | `leaderboard.Parse`, `leaderboard.Catalog.Encode` | [leaderboard](leaderboard.md) |
 
 ```yaml
-version: 2
+version: 3
 leaderboards:
   - name: high-score
     gameCenter: dev.nsgo.game.example.high_score
@@ -2642,6 +2842,9 @@ leaderboards:
       name: global_high
       sort: desc
       display: numeric
+    epic:
+      id: high_score_board
+      stat: high_score_stat
     miniGame:
       key: best
       order: desc
@@ -2688,7 +2891,7 @@ reminders:
 
 | Files | Version | Read and written by | Fields |
 | --- | --- | --- | --- |
-| Any `.yaml` file the game embeds, such as `ads.yaml` | `version: 1` | `liveops.ParseAds`, `liveops.EncodeAds` | [liveops](liveops.md#mini-game-ads) |
+| Any `.yaml` file the game embeds, such as `ads.yaml` | `version: 1` | `liveops.ParseAds`, `liveops.LoadAdsConfigFS`, `liveops.EncodeAds` | [liveops](liveops.md#mini-game-ads) |
 
 ```yaml
 # yaml-language-server: $schema=https://nsgo.games/schemas/ads.v1.json
@@ -3759,6 +3962,25 @@ allowedOrigins:
 metrics: 127.0.0.1:9103
 ```
 
+<!-- format: online/social -->
+### Social service
+
+| Files | Version | Read and written by | Fields |
+| --- | --- | --- | --- |
+| `social.yaml`, passed to `social.New` | `version: 1` | `social.ParseConfig`, `social.Config.Marshal` | [social](social.md#friends-and-blocks) |
+
+```yaml
+version: 1
+audience: social
+maxFriends: 100
+maxPendingInvites: 50
+inviteRateLimit:
+  limit: 20
+  window: 1h
+allowedOrigins:
+  - https://play.example.com
+```
+
 <!-- format: online/admin -->
 ### Operators
 
@@ -4650,7 +4872,7 @@ The names are those the game registered with `RegisterFloat`, `RegisterInt`, `Re
 {"type":"shape","step":120,"entity":"enemy-3","kind":"path","points":[[0,0,0],[4,0,2],[6,0,8]]}
 ```
 
-The first line is the header; every entry follows in recorded order, then every shape. `step` is the fixed step the record was made at, `level` is `info`, `warn` or `error`, an entry carries a `message`, the `fields` of a category snapshot, or both, and `points` are world-space `[x, y, z]`. `ReadVLog` refuses a missing or unknown header, an unknown `type` or `level`, and unknown fields.
+The first line is the header; every entry follows in recorded order, then every shape. `step` is the fixed step the record was made at, `level` is `info`, `warn` or `error`, an entry carries a `message`, the `fields` of a category snapshot, or both, and a shape carries `points` as world-space `[x, y, z]` plus optional `category`, `radius`, `text`, and `color` fields. `ReadVLog` refuses a missing or unknown header, an unknown `type` or `level`, and unknown fields.
 
 <!-- format: tooling/gamedebug#movie -->
 ### Movie manifest

@@ -488,7 +488,7 @@ derivedFrom:
 
 | 文件 | 版本 | 读写函数 | 字段 |
 | --- | --- | --- | --- |
-| `game.yaml` 旁边的 `game.index.yaml`，由 `game index`、`game mv` 和编辑器维护 | `version: 1` | `refs.ParseIndex`、`refs.EncodeIndex` | [稳定引用](project.md#稳定引用) |
+| `game.yaml` 旁边的 `game.index.yaml`，由 `game index`、`game mv` 和编辑器维护（由 `nsgo-index` 按路径无冲突合并，冲突时可用 `game index -rebuild` 重建） | `version: 1` | `refs.ParseIndex`、`refs.EncodeIndex`、`refs.ResolveIndexMerge` | [稳定引用](project.md#稳定引用) |
 
 ```yaml
 # The stable IDs of this project's files, kept by game index, game mv and the editor. Keep it in version control.
@@ -650,6 +650,78 @@ description: Spawns a slime every five seconds.
 tags: [gameplay, survival]
 visibility: public
 preview: preview.png
+```
+
+<!-- format: modding#modkit -->
+### 模组工具包接口声明
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| 游戏生成的模组工具包目录根部的 `modkit.yaml` | `version: 1` | `modding.ParseSurface`、`modding.EncodeSurface` | [modding](modding.md) |
+
+```yaml
+version: 1
+game: Cave Run
+gameId: dev.nsgo.game.examples.caverun
+gameVersion: 0.1.0
+capabilities: [readState, writeState, spawnEntity, emitEvent, ui, audio, storage]
+events:
+  - name: gem_collected
+    doc: Fired when the explorer collects a gem.
+    payload:
+      - name: score
+        type: number
+      - name: value
+        type: number
+prefabs:
+  - name: gem
+    doc: Collectible cave gem.
+state:
+  - key: score
+    type: number
+    writable: true
+    default: 0
+    doc: Current run score.
+sounds:
+  - name: gem
+    doc: Gem pickup chime.
+slots:
+  - name: hud
+    doc: In-game HUD overlay slot.
+```
+
+<!-- format: modding/modtest -->
+### 模组测试套件
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| 模组目录中的 `mod.test.yaml` 或 `*.test.yaml` | `version: 1` | `modtest.ParseSuite`、`modtest.EncodeSuite` | [modding](modding.md)、[玩家模组制作指南](modding-for-players.md) |
+
+```yaml
+version: 1
+name: Boss Rush sample mod
+mod: .
+gameVersion: 0.2.0
+state:
+  score: 250
+cases:
+  - name: spawns slime after five seconds
+    steps:
+      - step:
+          count: 5
+          dt: 1
+      - emit:
+          name: boss_defeated
+          payload:
+            name: King Slime
+    expect:
+      spawns:
+        - prefab: slime
+          x: 120
+          "y": 80
+      spawnCount: 1
+      logs:
+        - contains: 'Defeated: King Slime score: 250'
 ```
 
 <!-- format: gameplugin/manifest -->
@@ -909,7 +981,7 @@ shots:
 
 | 文件 | 版本 | 读写函数 | 字段 |
 | --- | --- | --- | --- |
-| `*.scene.yaml`，如 `scenes/cave_room.scene.yaml` | `version: 1`、`version: 2`（实例化、继承、glTF 模型、粒子发射器、分层瓦片地图、LDtk 关卡）、`version: 3`（视差与重复图层、瓦片地图偏移）或 `version: 4`（3D 光源、场景环境、3D 相机、反射探针、光照探针网格、局部雾体积、3D 地形）；内置物理组件 `version: 1`；内置 2D 光照组件 `version: 1`；内置 2D 导航区域组件 `version: 1`；内置虚拟相机组件 `vcam` / `vcam_trigger` `version: 1`；类型化组件字段包含 `FieldObject`、`FieldScene`、`FieldResource`（带 `ResourceKind`）与 `FieldColor`（`#rrggbb`/`#rrggbbaa`） | `sceneformat.Parse`、`sceneformat.Encode` | [编辑器与场景格式](editor.md)；Schema 为 `https://nsgo.games/schemas/scene.v1.json`、`scene.v2.json`、`scene.v3.json` 和 `scene.v4.json`（包含 `ColorHex`、`ObjectRef`、`SceneRef` 与 `ResourceRef` 定义） |
+| `*.scene.yaml`，如 `scenes/cave_room.scene.yaml` | `version: 1`、`version: 2`（实例化、继承、glTF 模型、粒子发射器、分层瓦片地图、LDtk 关卡）、`version: 3`（视差与重复图层、瓦片地图偏移）或 `version: 4`（带 `lightMask`/`shadowMask` 的 3D 光源、场景环境、3D 相机、反射探针、光照探针网格、局部雾体积、3D 地形，以及逐对象 `castShadow`、`layers`、`visibilityRange`、`skipOcclusion`、`extraCullMargin`）；内置物理组件 `version: 1`；内置 2D 光照组件 `version: 1`；内置 2D 导航区域组件 `version: 1`；内置虚拟相机组件 `vcam` / `vcam_trigger` `version: 1` | `sceneformat.Parse`、`sceneformat.Encode` | [编辑器与场景格式](editor.md)；Schema 为 `https://nsgo.games/schemas/scene.v1.json`、`scene.v2.json`、`scene.v3.json` 和 `scene.v4.json` |
 
 ```yaml
 # yaml-language-server: $schema=https://nsgo.games/schemas/scene.v1.json
@@ -1060,6 +1132,94 @@ nodes:
             focusOrder: 2
 ```
 
+```yaml
+# yaml-language-server: $schema=https://nsgo.games/schemas/screen.v1.json
+version: 1
+name: mail
+designWidth: 640
+designHeight: 360
+animations:
+  mail_read: anims/mail_read.animation.yaml
+nodes:
+  - id: mail_row
+    type: hbox
+    anchor: center
+    width: 360
+    height: 44
+    states:
+      read:
+        default: unread
+        transition: mail_read
+        values:
+          read:
+            dot:
+              visible: false
+            title:
+              textColor: '#8a8a8a'
+          unread: {}
+      reward:
+        default: unclaimed
+        values:
+          claimed:
+            claim_button:
+              visible: false
+            claimed_tag:
+              visible: true
+          unclaimed:
+            claimed_tag:
+              visible: false
+    children:
+      - id: dot
+        type: color_rect
+        width: 8
+        height: 8
+        background: '#f5b82e'
+      - id: title
+        type: label
+        width: 180
+        height: 20
+        textKey: mail.welcome.title
+      - id: claim_button
+        type: button
+        width: 76
+        height: 24
+        textKey: mail.claim
+      - id: claimed_tag
+        type: label
+        width: 76
+        height: 20
+        textKey: mail.claimed
+```
+
+<!-- format: gameui#credits -->
+### 制作人员名单
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| `credits.yaml`，与游戏资源一起嵌入 | `version: 1` | `gameui.ParseCreditsFile`、`gameui.MarshalCreditsFile` | [gameui](gameui.md#credits-资源)；Schema 为 `https://nsgo.games/schemas/credits.v1.json` |
+
+`team` 与 `entries` 保持书写顺序；显示时可用 `Credits.Sorted` 按名称取得条目。
+
+```yaml
+# yaml-language-server: $schema=https://nsgo.games/schemas/credits.v1.json
+version: 1
+title: Cave Run
+appVersion: 1.2.3
+build: "42"
+team:
+  - name: Ada
+    role: Design
+  - name: Lin
+    role: Programming
+entries:
+  - name: Kenney Pixel Font
+    author: Kenney
+    license: CC0-1.0
+    url: https://kenney.nl/assets/kenney-fonts
+  - name: go.yaml.in/yaml/v3
+    license: MIT
+```
+
 <!-- format: input#touch -->
 ### 触屏控件布局
 
@@ -1121,7 +1281,7 @@ devices:
 
 | 文件 | 版本 | 读写函数 | 字段 |
 | --- | --- | --- | --- |
-| 三路场景合并存在冲突时由 `game merge` 写出（覆盖未合并的 `*.scene.yaml` 或写入 `-conflict-out`） | `version: 1` | `sceneformat.ParseConflict`、`sceneformat.EncodeConflict` | [编辑器与场景格式](editor.md#在-git-中合并场景文件1058)、[命令行](cli.md#merge) |
+| 三路场景（`nsgo-scene`）或键值 YAML（`nsgo-yaml`）合并存在冲突时由 `game merge` 写出（覆盖未合并的 `*.scene.yaml` / 键值 YAML 文件或写入 `-conflict-out`）；`scope` 支持 `scene`、`layer`、`object`、`connection`、`tilemap`、`override`、`layerOverride`、`document`、`entry` 与 `item` | `version: 1` | `sceneformat.ParseConflict`、`sceneformat.EncodeConflict` | [编辑器与场景格式](editor.md#在-git-中合并场景文件1058)、[命令行](cli.md#merge) |
 
 ```yaml
 version: 1
@@ -1887,6 +2047,45 @@ tracks:
         duration: 10s
         source: audio/cellar_theme.ogg
         fadeIn: 2s
+  - id: signals
+    name: Signals
+    kind: signal
+    markers:
+      - id: sig1
+        at: 4.2s
+        name: gate_open
+        args:
+          gate: north
+        onSkip: fire
+  - id: door_vis
+    kind: activation
+    target: door
+    clips:
+      - id: act1
+        start: 4.2s
+        duration: 7.8s
+  - id: knight_wave
+    kind: animation
+    target: knight
+    clips:
+      - id: an1
+        start: 5s
+        duration: 2s
+        animation: anims/knight_wave.anim.yaml
+        easeIn: 200ms
+        easeOut: 200ms
+  - id: fx
+    kind: control
+    target: door
+    clips:
+      - id: fx1
+        start: 4.2s
+        duration: 2s
+        particles: particles/sparks.particles.yaml
+      - id: sub1
+        start: 6.2s
+        duration: 3s
+        cutscene: cutscenes/door_reveal.cutscene.yaml
 ```
 
 ```yaml
@@ -2602,10 +2801,10 @@ troops:
 
 | 文件 | 版本 | 读写函数 | 字段 |
 | --- | --- | --- | --- |
-| 游戏嵌入的任意 `.yaml` 文件，如 `achievements.yaml` | `version: 1` 或 `2` | `achievements.Parse`、`achievements.Encode` | [achievements](achievements.md) |
+| 游戏嵌入的任意 `.yaml` 文件，如 `achievements.yaml` | `version: 1`、`2` 或 `3` | `achievements.Parse`、`achievements.Encode` | [achievements](achievements.md) |
 
 ```yaml
-version: 2
+version: 3
 achievements:
   - id: gem-collector
     title: Gem Collector
@@ -2621,6 +2820,9 @@ achievements:
           - 100
           - 250
       newgrounds: "12345"
+      epic:
+        achievement: EPIC_GEMS
+        stat: gems_cleared
 ```
 
 <!-- format: online/leaderboard -->
@@ -2629,11 +2831,9 @@ achievements:
 | 文件 | 版本 | 读写函数 | 字段 |
 | --- | --- | --- | --- |
 | 游戏嵌入的任意 `.yaml` 文件，如 `leaderboards.yaml` | `version: 1`、`2`、`3` 或 `4` | `leaderboard.Parse`、`leaderboard.Catalog.Encode` | [leaderboard](leaderboard.md) |
-| 游戏嵌入的任意 `.yaml` 文件，如 `leaderboards.yaml` | `version: 1`、`2` 或 `3` | `leaderboard.Parse`、`leaderboard.Catalog.Encode` | [leaderboard](leaderboard.md) |
-| 游戏嵌入的任意 `.yaml` 文件，如 `leaderboards.yaml` | `version: 1` 或 `2` | `leaderboard.Parse`、`leaderboard.Catalog.Encode` | [leaderboard](leaderboard.md) |
 
 ```yaml
-version: 2
+version: 3
 leaderboards:
   - name: high-score
     gameCenter: dev.nsgo.game.example.high_score
@@ -2642,6 +2842,9 @@ leaderboards:
       name: global_high
       sort: desc
       display: numeric
+    epic:
+      id: high_score_board
+      stat: high_score_stat
     miniGame:
       key: best
       order: desc
@@ -2688,7 +2891,7 @@ reminders:
 
 | 文件 | 版本 | 读写函数 | 字段 |
 | --- | --- | --- | --- |
-| 游戏嵌入的任意 `.yaml` 文件，如 `ads.yaml` | `version: 1` | `liveops.ParseAds`、`liveops.EncodeAds` | [liveops](liveops.md#小游戏广告) |
+| 游戏嵌入的任意 `.yaml` 文件，如 `ads.yaml` | `version: 1` | `liveops.ParseAds`、`liveops.LoadAdsConfigFS`、`liveops.EncodeAds` | [liveops](liveops.md#小游戏广告) |
 
 ```yaml
 # yaml-language-server: $schema=https://nsgo.games/schemas/ads.v1.json
@@ -3759,6 +3962,25 @@ allowedOrigins:
 metrics: 127.0.0.1:9103
 ```
 
+<!-- format: online/social -->
+### 社交服务
+
+| 文件 | 版本 | 读写函数 | 字段 |
+| --- | --- | --- | --- |
+| `social.yaml`，传入 `social.New` | `version: 1` | `social.ParseConfig`、`social.Config.Marshal` | [social](social.md#好友与屏蔽) |
+
+```yaml
+version: 1
+audience: social
+maxFriends: 100
+maxPendingInvites: 50
+inviteRateLimit:
+  limit: 20
+  window: 1h
+allowedOrigins:
+  - https://play.example.com
+```
+
 <!-- format: online/admin -->
 ### 运维人员
 
@@ -4650,7 +4872,7 @@ runs:
 {"type":"shape","step":120,"entity":"enemy-3","kind":"path","points":[[0,0,0],[4,0,2],[6,0,8]]}
 ```
 
-第一行是表头；随后按记录顺序列出所有条目，再列出所有形状。`step` 是记录产生时的固定步，`level` 为 `info`、`warn` 或 `error`，条目带有 `message`、分类快照的 `fields`，或两者都有，`points` 是世界空间中的 `[x, y, z]`。`ReadVLog` 拒绝缺少或无法识别的表头、未知的 `type` 或 `level`，以及未知字段。
+第一行是表头；随后按记录顺序列出所有条目，再列出所有形状。`step` 是记录产生时的固定步，`level` 为 `info`、`warn` 或 `error`，条目带有 `message`、分类快照的 `fields`，或两者都有；形状带有世界空间中的 `points`（`[x, y, z]`）以及可选的 `category`、`radius`、`text` 和 `color` 字段。`ReadVLog` 拒绝缺少或无法识别的表头、未知的 `type` 或 `level`，以及未知字段。
 
 <!-- format: tooling/gamedebug#movie -->
 ### 影片清单
