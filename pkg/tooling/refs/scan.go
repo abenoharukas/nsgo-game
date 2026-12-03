@@ -286,10 +286,14 @@ type Project struct {
 	roots map[string]string
 	// indexes holds the parsed index of each project root that has a valid one.
 	indexes map[string]*Index
+	// indexFileRoots marks every project root that had a game.index.yaml on disk (even if unparsable).
+	indexFileRoots map[string]bool
 	// uids lists the files holding each uid, in path order.
 	uids map[string][]string
-	// indexProblems are the Problems about game.yaml and index files, which game index cannot fix.
+	// indexProblems are the Problems about game.yaml, which game index cannot fix.
 	indexProblems []Problem
+	// indexFileProblems are the Problems about game.index.yaml files, which PlanIndex ignores when IndexOptions.Rebuild is set.
+	indexFileProblems []Problem
 	// unread are YAML files that should have been read for references but do not parse.
 	unread []string
 	// hashes caches the SHA-256 of files read for Moved.
@@ -346,6 +350,7 @@ func ScanWith(fsys fs.FS, opts ScanOptions) (*Project, error) {
 		files:      make(map[string]*File),
 		roots:      make(map[string]string),
 		indexes:    make(map[string]*Index),
+		indexFileRoots: make(map[string]bool),
 		uids:       make(map[string][]string),
 		hashes:     make(map[string]string),
 		modEntries: make(map[string]bool),
@@ -544,10 +549,11 @@ func (p *Project) rootOf(dir string) string {
 func (p *Project) Index(root string) *Index { return p.indexes[root] }
 
 func (p *Project) readIndex(name string) {
+	p.indexFileRoots[path.Dir(name)] = true
 	data, err := fs.ReadFile(p.fsys, name)
 	if err != nil {
 		p.problem(name, 0, "%v", unwrapPathError(err))
-		p.indexProblems = append(p.indexProblems, p.Problems[len(p.Problems)-1])
+		p.indexFileProblems = append(p.indexFileProblems, p.Problems[len(p.Problems)-1])
 		return
 	}
 	ix, err := ParseIndex(data)
@@ -556,13 +562,13 @@ func (p *Project) readIndex(name string) {
 			for _, m := range te.Errors {
 				line, msg := splitYAMLLine(m)
 				p.problem(name, line, "%s", msg)
-				p.indexProblems = append(p.indexProblems, p.Problems[len(p.Problems)-1])
+				p.indexFileProblems = append(p.indexFileProblems, p.Problems[len(p.Problems)-1])
 			}
 			return
 		}
 		line, msg := problemFromError(err)
 		p.problem(name, line, "%s", msg)
-		p.indexProblems = append(p.indexProblems, p.Problems[len(p.Problems)-1])
+		p.indexFileProblems = append(p.indexFileProblems, p.Problems[len(p.Problems)-1])
 		return
 	}
 	p.indexes[path.Dir(name)] = ix

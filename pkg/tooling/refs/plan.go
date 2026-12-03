@@ -351,6 +351,9 @@ func (pl *planner) indexes(edited map[string][]byte) ([]Write, error) {
 	for root := range p.indexes {
 		roots[root] = true
 	}
+	for root := range p.indexFileRoots {
+		roots[root] = true
+	}
 	for root, kept := range pl.keep {
 		for _, e := range kept {
 			if _, taken := entries[root][e.Path]; !taken {
@@ -516,6 +519,8 @@ func PlanMoveWith(fsys fs.FS, from, to string, opts ScanOptions) (*Plan, error) 
 type IndexOptions struct {
 	// Rand is where new uids come from (resource.NewUID); nil is crypto/rand.
 	Rand io.Reader
+	// Rebuild treats any unparsable game.index.yaml as absent and rebuilds it from the project tree.
+	Rebuild bool
 	// Components declares registered scene component types so FieldScene and FieldResource
 	// component fields are scanned and repaired when their target moves.
 	Components *sceneformat.ComponentRegistry
@@ -527,7 +532,11 @@ func PlanIndex(fsys fs.FS, opts IndexOptions) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	bad := slices.Clone(p.indexProblems)
+	var bad []Problem
+	if !opts.Rebuild {
+		bad = append(bad, p.indexFileProblems...)
+	}
+	bad = append(bad, p.indexProblems...)
 	for _, f := range p.Files {
 		if n := field(f.doc, "uid"); (f.Kind == KindScene || f.Kind == KindPrefab || f.Kind == KindResource || f.Kind == KindScreen || f.Kind == KindStates) && n != nil && f.uid == nil {
 			bad = append(bad, Problem{File: f.Path, Line: n.Line, Message: fmt.Sprintf("uid %q is not a uid; delete the line and run game index again to get a new one", n.Value)})
