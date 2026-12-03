@@ -293,6 +293,7 @@ var formatVersions = map[string]string{
 	"tooling/playtest.ReportVersion":                "tooling/playtest#report",
 	"tooling/templatemeta.Version":                  "tooling/templatemeta",
 	"tooling/dlc.CurrentDefinitionVersion":          "tooling/dlc",
+	"tooling/genjob.MinVersion":                     "tooling/genjob",
 	"tooling/genjob.Version":                        "tooling/genjob",
 	"gameplugin.APIVersion":                         "",
 	"gameplugin/manifest.ManifestVersion":           "gameplugin/manifest",
