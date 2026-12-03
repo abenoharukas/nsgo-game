@@ -17,3 +17,7 @@ Tap2D 是面向手机、网页门户和小游戏容器的竖屏一触式无尽�
 写入失败时，选择**重试保存**可写入当前最高分。如果提示存储空间已满，请先腾出空间。打开**存档详情**可复制槽位错误、游戏版本和构建号，供技术支持使用。中英文提示文案位于 `strings/`。
 
 在 `template/tap2d/template` 中运行 `go tool nsgo dev`，或运行 `go tool nsgo test ./...`。可以把 `game.go` 中的程序化矩形替换为游戏美术，并在保存和游戏结束钩子处接入平台服务。
+
+## 性能检查
+
+Tap2D 保持 gameplay 资源组很小，并使用程序化矩形，因此重试不会重新加载场景或再次下载资源。在模板模块中运行 `go tool nsgo test -run '^$' -bench '^BenchmarkRunStep$' ./...` 执行固定步基准。无头回归测试 `TestRetryIsPlayableOnTheNextFixedFrame` 会在游戏结束后推进一个 60 Hz 固定步，并验证再次点击立即得到一分。添加依赖前，使用 `go tool game size -kind wasm` 测量发布版 WebAssembly，并把结果记录到模板发布预算中。
