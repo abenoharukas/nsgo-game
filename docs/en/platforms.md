@@ -93,6 +93,8 @@ HarmonyOS, tvOS, watchOS, and mini programs are outside the first stage of NSGo 
 - **watchOS**: SwiftUI host with 2D `Canvas`, touch, motion sensors, local saves, and local notifications, but no Metal/GPU view, no audio, no gamepads, no haptics, no iCloud, and no Game Center ([nsgo#1318](https://github.com/nsgo-dev/nsgo/issues/1318)).
 - **Mini programs** (WeChat, QQ, Alipay, Douyin): logic-layer `js/wasm` with `nsgo_noshader` and a 2 MB package cap; no GPU view, no audio, no gamepads, no haptics, no motion sensors, and no standard browser `fetch` or `WebSocket` globals ([nsgo#1505](https://github.com/nsgo-dev/nsgo/issues/1505)).
 
+- **Mini games** (WeChat and Douyin): use the same logic-layer runtime and package delivery constraints through `minigame_wechat` and `minigame_douyin`; asset subpackages are laid out before the package cap check ([nsgo#2671](https://github.com/nsgo-dev/nsgo/issues/2671)).
+
 ## Upstream gaps
 
 Every "Not available" or runtime-blocked cell in the matrix points to an open tracking issue:

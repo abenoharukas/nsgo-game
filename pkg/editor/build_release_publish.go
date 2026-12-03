@@ -172,9 +172,9 @@ func DefaultPublishDestinationForPlatform(platform string) (PublishDestination, 
 		return PublishDestGooglePlay, "internal track"
 	case "ios":
 		return PublishDestTestFlight, "TestFlight beta"
-	case "miniprogram_wechat":
+	case "miniprogram_wechat", "minigame_wechat":
 		return PublishDestWeChat, "versioned upload"
-	case "miniprogram_douyin":
+	case "miniprogram_douyin", "minigame_douyin":
 		return PublishDestDouyin, "versioned upload"
 	case "web":
 		return PublishDestItchIO, "html5"
@@ -190,7 +190,7 @@ func DefaultPublishDestinationForPlatform(platform string) (PublishDestination, 
 
 // defaultPublishDestinationForPreset returns the default store destination and track label of an export preset for platform whose NSGo targets resolve to resolvedTargets (expandPublishTargets). A miniprogram preset publishes to the destination of the first WeChat or Douyin target among resolvedTargets, so one that lists only miniprogram_douyin defaults to Douyin, and one that lists no targets, which NSGo builds for every mini program in its own order, defaults to WeChat. Every other preset, and a miniprogram preset with neither target, uses DefaultPublishDestinationForPlatform(platform).
 func defaultPublishDestinationForPreset(platform string, resolvedTargets []string) (PublishDestination, string) {
-	if platform == targets.MiniProgram {
+	if platform == targets.MiniProgram || platform == "minigame" {
 		for _, t := range resolvedTargets {
 			if dest, track := DefaultPublishDestinationForPlatform(t); dest == PublishDestWeChat || dest == PublishDestDouyin {
 				return dest, track
@@ -2116,6 +2116,12 @@ func buildNSGoPublishArgs(req ReleaseUploadRequest) ([]string, error) {
 			provider = "douyin"
 			target = "miniprogram_douyin"
 		}
+		for _, candidate := range req.Targets {
+			if strings.HasPrefix(candidate, "minigame_") && strings.HasSuffix(candidate, provider) {
+				target = candidate
+				break
+			}
+		}
 		args := []string{"publish", "miniprogram", "-target", target}
 		switch req.MiniProgramAction {
 		case MiniProgramPreview:
@@ -2134,7 +2140,6 @@ func buildNSGoPublishArgs(req ReleaseUploadRequest) ([]string, error) {
 			}
 			args = append(args, "-version", version)
 			if desc := strings.TrimSpace(req.Description); desc != "" {
-				// The = form keeps a description that starts with a dash a value, not a flag.
 				args = append(args, "-description="+desc)
 			}
 		default:

@@ -1200,3 +1200,9 @@ input:
 		t.Fatalf("expected error for negative mashRate, got %v", err)
 	}
 }
+
+func TestMiniGameTargets(t *testing.T) {
+	if got := project.TargetsOf("minigame"); !reflect.DeepEqual(got, []string{"minigame_wechat", "minigame_douyin"}) {
+		t.Fatalf("TargetsOf(minigame) = %v", got)
+	}
+}

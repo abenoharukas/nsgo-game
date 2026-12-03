@@ -67,6 +67,11 @@ var Experimental = map[string]ExperimentalInfo{
 		Missing:  "no audio, no GPU view, no gamepad, and not tested in CI",
 		IssueURL: "https://github.com/nsgo-dev/nsgo/issues/1505",
 	},
+	"minigame": {
+		Platform: "minigame",
+		Missing:  "no audio, no GPU view, no gamepad, and not tested in CI",
+		IssueURL: "https://github.com/nsgo-dev/nsgo/issues/2671",
+	},
 }
 
 // PlatformOf returns the NSGo platform name that target belongs to (the segment before the first underscore, or target itself when there is none).

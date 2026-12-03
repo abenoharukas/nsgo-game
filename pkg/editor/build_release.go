@@ -3458,8 +3458,8 @@ func platformDisplayName(platform string) string {
 		return "watchOS"
 	case "harmonyos":
 		return "HarmonyOS"
-	case "miniprogram":
-		return "Mini Program"
+	case "miniprogram", "minigame":
+		return map[string]string{"miniprogram": "Mini Program", "minigame": "Mini Game"}[platform]
 	default:
 		if platform == "" {
 			return ""
@@ -3470,7 +3470,7 @@ func platformDisplayName(platform string) string {
 
 func platformIconKind(platform string) string {
 	switch platform {
-	case "web", "miniprogram":
+	case "web", "miniprogram", "minigame":
 		return "web"
 	case "ios", "android", "harmonyos", "watchos":
 		return "phone"

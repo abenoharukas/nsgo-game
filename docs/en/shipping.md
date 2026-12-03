@@ -687,3 +687,7 @@ Set an entry to `true` after completing its questionnaire. A matching `-channel 
 - Complete [Data safety](https://support.google.com/googleplay/android-developer/answer/10787469) in Play Console. Apps distributed exclusively on the internal testing track are exempt.
 - Complete the [Content Survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) in Steamworks before submitting the game for review.
 
+
+### Mini games (WeChat and Douyin)
+
+Use a `minigame` export preset with `minigame_wechat` or `minigame_douyin` targets. Asset delivery subpackages are laid out before NSGo checks the host package limits, so resources assigned under `delivery.subpackages` remain in platform subpackages. The editor Build and Release screen publishes the resulting directory through `nsgo publish miniprogram` using the selected destination.

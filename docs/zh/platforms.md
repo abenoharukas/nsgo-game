@@ -93,6 +93,8 @@ NSGo Game 面向六个主要构建目标（macOS、Windows、Linux、iOS、Andro
 - **watchOS**：SwiftUI 宿主，支持 2D `Canvas`、触摸、运动传感器、本地存档与本地通知，但无 Metal/GPU 视图、音频、手柄、触觉反馈、iCloud 与 Game Center（[nsgo#1318](https://github.com/nsgo-dev/nsgo/issues/1318)）。
 - **小程序**（微信、QQ、支付宝、抖音）：运行在逻辑层 `js/wasm` 中，带 `nsgo_noshader` 标签并受 2 MB 分包体积限制；无 GPU 视图、音频、手柄、触觉反馈、运动传感器，也没有浏览器标准的 `fetch` 与 `WebSocket` 全局对象（[nsgo#1505](https://github.com/nsgo-dev/nsgo/issues/1505)）。
 
+- **小游戏**（微信与抖音）：通过 `minigame_wechat` 与 `minigame_douyin` 使用相同的逻辑层运行时和分包限制，资源分包会在体积检查前完成（[nsgo#2671](https://github.com/nsgo-dev/nsgo/issues/2671)）。
+
 ## 上游能力缺口
 
 矩阵中每一项“不可用”或受运行时阻塞的功能均对应以下追踪 issue：

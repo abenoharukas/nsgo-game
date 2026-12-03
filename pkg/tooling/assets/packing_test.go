@@ -352,3 +352,14 @@ func TestApplyLayoutGameJSONAndConflictProtection(t *testing.T) {
 		}
 	})
 }
+
+func TestLayoutForMinigameKeepsSubpackages(t *testing.T) {
+	d := &project.AssetDelivery{Subpackages: map[string][]string{"chapter": {"levels"}}}
+	rep, err := LayoutForPlatform("minigame_wechat", d, []Group{{Name: "levels", Files: []File{{Path: "levels/a", Bytes: 4}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Collapsed || len(rep.Subpackages) != 1 {
+		t.Fatalf("minigame report = %+v, want an uncollapsed subpackage", rep)
+	}
+}
