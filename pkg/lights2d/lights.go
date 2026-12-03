@@ -481,7 +481,13 @@ func (s *Scene) drawMultiply(d *core.Drawing, bounds core.Bounds, itemMask uint3
 
 	// Fill opaque ambient baseline so CompositeMultiply modulates every lit pixel.
 	ar, ag, ab, aa := s.Ambient.Components()
-	ambColor := core.Color(u8(ar*aa)<<24 | u8(ag*aa)<<16 | u8(ab*aa)<<8 | 0xff)
+	// Ambient is authored as a darkness/tint overlay. A fully transparent
+	// ambient color means no darkness, so the multiply buffer starts white.
+	// For authored alpha, preserve the existing alpha-scaled tint semantics.
+	ambColor := opaqueWhite
+	if aa > 0 {
+		ambColor = core.Color(u8(ar*aa)<<24 | u8(ag*aa)<<16 | u8(ab*aa)<<8 | 0xff)
+	}
 	buf.SetComposite(core.CompositeSourceOver)
 	buf.SetFillColor(ambColor)
 	buf.FillRect(bx, by, bw, bh)
