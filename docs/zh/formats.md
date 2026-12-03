@@ -4134,6 +4134,10 @@ maxPendingInvites: 50
 inviteRateLimit:
   limit: 20
   window: 1h
+maxGroupsPerAccount: 10
+defaultMaxMembers: 50
+groupNameMinLength: 3
+groupNameMaxLength: 32
 allowedOrigins:
   - https://play.example.com
 ```
