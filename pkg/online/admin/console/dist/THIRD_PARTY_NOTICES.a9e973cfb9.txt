@@ -421,7 +421,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 
 END OF TERMS AND CONDITIONS
 
-github.com/nsgo-dev/nsgo v0.4.1-nightly.20261202.0.20261203153158-e730cca52e96
+github.com/nsgo-dev/nsgo v0.4.1-nightly.20261202.0.20261203191516-f3e862e0157e
 ------------------------------------------------------------------------------
 
 LICENSE
