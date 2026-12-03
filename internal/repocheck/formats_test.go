@@ -220,6 +220,7 @@ var formatVersions = map[string]string{
 	"gametime.SnapshotVersion":                      "",
 	"gameui.ScreenFormatVersion":                    "gameui",
 	"gameui.ScreenMinVersion":                       "gameui",
+	"gameui.CreditsFileVersion":                     "gameui#credits",
 	"idle.JobsStateVersion":                         "idle#jobs",
 	"idle.LocaleVersion":                            "idle",
 	"idle.MeterStateVersion":                        "idle#meter",

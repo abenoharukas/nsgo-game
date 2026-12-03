@@ -35,6 +35,7 @@ import "github.com/nsgo-dev/game/pkg/jsonschema"
 | 触屏控件布局，版本 1 | `https://nsgo.games/schemas/touchlayout.v1.json` | `*.touch.yaml`，由 `input.ParseTouchLayout` 和 `input.TouchControls.Load` 读取（见 [input](input.md#屏幕触控控件)） |
 | 游戏界面屏幕，版本 1 | `https://nsgo.games/schemas/screen.v1.json` | `*.screen.yaml`，由 `gameui.ParseScreen` 和 `gameui.LoadScreenFS` 读取 |
 | 游戏界面屏幕，版本 2 | `https://nsgo.games/schemas/screen.v2.json` | `*.screen.yaml`（版本 2，支持可复用片段 `screen:` 实例与按实例 `overrides:`），由 `gameui.ParseScreen`、`gameui.LoadScreenFS` 和 `gameui.ResolveScreen` 读取 |
+| 游戏制作人员名单，版本 1 | `https://nsgo.games/schemas/credits.v1.json` | `credits.yaml`，由 `gameui.ParseCreditsFile` 读取 |
 | 精灵状态机，版本 1 | `https://nsgo.games/schemas/states.v1.json` | `*.states.yaml`，由 `animclip.ParseStateMachine` 和 `animclip.FSStates` 读取 |
 | 粒子发射器（2D），版本 1 | `https://nsgo.games/schemas/particles.v1.json` | `*.particles.yaml` / `*.emitter.yaml`，由 `particles.UnmarshalConfigYAML` 和 `particles.LoadConfigFS` 读取 |
 | 粒子发射器（3D），版本 1 | `https://nsgo.games/schemas/particles3d.v1.json` | `*.particles3d.yaml`，由 `particles.UnmarshalConfig3DYAML` 和 `particles.LoadConfig3DFS` 读取 |
