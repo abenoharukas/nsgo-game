@@ -106,6 +106,8 @@ const (
 	TrackIK TrackKind = "ik"
 	// TrackAim turns a 3D scene object to face a moving target object or world point.
 	TrackAim TrackKind = "aim"
+	// TrackStretch aims and scales a 3D scene object toward a moving goal.
+	TrackStretch TrackKind = "stretch"
 )
 
 // SkipBehavior controls whether an unfired signal marker still fires when the player skips the cutscene.
@@ -238,13 +240,13 @@ func (e Easing) At(u float64) float64 {
 	}
 }
 
-// Track is one lane on a timeline cutscene (camera, actor, dialogue, sound, music, signal, activation, animation, control, ik or a registered custom kind) holding timed clips or signal markers.
+// Track is one lane on a timeline cutscene (camera, actor, dialogue, sound, music, signal, activation, animation, control, ik, stretch or a registered custom kind) holding timed clips or signal markers.
 type Track struct {
 	// ID optionally identifies the track for tools and editors; non-empty track IDs must be unique within the cutscene.
 	ID string `yaml:"id,omitempty"`
 	// Name is an optional human-readable display label for the track.
 	Name string `yaml:"name,omitempty"`
-	// Kind selects what the track drives: "camera", "actor", "dialogue", "sound", "music", "signal", "activation", "animation", "control", "ik" or a registered "<namespace>.<name>" track kind.
+	// Kind selects what the track drives: "camera", "actor", "dialogue", "sound", "music", "signal", "activation", "animation", "control", "ik", "stretch" or a registered "<namespace>.<name>" track kind.
 	Kind TrackKind `yaml:"kind" schema:"required,minLength=1"`
 	// Target is the scene object ID driven by an "actor", "activation" or "animation" track (required for those kinds), or an optional target object ID on a "control" or custom track.
 	Target string `yaml:"target,omitempty"`
@@ -254,6 +256,14 @@ type Track struct {
 	Lower string `yaml:"lower,omitempty"`
 	// End is the scene object ID of the end of an "ik" track's chain (the ankle or wrist), a direct child of Lower, which the track places on the goal; its own rotation is left alone (required on "ik" tracks, refused on others).
 	End string `yaml:"end,omitempty"`
+	// Object is the scene object stretched by a "stretch" track.
+	Object string `yaml:"object,omitempty"`
+	// Axis selects the local axis that aims and stretches: x, y, z or their negative forms.
+	Axis string `yaml:"axis,omitempty" schema:"enum=x|y|z|-x|-y|-z"`
+	// Volume selects which perpendicular axes compensate for stretch: xz, x, z or none.
+	Volume string `yaml:"volume,omitempty" schema:"enum=xz|x|z|none"`
+	// RestLength is the authored length used by a "stretch" track.
+	RestLength *float32 `yaml:"restLength,omitempty" schema:"exclusiveMinimum=0"`
 	// Group is the default mixer group for audio clips on a "sound" or "music" track (defaults to "sfx" for sound and "music" for music).
 	Group string `yaml:"group,omitempty"`
 	// Clips are the timed clips on this track, in non-decreasing start order. Omitted on "signal" tracks.
@@ -374,6 +384,8 @@ type Clip struct {
 	Axis string `yaml:"axis,omitempty" schema:"enum=full|yaw"`
 	// Pole is the world point [x, y, z] the middle joint of an "ik" clip's chain bends towards (required on "ik" clips).
 	Pole *[3]float32 `yaml:"pole,omitempty,flow"`
+	// Bulge controls volume compensation on a "stretch" clip.
+	Bulge *float32 `yaml:"bulge,omitempty"`
 	// Cutscene is the project-relative path to a nested timeline cutscene file played by a "control" track clip.
 	Cutscene string `yaml:"cutscene,omitempty"`
 	// Particles is the project-relative path to a 2D particle emitter YAML definition played by a "control" track clip.
@@ -682,7 +694,7 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 	var customSpec TrackKindSpec
 	isCustom := false
 	switch tr.Kind {
-	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK, TrackAim:
+	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK, TrackAim, TrackStretch:
 	default:
 		if spec, ok := LookupTrackKind(tr.Kind); ok {
 			customSpec = spec
@@ -735,6 +747,23 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 		if err := checkAimTrack(ti, tr, seen2D, seen3D); err != nil {
 			return err
 		}
+	case TrackStretch:
+		if strings.TrimSpace(tr.Object) == "" {
+			return loaderr.Errorf(loaderr.Join(tPath, "object"), "set object to the scene object stretched by this track", "cutscene: track %d: stretch track requires object", ti)
+		}
+		if tr.Target != "" {
+			return loaderr.Errorf(loaderr.Join(tPath, "target"), "remove target from stretch tracks", "cutscene: track %d: stretch tracks use clip targets", ti)
+		}
+		if tr.Axis != "" && tr.Axis != "x" && tr.Axis != "y" && tr.Axis != "z" && tr.Axis != "-x" && tr.Axis != "-y" && tr.Axis != "-z" {
+			return loaderr.Errorf(loaderr.Join(tPath, "axis"), "set axis to x, y, z, -x, -y or -z", "cutscene: track %d: unknown stretch axis %q", ti, tr.Axis)
+		}
+		if tr.Volume != "" && tr.Volume != "xz" && tr.Volume != "x" && tr.Volume != "z" && tr.Volume != "none" {
+			return loaderr.Errorf(loaderr.Join(tPath, "volume"), "set volume to xz, x, z or none", "cutscene: track %d: unknown stretch volume %q", ti, tr.Volume)
+		}
+		if tr.RestLength != nil && (*tr.RestLength <= 0 || math.IsNaN(float64(*tr.RestLength)) || math.IsInf(float64(*tr.RestLength), 0)) {
+			return loaderr.Errorf(loaderr.Join(tPath, "restLength"), "set restLength to a finite positive number", "cutscene: track %d: invalid stretch restLength", ti)
+		}
+		*seen3D = true
 	default:
 		if isCustom {
 			if customSpec.RequiresTarget && strings.TrimSpace(tr.Target) == "" {
@@ -757,6 +786,9 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 			}
 		}
 		return loaderr.Errorf(loaderr.Join(tPath, field), "remove upper, lower and end from tracks that are not ik tracks", "cutscene: track %d (%s): upper, lower and end are only valid on ik tracks", ti, tr.Kind)
+	}
+	if tr.Kind != TrackStretch && (tr.Object != "" || tr.Axis != "" || tr.Volume != "" || tr.RestLength != nil) {
+		return loaderr.Errorf(tPath, "remove stretch fields from non-stretch tracks", "cutscene: track %d (%s): stretch fields are only valid on stretch tracks", ti, tr.Kind)
 	}
 
 	if tr.Group != "" && tr.Kind != TrackSound && tr.Kind != TrackMusic {
@@ -966,6 +998,8 @@ func checkClip(ti, ci int, tr *Track, cl *Clip, length time.Duration, clipIDs ma
 		return checkIKClip(cPath, prefix, cl)
 	case TrackAim:
 		return checkAimClip(cPath, prefix, cl)
+	case TrackStretch:
+		return checkStretchClip(cPath, prefix, cl)
 	}
 	return nil
 }
@@ -1432,6 +1466,29 @@ func checkIKClip(cPath, prefix string, cl *Clip) error {
 		return loaderr.Errorf(loaderr.Join(cPath, "pole"), "set pole to the world point [x, y, z] the middle joint bends towards", "%s (ik): requires pole", prefix)
 	}
 	return checkEaseBlend(cPath, prefix, "ik", cl)
+}
+
+func checkStretchClip(cPath, prefix string, cl *Clip) error {
+	if cl.Target == "" && cl.TargetPos == nil {
+		return loaderr.Errorf(cPath, "set exactly one of target or targetPos", "%s (stretch): a goal is required", prefix)
+	}
+	if cl.Target != "" && cl.TargetPos != nil {
+		return loaderr.Errorf(cPath, "remove either target or targetPos", "%s (stretch): set only one goal", prefix)
+	}
+	if cl.Hold || cl.Easing == EaseHold {
+		return loaderr.Errorf(cPath, "remove hold from stretch clips", "%s (stretch): hold is not supported", prefix)
+	}
+	if cl.Bulge != nil && (math.IsNaN(float64(*cl.Bulge)) || math.IsInf(float64(*cl.Bulge), 0)) {
+		return loaderr.Errorf(loaderr.Join(cPath, "bulge"), "set bulge to a finite number", "%s (stretch): bulge must be finite", prefix)
+	}
+	if cl.TargetPos != nil {
+		for _, v := range cl.TargetPos {
+			if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+				return loaderr.Errorf(loaderr.Join(cPath, "targetPos"), "set a finite target point", "%s (stretch): targetPos must be finite", prefix)
+			}
+		}
+	}
+	return nil
 }
 
 func checkCustomClip(cPath, prefix string, tr *Track, cl *Clip, spec TrackKindSpec) error {

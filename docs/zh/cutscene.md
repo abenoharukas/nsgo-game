@@ -233,6 +233,20 @@ tracks:
 - 目标在够得着的范围内时，`end` 在绘制出的场景中落在目标上；够不着时链条完全伸直并指向目标。骨骼长度始终不变。链条在 `upper` 父对象的空间中、用场景绘制所用的矩阵求解，因此祖先可以有任意缩放（包括非均匀缩放），`lower` 与 `end` 也可以；`upper` 自身的各轴缩放必须相同。播放期间由 actor 或 animation 轨道把 `upper` 缩放为非均匀时不会被检查出来，`end` 会偏离目标。
 - `ik` 轨道与 `move3d` 一样只用于 3D。`Parse` 拒绝缺少 `upper`、`lower` 或 `end`、关节重复或带有轨道级 `target` 的轨道，也拒绝没有恰好一个 `target` 或 `targetPos`、缺少 `pole` 或含非有限坐标的片段。`NewTimelinePlayer` 与 `game check` 拒绝场景中不存在的对象、关节并非依次为前一个子对象的链条、缩放非均匀的 `upper`，以及属于该链条或位于其下方的 `target`。
 
+### 3D 拉伸轨道
+
+`kind: stretch` 让场景对象的一个轴朝向移动的 `target` 或 `targetPos`，并按目标距离缩放。设置 `object`，可选 `axis`（`x`、`y`、`z` 或负轴），并用 `volume: xz`、`x`、`z` 或 `none` 选择体积补偿。片段支持 `bulge` 与缓入缓出混合。
+
+```yaml
+- kind: stretch
+  object: rod_pivot
+  axis: y
+  clips:
+    - start: 0s
+      duration: 2s
+      target: crank_pin
+```
+
 ### 信号标记、激活、动画片段、控制与自定义轨道
 
 ```yaml

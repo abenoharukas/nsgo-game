@@ -233,6 +233,20 @@ A `kind: ik` track poses a chain of three scene objects, each the direct child o
 - A goal within reach puts `end` on it, where the scene is drawn; one out of reach points the chain straight at it, fully stretched. Bone lengths never change. The chain is solved in the space of `upper`'s parent with the matrices the scene is drawn with, so ancestors may have any scale, non-uniform included, and `lower` and `end` may too; `upper` itself must scale every axis alike. An actor or animation track that scales `upper` unevenly during playback is not caught and leaves `end` off the goal.
 - `ik` tracks are 3D only, like `move3d`. `Parse` refuses a track without `upper`, `lower` or `end`, with a repeated joint or a track-level `target`, and a clip without exactly one of `target` and `targetPos`, without `pole`, or with a non-finite point. `NewTimelinePlayer` and `game check` refuse an object the scene does not have, a chain whose joints are not each the child of the one before, an `upper` with non-uniform scale, and a `target` that is part of the chain or below it.
 
+### Stretch tracks (3D)
+
+`kind: stretch` aims a scene object axis at a moving `target` or `targetPos` and scales it to the goal distance. Set `object`, optionally choose `axis` (`x`, `y`, `z`, or a negative axis), and choose volume compensation with `volume: xz`, `x`, `z`, or `none`. Clips support `bulge` and ease blending.
+
+```yaml
+- kind: stretch
+  object: rod_pivot
+  axis: y
+  clips:
+    - start: 0s
+      duration: 2s
+      target: crank_pin
+```
+
 ### Signal markers, activation, animation, control and custom tracks
 
 ```yaml

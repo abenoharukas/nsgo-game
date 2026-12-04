@@ -60,6 +60,21 @@ func TestParseReadsTimelineFixture(t *testing.T) {
 	}
 }
 
+func TestStretchTrackValidation(t *testing.T) {
+	valid := []byte("version: 2\nkind: timeline\nlength: 2s\ntracks:\n  - kind: stretch\n    object: rod\n    axis: y\n    volume: xz\n    restLength: 1\n    clips:\n      - start: 0s\n        duration: 2s\n        target: pin\n        bulge: 1\n")
+	if c, err := cutscene.Parse(valid); err != nil || c.Tracks[0].Kind != cutscene.TrackStretch {
+		t.Fatalf("stretch parse = %#v, %v", c, err)
+	}
+	for _, bad := range []string{
+		"version: 2\nkind: timeline\nlength: 1s\ntracks:\n  - kind: stretch\n    object: rod\n    clips: [{start: 0s, duration: 1s}]\n",
+		"version: 2\nkind: timeline\nlength: 1s\ntracks:\n  - kind: stretch\n    object: rod\n    axis: bad\n    clips: [{start: 0s, duration: 1s, target: pin}]\n",
+	} {
+		if _, err := cutscene.Parse([]byte(bad)); err == nil {
+			t.Fatal("accepted invalid stretch")
+		}
+	}
+}
+
 func TestEncodeRoundTripsUnchanged(t *testing.T) {
 	for _, text := range []string{
 		intro,
