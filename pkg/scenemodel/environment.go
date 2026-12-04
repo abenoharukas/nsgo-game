@@ -60,6 +60,25 @@ func (c *Camera) SceneCamera(aspect float32) *scene3d.Camera {
 	return cam
 }
 
+// DepthOfField resolves this camera's scene-file depth-of-field settings. pixelScale
+// scales the maximum blur radius for supersampled output.
+func (c *Camera) DepthOfField(cam *scene3d.Camera, pixelScale float32) (render3d.DepthOfFieldConfig, bool) {
+	if c == nil || c.Doc.DOF == nil || c.Doc.DOF.MaxBlur <= 0 {
+		return render3d.DepthOfFieldConfig{}, false
+	}
+	if pixelScale <= 0 || math.IsNaN(float64(pixelScale)) || math.IsInf(float64(pixelScale), 0) {
+		pixelScale = 1
+	}
+	focusDistance, focusRange := c.Doc.DOF.FocusDistance, c.Doc.DOF.FocusRange
+	if focusDistance == 0 {
+		focusDistance = 5
+	}
+	if focusRange == 0 {
+		focusRange = 2
+	}
+	return render3d.DepthOfFieldConfigFromCamera(cam, focusDistance, focusRange, c.Doc.DOF.MaxBlur*pixelScale), true
+}
+
 // Environment is the resolved 3D environment built from sceneformat.SceneDoc.Environment, ready to drive render3d's sky, ambient fill, image-based lighting, fog, tone mapping and exposure.
 type Environment struct {
 	// Present reports whether the scene declared an environment section.
@@ -153,6 +172,15 @@ func (b *Built) ActiveCamera(aspect float32) (*scene3d.Camera, bool) {
 		return nil, false
 	}
 	return c.SceneCamera(aspect), true
+}
+
+// ActiveDepthOfField resolves depth-of-field settings for the active camera.
+func (b *Built) ActiveDepthOfField(cam *scene3d.Camera, pixelScale float32) (render3d.DepthOfFieldConfig, bool) {
+	c, ok := b.ActiveCameraObject()
+	if !ok {
+		return render3d.DepthOfFieldConfig{}, false
+	}
+	return c.DepthOfField(cam, pixelScale)
 }
 
 // LightRig evaluates every visible, enabled light node in b at its current world transform and returns a render3d.LightRig combining b.Environment.Ambient with the scene's directional, point and spot lights. Within each category, shadow-casting lights come first so slot 0 matches render3d's shadow sampling slots. When point or spot lights exceed render3d.MaxPointLights or render3d.MaxSpotLights, slot 0 keeps the first shadow caster and the remaining slots pick the lights nearest the active 3D camera (or the world origin when the scene has no active 3D camera); use [Built.LightRigNear] to pass a specific camera position, or [Built.SceneLights] for clustered forward lighting.
