@@ -343,7 +343,7 @@ func (g *gltfObject) resolveSidecarLODParts(modelPath string, lv importsettings.
 		if mi < 0 {
 			return nil, fmt.Errorf("lod %d: model %q has no mesh %q", lodIdx, targetPath, lv.Mesh)
 		}
-		return sub.meshParts(mi, nil)
+		return sub.meshParts(mi, nil, -1, -1)
 	case lv.Node != "":
 		ni := FindNode(targetDoc, lv.Node)
 		if ni < 0 {
@@ -356,10 +356,10 @@ func (g *gltfObject) resolveSidecarLODParts(modelPath string, lv importsettings.
 			if len(targetDoc.Meshes) == 0 {
 				return nil, fmt.Errorf("lod %d: model %q has no mesh", lodIdx, targetPath)
 			}
-			return sub.meshParts(0, nil)
+			return sub.meshParts(0, nil, -1, -1)
 		}
 		gn := &targetDoc.Nodes[ni]
-		return sub.meshParts(gn.Mesh, gn.Weights)
+		return sub.meshParts(gn.Mesh, gn.Weights, sub.validSkin(gn.Skin), ni)
 	default:
 		if fallbackBase != "" {
 			want := fmt.Sprintf("%s_LOD%d", fallbackBase, lodIdx)
@@ -374,7 +374,7 @@ func (g *gltfObject) resolveSidecarLODParts(modelPath string, lv importsettings.
 func (g *gltfObject) nodeFirstMeshParts(ni int, targetPath string, lodIdx int) ([]Part, error) {
 	gn := &g.doc.Nodes[ni]
 	if gn.Mesh >= 0 && gn.Mesh < len(g.doc.Meshes) {
-		return g.meshParts(gn.Mesh, gn.Weights)
+		return g.meshParts(gn.Mesh, gn.Weights, g.validSkin(gn.Skin), ni)
 	}
 	visited := make([]bool, len(g.doc.Nodes))
 	visited[ni] = true
@@ -396,7 +396,7 @@ func (g *gltfObject) nodeFirstMeshParts(ni int, targetPath string, lodIdx int) (
 	}
 	if child := walk(ni); child >= 0 {
 		cn := &g.doc.Nodes[child]
-		return g.meshParts(cn.Mesh, cn.Weights)
+		return g.meshParts(cn.Mesh, cn.Weights, g.validSkin(cn.Skin), -1)
 	}
 	return nil, fmt.Errorf("lod %d: node %q of model %q has no mesh", lodIdx, gn.Name, targetPath)
 }
@@ -423,7 +423,7 @@ func (g *gltfObject) buildExplicitSidecarLODs(o *sceneformat.ObjectDoc, n *scene
 		if mi < 0 {
 			return &objectFieldError{field: "modelMesh", err: fmt.Errorf("model %q has no mesh %q", o.Model, o.ModelMesh)}
 		}
-		parts, err := g.meshParts(mi, nil)
+		parts, err := g.meshParts(mi, nil, -1, -1)
 		if err != nil {
 			return err
 		}

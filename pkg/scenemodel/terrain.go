@@ -337,7 +337,7 @@ func (b *builder) foliageParts(objectID string, fl world3d.FoliageLayerDoc) ([]F
 		}
 		local := parentMat.Mul(nodeMat)
 		if gn.Mesh >= 0 && gn.Mesh < len(gltfDoc.Meshes) {
-			parts, err := g.meshParts(gn.Mesh, gn.Weights)
+			parts, err := g.meshParts(gn.Mesh, gn.Weights, g.validSkin(gn.Skin), ni)
 			if err != nil {
 				return fmt.Errorf("model node %d (%q): %w", ni, gn.Name, err)
 			}

@@ -164,7 +164,7 @@ type Built struct {
 //   - ObjectDoc.Model, a glTF model loaded through models: with ModelMesh, that mesh drawn on the object's node; with ModelNode, that node's mesh drawn on the object's node and each of its descendants as a child node with its own transform; and with neither, a child node for each root node of the model's default scene (or of its first scene, or every parentless node when it has none) and their descendants. The model's materials are used unless the object names a material file, which replaces them all.
 //   - ObjectDoc.GridMap, a 3D grid map loaded through a GridMapResolver and its glTF mesh library through models, instanced with world3d.GridMap.BuildInstances as child nodes of the object's node sharing the tile meshes and materials, with the built *world3d.GridMap recorded in Built.GridMaps.
 //
-// A node Build makes for a glTF node is named after it, and is added after the object's child objects. Every node that draws gets its geometry's bounds as its LocalBounds and its *Drawable as the attachment AttachmentKey. Build attaches no collider, so scene3d picking hits a drawing node's LocalBounds box; BuildWith with BuildOptions.PickColliders, or Built.AttachMeshColliders, makes picks hit its triangles. A model draws in its bind pose with its meshes' default morph weights applied; skins, cameras, lights, animations and vertex colors are not used, nor are points and lines. A primitive without normals draws flat-shaded, and the base color texture's UV set and KHR_texture_transform are applied to the UVs.
+// A node Build makes for a glTF node is named after it, and is added after the object's child objects. Every node that draws gets its geometry's bounds as its LocalBounds and its *Drawable as the attachment AttachmentKey. Build attaches no collider, so scene3d picking hits a drawing node's LocalBounds box; BuildWith with BuildOptions.PickColliders, or Built.AttachMeshColliders, makes picks hit its triangles. A model draws in its bind pose with its meshes' default morph weights applied; cameras, lights, animations and vertex colors are not used, nor are points and lines. A primitive without normals draws flat-shaded, and the base color texture's UV set and KHR_texture_transform are applied to the UVs.
 //
 // models may be nil when no object names a model or grid map. It must implement sceneformat.MaterialResolver when an object names a material file, ImageResolver when such a file names a texture, and GridMapResolver when an object names a grid map; Assets does all four. A material file is read when Build runs: build again to see it edited.
 //
@@ -680,14 +680,14 @@ func (b *builder) model(o *sceneformat.ObjectDoc, n *scene3d.Node) (buildErr err
 		if mi < 0 {
 			return &objectFieldError{field: "modelMesh", err: fmt.Errorf("model %q has no mesh %q", o.Model, o.ModelMesh)}
 		}
-		parts, err := g.meshParts(mi, nil)
+		parts, err := g.meshParts(mi, nil, -1, -1)
 		if err != nil {
 			return err
 		}
 		if coarseMeshes := findLODMeshes(doc, mi); len(coarseMeshes) > 0 {
 			coarseParts := make([][]Part, len(coarseMeshes))
 			for k, cmi := range coarseMeshes {
-				cp, err := g.meshParts(cmi, nil)
+				cp, err := g.meshParts(cmi, nil, -1, -1)
 				if err != nil {
 					return err
 				}
@@ -796,7 +796,7 @@ func (b *builder) gridMap(o *sceneformat.ObjectDoc, n *scene3d.Node) error {
 		if mi < 0 || mi >= len(gltfDoc.Meshes) {
 			return fmt.Errorf("gridMap %q: invalid mesh index %d", o.GridMap, mi)
 		}
-		parts, err := g.meshParts(mi, nil)
+		parts, err := g.meshParts(mi, nil, -1, -1)
 		if err != nil {
 			return fmt.Errorf("gridMap %q: %w", o.GridMap, err)
 		}
@@ -960,6 +960,13 @@ type gltfObject struct {
 	sidecarLODs []importsettings.ModelLOD
 }
 
+func (g *gltfObject) validSkin(index int) int {
+	if index < 0 || index >= len(g.doc.Skins) {
+		return -1
+	}
+	return index
+}
+
 // nodeWithConsumed builds glTF node ni: under n as a new child node with the glTF node's transform when child is true, and on n itself otherwise. Any coarser _LOD sibling nodes listed in primary[ni] are attached as Part.LODs instead of being emitted as separate nodes, and nodes in consumed are skipped.
 func (g *gltfObject) nodeWithConsumed(ni int, n *scene3d.Node, child bool, consumed map[int]bool, primary map[int][]int) error {
 	gn := &g.doc.Nodes[ni]
@@ -975,7 +982,7 @@ func (g *gltfObject) nodeWithConsumed(ni int, n *scene3d.Node, child bool, consu
 		}
 	}
 	if gn.Mesh >= 0 && gn.Mesh < len(g.doc.Meshes) {
-		parts, err := g.meshParts(gn.Mesh, gn.Weights)
+		parts, err := g.meshParts(gn.Mesh, gn.Weights, g.validSkin(gn.Skin), ni)
 		if err != nil {
 			return fmt.Errorf("model node %d (%q): %w", ni, gn.Name, err)
 		}
@@ -983,7 +990,7 @@ func (g *gltfObject) nodeWithConsumed(ni int, n *scene3d.Node, child bool, consu
 			coarseParts := make([][]Part, len(coarseNodes))
 			for k, cni := range coarseNodes {
 				cn := &g.doc.Nodes[cni]
-				cp, err := g.meshParts(cn.Mesh, cn.Weights)
+				cp, err := g.meshParts(cn.Mesh, cn.Weights, g.validSkin(cn.Skin), cni)
 				if err != nil {
 					return fmt.Errorf("model node %d (%q) LOD %d (%q): %w", ni, gn.Name, k+1, cn.Name, err)
 				}
@@ -1007,7 +1014,7 @@ func (g *gltfObject) nodeWithConsumed(ni int, n *scene3d.Node, child bool, consu
 }
 
 // meshParts returns a part for each triangle primitive of mesh mi, with morph weights, when non-empty, in place of the mesh's own.
-func (g *gltfObject) meshParts(mi int, weights []float32) ([]Part, error) {
+func (g *gltfObject) meshParts(mi int, weights []float32, skinIndex int, skinNode int) ([]Part, error) {
 	gm := &g.doc.Meshes[mi]
 	if len(weights) == 0 {
 		weights = gm.Weights
@@ -1047,7 +1054,7 @@ func (g *gltfObject) meshParts(mi int, weights []float32) ([]Part, error) {
 			weightKey = fmt.Sprint(weights)
 		}
 		key := makeGLTFMeshKey(g.modelPath, g.doc, mi, pi, uvFrom, weightKey)
-		mesh, err := g.primitiveMesh(prim, uvRef, lmRef, weights)
+		mesh, err := g.primitiveMesh(prim, uvRef, lmRef, weights, skinIndex, skinNode)
 		if err != nil {
 			return nil, fmt.Errorf("mesh %d (%q) primitive %d: %w", mi, gm.Name, pi, err)
 		}
@@ -1067,9 +1074,16 @@ func anyNonZero(weights []float32) bool {
 }
 
 // primitiveMesh converts a glTF triangle primitive into a triangle list, with UVs from uvRef's UV set and transform when it is not nil, UV2s from lmRef (or TEXCOORD_1 when present), and morph weights applied.
-func (g *gltfObject) primitiveMesh(prim *gltf.Primitive, uvRef *gltf.TextureRef, lmRef *gltf.LightmapRef, weights []float32) (render3d.Mesh, error) {
+func (g *gltfObject) primitiveMesh(prim *gltf.Primitive, uvRef *gltf.TextureRef, lmRef *gltf.LightmapRef, weights []float32, skinIndex int, skinNode int) (render3d.Mesh, error) {
 	m := render3d.Mesh{Positions: prim.Positions, Normals: prim.Normals, UVs: prim.TexCoords0}
-	if len(prim.Targets) > 0 && anyNonZero(weights) {
+	if skinIndex >= 0 {
+		var err error
+		m.Positions, m.Normals, err = g.skinPrimitive(prim, skinIndex, skinNode)
+		if err != nil {
+			return render3d.Mesh{}, err
+		}
+	}
+	if len(prim.Targets) > 0 && skinIndex < 0 && anyNonZero(weights) {
 		m.Positions = gltf.EvaluateMorphPositions(*prim, weights, nil)
 		if len(prim.Normals) > 0 {
 			m.Normals = gltf.EvaluateMorphNormals(*prim, weights, nil)
@@ -1103,6 +1117,57 @@ func (g *gltfObject) primitiveMesh(prim *gltf.Primitive, uvRef *gltf.TextureRef,
 		return render3d.Mesh{}, err
 	}
 	return m, nil
+}
+
+// skinPrimitive applies a glTF skin's joint matrices to a primitive for the scene's bind pose.
+func (g *gltfObject) skinPrimitive(prim *gltf.Primitive, skinIndex int, skinNode int) ([]math3d.Vec3, []math3d.Vec3, error) {
+	if skinIndex < 0 || skinIndex >= len(g.doc.Skins) {
+		return nil, nil, fmt.Errorf("skin %d is out of range", skinIndex)
+	}
+	skin := g.doc.Skins[skinIndex]
+	if len(prim.Joints0) != len(prim.Positions) || len(prim.Weights0) != len(prim.Positions) {
+		return nil, nil, fmt.Errorf("skin %d has %d joints and %d weights for %d vertices", skinIndex, len(prim.Joints0), len(prim.Weights0), len(prim.Positions))
+	}
+	meshInv := math3d.Mat4Identity()
+	if skinNode >= 0 && skinNode < len(g.doc.Nodes) {
+		var ok bool
+		meshInv, ok = g.doc.Nodes[skinNode].WorldMatrix.Inverse()
+		if !ok {
+			return nil, nil, fmt.Errorf("skin %d mesh node %d has a singular transform", skinIndex, skinNode)
+		}
+	}
+	mats := make([]math3d.Mat4, len(skin.Joints))
+	for i, joint := range skin.Joints {
+		if joint < 0 || joint >= len(g.doc.Nodes) || i >= len(skin.InverseBindMatrices) {
+			return nil, nil, fmt.Errorf("skin %d joint %d is invalid", skinIndex, i)
+		}
+		mats[i] = meshInv.Mul(g.doc.Nodes[joint].WorldMatrix).Mul(skin.InverseBindMatrices[i])
+	}
+	positions := make([]math3d.Vec3, len(prim.Positions))
+	normals := make([]math3d.Vec3, len(prim.Normals))
+	for i, p := range prim.Positions {
+		var pos math3d.Vec3
+		var normal math3d.Vec3
+		joints, weights := prim.Joints0[i], prim.Weights0[i]
+		weightValues := [4]float32{weights.X, weights.Y, weights.Z, weights.W}
+		for k := range 4 {
+			w := weightValues[k]
+			if w == 0 || int(joints[k]) >= len(mats) {
+				continue
+			}
+			pos = pos.Add(mats[joints[k]].TransformPoint(p).Scale(w))
+			if i < len(prim.Normals) {
+				normal = normal.Add(mats[joints[k]].TransformDir(prim.Normals[i]).Scale(w))
+			}
+		}
+		positions[i] = pos
+		if i < len(prim.Normals) {
+			if l := normal.Len(); l > 0 {
+				normals[i] = normal.Scale(1 / l)
+			}
+		}
+	}
+	return positions, normals, nil
 }
 
 // triangleList returns the indices of a triangle list drawing the triangles of mode, with indices or, when it has none, its count vertices in order. A list keeps its indices, nil when it has none; a strip or fan is unrolled, with every other strip triangle's first two vertices swapped to keep its winding.
