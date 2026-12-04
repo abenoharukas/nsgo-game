@@ -443,6 +443,10 @@
           "description": "Particles is the project-relative path to a 2D particle emitter YAML definition played by a \"control\" track clip.",
           "type": "string"
         },
+        "particles3d": {
+          "description": "Particles3D is the project-relative path to a version 1 3D particle emitter YAML definition played by a 3D control clip.",
+          "type": "string"
+        },
         "custom": {
           "description": "Custom holds arbitrary structured fields validated and consumed by a game-registered custom track kind, encoded in deterministic sorted key order.",
           "type": "object",
