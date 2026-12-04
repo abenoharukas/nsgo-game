@@ -679,7 +679,7 @@ func TestSceneBVHExactEquivalenceDynamic(t *testing.T) {
 
 		cam := scene3d.NewPerspectiveCamera(math3d.Vec3{X: 0, Y: 10, Z: 90}, math3d.DegToRad(60), 16.0/9.0, 0.5, 200)
 		fr := cam.Frustum()
-		gotFrustum := sc.CullFrustum(fr)
+		gotFrustum := sc.CullFrustumInto(fr, nil)
 		wantFrustum := make(map[*scene3d.Node]bool)
 		for _, n := range vis {
 			if fr.IntersectsAABB(n.WorldBounds()) {
@@ -687,11 +687,11 @@ func TestSceneBVHExactEquivalenceDynamic(t *testing.T) {
 			}
 		}
 		if len(gotFrustum) != len(wantFrustum) {
-			t.Fatalf("%s CullFrustum got %d, want %d", label, len(gotFrustum), len(wantFrustum))
+			t.Fatalf("%s CullFrustumInto got %d, want %d", label, len(gotFrustum), len(wantFrustum))
 		}
 		for _, n := range gotFrustum {
 			if !wantFrustum[n] {
-				t.Fatalf("%s CullFrustum returned unexpected node %v", label, n)
+				t.Fatalf("%s CullFrustumInto returned unexpected node %v", label, n)
 			}
 		}
 

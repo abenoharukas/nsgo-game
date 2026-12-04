@@ -244,12 +244,6 @@ func (s *Scene) Walk(fn func(*Node) bool) {
 	s.Root().Walk(fn)
 }
 
-// CullFrustum returns all visible, enabled nodes whose world bounds intersect
-// frustum, accelerated by the scene's dynamic BVH.
-func (s *Scene) CullFrustum(frustum math3d.Frustum) []*Node {
-	return s.CullFrustumInto(frustum, nil)
-}
-
 // CullFrustumInto appends all visible, enabled nodes whose world bounds
 // intersect frustum to out using the scene's dynamic BVH. Pass a reused slice
 // (e.g. buf[:0]) for zero-allocation per-frame culling.
@@ -279,13 +273,7 @@ func (s *Scene) CullFrustumInto(frustum math3d.Frustum, out []*Node) []*Node {
 // the frustum extracted from view-projection matrix vp (assuming math3d's
 // default [0, 1] NDC depth).
 func (s *Scene) QueryFrustum(vp math3d.Mat4) []*Node {
-	return s.CullFrustum(math3d.FrustumFromMat4(vp))
-}
-
-// QueryFrustumVolume returns all visible, enabled nodes whose world bounds
-// intersect f.
-func (s *Scene) QueryFrustumVolume(f math3d.Frustum) []*Node {
-	return s.CullFrustum(f)
+	return s.CullFrustumInto(math3d.FrustumFromMat4(vp), nil)
 }
 
 // QueryAABB returns all visible, enabled nodes whose world bounds overlap or

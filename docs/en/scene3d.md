@@ -48,6 +48,8 @@ sc.UpdateTransforms()
 // Frustum culling (reusing caller slice with CullFrustumInto avoids allocations):
 visible = sc.CullFrustumInto(cam.Frustum(), visible[:0])
 
+When the camera already provides a view-projection matrix, `sc.QueryFrustum(cam.ViewProj())` is the allocating convenience form.
+
 // Spatial volume and ray queries:
 nearby := sc.QuerySphere(math3d.Sphere{Center: heroPos, Radius: 12})
 inBox := sc.QueryAABB(triggerBox)

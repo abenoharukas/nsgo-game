@@ -48,6 +48,8 @@ sc.UpdateTransforms()
 // 视锥体裁剪（用 CullFrustumInto 复用切片可避免分配）：
 visible = sc.CullFrustumInto(cam.Frustum(), visible[:0])
 
+如果相机已有视图投影矩阵，可使用会分配切片的便捷形式 `sc.QueryFrustum(cam.ViewProj())`。
+
 // 球体、盒体与射线查询：
 nearby := sc.QuerySphere(math3d.Sphere{Center: heroPos, Radius: 12})
 inBox := sc.QueryAABB(triggerBox)
