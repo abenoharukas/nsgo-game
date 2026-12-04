@@ -101,7 +101,15 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 	src := sr.Image()
 	out := image.NewRGBA(src.Bounds())
 	copy(out.Pix, src.Pix)
-	return out, nil
+	return built.ApplyScreenEffects(out)
+}
+
+// ApplyScreenEffects runs the scene's CPU screen-effect chain after tone mapping.
+func (b *Built) ApplyScreenEffects(frame *image.RGBA) (*image.RGBA, error) {
+	if b == nil || b.Environment.ScreenEffects == nil || b.Environment.ScreenEffects.Len() == 0 || frame == nil {
+		return frame, nil
+	}
+	return b.Environment.ScreenEffects.Reference(frame, frame.Rect.Dx(), frame.Rect.Dy(), b.Environment.ScreenEffectUniforms)
 }
 
 // renderImageHDR is RenderImage through a PostTarget: the scene is recorded into a linear HDR target, then tone-mapped and graded into the RGBA8 software swapchain.
