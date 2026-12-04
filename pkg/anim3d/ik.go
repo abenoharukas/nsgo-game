@@ -306,6 +306,49 @@ func SolveCCD(joints []math3d.Vec3, target math3d.Vec3, iterations int, toleranc
 	return out
 }
 
+// SolveChainRotations converts solved chain positions into local joint rotations.
+// local contains the original root-to-tip local transforms and solved contains
+// positions in the root parent's space. The tip rotation is returned unchanged.
+// The conversion preserves each joint's existing twist while aiming each segment
+// at its solved direction. Input slices are not mutated.
+func SolveChainRotations(local []math3d.Transform, solved []math3d.Vec3) []math3d.Quat {
+	if len(local) == 0 || len(local) != len(solved) {
+		return nil
+	}
+	rotations := make([]math3d.Quat, len(local))
+	positions := make([]math3d.Vec3, len(local))
+	worldRotations := make([]math3d.Quat, len(local))
+	parent := math3d.TransformIdentity()
+	for i, tr := range local {
+		parent = parent.Mul(tr)
+		positions[i] = parent.Pos
+		worldRotations[i] = parent.Rot
+		rotations[i] = tr.Rot
+		if !positions[i].IsFinite() || math.IsNaN(float64(worldRotations[i].W)) || math.IsInf(float64(worldRotations[i].W), 0) {
+			return rotations
+		}
+	}
+	for i := range len(local) - 1 {
+		curDir := positions[i+1].Sub(positions[i])
+		wantDir := solved[i+1].Sub(solved[i])
+		if curDir.LenSq() < 1e-12 || wantDir.LenSq() < 1e-12 || !wantDir.IsFinite() {
+			continue
+		}
+		delta := quatFromTo(curDir, wantDir, arbitraryPerpendicular(curDir.Norm()))
+		worldRotations[i] = delta.Mul(worldRotations[i]).Norm()
+		parentRot := math3d.QuatIdentity()
+		if i > 0 {
+			parentRot = worldRotations[i-1]
+		}
+		rotations[i] = parentRot.Inverse().Mul(worldRotations[i]).Norm()
+		for j := i + 1; j < len(local); j++ {
+			positions[j] = positions[i].Add(delta.RotateVec3(positions[j].Sub(positions[i])))
+			worldRotations[j] = delta.Mul(worldRotations[j]).Norm()
+		}
+	}
+	return rotations
+}
+
 func orthogonalToward(v, unitAxis math3d.Vec3) math3d.Vec3 {
 	perp := v.Sub(unitAxis.Scale(v.Dot(unitAxis)))
 	l := perp.Len()
