@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo/core"
@@ -42,9 +43,11 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 		return nil, err
 	}
 	var cam *scene3d.Camera
+	var cameraDoc *Camera
 	if opts.CameraID != "" {
 		for _, c := range built.Cameras {
 			if c != nil && c.Object == opts.CameraID {
+				cameraDoc = c
 				cam = c.SceneCamera(float32(opts.Width) / float32(opts.Height))
 				break
 			}
@@ -54,17 +57,30 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 		}
 	} else {
 		var ok bool
-		cam, ok = built.ActiveCamera(float32(opts.Width) / float32(opts.Height))
+		cameraDoc, ok = built.ActiveCameraObject()
 		if !ok {
 			return nil, errors.New("scenemodel: scene has no active camera")
 		}
+		cam = cameraDoc.SceneCamera(float32(opts.Width) / float32(opts.Height))
+	}
+	var dof render3d.DepthOfFieldConfig
+	hasDOF := false
+	if cameraDoc != nil {
+		dof, hasDOF = cameraDoc.DepthOfField(cam, 1)
+	}
+	if hasDOF && opts.MSAA > 1 {
+		return nil, errors.New("scenemodel: depth of field requires MSAA 1")
 	}
 	if opts.HDR || (built.Environment.RequiresToneMapPass() && opts.Shading == ShadingLit) {
 		return renderImageHDR(built, cam, opts)
 	}
-	sr := gpu.NewSoftwareRendererWithConfig(opts.Width, opts.Height, gpu.FormatRGBA8Unorm, gpu.FormatDepth24Plus, opts.MSAA)
+	depthFormat := gpu.FormatDepth24Plus
+	if hasDOF {
+		depthFormat = gpu.FormatDepth32Float
+	}
+	sr := gpu.NewSoftwareRendererWithConfig(opts.Width, opts.Height, gpu.FormatRGBA8Unorm, depthFormat, opts.MSAA)
 	defer sr.Close()
-	r, err := NewRenderer(nil, sr.Device(), built, RendererOptions{ColorFormat: gpu.FormatRGBA8Unorm, DepthFormat: gpu.FormatDepth24Plus, SampleCount: opts.MSAA})
+	r, err := NewRenderer(nil, sr.Device(), built, RendererOptions{ColorFormat: gpu.FormatRGBA8Unorm, DepthFormat: depthFormat, SampleCount: opts.MSAA})
 	if err != nil {
 		return nil, err
 	}
@@ -81,18 +97,40 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 		return nil, err
 	}
 	enc := sr.Device().BeginEncoder()
+	var post *render3d.PostStack3D
+	if hasDOF {
+		post, err = render3d.NewPostStack3D(nil, sr.Device(), render3d.PostStack3DOptions{
+			Width: uint32(opts.Width), Height: uint32(opts.Height),
+			ColorFormat: gpu.FormatRGBA8Unorm, DepthFormat: gpu.FormatDepth32Float,
+			OutputFormat: gpu.FormatRGBA8Unorm, EnableDoF: true, DoF: dof,
+		})
+		if err != nil {
+			return nil, err
+		}
+		defer post.Close()
+	}
 	// Same order as the editor viewport: the shadow maps are recorded before the main pass samples them, and a `sky: color` scene clears to its sky color.
 	r.RecordShadows(enc)
-	pass := enc.BeginRenderPass(gpu.RenderPassDesc{
-		ColorAttachments: []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: r.ClearColor(core.RGB(0x000000))}},
-		DepthStencil:     &gpu.DepthStencilAttachment{DepthLoadOp: gpu.LoadClear, DepthStoreOp: gpu.StoreDiscard, ClearDepth: 1},
-	})
+	var pass *gpu.RenderPass
+	if post != nil {
+		pass = post.BeginScenePass(enc, r.ClearColor(core.RGB(0x000000)))
+	} else {
+		pass = enc.BeginRenderPass(gpu.RenderPassDesc{
+			ColorAttachments: []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: r.ClearColor(core.RGB(0x000000))}},
+			DepthStencil:     &gpu.DepthStencilAttachment{DepthLoadOp: gpu.LoadClear, DepthStoreOp: gpu.StoreDiscard, ClearDepth: 1},
+		})
+	}
 	if pass == nil {
 		return nil, errors.New("scenemodel: failed to begin render pass")
 	}
 	r.DrawSky(pass)
 	r.Draw(pass)
 	pass.End()
+	if post != nil {
+		if err := post.ApplyScene(sr.Device(), enc, nil); err != nil {
+			return nil, err
+		}
+	}
 	sr.Device().Submit(enc.Finish())
 	sr.WaitIdle()
 	if err := sr.LastError(); err != nil {

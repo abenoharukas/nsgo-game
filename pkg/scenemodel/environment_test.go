@@ -23,6 +23,31 @@ func renderSceneWithCamera(t *testing.T, built *scenemodel.Built, w, h int, cam 
 	return renderSceneSampled(t, built, w, h, cam, 1)
 }
 
+func TestCameraDepthOfFieldResolvesDefaultsAndProjection(t *testing.T) {
+	c := &scenemodel.Camera{Doc: sceneformat.Camera3DDoc{DOF: &sceneformat.DOFDoc{MaxBlur: 8}}}
+	cam := scene3d.NewPerspectiveCamera(math3d.Vec3Zero(), math3d.DegToRad(60), 1, 0.25, 80)
+	cfg, ok := c.DepthOfField(cam, 2)
+	if !ok {
+		t.Fatal("DepthOfField returned disabled")
+	}
+	if cfg.FocusDistance != 5 || cfg.FocusRange != 2 || cfg.MaxBlurRadius != 16 || !math3d.ApproxEqual(cfg.Near, 0.25, 1e-4) || !math3d.ApproxEqual(cfg.Far, 80, 0.01) || cfg.Orthographic {
+		t.Fatalf("DepthOfField config = %+v", cfg)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("DepthOfField config invalid: %v", err)
+	}
+	c.Doc.DOF.FocusDistance = 11
+	c.Doc.DOF.FocusRange = 3
+	cfg, ok = c.DepthOfField(cam, 1)
+	if !ok || cfg.FocusDistance != 11 || cfg.FocusRange != 3 || cfg.MaxBlurRadius != 8 {
+		t.Fatalf("explicit DepthOfField config = %+v, enabled=%v", cfg, ok)
+	}
+	c.Doc.DOF.MaxBlur = 0
+	if _, ok := c.DepthOfField(cam, 1); ok {
+		t.Fatal("zero maxBlur should disable depth of field")
+	}
+}
+
 // renderSceneSampled is renderSceneWithCamera on a software GPU whose swapchain has samples samples per pixel, drawn by a Renderer created with the same RendererOptions.SampleCount.
 func renderSceneSampled(t *testing.T, built *scenemodel.Built, w, h int, cam *scene3d.Camera, samples int) *image.RGBA {
 	t.Helper()

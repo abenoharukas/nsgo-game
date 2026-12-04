@@ -227,13 +227,13 @@ type SSAODoc struct {
 	Samples int `yaml:"samples,omitempty" schema:"minimum=0"`
 }
 
-// DOFDoc configures practical depth of field (Camera3DDoc.DOF). The scene format records it for the renderer, which does not read it yet.
+// DOFDoc configures practical depth of field (Camera3DDoc.DOF). MaxBlur is an output-pixel radius. Omitted focusDistance and focusRange use render3d's defaults.
 type DOFDoc struct {
 	// FocusDistance is the distance from the camera that is in focus; must be finite and non-negative.
 	FocusDistance float32 `yaml:"focusDistance,omitempty" schema:"minimum=0"`
 	// FocusRange is the depth around FocusDistance that stays sharp; must be finite and non-negative.
 	FocusRange float32 `yaml:"focusRange,omitempty" schema:"minimum=0"`
-	// MaxBlur is the largest blur radius out of focus; must be finite and non-negative.
+	// MaxBlur is the largest blur radius out of focus in output pixels; must be finite and non-negative. Zero disables depth of field.
 	MaxBlur float32 `yaml:"maxBlur,omitempty" schema:"minimum=0"`
 }
 

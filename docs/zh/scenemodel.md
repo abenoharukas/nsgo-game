@@ -97,6 +97,8 @@ glTF 材质的所有贴图都保留在部件的 `Material` 中：`BaseColorTextu
 
 ## 绘制
 
+`RenderImage` 会通过 `render3d.PostStack3D` 解析所选相机的 `dof`。省略的焦距与范围默认为 5 和 2，`maxBlur` 是输出像素半径，启用景深时会拒绝 MSAA。
+
 `Built.AppendDrawItems` 为每个可见且启用的节点的每个部件追加一个 `render3d.DrawItem`，带有节点的世界矩阵、部件的世界包围盒，以及它的网格、材质和管线 ID，供游戏自己的 `render3d.Queue` 使用。`Built.Part` 把条目的 ID 映射回它的 drawable 和部件。
 
 `Renderer` 在 `gpu.Device` 上绘制一个 `Built`：它把每个网格、纹理（`Texture.KTX2` 以 sRGB 走 `render3d.LoadKTX2` 直接转码为设备支持的块压缩格式，PNG/JPEG `Texture.Image` 走 `render3d.UploadTexture`）、天空立方体贴图、IBL 预滤波贴图与阴影贴图上传一次，在 `RenderStats.TextureBytes` 中计入常驻 GPU 纹理显存，并通过 `render3d.ClusteredLightSystem` 进行集群前向光照。每帧调用 `PrepareScene(cam)` 上传相机、场景光源（`Built.SceneLights`）、阴影、雾效、IBL 和色调映射（或调用 `Prepare(cam, lights)` 覆盖为自定义 `render3d.LightRig`），在开启阴影时于主渲染通道前调用 `RecordShadows(frame)`，以 `ClearColor(fallback)` 清屏，并在主通道中依次调用 `DrawSky(pass)` 与 `Draw(pass)`。当绘制目标尺寸与 `dev.SurfaceSize()` 不同时，在 `PrepareScene` 前调用 `SetViewport(width, height)`；`ClusteredLights()` 暴露底层 `*render3d.ClusteredLightSystem` 以便查询运行模式与每帧统计，`RendererOptions.ClusterConfig` 可覆盖默认配置：

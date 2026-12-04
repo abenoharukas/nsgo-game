@@ -119,3 +119,14 @@ func TestRenderImageMSAADrawsScene(t *testing.T) {
 		t.Fatal("msaa 4 center pixel equals the sky, want the box")
 	}
 }
+
+func TestRenderImageDepthOfFieldRejectsMSAA(t *testing.T) {
+	doc := renderImageDoc(false)
+	doc.Layers[0].Objects[3].Camera.DOF = &sceneformat.DOFDoc{FocusDistance: 5, FocusRange: 1, MaxBlur: 4}
+	if _, err := scenemodel.RenderImage(doc, nil, scenemodel.RenderImageOptions{Width: 48, Height: 32, MSAA: 4}); err == nil || !strings.Contains(err.Error(), "depth of field requires MSAA 1") {
+		t.Fatalf("RenderImage DOF with MSAA error = %v", err)
+	}
+	if _, err := scenemodel.RenderImage(doc, nil, scenemodel.RenderImageOptions{Width: 48, Height: 32}); err != nil {
+		t.Fatalf("RenderImage DOF single-sample: %v", err)
+	}
+}

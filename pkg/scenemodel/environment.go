@@ -38,6 +38,33 @@ type Camera struct {
 	Doc sceneformat.Camera3DDoc
 }
 
+// DepthOfField resolves the camera's authored depth-of-field settings for cam.
+// maxBlur is expressed in output pixels and pixelScale scales it for a
+// supersampled render. It returns false when depth of field is not enabled.
+func (c *Camera) DepthOfField(cam *scene3d.Camera, pixelScale float32) (render3d.DepthOfFieldConfig, bool) {
+	if c == nil || c.Doc.DOF == nil || c.Doc.DOF.MaxBlur <= 0 {
+		return render3d.DepthOfFieldConfig{}, false
+	}
+	if pixelScale <= 0 {
+		pixelScale = 1
+	}
+	dof := render3d.DefaultDepthOfFieldConfig()
+	focusDistance := c.Doc.DOF.FocusDistance
+	if focusDistance > 0 {
+		dof.FocusDistance = focusDistance
+	}
+	focusRange := c.Doc.DOF.FocusRange
+	if focusRange > 0 {
+		dof.FocusRange = focusRange
+	}
+	dof.MaxBlurRadius = c.Doc.DOF.MaxBlur * pixelScale
+	if cam != nil {
+		fromCamera := render3d.DepthOfFieldConfigFromCamera(cam, dof.FocusDistance, dof.FocusRange, dof.MaxBlurRadius)
+		dof.Near, dof.Far, dof.Orthographic = fromCamera.Near, fromCamera.Far, fromCamera.Orthographic
+	}
+	return dof, true
+}
+
 // SceneCamera constructs a *scene3d.Camera from c's current node world transform and projection settings for the given viewport aspect ratio (width / height).
 func (c *Camera) SceneCamera(aspect float32) *scene3d.Camera {
 	if c == nil {
@@ -158,6 +185,19 @@ func (b *Built) ActiveCamera(aspect float32) (*scene3d.Camera, bool) {
 		return nil, false
 	}
 	return c.SceneCamera(aspect), true
+}
+
+// ActiveDepthOfField resolves depth of field for the active camera. pixelScale
+// scales the authored maxBlur radius for supersampled output.
+func (b *Built) ActiveDepthOfField(aspect, pixelScale float32) (render3d.DepthOfFieldConfig, bool) {
+	if b == nil {
+		return render3d.DepthOfFieldConfig{}, false
+	}
+	c, ok := b.ActiveCameraObject()
+	if !ok {
+		return render3d.DepthOfFieldConfig{}, false
+	}
+	return c.DepthOfField(c.SceneCamera(aspect), pixelScale)
 }
 
 // LightRig evaluates every visible, enabled light node in b at its current world transform and returns a render3d.LightRig combining b.Environment.Ambient with the scene's directional, point and spot lights. Within each category, shadow-casting lights come first so slot 0 matches render3d's shadow sampling slots. When point or spot lights exceed render3d.MaxPointLights or render3d.MaxSpotLights, slot 0 keeps the first shadow caster and the remaining slots pick the lights nearest the active 3D camera (or the world origin when the scene has no active 3D camera); use [Built.LightRigNear] to pass a specific camera position, or [Built.SceneLights] for clustered forward lighting.
