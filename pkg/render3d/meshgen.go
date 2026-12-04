@@ -8,32 +8,106 @@ import (
 
 // GenerateNormals replaces m.Normals with normals computed from triangle winding (counter-clockwise front faces).
 //
-// With smooth set, each vertex gets the area-weighted average of the faces that share it. Without it, each vertex gets the normal of the last triangle that uses it, so flat shading needs vertices that are not shared between faces (a non-indexed mesh, or one indexed without sharing). The angle argument is accepted for a future crease threshold and is not used: smoothing does not split vertices. A degenerate triangle contributes a zero normal.
-func (m *Mesh) GenerateNormals(smooth bool, _ float32) error {
+// With smooth set, each vertex gets the area-weighted average of the faces that share it. When angle is positive, faces whose normals differ by more than angle degrees are split at a shared vertex before averaging. Without smooth, each vertex gets the normal of the last triangle that uses it, so flat shading needs vertices that are not shared between faces (a non-indexed mesh, or one indexed without sharing). A degenerate triangle contributes a zero normal.
+func (m *Mesh) GenerateNormals(smooth bool, angle float32) error {
 	if m == nil {
 		return fmt.Errorf("%w: nil mesh", ErrInvalidMesh)
 	}
 	if err := m.Validate(); err != nil {
 		return err
 	}
-	m.Normals = make([]math3d.Vec3, len(m.Positions))
-	m.eachTriangle(func(a, b, c uint32) {
-		p0, p1, p2 := m.Positions[a], m.Positions[b], m.Positions[c]
-		n := p1.Sub(p0).Cross(p2.Sub(p0))
+	if !smooth || angle <= 0 || len(m.Indices) == 0 {
+		m.Normals = make([]math3d.Vec3, len(m.Positions))
+		m.eachTriangle(func(a, b, c uint32) {
+			n := m.Positions[b].Sub(m.Positions[a]).Cross(m.Positions[c].Sub(m.Positions[a]))
+			if smooth {
+				m.Normals[a] = m.Normals[a].Add(n)
+				m.Normals[b] = m.Normals[b].Add(n)
+				m.Normals[c] = m.Normals[c].Add(n)
+			} else {
+				n = n.Norm()
+				m.Normals[a], m.Normals[b], m.Normals[c] = n, n, n
+			}
+		})
 		if smooth {
-			m.Normals[a] = m.Normals[a].Add(n)
-			m.Normals[b] = m.Normals[b].Add(n)
-			m.Normals[c] = m.Normals[c].Add(n)
-		} else {
-			n = n.Norm()
-			m.Normals[a] = n
-			m.Normals[b] = n
-			m.Normals[c] = n
+			for i := range m.Normals {
+				m.Normals[i] = m.Normals[i].Norm()
+			}
 		}
-	})
-	if smooth {
-		for i := range m.Normals {
-			m.Normals[i] = m.Normals[i].Norm()
+		return nil
+	}
+	if angle >= 180 {
+		angle = 180
+	}
+	faceCount := len(m.Indices) / 3
+	faceNormal := make([]math3d.Vec3, faceCount)
+	faceUnit := make([]math3d.Vec3, faceCount)
+	vertexFaces := make([][]int, len(m.Positions))
+	for face := 0; face < faceCount; face++ {
+		a, b, c := m.Indices[face*3], m.Indices[face*3+1], m.Indices[face*3+2]
+		n := m.Positions[b].Sub(m.Positions[a]).Cross(m.Positions[c].Sub(m.Positions[a]))
+		faceNormal[face], faceUnit[face] = n, n.Norm()
+		vertexFaces[a] = append(vertexFaces[a], face)
+		vertexFaces[b] = append(vertexFaces[b], face)
+		vertexFaces[c] = append(vertexFaces[c], face)
+	}
+	cosLimit := float32(math.Cos(float64(angle) * math.Pi / 180))
+	m.Normals = make([]math3d.Vec3, len(m.Positions))
+	for vertex, faces := range vertexFaces {
+		if len(faces) == 0 {
+			continue
+		}
+		groups := make([][]int, 0, len(faces))
+		assigned := make(map[int]int, len(faces))
+		for _, face := range faces {
+			group := -1
+			for i, members := range groups {
+				if faceUnit[face].Dot(faceUnit[members[0]]) >= cosLimit {
+					group = i
+					break
+				}
+			}
+			if group < 0 {
+				groups = append(groups, []int{face})
+				group = len(groups) - 1
+			} else {
+				groups[group] = append(groups[group], face)
+			}
+			assigned[face] = group
+		}
+		for group, members := range groups {
+			n := math3d.Vec3{}
+			for _, face := range members {
+				n = n.Add(faceNormal[face])
+			}
+			n = n.Norm()
+			if group == 0 {
+				m.Normals[vertex] = n
+				continue
+			}
+			newVertex := uint32(len(m.Positions))
+			m.Positions = append(m.Positions, m.Positions[vertex])
+			if len(m.UVs) != 0 {
+				m.UVs = append(m.UVs, m.UVs[vertex])
+			}
+			if len(m.Colors) != 0 {
+				m.Colors = append(m.Colors, m.Colors[vertex])
+			}
+			if len(m.Tangents) != 0 {
+				m.Tangents = append(m.Tangents, m.Tangents[vertex])
+			}
+			if len(m.UV2s) != 0 {
+				m.UV2s = append(m.UV2s, m.UV2s[vertex])
+			}
+			m.Normals = append(m.Normals, n)
+			for _, face := range members {
+				for corner := 0; corner < 3; corner++ {
+					index := face*3 + corner
+					if int(m.Indices[index]) == vertex && assigned[face] == group {
+						m.Indices[index] = newVertex
+					}
+				}
+			}
 		}
 	}
 	return nil

@@ -25,6 +25,36 @@ func TestMeshGenerateNormalsAndTangents(t *testing.T) {
 	}
 }
 
+func TestMeshGenerateNormalsSplitsCreases(t *testing.T) {
+	m := render3d.Mesh{
+		Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}, {Z: 1}},
+		Indices:   []uint32{0, 1, 2, 0, 3, 1},
+	}
+	if err := m.GenerateNormals(true, 45); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Positions) != 6 {
+		t.Fatalf("split vertex count = %d, want 6", len(m.Positions))
+	}
+	if m.Normals[0].Z < .99 || m.Normals[3].Y < .99 {
+		t.Fatalf("crease normals = %v and %v", m.Normals[0], m.Normals[3])
+	}
+
+	m = render3d.Mesh{
+		Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}, {Z: 1}},
+		Indices:   []uint32{0, 1, 2, 0, 3, 1},
+	}
+	if err := m.GenerateNormals(true, 120); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Positions) != 4 {
+		t.Fatalf("smooth vertex count = %d, want 4", len(m.Positions))
+	}
+	if m.Normals[0].Z < .6 || m.Normals[0].Y < .6 {
+		t.Fatalf("averaged normal = %v", m.Normals[0])
+	}
+}
+
 func TestMeshGenerateTangentsFollowsUV(t *testing.T) {
 	// U runs along +Y and V along -X, so the tangent must point along +Y, not along an arbitrary axis.
 	m := render3d.Mesh{
