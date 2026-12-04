@@ -1,6 +1,7 @@
 package scene3d
 
 import (
+	"fmt"
 	"math"
 	"time"
 
@@ -18,14 +19,46 @@ const (
 	ProjectionOrthographic
 )
 
+// ProjectionRegion selects a normalized rectangle of the full camera frame.
+// Coordinates use image conventions, with (0, 0) at the top-left and (1, 1)
+// at the bottom-right. The zero value selects the full frame.
+type ProjectionRegion struct {
+	MinX, MinY float32
+	MaxX, MaxY float32
+}
+
+// IsFull reports whether r selects the complete frame. The zero value is the
+// full frame for compatibility with projections created before regions existed.
+func (r ProjectionRegion) IsFull() bool {
+	return r == (ProjectionRegion{}) || (r.MinX == 0 && r.MinY == 0 && r.MaxX == 1 && r.MaxY == 1)
+}
+
+// Validate rejects non-finite or empty regions outside the normalized frame.
+func (r ProjectionRegion) Validate() error {
+	if r.IsFull() {
+		return nil
+	}
+	values := [...]float32{r.MinX, r.MinY, r.MaxX, r.MaxY}
+	for _, v := range values {
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+			return fmt.Errorf("scene3d: projection region contains non-finite value")
+		}
+	}
+	if r.MinX < 0 || r.MinY < 0 || r.MaxX > 1 || r.MaxY > 1 || r.MinX >= r.MaxX || r.MinY >= r.MaxY {
+		return fmt.Errorf("scene3d: projection region must be non-empty and within [0, 1]")
+	}
+	return nil
+}
+
 // Projection configures a Camera's projection matrix.
 type Projection struct {
 	Kind        ProjectionKind
-	FOVY        float32 // Vertical field of view in radians (ProjectionPerspective)
-	OrthoHeight float32 // Full vertical world height (ProjectionOrthographic)
-	Aspect      float32 // Viewport width / height
-	Near        float32 // Near clip plane distance
-	Far         float32 // Far clip plane distance
+	FOVY        float32          // Vertical field of view in radians (ProjectionPerspective)
+	OrthoHeight float32          // Full vertical world height (ProjectionOrthographic)
+	Aspect      float32          // Viewport width / height
+	Near        float32          // Near clip plane distance
+	Far         float32          // Far clip plane distance
+	Region      ProjectionRegion // Normalized render region, or the full frame when zero
 }
 
 // PerspectiveProjection returns a perspective Projection configuration.
@@ -81,6 +114,26 @@ func (p Projection) effective() Projection {
 
 // Matrix builds the column-major projection matrix for p using [0, 1] NDC depth. Fields left at zero or otherwise out of range take defaults: Aspect 1; FOVY 60 degrees and Near 0.1 for a perspective projection; OrthoHeight 2, and Near, Far 0.1, 1000 when both are zero, for an orthographic one; and Far Near+1000 when it is not beyond Near.
 func (p Projection) Matrix() math3d.Mat4 {
+	m := p.FullMatrix()
+	r := p.Region
+	if r.IsFull() || r.Validate() != nil {
+		return m
+	}
+	width, height := r.MaxX-r.MinX, r.MaxY-r.MinY
+	// Map the selected full-frame NDC rectangle to the render target's NDC.
+	sx, sy := 1/width, 1/height
+	ox := -(r.MinX + r.MaxX - 1) / width
+	oy := (r.MinY + r.MaxY - 1) / height
+	for col := range 4 {
+		x, y, w := m.At(0, col), m.At(1, col), m.At(3, col)
+		m[col*4] = sx*x + ox*w
+		m[col*4+1] = sy*y + oy*w
+	}
+	return m
+}
+
+// FullMatrix builds the projection matrix without applying Region.
+func (p Projection) FullMatrix() math3d.Mat4 {
 	e := p.effective()
 	switch e.Kind {
 	case ProjectionOrthographic:
@@ -101,6 +154,22 @@ func (p Projection) Lerp(b Projection, t float32) Projection {
 		return b
 	}
 	p, b = p.effective(), b.effective()
+	regionA, regionB := p.Region, b.Region
+	if regionA.IsFull() {
+		regionA = ProjectionRegion{MaxX: 1, MaxY: 1}
+	}
+	if regionB.IsFull() {
+		regionB = ProjectionRegion{MaxX: 1, MaxY: 1}
+	}
+	region := ProjectionRegion{
+		MinX: math3d.Lerp(regionA.MinX, regionB.MinX, t), MinY: math3d.Lerp(regionA.MinY, regionB.MinY, t),
+		MaxX: math3d.Lerp(regionA.MaxX, regionB.MaxX, t), MaxY: math3d.Lerp(regionA.MaxY, regionB.MaxY, t),
+	}
+	if t <= 0 {
+		region = p.Region
+	} else if t >= 1 {
+		region = b.Region
+	}
 	return Projection{
 		Kind:        p.Kind,
 		FOVY:        math3d.Lerp(p.FOVY, b.FOVY, t),
@@ -108,6 +177,7 @@ func (p Projection) Lerp(b Projection, t float32) Projection {
 		Aspect:      math3d.Lerp(p.Aspect, b.Aspect, t),
 		Near:        math3d.Lerp(p.Near, b.Near, t),
 		Far:         math3d.Lerp(p.Far, b.Far, t),
+		Region:      region,
 	}
 }
 
@@ -237,9 +307,19 @@ func (c *Camera) ProjMatrix() math3d.Mat4 {
 	return c.Projection.Matrix()
 }
 
+// FullProjMatrix returns the camera projection without its render region.
+func (c *Camera) FullProjMatrix() math3d.Mat4 {
+	return c.Projection.FullMatrix()
+}
+
 // ViewProj returns the combined projection-view matrix (Proj * View).
 func (c *Camera) ViewProj() math3d.Mat4 {
 	return c.ProjMatrix().Mul(c.ViewMatrix())
+}
+
+// FullViewProj returns ViewProj without the camera's render region.
+func (c *Camera) FullViewProj() math3d.Mat4 {
+	return c.FullProjMatrix().Mul(c.ViewMatrix())
 }
 
 // Frustum extracts the camera's 6-plane view frustum in world space.

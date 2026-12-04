@@ -120,6 +120,50 @@ func TestProjectionLerpFromDefaults(t *testing.T) {
 	}
 }
 
+func TestProjectionRegionRemapsNDC(t *testing.T) {
+	for _, base := range []scene3d.Projection{
+		scene3d.PerspectiveProjection(math3d.DegToRad(60), 16.0/9.0, 0.1, 100),
+		scene3d.OrthographicProjection(10, 16.0/9.0, 0.1, 100),
+	} {
+		region := scene3d.ProjectionRegion{MinX: 0.25, MinY: 0.2, MaxX: 0.75, MaxY: 0.8}
+		full := base.FullMatrix()
+		cropped := base
+		cropped.Region = region
+		for _, p := range []math3d.Vec3{{X: 0.2, Y: 0.1, Z: -3}, {X: -1, Y: 2, Z: -8}} {
+			fullClip := full.MulVec4(p.Vec4(1))
+			cropClip := cropped.Matrix().MulVec4(p.Vec4(1))
+			fullX, fullY := fullClip.X/fullClip.W, fullClip.Y/fullClip.W
+			wantX := (fullX - (region.MinX + region.MaxX - 1)) / (region.MaxX - region.MinX)
+			wantY := (fullY + (region.MinY + region.MaxY - 1)) / (region.MaxY - region.MinY)
+			if !math3d.ApproxEqual(cropClip.X/cropClip.W, wantX, 1e-5) || !math3d.ApproxEqual(cropClip.Y/cropClip.W, wantY, 1e-5) {
+				t.Fatalf("region remap for %v: got (%v, %v), want (%v, %v)", p, cropClip.X/cropClip.W, cropClip.Y/cropClip.W, wantX, wantY)
+			}
+		}
+	}
+}
+
+func TestProjectionRegionValidationAndLerp(t *testing.T) {
+	for _, region := range []scene3d.ProjectionRegion{
+		{MinX: -0.1, MinY: 0, MaxX: 1, MaxY: 1},
+		{MinX: 0, MinY: 0, MaxX: 0, MaxY: 1},
+		{MinX: 0, MinY: 0, MaxX: 1, MaxY: float32(math.NaN())},
+	} {
+		if err := region.Validate(); err == nil {
+			t.Errorf("Validate(%+v) succeeded", region)
+		}
+	}
+	if err := (scene3d.ProjectionRegion{}).Validate(); err != nil {
+		t.Fatalf("zero region validation: %v", err)
+	}
+	a := scene3d.PerspectiveProjection(math3d.DegToRad(50), 1, 0.1, 100)
+	b := a
+	b.Region = scene3d.ProjectionRegion{MinX: 0.2, MinY: 0.25, MaxX: 0.8, MaxY: 0.75}
+	mid := a.Lerp(b, 0.5).Region
+	if !math3d.ApproxEqual(mid.MinX, 0.1, eps) || !math3d.ApproxEqual(mid.MaxY, 0.875, eps) {
+		t.Fatalf("lerped region = %+v", mid)
+	}
+}
+
 func projApprox(a, b scene3d.Projection) bool {
 	return a.Kind == b.Kind && math3d.ApproxEqual(a.FOVY, b.FOVY, eps) && math3d.ApproxEqual(a.OrthoHeight, b.OrthoHeight, eps) &&
 		math3d.ApproxEqual(a.Aspect, b.Aspect, eps) && math3d.ApproxEqual(a.Near, b.Near, eps) && math3d.ApproxEqual(a.Far, b.Far, eps)

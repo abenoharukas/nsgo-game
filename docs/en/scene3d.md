@@ -84,6 +84,8 @@ Apply the player's `save.CameraSettings` with `cam.ApplyCameraSettings(settings)
 
 A camera's `Projection` is either perspective (`FOVY`, in radians) or orthographic (`OrthoHeight`, the visible height in world units), with `Aspect`, `Near` and `Far`; `ViewMatrix`, `ProjMatrix` and `ViewProj` give the matrices with [0, 1] clip depth, as WebGPU, Metal and Direct3D expect. Call `cam.SetViewport(width, height)` when the drawable resizes so `Aspect` follows it; sizes that are not positive and finite (zero, negative, NaN or infinite) leave the camera unchanged. `cam.Eye()` returns the homogeneous eye point: `(Pos, 1)` for a perspective camera and `(-Forward, 0)` for an orthographic one, whose eye lies at infinity, so a shader finds the direction toward the viewer as `normalize(eye.xyz - p * eye.w)` under both.
 
+`Projection.Region` optionally renders a normalized sub-rectangle of the full frame, with `(0, 0)` at the top-left. The zero value and `{MinX: 0, MinY: 0, MaxX: 1, MaxY: 1}` select the full frame. `ProjectionRegion.Validate` rejects non-finite, empty or out-of-range rectangles. `Projection.FullMatrix`, `cam.FullProjMatrix` and `cam.FullViewProj` return matrices before the region remap, which is useful for frame-wide LOD and shadow decisions.
+
 Step the camera in `game.Loop.Update` and draw it interpolated in `Draw`: keep the camera from the previous update and draw `prev.Lerp(cam, alpha)`. `Lerp` blends `Pos` linearly, `Rot` by shortest-path slerp and the projection's fields linearly between the values `Matrix` uses, so a field left at zero blends from its default rather than from zero; projections of different kinds do not blend, so the first holds until `t` reaches 1.
 
 ```go
