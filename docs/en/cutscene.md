@@ -206,6 +206,10 @@ tracks:
 
 `cutscene.Parse(data)` reads both versions strictly, refusing unknown keys, a second YAML document, unsupported versions, timeline fields in version 1, mixing video and timeline fields, mixing 2D-only and 3D-only actions in one cutscene, overlapping clips on non-sound tracks (unless a custom track sets `AllowOverlap`), unregistered custom track kinds (naming the kind and namespace prefix), non-finite numbers and negative or non-string durations. `cutscene.Encode(c)` writes canonical 2-space YAML (prefixing version 2 files with `SchemaCommentV2` and keeping version 1 output unchanged) so files round-trip byte for byte. A cutscene constructed in code may leave `Version` at 0.
 
+### Seeded camera shake (3D)
+
+A camera track can use `action: shake` to add deterministic seeded position and rotation noise over the active 3D camera pose. Set `posAmplitude` in world units, `rotAmplitude` as pitch/yaw/roll degrees, and optional positive `frequency`, non-negative `decay`, `strength`, and `seed`. Shake clips are evaluated from clip-local time, layer across tracks, and do not replace the shot.
+
 ### Two-bone IK tracks (3D)
 
 A `kind: ik` track poses a chain of three scene objects, each the direct child of the one before, so that the last one reaches a goal: a rider's leg following a pedal, an arm reaching for a lever, a foot staying planted while the hip moves. It works on the objects of a 3D scene (CSG parts, primitives, models parented joint to joint) through `anim3d.SolveTwoBoneIK`, not on glTF skeletons, which `anim3d`'s `TwoBoneIK` modifier poses.
