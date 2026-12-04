@@ -106,6 +106,8 @@ const (
 	TrackIK TrackKind = "ik"
 	// TrackAim turns a 3D scene object to face a moving target object or world point.
 	TrackAim TrackKind = "aim"
+	// TrackSplineIK fits a chain of 3D scene objects along a Path3D.
+	TrackSplineIK TrackKind = "splineik"
 )
 
 // SkipBehavior controls whether an unfired signal marker still fires when the player skips the cutscene.
@@ -244,7 +246,7 @@ type Track struct {
 	ID string `yaml:"id,omitempty"`
 	// Name is an optional human-readable display label for the track.
 	Name string `yaml:"name,omitempty"`
-	// Kind selects what the track drives: "camera", "actor", "dialogue", "sound", "music", "signal", "activation", "animation", "control", "ik" or a registered "<namespace>.<name>" track kind.
+	// Kind selects what the track drives: "camera", "actor", "dialogue", "sound", "music", "signal", "activation", "animation", "control", "ik", "splineik" or a registered "<namespace>.<name>" track kind.
 	Kind TrackKind `yaml:"kind" schema:"required,minLength=1"`
 	// Target is the scene object ID driven by an "actor", "activation" or "animation" track (required for those kinds), or an optional target object ID on a "control" or custom track.
 	Target string `yaml:"target,omitempty"`
@@ -254,6 +256,8 @@ type Track struct {
 	Lower string `yaml:"lower,omitempty"`
 	// End is the scene object ID of the end of an "ik" track's chain (the ankle or wrist), a direct child of Lower, which the track places on the goal; its own rotation is left alone (required on "ik" tracks, refused on others).
 	End string `yaml:"end,omitempty"`
+	// Chain lists the direct-child scene object IDs posed by a "splineik" track.
+	Chain []string `yaml:"chain,omitempty"`
 	// Group is the default mixer group for audio clips on a "sound" or "music" track (defaults to "sfx" for sound and "music" for music).
 	Group string `yaml:"group,omitempty"`
 	// Clips are the timed clips on this track, in non-decreasing start order. Omitted on "signal" tracks.
@@ -374,6 +378,10 @@ type Clip struct {
 	Axis string `yaml:"axis,omitempty" schema:"enum=full|yaw"`
 	// Pole is the world point [x, y, z] the middle joint of an "ik" clip's chain bends towards (required on "ik" clips).
 	Pole *[3]float32 `yaml:"pole,omitempty,flow"`
+	// Distance is the starting arc-length position for a "splineik" clip.
+	Distance *float32 `yaml:"distance,omitempty"`
+	// ToDistance is the ending arc-length position for a "splineik" clip.
+	ToDistance *float32 `yaml:"toDistance,omitempty"`
 	// Cutscene is the project-relative path to a nested timeline cutscene file played by a "control" track clip.
 	Cutscene string `yaml:"cutscene,omitempty"`
 	// Particles is the project-relative path to a 2D particle emitter YAML definition played by a "control" track clip.
@@ -682,7 +690,7 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 	var customSpec TrackKindSpec
 	isCustom := false
 	switch tr.Kind {
-	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK, TrackAim:
+	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK, TrackAim, TrackSplineIK:
 	default:
 		if spec, ok := LookupTrackKind(tr.Kind); ok {
 			customSpec = spec
@@ -735,6 +743,21 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 		if err := checkAimTrack(ti, tr, seen2D, seen3D); err != nil {
 			return err
 		}
+	case TrackSplineIK:
+		if len(tr.Chain) < 2 {
+			return loaderr.Errorf(loaderr.Join(tPath, "chain"), "set chain to at least two scene object ids", "cutscene: track %d: splineik chain needs at least two objects", ti)
+		}
+		seen := map[string]bool{}
+		for i, id := range tr.Chain {
+			if strings.TrimSpace(id) == "" || seen[id] {
+				return loaderr.Errorf(loaderr.Join(tPath, "chain", i), "set distinct non-blank scene object ids", "cutscene: track %d: invalid splineik chain entry", ti)
+			}
+			seen[id] = true
+		}
+		if tr.Target != "" {
+			return loaderr.Errorf(loaderr.Join(tPath, "target"), "remove target from splineik tracks", "cutscene: track %d: splineik tracks do not use target", ti)
+		}
+		*seen3D = true
 	default:
 		if isCustom {
 			if customSpec.RequiresTarget && strings.TrimSpace(tr.Target) == "" {
@@ -757,6 +780,9 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 			}
 		}
 		return loaderr.Errorf(loaderr.Join(tPath, field), "remove upper, lower and end from tracks that are not ik tracks", "cutscene: track %d (%s): upper, lower and end are only valid on ik tracks", ti, tr.Kind)
+	}
+	if tr.Kind != TrackSplineIK && len(tr.Chain) > 0 {
+		return loaderr.Errorf(loaderr.Join(tPath, "chain"), "remove chain from tracks that are not splineik tracks", "cutscene: track %d (%s): chain is only valid on splineik tracks", ti, tr.Kind)
 	}
 
 	if tr.Group != "" && tr.Kind != TrackSound && tr.Kind != TrackMusic {
@@ -966,6 +992,8 @@ func checkClip(ti, ci int, tr *Track, cl *Clip, length time.Duration, clipIDs ma
 		return checkIKClip(cPath, prefix, cl)
 	case TrackAim:
 		return checkAimClip(cPath, prefix, cl)
+	case TrackSplineIK:
+		return checkSplineIKClip(cPath, prefix, cl)
 	}
 	return nil
 }
@@ -1432,6 +1460,21 @@ func checkIKClip(cPath, prefix string, cl *Clip) error {
 		return loaderr.Errorf(loaderr.Join(cPath, "pole"), "set pole to the world point [x, y, z] the middle joint bends towards", "%s (ik): requires pole", prefix)
 	}
 	return checkEaseBlend(cPath, prefix, "ik", cl)
+}
+
+func checkSplineIKClip(cPath, prefix string, cl *Clip) error {
+	if cl.Path == "" {
+		return loaderr.Errorf(loaderr.Join(cPath, "path"), "set path to a Path3D scene object id", "%s (splineik): path is required", prefix)
+	}
+	if cl.Target != "" || cl.TargetPos != nil || cl.Pole != nil || cl.Offset != nil || cl.Action != "" || cl.Easing == EaseHold || cl.Hold || cl.EaseIn < 0 || cl.EaseOut < 0 {
+		return loaderr.Errorf(cPath, "remove fields that do not belong on a splineik clip", "%s (splineik): uses fields belonging to another track kind", prefix)
+	}
+	for name, value := range map[string]*float32{"distance": cl.Distance, "toDistance": cl.ToDistance} {
+		if value != nil && (math.IsNaN(float64(*value)) || math.IsInf(float64(*value), 0)) {
+			return loaderr.Errorf(loaderr.Join(cPath, name), "set a finite distance", "%s (splineik): %s must be finite", prefix, name)
+		}
+	}
+	return nil
 }
 
 func checkCustomClip(cPath, prefix string, tr *Track, cl *Clip, spec TrackKindSpec) error {
