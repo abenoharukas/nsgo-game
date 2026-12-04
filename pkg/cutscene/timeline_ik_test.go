@@ -107,6 +107,50 @@ func TestTimelineIKReachesTargetAndFollowsItInTheSameFrame(t *testing.T) {
 	}
 }
 
+func TestTimelineChainIKReachesTargetAndSeeksDeterministically(t *testing.T) {
+	doc := &sceneformat.SceneDoc{
+		Version: sceneformat.CurrentVersion,
+		Layers: []sceneformat.LayerDoc{{
+			Name: "world",
+			Objects: []sceneformat.ObjectDoc{
+				{ID: "hip", Children: []sceneformat.ObjectDoc{{ID: "knee", Y: 1, Children: []sceneformat.ObjectDoc{{ID: "ankle", Y: 1, Children: []sceneformat.ObjectDoc{{ID: "toe", Y: 1}}}}}}},
+				{ID: "goal", X: 1.4, Y: 1.1},
+			},
+		}},
+	}
+	built, err := scenemodel.Build(doc, scene3d.NewNode("root"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const text = `version: 2
+kind: timeline
+length: 1s
+tracks:
+  - kind: ik
+    chain: [hip, knee, ankle, toe]
+    solver: fabrik
+    iterations: 32
+    tolerance: 0.0001
+    clips:
+      - {start: 0s, duration: 1s, target: goal}
+`
+	c, err := cutscene.Parse([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := cutscene.NewTimelinePlayer(c, cutscene.TimelineTarget{Scene3D: &cutscene.Scene3DTarget{Built: built}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Seek(500 * time.Millisecond)
+	first := worldPos(built.Objects["toe"])
+	p.Seek(time.Second)
+	p.Seek(500 * time.Millisecond)
+	second := worldPos(built.Objects["toe"])
+	assertVec3Near(t, "chain tip", first, second, 1e-5)
+	assertVec3Near(t, "chain target", first, math3d.Vec3{X: 1.4, Y: 1.1}, 2e-3)
+}
+
 func TestTimelineIKFollowsAnAncestorMovedByAnActorTrack(t *testing.T) {
 	const doc = `version: 2
 kind: timeline
