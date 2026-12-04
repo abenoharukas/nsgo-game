@@ -223,7 +223,7 @@ func (b *Built) lightRigNear(cameraPos math3d.Vec3, skipStatic bool) render3d.Li
 		if dir.LenSq() <= 1e-12 {
 			dir = math3d.Vec3Forward()
 		}
-		col := parseCSSLinearRGB(l.Doc.EffectiveColor())
+		col := lightLinearColor(&l.Doc)
 		intensity := l.Doc.EffectiveIntensity()
 
 		switch l.Doc.Kind {
@@ -394,7 +394,7 @@ func (b *Built) appendSceneLightsFiltered(dst []render3d.ClusterLight, sc *scene
 		if dir.LenSq() <= 1e-12 {
 			dir = math3d.Vec3Forward()
 		}
-		col := parseCSSLinearRGB(l.Doc.EffectiveColor())
+		col := lightLinearColor(&l.Doc)
 		intensity := l.Doc.EffectiveIntensity()
 
 		switch l.Doc.Kind {
@@ -508,7 +508,7 @@ func (b *Built) shadowLights() (dir *render3d.DirectionalLight, point *render3d.
 		if fwd.LenSq() <= 1e-12 {
 			fwd = math3d.Vec3Forward()
 		}
-		col := parseCSSLinearRGB(l.Doc.EffectiveColor())
+		col := lightLinearColor(&l.Doc)
 		intensity := l.Doc.EffectiveIntensity()
 		switch l.Doc.Kind {
 		case sceneformat.LightDirectional:
@@ -821,6 +821,17 @@ func solidHDRCubemap(rgb math3d.Vec3, size int) (*render3d.HDRCubemap, error) {
 		}
 	}
 	return cm, nil
+}
+
+func lightLinearColor(doc *sceneformat.LightDoc) math3d.Vec3 {
+	if doc == nil {
+		return math3d.Vec3One()
+	}
+	c := parseCSSLinearRGB(doc.EffectiveColor())
+	if doc.Temperature != nil {
+		c = c.Mul(render3d.BlackbodyColor(*doc.Temperature))
+	}
+	return c
 }
 
 func parseCSSLinearRGB(css string) math3d.Vec3 {

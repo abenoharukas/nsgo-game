@@ -764,3 +764,24 @@ func TestCSGTopRadius(t *testing.T) {
 		t.Fatal("LightmapSceneHash ignores csg.topRadius")
 	}
 }
+
+func TestLightTemperatureValidationAndRoundTrip(t *testing.T) {
+	good := []byte("version: 4\nlayers:\n  - name: main\n    objects:\n      - id: lamp\n        light:\n          kind: point\n          temperature: 2700\n")
+	doc, err := sceneformat.Parse(good)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := sceneformat.Encode(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(encoded, []byte("temperature: 2700")) {
+		t.Fatalf("encoded light omitted temperature:\n%s", encoded)
+	}
+	for _, value := range []string{"999", "40001", ".nan", ".inf"} {
+		raw := []byte("version: 4\nlayers:\n  - name: main\n    objects:\n      - id: lamp\n        light:\n          kind: point\n          temperature: " + value + "\n")
+		if _, err := sceneformat.Parse(raw); err == nil || !strings.Contains(err.Error(), "temperature") {
+			t.Errorf("temperature %s error = %v", value, err)
+		}
+	}
+}

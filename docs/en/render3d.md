@@ -8,6 +8,10 @@ import "github.com/nsgo-dev/game/pkg/render3d"
 
 All matrices, bounding boxes, rays, and frustums follow [math3d](math3d.md) conventions. To composite 2D sprite batches and screen-space layers over a 3D `gpu.View`, see [`Overlay3D` in `game/scene`](scene.md#2d-layers-over-a-3d-view-overlay3d).
 
+## Blackbody light color
+
+`render3d.BlackbodyColor(kelvin)` returns a deterministic normalized linear-sRGB tint for a blackbody radiator. Inputs are clamped to 1000–40000 K and the largest channel is normalized to 1. Scene lights multiply this tint by their authored `color`, leaving `intensity` as the brightness control.
+
 ## Frustum culling, draw sorting, instancing, and LOD (`Queue`)
 
 Reuse a `Queue` across frames and pass your frame's `[]DrawItem` into `Queue.Build(viewProj, camPos, items)`:

@@ -2041,3 +2041,7 @@ registerContextAction("object", "home", "Move home", (ref) => moveObject(ref.obj
 “帮助 → 导出诊断”（`help.exportDiagnostics`）会打开系统保存对话框，保存 `nsgo-game-editor-diagnostics-<UTC 日期与时间>.zip`，其中包含脱敏后的日志文件与版本化的 `manifest.yaml`（[格式](formats.md#编辑器诊断清单)）。不会上传任何内容。`Editor.WriteDiagnostics` 把同样的 zip 写入任意 `io.Writer`。
 
 智能体用量记录本地每周状态中的输入、缓存输入、输出令牌和预估费用计数。模型专属价格表仍由配置的提供商路由决定。
+
+### 3D 光源色温
+
+版本 4 的 `light` 可以设置 1000 到 40000 之间的 Kelvin `temperature`。渲染器将它转换为归一化线性 sRGB 黑体色调并与 `color` 相乘，亮度仍由 `intensity` 控制。

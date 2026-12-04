@@ -2041,3 +2041,7 @@ Every line is redacted before it is written, and again on export (`diaglog.Redac
 Help → Export Diagnostics (`help.exportDiagnostics`) opens the system's save dialog for `nsgo-game-editor-diagnostics-<UTC date and time>.zip`, which holds the redacted log files and a versioned `manifest.yaml` ([format](formats.md#editor-diagnostics-manifest)). Nothing is uploaded. `Editor.WriteDiagnostics` writes the same zip to any `io.Writer`.
 
 Agent usage records input, cached-input, output-token, and estimated-cost counters in the local weekly usage state. Model-specific price tables remain tied to the configured provider route.
+
+### 3D light temperature
+
+A version 4 `light` may set `temperature` in Kelvin from 1000 through 40000. The renderer converts it to a normalized linear-sRGB blackbody tint and multiplies it by `color`; `intensity` remains the brightness control.

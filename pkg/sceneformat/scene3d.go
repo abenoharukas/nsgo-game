@@ -62,6 +62,8 @@ type LightDoc struct {
 	Color string `yaml:"color,omitempty"`
 	// Intensity scales the light's color; nil defaults to 1. Must be finite and non-negative.
 	Intensity *float32 `yaml:"intensity,omitempty" schema:"minimum=0"`
+	// Temperature is an optional blackbody tint in Kelvin, in [1000, 40000], multiplied component-wise by Color.
+	Temperature *float32 `yaml:"temperature,omitempty" schema:"minimum=1000,maximum=40000"`
 	// Range is the smooth distance falloff cutoff in world units for point and spot lights; 0 gives unbounded inverse-square falloff. Must be finite and non-negative; refused on directional lights when non-zero.
 	Range float32 `yaml:"range,omitempty" schema:"minimum=0"`
 	// InnerCone is a spot light's inner cone half-angle in degrees, in [0, outerCone); defaults to 0. Refused on non-spot lights when non-zero.
@@ -1021,6 +1023,9 @@ func validateLight(version int, p []string, where string, l *LightDoc) error {
 	}
 	if l.Intensity != nil && (!isFinite(*l.Intensity) || *l.Intensity < 0) {
 		return fieldErr(at(lp, "intensity"), "sceneformat: %s light intensity %v must be finite and non-negative", where, *l.Intensity)
+	}
+	if l.Temperature != nil && (!isFinite(*l.Temperature) || *l.Temperature < 1000 || *l.Temperature > 40000) {
+		return fieldErr(at(lp, "temperature"), "sceneformat: %s light temperature %v must be finite and in [1000, 40000]", where, *l.Temperature)
 	}
 	if !isFinite(l.Range) || l.Range < 0 {
 		return fieldErr(at(lp, "range"), "sceneformat: %s light range %v must be finite and non-negative", where, l.Range)

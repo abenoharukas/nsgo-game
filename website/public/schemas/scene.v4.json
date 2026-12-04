@@ -1852,6 +1852,12 @@
           "minimum": 0,
           "maximum": 3.4028234663852886e+38
         },
+        "temperature": {
+          "description": "Temperature is an optional blackbody tint in Kelvin, in [1000, 40000], multiplied component-wise by Color.",
+          "type": "number",
+          "minimum": 1000,
+          "maximum": 40000
+        },
         "range": {
           "description": "Range is the smooth distance falloff cutoff in world units for point and spot lights; 0 gives unbounded inverse-square falloff. Must be finite and non-negative; refused on directional lights when non-zero.",
           "type": "number",
