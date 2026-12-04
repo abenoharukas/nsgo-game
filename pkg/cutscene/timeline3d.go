@@ -275,6 +275,9 @@ func cutsceneHasDimensions(c Cutscene) (has2D, has3D bool) {
 			has3D = true
 		}
 		for ci := range tr.Clips {
+			if tr.Clips[ci].Particles3D != "" {
+				has3D = true
+			}
 			a := tr.Clips[ci].Action
 			if a.Is2DOnly() {
 				has2D = true
