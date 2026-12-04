@@ -1,0 +1,1 @@
+- Add deterministic depth, normal, and object-ID shading modes to `scenemodel.Renderer` and `game render -shading`.

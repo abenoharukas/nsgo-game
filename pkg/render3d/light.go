@@ -993,6 +993,8 @@ type PBRDrawUniform struct {
 	// [VisibilityRange.Evaluate]. Zero (or >= 1) disables dithering so zero-value
 	// struct literals render fully opaque.
 	Fade float32
+	// ObjectID is a caller-defined stable identifier available to fragment shaders for auxiliary object-ID passes.
+	ObjectID uint32
 }
 
 // NewPBRDrawUniform constructs a [PBRDrawUniform] from an object-to-world model matrix and a [PBRMaterial],
@@ -1041,7 +1043,7 @@ func (u *PBRDrawUniform) Encode(dst []byte) []byte {
 	putVec4(dst[160:], u.Emissive)
 	binary.LittleEndian.PutUint32(dst[176:], EffectiveLayer(u.Layer))
 	binary.LittleEndian.PutUint32(dst[180:], encodeDissolveU16(u.Fade))
-	binary.LittleEndian.PutUint32(dst[184:], 0)
+	binary.LittleEndian.PutUint32(dst[184:], u.ObjectID)
 	binary.LittleEndian.PutUint32(dst[188:], 0)
 	return dst
 }

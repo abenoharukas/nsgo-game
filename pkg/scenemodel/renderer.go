@@ -255,6 +255,54 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
 	let fogged = apply_fog(lit, fog_camera_pos(in.world_pos), in.world_pos, fog);
 `
 
+const aovFragmentBodyWGSL = `
+@fragment
+fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+	let texel = textureSample(base_tex, base_samp, in.uv);
+	let base = pbr_draw.base_color * texel;
+	if (pbr_draw.pbr_params.z > 0.0 && base.a < pbr_draw.pbr_params.z) { discard; }
+	if (pbr_draw.visibility.y > 0u) {
+		let vis_fade = 1.0 - f32(min(pbr_draw.visibility.y, 65535u)) / 65535.0;
+		if (vis_fade <= visibility_dither_threshold(in.clip.xy)) { discard; }
+	}
+	var n = normalize(in.world_normal);
+	if (pbr_draw.pbr_params.w > 0.5 && !front_facing) { n = -n; }
+	return vec4<f32>(n * 0.5 + vec3<f32>(0.5, 0.5, 0.5), 1.0);
+}
+`
+
+const depthFragmentBodyWGSL = `
+@fragment
+fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+	let texel = textureSample(base_tex, base_samp, in.uv);
+	let base = pbr_draw.base_color * texel;
+	if (pbr_draw.pbr_params.z > 0.0 && base.a < pbr_draw.pbr_params.z) { discard; }
+	if (pbr_draw.visibility.y > 0u) {
+		let vis_fade = 1.0 - f32(min(pbr_draw.visibility.y, 65535u)) / 65535.0;
+		if (vis_fade <= visibility_dither_threshold(in.clip.xy)) { discard; }
+	}
+	let view_pos = camera.view * vec4<f32>(in.world_pos, 1.0);
+	let depth = clamp((-view_pos.z - scene_env.extra.y) / max(scene_env.extra.z - scene_env.extra.y, 0.000001), 0.0, 1.0);
+	return vec4<f32>(vec3<f32>(1.0 - depth), 1.0);
+}
+`
+
+const objectIDFragmentBodyWGSL = `
+@fragment
+fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+	let texel = textureSample(base_tex, base_samp, in.uv);
+	let base = pbr_draw.base_color * texel;
+	if (pbr_draw.pbr_params.z > 0.0 && base.a < pbr_draw.pbr_params.z) { discard; }
+	if (pbr_draw.visibility.y > 0u) {
+		let vis_fade = 1.0 - f32(min(pbr_draw.visibility.y, 65535u)) / 65535.0;
+		if (vis_fade <= visibility_dither_threshold(in.clip.xy)) { discard; }
+	}
+	let id = pbr_draw.visibility.z;
+	let rgb = vec3<f32>(f32((id >> 16u) & 255u), f32((id >> 8u) & 255u), f32(id & 255u)) / 255.0;
+	return vec4<f32>(rgb, 1.0);
+}
+`
+
 const (
 	litFragmentTailWGSL = `	let display = scene_tonemap_srgb(fogged, scene_env.params.x, scene_env.params.y);
 	var alpha = 1.0;
@@ -303,12 +351,18 @@ var linearShaderWGSL = buildShaderPreludeWGSL(false) + litFragmentBodyWGSL + lin
 
 // unlitShaderWGSL is ShaderWGSL with a fragment stage that writes the textured base color plus the emissive color and ignores the lights, which ShadingUnlit draws with.
 var unlitShaderWGSL = buildShaderPreludeWGSL(false) + unlitFragmentBodyWGSL
+var depthShaderWGSL = buildShaderPreludeWGSL(false) + depthFragmentBodyWGSL
+var normalShaderWGSL = buildShaderPreludeWGSL(false) + aovFragmentBodyWGSL
+var objectIDShaderWGSL = buildShaderPreludeWGSL(false) + objectIDFragmentBodyWGSL
 
 // fallbackShaderWGSL, fallbackLinearShaderWGSL and fallbackUnlitShaderWGSL are the uniform-buffer fallback variants of ShaderWGSL, linearShaderWGSL and unlitShaderWGSL for targets without storage buffers (WebGL 2, OpenGL ES 3.0, Linux GtkGLArea, nsgotest.NoGPUCompute).
 var (
-	fallbackShaderWGSL       = buildShaderPreludeWGSL(true) + litFragmentBodyWGSL + litFragmentTailWGSL
-	fallbackLinearShaderWGSL = buildShaderPreludeWGSL(true) + litFragmentBodyWGSL + linearFragmentTailWGSL
-	fallbackUnlitShaderWGSL  = buildShaderPreludeWGSL(true) + unlitFragmentBodyWGSL
+	fallbackShaderWGSL         = buildShaderPreludeWGSL(true) + litFragmentBodyWGSL + litFragmentTailWGSL
+	fallbackLinearShaderWGSL   = buildShaderPreludeWGSL(true) + litFragmentBodyWGSL + linearFragmentTailWGSL
+	fallbackUnlitShaderWGSL    = buildShaderPreludeWGSL(true) + unlitFragmentBodyWGSL
+	fallbackDepthShaderWGSL    = buildShaderPreludeWGSL(true) + depthFragmentBodyWGSL
+	fallbackNormalShaderWGSL   = buildShaderPreludeWGSL(true) + aovFragmentBodyWGSL
+	fallbackObjectIDShaderWGSL = buildShaderPreludeWGSL(true) + objectIDFragmentBodyWGSL
 )
 
 // sceneSkyboxWGSL draws the scene's HDR/gradient skybox cubemap through the exact same exposure and tone mapping curve as ShaderWGSL.
@@ -451,15 +505,27 @@ const (
 	ShadingLit Shading = iota
 	// ShadingUnlit draws every part at its textured base color plus its emissive color and ignores the lights, as an editor's unlit view shows a scene.
 	ShadingUnlit
+	// ShadingDepth writes normalized linear view depth, with near white and far black.
+	ShadingDepth
+	// ShadingNormal writes the world-space shading normal encoded from -1..1 to 0..1.
+	ShadingNormal
+	// ShadingObjectID writes a stable flat color derived from each drawable's object ID.
+	ShadingObjectID
 )
 
-// String returns "lit" or "unlit", or "Shading(n)" for any other value.
+// String returns the command-line name of the shading mode, or "Shading(n)" for any other value.
 func (s Shading) String() string {
 	switch s {
 	case ShadingLit:
 		return "lit"
 	case ShadingUnlit:
 		return "unlit"
+	case ShadingDepth:
+		return "depth"
+	case ShadingNormal:
+		return "normal"
+	case ShadingObjectID:
+		return "id"
 	}
 	return fmt.Sprintf("Shading(%d)", uint8(s))
 }
@@ -516,10 +582,12 @@ type Renderer struct {
 	texLayout     *gpu.BindGroupLayout
 	terrainLayout *gpu.BindGroupLayout
 	// pipes holds the pipeline of each DrawPipeline ID for each Shading, the unlit ones made on the first SetShading(ShadingUnlit).
-	pipes        [2][4]*gpu.Pipeline
-	terrainPipes [2]*gpu.Pipeline
-	foliagePipes [2][4]*gpu.Pipeline
+	pipes        [5][4]*gpu.Pipeline
+	terrainPipes [5]*gpu.Pipeline
+	foliagePipes [5][4]*gpu.Pipeline
 	shading      Shading
+	depthNear    float32
+	depthFar     float32
 	// cx, label and opts are what the pipelines SetShading makes need.
 	cx       *core.Scope
 	label    string
@@ -1498,8 +1566,15 @@ func (r *Renderer) writeEnvUniform(dirShadow, ptShadow, spotShadow bool) {
 	put(8, ds)
 	put(12, ps)
 	put(16, ss)
-	put(20, 0)
-	put(24, 0)
+	near, far := float32(0.1), float32(1000)
+	if r.depthNear > 0 {
+		near = r.depthNear
+	}
+	if r.depthFar > near {
+		far = r.depthFar
+	}
+	put(20, near)
+	put(24, far)
 	put(28, 0)
 	r.dev.WriteBuffer(r.envBuf, 0, r.envScratch[:])
 }
@@ -1539,11 +1614,31 @@ func (r *Renderer) createPipelines(s Shading) error {
 		} else {
 			src, suffix = linearShaderWGSL, ".linear"
 		}
-	} else if s == ShadingUnlit {
+	} else if s == ShadingUnlit || s == ShadingDepth || s == ShadingNormal || s == ShadingObjectID {
 		if fallback {
 			src, suffix = fallbackUnlitShaderWGSL, ".fallback.unlit"
 		} else {
 			src, suffix = unlitShaderWGSL, ".unlit"
+		}
+		switch s {
+		case ShadingDepth:
+			if fallback {
+				src, suffix = fallbackDepthShaderWGSL, ".fallback.depth"
+			} else {
+				src, suffix = depthShaderWGSL, ".depth"
+			}
+		case ShadingNormal:
+			if fallback {
+				src, suffix = fallbackNormalShaderWGSL, ".fallback.normal"
+			} else {
+				src, suffix = normalShaderWGSL, ".normal"
+			}
+		case ShadingObjectID:
+			if fallback {
+				src, suffix = fallbackObjectIDShaderWGSL, ".fallback.id"
+			} else {
+				src, suffix = objectIDShaderWGSL, ".id"
+			}
 		}
 	}
 	mod, err := gpu.CompileWGSL(src)
@@ -1598,7 +1693,7 @@ func (r *Renderer) SetShading(s Shading) error {
 	if r == nil || r.cam == nil {
 		return errors.New("scenemodel: SetShading on a closed renderer")
 	}
-	if s != ShadingLit && s != ShadingUnlit {
+	if s < ShadingLit || s > ShadingObjectID {
 		return fmt.Errorf("scenemodel: unknown shading %d", uint8(s))
 	}
 	if r.pipes[s][0] == nil {
@@ -1626,6 +1721,14 @@ func (r *Renderer) SetShading(s Shading) error {
 	return nil
 }
 
+// SetDepthRange sets the linear view-depth range used by ShadingDepth. Invalid ranges are ignored.
+func (r *Renderer) SetDepthRange(near, far float32) {
+	if r == nil || near <= 0 || far <= near || math.IsNaN(float64(near)) || math.IsNaN(float64(far)) || math.IsInf(float64(near), 0) || math.IsInf(float64(far), 0) {
+		return
+	}
+	r.depthNear, r.depthFar = near, far
+}
+
 // Shading returns how Draw shades the parts (SetShading).
 func (r *Renderer) Shading() Shading {
 	if r == nil {
@@ -1641,6 +1744,12 @@ func (r *Renderer) HasSky() bool {
 
 // ClearColor returns the scene environment's tone-mapped solid sky color when SkyKind is SkyColor, or fallback otherwise.
 func (r *Renderer) ClearColor(fallback core.Color) core.Color {
+	if r != nil && r.shading == ShadingNormal {
+		return core.RGB(0x808080)
+	}
+	if r != nil && (r.shading == ShadingDepth || r.shading == ShadingObjectID) {
+		return core.RGB(0x000000)
+	}
 	if r != nil && r.built != nil && r.built.Environment.SkyKind == sceneformat.SkyColor {
 		return r.built.Environment.SkyClearColor
 	}
@@ -1669,7 +1778,26 @@ func drawUniform(d *Drawable, p *Part, layer uint32, fade float32) render3d.PBRD
 	}
 	u.Layer = layer
 	u.Fade = fade
+	u.ObjectID = objectIDHash(d.Object)
 	return u
+}
+
+func objectIDHash(id string) uint32 {
+	var h uint32 = 2166136261
+	for i := 0; i < len(id); i++ {
+		h ^= uint32(id[i])
+		h *= 16777619
+	}
+	if h == 0 {
+		h = 1
+	}
+	return h
+}
+
+// ObjectIDColor returns the stable RGBA color written by ShadingObjectID for id.
+func ObjectIDColor(id string) core.Color {
+	h := objectIDHash(id)
+	return core.RGBA(h&0xffffff, 1)
 }
 
 func (r *Renderer) internObjectName(name string) uint64 {
@@ -1964,7 +2092,7 @@ func (r *Renderer) prepare(cam *scene3d.Camera, lights render3d.LightRig, localL
 	r.dirShadowActive, r.ptShadowActive, r.spotShadowActive = false, false, false
 	r.dirShadowExtent = 0
 	r.dirShadowMask, r.ptShadowMask, r.spotShadowMask = 0, 0, 0
-	if useSceneShadows && r.shading != ShadingUnlit {
+	if useSceneShadows && r.shading == ShadingLit {
 		dirL, ptL, spotL, shadowSettings := r.built.shadowLights()
 		if dirL != nil && r.dirShadow != nil {
 			if bounds, padding, ok := r.dirShadowRegion(cam.Pos, shadowSettings.dir.MaxDistance); ok {
@@ -2198,7 +2326,7 @@ func (r *Renderer) Plan() render3d.RenderPlan {
 
 // RecordShadows records the depth shadow passes for any active shadow-casting lights prepared by PrepareScene into target (a *gpu.Frame or *gpu.Encoder). Call it before BeginRenderPass for the main scene pass. It does nothing when no shadows are active or in ShadingUnlit. When SetGPUTimer is set, shadow passes are timed under the "shadows" label.
 func (r *Renderer) RecordShadows(target render3d.ShadowPassTarget) {
-	if r == nil || target == nil || r.cam == nil || r.shading == ShadingUnlit {
+	if r == nil || target == nil || r.cam == nil || r.shading != ShadingLit {
 		return
 	}
 	pushDebugGroup(target, "render3d.shadows")
@@ -2427,7 +2555,7 @@ func (r *Renderer) capturedSceneDraw(rd render3d.ResolvedDraw) render3d.Captured
 
 // DrawSky draws the scene's gradient or HDR skybox cubemap into pass using the scene's exposure and tone mapping operator. Call it before Draw inside the render pass; it does nothing when the scene has no cubemap sky.
 func (r *Renderer) DrawSky(pass *gpu.RenderPass) {
-	if r == nil || pass == nil || r.skyPipe == nil || r.skyGroup == nil {
+	if r == nil || pass == nil || r.shading != ShadingLit || r.skyPipe == nil || r.skyGroup == nil {
 		return
 	}
 	if fc := r.activeCapture(); fc != nil {
@@ -2744,7 +2872,7 @@ func (r *Renderer) CaptureFrame(desc gpu.RenderPassDesc, width, height int, opts
 	defer func() { r.frameCapture = prevCapture }()
 
 	// Submit shadow passes first and capture their depth targets.
-	if r.shading != ShadingUnlit && (r.dirShadowActive || r.spotShadowActive || r.ptShadowActive) {
+	if r.shading == ShadingLit && (r.dirShadowActive || r.spotShadowActive || r.ptShadowActive) {
 		enc := r.dev.BeginEncoder()
 		r.RecordShadows(enc)
 		r.dev.Submit(enc.Finish())
