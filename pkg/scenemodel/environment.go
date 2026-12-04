@@ -167,6 +167,41 @@ func (b *Built) LightRig() render3d.LightRig {
 	return b.LightRigNear(camPos)
 }
 
+// LightFade returns the light and shadow multipliers at distance d from the light to the camera.
+// A zero fade leaves both multipliers at one.
+func LightFade(f sceneformat.FadeSettings, d float32) (light, shadow float32) {
+	if f.Begin == 0 && f.Length == 0 && f.Shadow == 0 {
+		return 1, 1
+	}
+	if d < 0 || math.IsNaN(float64(d)) || math.IsInf(float64(d), 0) {
+		d = 0
+	}
+	falloff := func(start float32) float32 {
+		if f.Length == 0 {
+			if d >= start {
+				return 0
+			}
+			return 1
+		}
+		u := (d - start) / f.Length
+		if u <= 0 {
+			return 1
+		}
+		if u >= 1 {
+			return 0
+		}
+		u = u * u * (3 - 2*u)
+		return 1 - u
+	}
+	light = falloff(f.Begin)
+	shadowStart := f.Shadow
+	if shadowStart == 0 {
+		shadowStart = f.Begin
+	}
+	shadow = light * falloff(shadowStart)
+	return light, shadow
+}
+
 // LightRigNear is [Built.LightRig] using cameraPos to choose the nearest point and spot lights whenever a category exceeds render3d.MaxPointLights (16) or render3d.MaxSpotLights (8). When a category fits within its cap, lights keep document order with shadow casters first.
 func (b *Built) LightRigNear(cameraPos math3d.Vec3) render3d.LightRig {
 	return b.lightRigNear(cameraPos, false)
@@ -225,6 +260,13 @@ func (b *Built) lightRigNear(cameraPos math3d.Vec3, skipStatic bool) render3d.Li
 		}
 		col := parseCSSLinearRGB(l.Doc.EffectiveColor())
 		intensity := l.Doc.EffectiveIntensity()
+		lightFade, _ := LightFade(l.Doc.Fade, wt.Pos.Sub(cameraPos).Len())
+		if l.Doc.Kind != sceneformat.LightDirectional {
+			intensity *= lightFade
+			if intensity <= 0 {
+				continue
+			}
+		}
 
 		switch l.Doc.Kind {
 		case sceneformat.LightDirectional:
@@ -381,6 +423,10 @@ func (b *Built) appendSceneLightsFiltered(dst []render3d.ClusterLight, sc *scene
 	}
 	var firstErr error
 	hasShadowPt, hasShadowSpot := false, false
+	var cameraPos math3d.Vec3
+	if cam, ok := b.ActiveCameraObject(); ok && cam != nil && cam.Node != nil {
+		cameraPos = cam.Node.WorldTransform().Pos
+	}
 
 	for _, l := range b.Lights {
 		if l == nil || l.Node == nil || !l.Node.EffectiveVisible() || !l.Node.EffectiveEnabled() {
@@ -396,6 +442,13 @@ func (b *Built) appendSceneLightsFiltered(dst []render3d.ClusterLight, sc *scene
 		}
 		col := parseCSSLinearRGB(l.Doc.EffectiveColor())
 		intensity := l.Doc.EffectiveIntensity()
+		lightFade, _ := LightFade(l.Doc.Fade, wt.Pos.Sub(cameraPos).Len())
+		if l.Doc.Kind != sceneformat.LightDirectional {
+			intensity *= lightFade
+			if intensity <= 0 {
+				continue
+			}
+		}
 
 		switch l.Doc.Kind {
 		case sceneformat.LightDirectional:
@@ -499,6 +552,10 @@ func (b *Built) shadowLights() (dir *render3d.DirectionalLight, point *render3d.
 	if b == nil {
 		return nil, nil, nil, settings
 	}
+	var cameraPos math3d.Vec3
+	if cam, ok := b.ActiveCameraObject(); ok && cam != nil && cam.Node != nil {
+		cameraPos = cam.Node.WorldTransform().Pos
+	}
 	for _, l := range b.Lights {
 		if l == nil || !l.Doc.Shadows || l.Node == nil || !l.Node.EffectiveVisible() || !l.Node.EffectiveEnabled() {
 			continue
@@ -510,6 +567,13 @@ func (b *Built) shadowLights() (dir *render3d.DirectionalLight, point *render3d.
 		}
 		col := parseCSSLinearRGB(l.Doc.EffectiveColor())
 		intensity := l.Doc.EffectiveIntensity()
+		lightFade, shadowFade := LightFade(l.Doc.Fade, wt.Pos.Sub(cameraPos).Len())
+		if l.Doc.Kind != sceneformat.LightDirectional {
+			intensity *= lightFade
+			if intensity <= 0 || shadowFade <= 0 {
+				continue
+			}
+		}
 		switch l.Doc.Kind {
 		case sceneformat.LightDirectional:
 			if dir == nil {

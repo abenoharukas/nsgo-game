@@ -1625,3 +1625,7 @@ if _, err := fvPass.Prepare(dev, cam, float32(w), float32(h), lights, dirShadow,
 - **光照与阴影剔除掩码**：`DirectionalLight`、`PointLight`、`SpotLight` 与 `ClusterLight` 携带 `LightMask`（灯光组光源还携带 `ShadowMask`），零值默认等同于 `scene3d.LayerAll` 以保持向后兼容。`LightUniforms`、`ClusterLightGPU`、`PBRDrawUniform` 与 `Material` 将掩码与绘制图层打包为 `u32` 位掩码，在 `LitPBRWGSL`、集群/阴影/扩展材质着色器以及 CPU 参考实现（`ShadePointLayered`、`ShadeClusteredPointLayered`）中一致求值。
 - **带迟滞与屏幕门抖动淡出的可见范围**：`VisibilityRange{Begin, End, BeginMargin, EndMargin, Fade}` 在 `Queue.BuildWithOcclusion` 中按相机距离执行剔除（零值表示无限制；`Validate` 拒绝负数、非有限值或 `End < Begin`，`Evaluate` 对非有限距离安全剔除）。当 `Fade` 为 `VisibilityFadeDisabled` 时，`BeginMargin` 与 `EndMargin` 为非零 `ID` 条目提供迟滞死区；为 `VisibilityFadeSelf` 或 `VisibilityFadeDependencies` 时，`ResolvedDraw.Fade` 平滑过渡，片元着色器应用 4x4 Bayer 屏幕门抖动（`VisibilityDitherThreshold`、`VisibilityDitherKeep`），同时保持不透明排序与深度写入不变。
 - **在屏可见性追踪**：`Queue.Visible(id)` 查询条目是否在最近一次构建中存活，`VisibilityTracker` 跨帧比对可见 ID（`UpdatePlan`、`UpdateIDs`、`Entered`、`Exited`、`Visible` 以及防重入的 `Dispatch`），稳态下零堆分配。
+
+### 按距离渐隐的场景光源
+
+场景点光源和聚光灯可以设置 `fade: {begin, length, shadow}`。渲染器使用光源到相机的距离，从 `begin` 起在 `length` 范围内应用 smoothstep 衰减，`length: 0` 表示硬截止。`shadow` 选择阴影衰减起点，默认为 `begin`。方向光拒绝非零渐隐设置。
