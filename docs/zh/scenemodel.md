@@ -158,6 +158,8 @@ pass.End()
 
 场景设置了 `environment.adjustments` 时 `RenderImage` 走这条路径，设置 `RenderImageOptions.HDR` 时总是走；遇到无光照着色或 HDR 目标无法匹配的 MSAA 采样数时，它返回错误，而不是输出未调色的画面。自动曝光、泛光、SSAO、景深和 SSR 尚未接入场景文件。
 
+`Environment.SSAO` 与 `HasSSAO` 使用 `render3d.DefaultSSAOConfig` 解析 `environment.ssao`；关闭特效的质量预设会禁用它。渲染器深度预通道集成仍是后续工作。
+
 ### 阴影设置
 
 `RendererOptions.ShadowResolution` 设定方向光与聚光阴影贴图的宽高（单位为纹素，0 表示 `scenemodel.DefaultShadowResolution`，即 512），`RendererOptions.PointShadowResolution` 设定点光阴影贴图六个面中每个面的宽高（0 表示 `scenemodel.DefaultPointShadowResolution`，即 256）。非零值必须是 `[render3d.MinShadowResolution, render3d.MaxShadowResolution]`（16 到 8192）内的 2 的幂，否则 `NewRenderer` 返回错误。`RenderStats.TextureBytes` 按贴图的实际尺寸计入。
