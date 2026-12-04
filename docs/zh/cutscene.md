@@ -34,7 +34,7 @@ fit: cover
 
 ### 时间轴过场动画（版本 2）
 
-版本 2 时间轴过场动画（`*.cutscene.yaml`）设置 `kind: timeline`、总时长 `length` 和按顺序排列的轨道 `tracks`，每个片段包含 `start`、`duration` 和可选的缓动曲线 `easing`（`linear`、`easeIn`、`easeOut`、`easeInOut`、`hold`）：
+版本 2 时间轴过场动画（`*.cutscene.yaml`）设置 `kind: timeline`、总时长 `length` 和按顺序排列的轨道 `tracks`，每个片段包含 `start`、`duration` 和可选的缓动曲线 `easing`。除旧版 `linear`、`easeIn`、`easeOut`、`easeInOut` 与 `hold` 外，片段还接受命名的 `resource.Interp` 曲线 `smooth`、`step`、`sine_*`、`quad_*`、`cubic_*`、`expo_*`、`back_*`、`bounce_*` 与 `elastic_*`。`bezier` 仍保留给带控制柄的关键帧动画。超调曲线会保留在数值运动中，路径采样会限制在已编写的路径上，混合权重始终保持在 `[0, 1]`：
 
 ```yaml
 # yaml-language-server: $schema=https://nsgo.games/schemas/cutscene.v2.json

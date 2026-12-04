@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/cutscene"
+	"github.com/nsgo-dev/game/pkg/resource"
 )
 
 const intro = `version: 1
@@ -156,6 +157,36 @@ func TestParseRefusesBadFiles(t *testing.T) {
 			t.Errorf("%s: parsed %+v, want an error", name, c)
 		} else if !strings.Contains(err.Error(), "fix: ") {
 			t.Errorf("%s: error %q lacks fix guidance", name, err)
+		}
+	}
+}
+
+func TestEasingMatchesResourceInterps(t *testing.T) {
+	for _, interp := range resource.Interps() {
+		if interp == resource.InterpBezier {
+			continue
+		}
+		for _, u := range []float64{0, 0.25, 0.5, 0.75, 1} {
+			got := cutscene.Easing(interp).At(u)
+			want := interp.Eval(u)
+			if got != want {
+				t.Errorf("%s.At(%v) = %v, want %v", interp, u, got, want)
+			}
+		}
+	}
+	if got, want := cutscene.Easing("step").At(0.5), 0.0; got != want {
+		t.Fatalf("step.At(0.5) = %v, want %v", got, want)
+	}
+}
+
+func TestParseAcceptsNamedResourceEasings(t *testing.T) {
+	for _, interp := range resource.Interps() {
+		if interp == resource.InterpBezier {
+			continue
+		}
+		text := []byte("version: 2\nkind: timeline\nlength: 1s\ntracks:\n  - kind: actor\n    target: hero\n    clips:\n      - start: 0s\n        duration: 1s\n        easing: " + string(interp) + "\n        action: walk\n        toX: 1\n")
+		if _, err := cutscene.Parse(text); err != nil {
+			t.Errorf("easing %q refused: %v", interp, err)
 		}
 	}
 }

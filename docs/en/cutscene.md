@@ -34,7 +34,7 @@ fit: cover
 
 ### Timeline cutscenes (version 2)
 
-A version 2 timeline cutscene (`*.cutscene.yaml`) sets `kind: timeline`, `length` and ordered `tracks` of clips, each with a `start`, `duration` and optional `easing` (`linear`, `easeIn`, `easeOut`, `easeInOut`, `hold`):
+A version 2 timeline cutscene (`*.cutscene.yaml`) sets `kind: timeline`, `length` and ordered `tracks` of clips, each with a `start`, `duration` and optional `easing`. In addition to the legacy `linear`, `easeIn`, `easeOut`, `easeInOut` and `hold`, clips accept the named `resource.Interp` curves `smooth`, `step`, `sine_*`, `quad_*`, `cubic_*`, `expo_*`, `back_*`, `bounce_*` and `elastic_*`. `bezier` remains reserved for keyed animation handles. Overshooting curves are preserved for value motion, while path sampling clamps to the authored path and blend weights remain in `[0, 1]`.
 
 ```yaml
 # yaml-language-server: $schema=https://nsgo.games/schemas/cutscene.v2.json

@@ -760,8 +760,9 @@ func (p *TimelinePlayer) evalActor3D(id string, at time.Duration) (actorPose3D, 
 			var autoDir math3d.Vec3
 			if cl.Path != "" {
 				curve := p.paths3D[cl.Path]
-				newPos = curve.Point(float32(e))
-				autoDir = curve.Tangent(float32(e))
+				pathE := clampUnit(e)
+				newPos = curve.Point(float32(pathE))
+				autoDir = curve.Tangent(float32(pathE))
 			} else if cl.ToPos != nil {
 				from := startPos
 				if cl.FromPos != nil {
@@ -804,6 +805,9 @@ func (p *TimelinePlayer) evalActor3D(id string, at time.Duration) (actorPose3D, 
 					from = vec3FromArr(*cl.FromScale)
 				}
 				next.scale = from.Lerp(vec3FromArr(*cl.ToScale), float32(e))
+				next.scale.X = maxFloat32(0, next.scale.X)
+				next.scale.Y = maxFloat32(0, next.scale.Y)
+				next.scale.Z = maxFloat32(0, next.scale.Z)
 				next.scaleKeyed = true
 			}
 			pose = next
@@ -931,11 +935,28 @@ func (p *TimelinePlayer) defaultProjection3D(base scene3d.Projection, fovDeg *fl
 		}
 	}
 	if fovDeg != nil {
-		proj.FOVY = math3d.DegToRad(*fovDeg)
+		proj.FOVY = math3d.DegToRad(maxFloat32(0.001, *fovDeg))
 	} else if proj.FOVY <= 0 {
 		proj.FOVY = math3d.DegToRad(defaultFOVDeg3D)
 	}
 	return proj
+}
+
+func clampUnit(v float64) float64 {
+	if v < 0 {
+		return 0
+	}
+	if v > 1 {
+		return 1
+	}
+	return v
+}
+
+func maxFloat32(a, b float32) float32 {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 func (p *TimelinePlayer) evalCamera3D(at time.Duration) scene3d.Camera {
@@ -1026,7 +1047,8 @@ func (p *TimelinePlayer) evalCamera3D(at time.Duration) scene3d.Camera {
 				cam.Projection = p.defaultProjection3D(cam.Projection, cl.FOV)
 			case ActionDolly:
 				curve := p.paths3D[cl.Path]
-				cam.Pos = curve.Point(float32(e))
+				pathE := clampUnit(e)
+				cam.Pos = curve.Point(float32(pathE))
 				switch {
 				case cl.Target != "":
 					look := p.worldPos3DAt(cl.Target, evalT).Add(vec3Opt(cl.Offset))
@@ -1034,7 +1056,7 @@ func (p *TimelinePlayer) evalCamera3D(at time.Duration) scene3d.Camera {
 				case cl.LookAt != nil:
 					cam.LookAt(vec3FromArr(*cl.LookAt), math3d.Vec3Up())
 				default:
-					if tan := curve.Tangent(float32(e)); tan.LenSq() > 1e-8 {
+					if tan := curve.Tangent(float32(pathE)); tan.LenSq() > 1e-8 {
 						cam.Rot = math3d.LookRotation(tan, math3d.Vec3Up())
 					}
 				}
