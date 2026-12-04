@@ -223,6 +223,50 @@ tracks:
 	}
 }
 
+func TestSimulationTrackValidation(t *testing.T) {
+	valid := `version: 2
+kind: timeline
+length: 5s
+tracks:
+  - kind: simulation
+    clips:
+      - start: 0s
+        duration: 5s
+        hold: true
+`
+	if c, err := cutscene.Parse([]byte(valid)); err != nil || c.Tracks[0].Kind != cutscene.TrackSimulation {
+		t.Fatalf("simulation parse = %#v, %v", c, err)
+	}
+	for name, text := range map[string]string{
+		"target": `version: 2
+kind: timeline
+length: 5s
+tracks:
+  - kind: simulation
+    target: crate
+    clips: [{start: 0s, duration: 1s}]
+`,
+		"too long": `version: 2
+kind: timeline
+length: 61s
+tracks:
+  - kind: simulation
+    clips: [{start: 0s, duration: 61s}]
+`,
+		"action": `version: 2
+kind: timeline
+length: 5s
+tracks:
+  - kind: simulation
+    clips: [{start: 0s, duration: 1s, action: move3d}]
+`,
+	} {
+		if _, err := cutscene.Parse([]byte(text)); err == nil {
+			t.Errorf("%s: accepted invalid simulation track", name)
+		}
+	}
+}
+
 func FuzzParse(f *testing.F) {
 	f.Add([]byte(intro))
 	f.Add([]byte("version: 1\nsource: asset:a.mp4\n"))

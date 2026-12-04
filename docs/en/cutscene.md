@@ -230,6 +230,20 @@ A `kind: ik` track poses a chain of three scene objects, each the direct child o
 - A goal within reach puts `end` on it, where the scene is drawn; one out of reach points the chain straight at it, fully stretched. Bone lengths never change. The chain is solved in the space of `upper`'s parent with the matrices the scene is drawn with, so ancestors may have any scale, non-uniform included, and `lower` and `end` may too; `upper` itself must scale every axis alike. An actor or animation track that scales `upper` unevenly during playback is not caught and leaves `end` off the goal.
 - `ik` tracks are 3D only, like `move3d`. `Parse` refuses a track without `upper`, `lower` or `end`, with a repeated joint or a track-level `target`, and a clip without exactly one of `target` and `targetPos`, without `pole`, or with a non-finite point. `NewTimelinePlayer` and `game check` refuse an object the scene does not have, a chain whose joints are not each the child of the one before, an `upper` with non-uniform scale, and a `target` that is part of the chain or below it.
 
+### Simulation tracks (3D)
+
+A `kind: simulation` track reserves a fixed-step physics replay for a 3D timeline. It has no target. Each clip contains only `start`, `duration` and the optional `hold` flag. Durations are capped at 60 seconds and clips may not overlap. The player restores the initial physics snapshot and advances the world at 60 Hz, so seeking frames in any order produces the same body poses as stepping through them. Runtime binding of a physics world and its scene nodes is provided by `Scene3DTarget`.
+
+```yaml
+- id: falling_crate
+  kind: simulation
+  clips:
+    - id: drop
+      start: 0s
+      duration: 3s
+      hold: true
+```
+
 ### Signal markers, activation, animation, control and custom tracks
 
 ```yaml

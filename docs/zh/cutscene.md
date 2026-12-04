@@ -230,6 +230,20 @@ tracks:
 - 目标在够得着的范围内时，`end` 在绘制出的场景中落在目标上；够不着时链条完全伸直并指向目标。骨骼长度始终不变。链条在 `upper` 父对象的空间中、用场景绘制所用的矩阵求解，因此祖先可以有任意缩放（包括非均匀缩放），`lower` 与 `end` 也可以；`upper` 自身的各轴缩放必须相同。播放期间由 actor 或 animation 轨道把 `upper` 缩放为非均匀时不会被检查出来，`end` 会偏离目标。
 - `ik` 轨道与 `move3d` 一样只用于 3D。`Parse` 拒绝缺少 `upper`、`lower` 或 `end`、关节重复或带有轨道级 `target` 的轨道，也拒绝没有恰好一个 `target` 或 `targetPos`、缺少 `pole` 或含非有限坐标的片段。`NewTimelinePlayer` 与 `game check` 拒绝场景中不存在的对象、关节并非依次为前一个子对象的链条、缩放非均匀的 `upper`，以及属于该链条或位于其下方的 `target`。
 
+### 3D 模拟轨道
+
+`kind: simulation` 轨道为 3D 过场动画保留固定步长的物理回放，不带目标。每个片段只包含 `start`、`duration` 与可选的 `hold`。片段最长 60 秒且不能重叠。播放器从初始物理快照开始，以 60 Hz 推进世界，因此无论按什么顺序寻找帧，刚体姿态都与逐步推进一致。物理世界及其场景节点的绑定由 `Scene3DTarget` 提供。
+
+```yaml
+- id: falling_crate
+  kind: simulation
+  clips:
+    - id: drop
+      start: 0s
+      duration: 3s
+      hold: true
+```
+
 ### 信号标记、激活、动画片段、控制与自定义轨道
 
 ```yaml

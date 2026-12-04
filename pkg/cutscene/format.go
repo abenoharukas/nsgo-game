@@ -104,6 +104,8 @@ const (
 	TrackControl TrackKind = "control"
 	// TrackIK poses a two-bone chain of 3D scene objects (upper, lower, end) so the end reaches a goal object or world point, the middle joint bending towards a pole point. 3D scenes only.
 	TrackIK TrackKind = "ik"
+	// TrackSimulation replays a deterministic physics3d world from its initial snapshot. 3D scenes only.
+	TrackSimulation TrackKind = "simulation"
 )
 
 // SkipBehavior controls whether an unfired signal marker still fires when the player skips the cutscene.
@@ -236,13 +238,13 @@ func (e Easing) At(u float64) float64 {
 	}
 }
 
-// Track is one lane on a timeline cutscene (camera, actor, dialogue, sound, music, signal, activation, animation, control, ik or a registered custom kind) holding timed clips or signal markers.
+// Track is one lane on a timeline cutscene (camera, actor, dialogue, sound, music, signal, activation, animation, control, ik, simulation or a registered custom kind) holding timed clips or signal markers.
 type Track struct {
 	// ID optionally identifies the track for tools and editors; non-empty track IDs must be unique within the cutscene.
 	ID string `yaml:"id,omitempty"`
 	// Name is an optional human-readable display label for the track.
 	Name string `yaml:"name,omitempty"`
-	// Kind selects what the track drives: "camera", "actor", "dialogue", "sound", "music", "signal", "activation", "animation", "control", "ik" or a registered "<namespace>.<name>" track kind.
+	// Kind selects what the track drives: "camera", "actor", "dialogue", "sound", "music", "signal", "activation", "animation", "control", "ik", "simulation" or a registered "<namespace>.<name>" track kind.
 	Kind TrackKind `yaml:"kind" schema:"required,minLength=1"`
 	// Target is the scene object ID driven by an "actor", "activation" or "animation" track (required for those kinds), or an optional target object ID on a "control" or custom track.
 	Target string `yaml:"target,omitempty"`
@@ -678,7 +680,7 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 	var customSpec TrackKindSpec
 	isCustom := false
 	switch tr.Kind {
-	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK:
+	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK, TrackSimulation:
 	default:
 		if spec, ok := LookupTrackKind(tr.Kind); ok {
 			customSpec = spec
@@ -692,8 +694,8 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 		} else {
 			return loaderr.Errorf(
 				loaderr.Join(tPath, "kind"),
-				"set kind to camera, actor, dialogue, sound, music, signal, activation, animation, control, ik or a registered <namespace>.<name> kind",
-				"cutscene: track %d: unknown kind %q (want camera, actor, dialogue, sound, music, signal, activation, animation, control, ik or a registered <namespace>.<name> kind)", ti, tr.Kind,
+				"set kind to camera, actor, dialogue, sound, music, signal, activation, animation, control, ik, simulation or a registered <namespace>.<name> kind",
+				"cutscene: track %d: unknown kind %q (want camera, actor, dialogue, sound, music, signal, activation, animation, control, ik, simulation or a registered <namespace>.<name> kind)", ti, tr.Kind,
 			)
 		}
 	}
@@ -727,6 +729,14 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 		if err := checkIKTrack(ti, tr, seen2D, seen3D); err != nil {
 			return err
 		}
+	case TrackSimulation:
+		if tr.Target != "" {
+			return loaderr.Errorf(loaderr.Join(tPath, "target"), "remove target from simulation tracks", "cutscene: track %d (simulation): target is not valid on simulation tracks", ti)
+		}
+		if *seen2D {
+			return loaderr.Errorf(loaderr.Join(tPath, "kind"), "use simulation tracks only in a 3D cutscene", "cutscene: track %d: simulation tracks require a 3D cutscene", ti)
+		}
+		*seen3D = true
 	default:
 		if isCustom {
 			if customSpec.RequiresTarget && strings.TrimSpace(tr.Target) == "" {
@@ -876,6 +886,9 @@ func checkClip(ti, ci int, tr *Track, cl *Clip, length time.Duration, clipIDs ma
 	if dur < 0 {
 		return loaderr.Errorf(loaderr.Join(cPath, "duration"), "set duration to a non-negative duration", "%s: negative duration %v", prefix, dur)
 	}
+	if kind == TrackSimulation && dur > 60*time.Second {
+		return loaderr.Errorf(loaderr.Join(cPath, "duration"), "set simulation duration to at most 60s", "%s (simulation): duration cannot exceed 60s", prefix)
+	}
 	if kind != TrackSound && dur == 0 {
 		return loaderr.Errorf(loaderr.Join(cPath, "duration"), "set duration to a positive duration", "%s (%s): duration must be positive", prefix, kind)
 	}
@@ -956,6 +969,15 @@ func checkClip(ti, ci int, tr *Track, cl *Clip, length time.Duration, clipIDs ma
 		return checkControlClip(cPath, prefix, cl)
 	case TrackIK:
 		return checkIKClip(cPath, prefix, cl)
+	case TrackSimulation:
+		return checkSimulationClip(cPath, prefix, cl)
+	}
+	return nil
+}
+
+func checkSimulationClip(cPath, prefix string, cl *Clip) error {
+	if cl.Easing != "" || cl.Action != "" || cl.Target != "" || hasAny3DFields(cl) || hasExtendedClipFields(cl) && !cl.Hold || cl.State != "" || cl.Crossfade != 0 || cl.Speed != nil || cl.Loop || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Source != "" || cl.Line != "" || cl.Speaker != "" || cl.Group != "" || cl.Particles != "" || cl.Cutscene != "" {
+		return loaderr.Errorf(cPath, "remove fields that do not belong on a simulation clip", "%s (simulation): uses fields belonging to another track kind", prefix)
 	}
 	return nil
 }
