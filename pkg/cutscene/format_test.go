@@ -60,6 +60,29 @@ func TestParseReadsTimelineFixture(t *testing.T) {
 	}
 }
 
+func TestControlParticles3DRoundTripAndExclusiveChoice(t *testing.T) {
+	data := []byte("version: 2\nkind: timeline\nlength: 1s\ntracks:\n  - kind: control\n    clips:\n      - start: 0s\n        duration: 1s\n        target: sparks\n        offset: [0, 1, 0]\n        particles3d: fx/sparks.particles3d.yaml\n")
+	c, err := cutscene.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Tracks[0].Clips[0].Particles3D; got != "fx/sparks.particles3d.yaml" {
+		t.Fatalf("particles3d = %q", got)
+	}
+	out, err := cutscene.Encode(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := cutscene.Parse(out)
+	if err != nil || back.Tracks[0].Clips[0].Particles3D != c.Tracks[0].Clips[0].Particles3D {
+		t.Fatalf("round trip failed: %v", err)
+	}
+	c.Tracks[0].Clips[0].Particles = "fx/sparks.particles.yaml"
+	if err := cutscene.Validate(c); err == nil || !strings.Contains(err.Error(), "multiple content paths") {
+		t.Fatalf("Validate mixed particle paths = %v", err)
+	}
+}
+
 func TestEncodeRoundTripsUnchanged(t *testing.T) {
 	for _, text := range []string{
 		intro,
