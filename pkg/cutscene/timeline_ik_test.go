@@ -337,6 +337,24 @@ func TestNewTimelinePlayerRefusesBadIKChains(t *testing.T) {
 			t.Fatalf("NewTimelinePlayer error = %v, want an ik dimension error", err)
 		}
 	})
+	t.Run("chain root non-uniform scale", func(t *testing.T) {
+		doc := ikRigDoc()
+		scale := float32(2)
+		doc.Layers[0].Objects[0].Children[0].ScaleX = &scale
+		const text = "version: 2\nkind: timeline\nlength: 1s\ntracks:\n  - kind: ik\n    chain: [hip, knee, ankle]\n    clips:\n      - {start: 0s, duration: 1s, targetPos: [0, 0, 0]}\n"
+		c, err := cutscene.Parse([]byte(text))
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		built, err := scenemodel.Build(doc, scene3d.NewNode("root"), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = cutscene.NewTimelinePlayer(c, cutscene.TimelineTarget{Scene3D: &cutscene.Scene3DTarget{Built: built}})
+		if err == nil || !strings.Contains(err.Error(), "chain root") {
+			t.Fatalf("NewTimelinePlayer error = %v, want root scale refusal", err)
+		}
+	})
 }
 
 func TestParseRefusesBadIKTracksWithPositions(t *testing.T) {

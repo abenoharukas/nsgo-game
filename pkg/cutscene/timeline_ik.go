@@ -77,6 +77,11 @@ func (p *TimelinePlayer) initChainIKTrack(ti int, tr *Track, hasScene3D bool) er
 			return timelineFieldError(loaderr.Path("tracks", ti, "chain", i), fmt.Sprintf("cutscene: track %d (ik): chain object %q is not a child of %q", ti, id, tr.Chain[i-1]))
 		}
 	}
+	if resolved {
+		if s := p.localTransform3D(tr.Chain[0]).Scale; !uniformScale(s) {
+			return timelineFieldError(loaderr.Path("tracks", ti, "chain", 0), fmt.Sprintf("cutscene: track %d (ik): chain root %q has non-uniform scale [%g, %g, %g]; an ik chain's root joint must scale every axis alike", ti, tr.Chain[0], s.X, s.Y, s.Z))
+		}
+	}
 	for ci := range tr.Clips {
 		cl := &tr.Clips[ci]
 		if cl.Target == "" {
