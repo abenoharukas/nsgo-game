@@ -483,6 +483,48 @@ func (b *Built) appendSceneLightsFiltered(dst []render3d.ClusterLight, sc *scene
 	return rig, dst, firstErr
 }
 
+// ShadowedSpotLights returns up to render3d.MaxShadowedSpotLights visible and enabled spot lights with shadows enabled, in document order. The result is suitable for assigning spot-shadow atlas tiles; additional shadow-requesting spots are omitted deterministically.
+func (b *Built) ShadowedSpotLights() []render3d.SpotLight {
+	if b == nil {
+		return nil
+	}
+	spots := make([]render3d.SpotLight, 0, min(len(b.Lights), render3d.MaxShadowedSpotLights))
+	for _, l := range b.Lights {
+		if l == nil || l.Doc.Kind != sceneformat.LightSpot || !l.Doc.Shadows || l.Node == nil || !l.Node.EffectiveVisible() || !l.Node.EffectiveEnabled() {
+			continue
+		}
+		wt := l.Node.WorldTransform()
+		dir := wt.Rot.Norm().RotateVec3(math3d.Vec3Forward())
+		if dir.LenSq() <= 1e-12 {
+			dir = math3d.Vec3Forward()
+		}
+		spots = append(spots, render3d.SpotLight{
+			Position: wt.Pos, Direction: dir, Color: parseCSSLinearRGB(l.Doc.EffectiveColor()),
+			Intensity: l.Doc.EffectiveIntensity(), Range: l.Doc.Range,
+			InnerConeAngle: math3d.DegToRad(l.Doc.InnerCone), OuterConeAngle: math3d.DegToRad(l.Doc.EffectiveOuterCone()),
+			LightMask: l.Doc.LightMask, ShadowMask: l.Doc.ShadowMask,
+		})
+		if len(spots) == render3d.MaxShadowedSpotLights {
+			break
+		}
+	}
+	return spots
+}
+
+// ShadowedSpotLightCount reports how many visible and enabled spot lights request shadows, including lights beyond the atlas capacity.
+func (b *Built) ShadowedSpotLightCount() int {
+	if b == nil {
+		return 0
+	}
+	n := 0
+	for _, l := range b.Lights {
+		if l != nil && l.Doc.Kind == sceneformat.LightSpot && l.Doc.Shadows && l.Node != nil && l.Node.EffectiveVisible() && l.Node.EffectiveEnabled() {
+			n++
+		}
+	}
+	return n
+}
+
 // ShadowLights returns the first visible shadow-casting directional, point and spot lights in b, matching slot 0 of each LightRig slice.
 func (b *Built) ShadowLights() (dir *render3d.DirectionalLight, point *render3d.PointLight, spot *render3d.SpotLight) {
 	dir, point, spot, _ = b.shadowLights()
