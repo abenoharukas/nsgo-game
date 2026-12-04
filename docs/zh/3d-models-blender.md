@@ -4,6 +4,10 @@
 
 > NSGo 的 3D 渲染层位于[概览](index.md)中的阶段 2（[nsgo#1059](https://github.com/nsgo-dev/nsgo/issues/1059)）。本页给出统一的坐标、导出与 glTF 2.0 资产约定，便于提前制作、批量转换与校验 3D 模型，避免后续返工重导。
 
+### 合成器暗角
+
+Blender 合成器中由 Ellipse Mask、Blur 和 Mix 组成的暗角，可以映射为场景 `environment.screenEffects` 的 `vignette` 效果。它在 `RenderImage` 的色调映射和 sRGB 编码之后运行。
+
 ## NSGo 3D 约定
 
 NSGo 在所有 3D 模块中统一采用标准 glTF 2.0 坐标系与物理单位：

@@ -61,6 +61,47 @@ func TestRenderImageMatchesSceneRenderPath(t *testing.T) {
 	}
 }
 
+func TestRenderImageAppliesVignetteScreenEffect(t *testing.T) {
+	const w, h = 96, 64
+	plainDoc := renderImageDoc(false)
+	vignetteDoc := renderImageDoc(false)
+	vignetteDoc.Environment.ScreenEffects = []sceneformat.ScreenEffectDoc{{
+		Effect:   "vignette",
+		Uniforms: map[string]any{"strength": 1.0, "radius": 0.2, "softness": 0.4},
+	}}
+	plain, err := scenemodel.RenderImage(plainDoc, nil, scenemodel.RenderImageOptions{Width: w, Height: h})
+	if err != nil {
+		t.Fatalf("RenderImage plain: %v", err)
+	}
+	effected, err := scenemodel.RenderImage(vignetteDoc, nil, scenemodel.RenderImageOptions{Width: w, Height: h})
+	if err != nil {
+		t.Fatalf("RenderImage vignette: %v", err)
+	}
+	if got, want := effected.RGBAAt(w/2, h/2), plain.RGBAAt(w/2, h/2); got != want {
+		t.Fatalf("vignette center pixel = %v, want unchanged %v", got, want)
+	}
+	corner, plainCorner := effected.RGBAAt(0, 0), plain.RGBAAt(0, 0)
+	if corner == plainCorner || corner.R >= plainCorner.R || corner.G >= plainCorner.G || corner.B >= plainCorner.B {
+		t.Fatalf("vignette corner = %v, want darker than %v", corner, plainCorner)
+	}
+	built, err := scenemodel.Build(vignetteDoc, scene3d.NewScene().Root(), nil)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	cam, ok := built.ActiveCamera(float32(w) / h)
+	if !ok {
+		t.Fatal("ActiveCamera returned none")
+	}
+	base := renderSceneWithCamera(t, built, w, h, cam)
+	viaHelper, err := built.ApplyScreenEffects(base)
+	if err != nil {
+		t.Fatalf("ApplyScreenEffects: %v", err)
+	}
+	if !bytes.Equal(effected.Pix, viaHelper.Pix) {
+		t.Fatal("RenderImage and ApplyScreenEffects differ")
+	}
+}
+
 func TestRenderImageDrawsShadows(t *testing.T) {
 	const w, h = 96, 64
 	lit, err := scenemodel.RenderImage(renderImageDoc(true), nil, scenemodel.RenderImageOptions{Width: w, Height: h})
