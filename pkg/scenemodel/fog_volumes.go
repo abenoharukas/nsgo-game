@@ -189,7 +189,7 @@ func (r *Renderer) uploadFogVolumes(cam *scene3d.Camera, vpW, vpH float32, light
 		}
 	}
 	var shadow *render3d.DirectionalShadowMap
-	if r.dirShadowActive && r.shading != ShadingUnlit && r.fogVols.pass.ShadowSamples() > 0 {
+	if r.dirShadowActive && r.shading == ShadingLit && r.fogVols.pass.ShadowSamples() > 0 {
 		shadow = r.dirShadow
 	}
 	if _, err := r.fogVols.pass.PrepareSlots(r.dev, cam, vpW, vpH, lights, shadow, r.fogVols.ordered); err != nil {

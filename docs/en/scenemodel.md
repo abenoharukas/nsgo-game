@@ -242,4 +242,6 @@ A model's import sidecar can record clip slices and material remaps beside the g
 
 ### Pipeline warm-up
 
+`SetShading` also accepts `ShadingDepth`, `ShadingNormal` and `ShadingObjectID`. Depth writes `1 - clamp((viewDepth-near)/(far-near), 0, 1)` with `SetDepthRange` controlling the range. Normal encodes the world shading normal as `normal * 0.5 + 0.5`. Object ID writes a stable FNV-1a-derived color for each object ID, which `ObjectIDColor` returns for pixel classification. These passes skip the sky and lighting.
+
 `NewRenderer` compiles through the pipeline cache attached to the device, and attaches one with `render3d.AttachPipelineCache` when the device has none, so a second launch reads the compiled pipelines from `cx.CacheDir()/pipelines`. A cache the game attached first is kept and shared by every renderer on the device. Construct the renderer during loading so its built-in lit pipeline is compiled before the first frame. If a game switches to `ShadingUnlit`, set `RendererOptions.PrecompileUnlit` so `NewRenderer` creates that set too and `SetShading` compiles nothing during play. `PipelineCacheStats` reports the cache's hits, misses and compilations.

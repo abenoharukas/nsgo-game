@@ -242,4 +242,6 @@ world.Root().RemoveChild(projNode)
 
 ### 管线预热
 
+`SetShading` 还接受 `ShadingDepth`、`ShadingNormal` 与 `ShadingObjectID`。深度按 `1 - clamp((viewDepth-near)/(far-near), 0, 1)` 写入，范围由 `SetDepthRange` 控制。法线将世界空间着色法线编码为 `normal * 0.5 + 0.5`。对象 ID 根据对象 ID 的稳定 FNV-1a 哈希写入颜色，调用 `ObjectIDColor` 可将像素映射回对象。这些通道跳过天空和光照。
+
 `NewRenderer` 通过设备上已连接的管线缓存编译；设备没有缓存时，它用 `render3d.AttachPipelineCache` 连接一个，因此第二次启动会从 `cx.CacheDir()/pipelines` 读取已编译的管线。游戏先连接的缓存会被保留，并由该设备上的所有渲染器共用。在加载阶段构造渲染器，使内置的 lit 管线在第一帧前完成编译。如果游戏会切换到 `ShadingUnlit`，设置 `RendererOptions.PrecompileUnlit`，让 `NewRenderer` 一并创建这组管线，游戏过程中的 `SetShading` 就不会再编译。`PipelineCacheStats` 报告缓存的命中、未命中与编译次数。
