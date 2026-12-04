@@ -203,7 +203,7 @@ const (
 	ProjectionOrthographic ProjectionKind = "orthographic"
 )
 
-// GlowDoc configures bloom/glow extraction and compositing (EnvironmentDoc.Glow). The scene format records it for the renderer, which does not read it yet.
+// GlowDoc configures bloom/glow extraction and compositing (EnvironmentDoc.Glow).
 type GlowDoc struct {
 	// Intensity scales the bloom added back to the image; must be finite and non-negative.
 	Intensity float32 `yaml:"intensity,omitempty" schema:"minimum=0"`

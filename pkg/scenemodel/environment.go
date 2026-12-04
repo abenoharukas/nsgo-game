@@ -102,6 +102,10 @@ type Environment struct {
 	SSR render3d.SSRConfig
 	// HasSSR reports whether screen-space reflections are enabled for this environment.
 	HasSSR bool
+	// Bloom holds resolved glow settings.
+	Bloom render3d.BloomConfig
+	// HasBloom reports whether environment glow is enabled.
+	HasBloom bool
 	// Antialiasing is the anti-aliasing mode Doc.Antialiasing asks for, render3d.AANone when it is empty or "none". Renderer does not apply it by itself, because the caller owns the render target: for an MSAA mode, create the target with Antialiasing.SampleCount() (render3d.NewMSAATarget) and pass the same count as RendererOptions.SampleCount; for render3d.AAFXAA, draw into a single-sampled texture and run render3d.FXAAPass over it.
 	Antialiasing render3d.AAMode
 }
@@ -678,6 +682,18 @@ func buildEnvironment(doc *sceneformat.EnvironmentDoc, resolver ModelResolver) (
 		env.HasSSR = doc.SSR.EffectiveEnabled()
 	}
 	env.Antialiasing = antialiasingMode(doc.Antialiasing)
+	if doc.Glow != nil {
+		bloom := render3d.DefaultBloomConfig()
+		bloom.Intensity = doc.Glow.Intensity
+		bloom.Threshold = doc.Glow.Threshold
+		bloom.SoftKnee = doc.Glow.SoftKnee
+		bloom.Radius = float32(doc.Glow.Radius)
+		bloom.HalfRes = doc.Glow.HalfRes
+		if err := bloom.Validate(); err != nil {
+			return Environment{}, fmt.Errorf("scenemodel: environment glow: %w", err)
+		}
+		env.Bloom, env.HasBloom = bloom, bloom.Intensity > 0
+	}
 
 	if doc.Fog != nil {
 		f := render3d.Fog{
