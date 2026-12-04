@@ -135,6 +135,8 @@ pass.End()
 
 `Renderer` 同时遵循逐对象阴影模式（`castShadow`）、渲染图层（`layers`，主通道通过 `SetLayerMask` 过滤，光照与阴影通过 `light.lightMask` 和 `light.shadowMask` 过滤）以及 `visibilityRange`（距离剔除与 Bayer 屏幕门抖动淡出）。每次 `Prepare` / `PrepareScene` 都会通过内置的 `render3d.VisibilityTracker` 跨帧比对逐对象在屏可见性，可通过 `Visible(objectID)`、`EnteredObjects()`、`ExitedObjects()`、防重入且稳态零分配的 `DispatchVisibility(onEnter, onExit)` 以及 `ResetVisibility()` 读取或重置。
 
+场景文件也可以声明带正数 `size: [width, height]` 矩形的 `light.kind: area`。区域光目前支持校验和往返保存作为创作数据，聚类区域光着色、阴影和静态烘焙仍不支持。
+
 ### HDR 后处理目标与调色
 
 着色器内的色调映射只应用环境的算子和曝光。要同时应用 `environment.adjustments`（`brightness`、`contrast`、`saturation`、`lut`、`lutStrength`），请通过 `PostTarget` 渲染：`NewPostTarget(cx, dev, built, PostTargetOptions{Width, Height, SampleCount, TargetFormat, DepthFormat})` 创建带深度纹理的线性 `render3d.HDRTarget`（`gpu.FormatRGBA16Float`，不支持时回退到 `RGBA8Unorm`）、面向 `TargetFormat` 的 `render3d.ToneMapPass`，并把 `Environment.LUTImage` 上传为 LUT 条带。以 `LinearOutput: true` 和目标的格式创建渲染器，把场景录制到 `RenderPassDesc(clear)` 中，再在绘制到屏幕的通道里调用 `Resolve(pass)`；它应用 `Environment.ToneMap`（算子、曝光以及全部调整，含 LUT）：

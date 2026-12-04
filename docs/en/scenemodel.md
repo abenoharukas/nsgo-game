@@ -135,6 +135,8 @@ Every pass the renderer draws in must have attachments with `RendererOptions.Sam
 
 `Renderer` also honors per-object shadow modes (`castShadow`), render layers (`layers`, filtered in the main pass with `SetLayerMask` and in lighting/shadows via `light.lightMask` and `light.shadowMask`), and `visibilityRange` (culling and Bayer screen-door dithering). Each `Prepare` / `PrepareScene` call diffs per-object on-screen visibility through an internal `render3d.VisibilityTracker`, queryable with `Visible(objectID)`, `EnteredObjects()`, `ExitedObjects()`, `DispatchVisibility(onEnter, onExit)` (re-entrancy safe, zero steady-state allocations), and `ResetVisibility()`.
 
+Scene files may also declare `light.kind: area` with a positive `size: [width, height]` rectangle. Area lights currently validate and round-trip as authoring data, while clustered area-light shading, shadows, and static baking remain unsupported.
+
 ### HDR post target and color grading
 
 The in-shader tone map applies only the environment's operator and exposure. To also apply `environment.adjustments` (`brightness`, `contrast`, `saturation`, `lut`, `lutStrength`), render through a `PostTarget`: `NewPostTarget(cx, dev, built, PostTargetOptions{Width, Height, SampleCount, TargetFormat, DepthFormat})` creates a linear `render3d.HDRTarget` (`gpu.FormatRGBA16Float`, falling back to `RGBA8Unorm`) with a depth texture, a `render3d.ToneMapPass` for `TargetFormat`, and uploads `Environment.LUTImage` as the LUT strip. Create the renderer with `LinearOutput: true` and the target's formats, record the scene into `RenderPassDesc(clear)`, and call `Resolve(pass)` in the pass that draws to the screen; it applies `Environment.ToneMap` (operator, exposure and every adjustment, with the LUT):
