@@ -542,6 +542,7 @@
         "chain": {
           "description": "Chain names an arbitrary direct-child IK chain from root to tip. It is mutually exclusive with upper, lower and end.",
           "type": "array",
+          "minItems": 3,
           "items": {
             "type": "string"
           }
