@@ -253,7 +253,7 @@ type Track struct {
 	// End is the scene object ID of the end of an "ik" track's chain (the ankle or wrist), a direct child of Lower, which the track places on the goal; its own rotation is left alone (required on "ik" tracks, refused on others).
 	End string `yaml:"end,omitempty"`
 	// Chain names an arbitrary direct-child IK chain from root to tip. It is mutually exclusive with upper, lower and end.
-	Chain []string `yaml:"chain,omitempty"`
+	Chain []string `yaml:"chain,omitempty" schema:"minItems=3"`
 	// Solver selects the chain solver, fabrik (default) or ccd.
 	Solver string `yaml:"solver,omitempty" schema:"enum=fabrik|ccd"`
 	// Iterations is the maximum number of chain solver sweeps. Values <= 0 use the solver default.
