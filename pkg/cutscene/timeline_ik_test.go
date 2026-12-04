@@ -265,12 +265,12 @@ tracks:
 func TestNewTimelinePlayerRefusesBadIKChains(t *testing.T) {
 	const head = "version: 2\nkind: timeline\nlength: 1s\ntracks:\n  - kind: ik\n"
 	for _, tc := range []struct {
-		name, track, want string
+		name, track, want, field string
 	}{
-		{"missing object", "    upper: hip\n    lower: shin\n    end: ankle\n    clips:\n      - {start: 0s, duration: 1s, targetPos: [0, 0, 0], pole: [0, 0, 1]}\n", `3D scene has no lower object "shin"`},
-		{"broken chain", "    upper: pelvis\n    lower: knee\n    end: ankle\n    clips:\n      - {start: 0s, duration: 1s, targetPos: [0, 0, 0], pole: [0, 0, 1]}\n", `lower "knee" is not a child of upper "pelvis"`},
-		{"missing target", "    upper: hip\n    lower: knee\n    end: ankle\n    clips:\n      - {start: 0s, duration: 1s, target: nowhere, pole: [0, 0, 1]}\n", `3D scene has no ik target "nowhere"`},
-		{"target in chain", "    upper: hip\n    lower: knee\n    end: ankle\n    clips:\n      - {start: 0s, duration: 1s, target: ankle, pole: [0, 0, 1]}\n", `ik target "ankle" is part of the chain`},
+		{"missing object", "    upper: hip\n    lower: shin\n    end: ankle\n    clips:\n      - {start: 0s, duration: 1s, targetPos: [0, 0, 0], pole: [0, 0, 1]}\n", `3D scene has no lower object "shin"`, "tracks[0].lower"},
+		{"broken chain", "    upper: pelvis\n    lower: knee\n    end: ankle\n    clips:\n      - {start: 0s, duration: 1s, targetPos: [0, 0, 0], pole: [0, 0, 1]}\n", `lower "knee" is not a child of upper "pelvis"`, "tracks[0].lower"},
+		{"missing target", "    upper: hip\n    lower: knee\n    end: ankle\n    clips:\n      - {start: 0s, duration: 1s, target: nowhere, pole: [0, 0, 1]}\n", `3D scene has no ik target "nowhere"`, "tracks[0].clips[0].target"},
+		{"target in chain", "    upper: hip\n    lower: knee\n    end: ankle\n    clips:\n      - {start: 0s, duration: 1s, target: ankle, pole: [0, 0, 1]}\n", `ik target "ankle" is part of the chain`, "tracks[0].clips[0].target"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, err := cutscene.Parse([]byte(head + tc.track))
@@ -281,6 +281,7 @@ func TestNewTimelinePlayerRefusesBadIKChains(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("NewTimelinePlayer error = %v, want it to contain %q", err, tc.want)
 			}
+			assertTimelineField(t, err, tc.field)
 		})
 	}
 	t.Run("2D scene", func(t *testing.T) {
@@ -292,6 +293,7 @@ func TestNewTimelinePlayerRefusesBadIKChains(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "ik tracks") {
 			t.Fatalf("NewTimelinePlayer error = %v, want an ik dimension error", err)
 		}
+		assertTimelineField(t, err, "tracks[0].kind")
 	})
 }
 
@@ -497,6 +499,8 @@ func TestNewTimelinePlayerRefusesANonUniformlyScaledUpperJoint(t *testing.T) {
 	} {
 		if _, err := cutscene.NewTimelinePlayer(c, target); err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("%s: NewTimelinePlayer error = %v, want it to contain %q", name, err, want)
+		} else {
+			assertTimelineField(t, err, "tracks[0].upper")
 		}
 	}
 	// A uniform scale on upper is accepted.

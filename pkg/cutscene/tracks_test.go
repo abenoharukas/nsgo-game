@@ -695,6 +695,7 @@ tracks:
 	if err == nil || !strings.Contains(err.Error(), "cycle") {
 		t.Fatalf("self-cycle err = %v, want cycle error", err)
 	}
+	assertTimelineField(t, err, "tracks[0].clips[0].cutscene")
 
 	// Cycle detection: mutual cycle A -> B -> A.
 	aYAML := `version: 2
@@ -728,6 +729,7 @@ tracks:
 	if err == nil || !strings.Contains(err.Error(), "cycle") {
 		t.Fatalf("mutual cycle err = %v, want cycle error", err)
 	}
+	assertTimelineField(t, err, "tracks[0].clips[0].cutscene")
 
 	// Depth cap (> MaxNestingDepth).
 	depthFS := fstest.MapFS{}
@@ -748,6 +750,7 @@ tracks:
 	if err == nil || !strings.Contains(err.Error(), "maximum depth") {
 		t.Fatalf("depth cap err = %v, want maximum depth error", err)
 	}
+	assertTimelineField(t, err, "tracks[0].clips[0].cutscene")
 }
 
 func TestControlTrackParticlesTimeSyncAndSeek(t *testing.T) {
@@ -1173,6 +1176,8 @@ tracks:
 		CutscenePath: "cutscenes/lvl_0.cutscene.yaml",
 	}); err == nil || !strings.Contains(err.Error(), "maximum total nested instances") {
 		t.Fatalf("diamond DAG NewTimelinePlayer err = %v, want max total nested instances error", err)
+	} else {
+		assertTimelineField(t, err, "tracks[0].clips[0].cutscene")
 	}
 
 	// 3. Path traversal in animation, cutscene, and particles paths is rejected.
