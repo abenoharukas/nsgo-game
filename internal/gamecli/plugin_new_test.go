@@ -224,6 +224,8 @@ func TestPluginEngineIsTheMinorSeries(t *testing.T) {
 	goMod := []byte("module example.com/x\n\nrequire (\n\tgithub.com/nsgo-dev/game v0.3.1-0.20261201180944-844783a8ced6\n)\n")
 	for _, c := range []struct{ version, want string }{
 		{"v0.4.2", ">=0.4.0 <0.5.0"},
+		{"v0.4.0-rc.1", ">=0.4.0-0 <0.5.0"},
+		{"v0.4.1-rc.1", ">=0.4.0 <0.5.0"},
 		{"v1.2.0", ">=1.2.0 <1.3.0"},
 		{"v0.5.1-0.20261202000000-0123456789ab", ">=0.5.0 <0.6.0"},
 		{devVersion, ">=0.3.0 <0.4.0"},

@@ -397,7 +397,7 @@ func withParentDirs(files []projectFile) []projectFile {
 // gameRequirement matches the game module's requirement in a go.mod.
 var gameRequirement = regexp.MustCompile(`(?m)^\s*` + regexp.QuoteMeta(gameModule) + `\s+(v\S+)`)
 
-// pluginEngine returns plugin.yaml's engine constraint: the minor release series of version, the game module's version a new plugin requires, such as >=0.4.0 <0.5.0 for v0.4.2. A version that is no release, such as main for a development build, takes the series of the game module goMod requires, which the default template keeps at most a few commits behind main.
+// pluginEngine returns plugin.yaml's engine constraint: the minor release series of version, the game module's version a new plugin requires, such as >=0.4.0 <0.5.0 for v0.4.2 and >=0.4.0-0 <0.5.0 for v0.4.0-rc.1. A version that is no release, such as main for a development build, takes the series of the game module goMod requires, which the default template keeps at most a few commits behind main.
 func pluginEngine(version string, goMod []byte) (string, error) {
 	v, err := semver.Parse(version)
 	if err != nil {
@@ -409,7 +409,12 @@ func pluginEngine(version string, goMod []byte) (string, error) {
 			return "", fmt.Errorf("the default template's go.mod: %w", err)
 		}
 	}
-	return fmt.Sprintf(">=%d.%d.0 <%d.%d.0", v.Major, v.Minor, v.Major, v.Minor+1), nil
+	// A prerelease of the series' first version, such as v0.4.0-rc.1, precedes X.Y.0, so the lower bound starts at the series' lowest prerelease for the plugin to accept the game it is made with.
+	lower := fmt.Sprintf("%d.%d.0", v.Major, v.Minor)
+	if v.Patch == 0 && v.Pre != "" {
+		lower += "-0"
+	}
+	return fmt.Sprintf(">=%s <%d.%d.0", lower, v.Major, v.Minor+1), nil
 }
 
 // pluginDescription returns plugin.yaml's description for data.

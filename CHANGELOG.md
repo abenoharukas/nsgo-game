@@ -1407,6 +1407,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `game` CLI: on Windows, an extension on `PATH` is found by any extension `PATHEXT` lists, in any case, such as `game-bake.cmd` or `game-bake.EXE`, and is named `bake` rather than `bake.cmd`.
 - `game/editor`: on Windows the Build & Release screen's headless smoke playtest measures a frame time for a light main scene instead of reporting it as not measured, by stepping on until the coarse Windows clock moves.
 - `pkg/online/wsclient`: `Client.Close` no longer reports "use of closed network connection" when the server answers the close frame or drops the connection before `Close` closes the socket itself (#2729).
+- `game plugin new`: a plugin made against a prerelease of a series' first version, such as v0.4.0-rc.1, accepts that game version; its engine constraint starts at `>=0.4.0-0` instead of `>=0.4.0`.
 
 ### Security
 
