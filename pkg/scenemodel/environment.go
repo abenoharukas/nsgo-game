@@ -106,6 +106,11 @@ type Environment struct {
 	Antialiasing render3d.AAMode
 }
 
+// RequiresToneMapPass reports whether this environment carries color adjustments or a LUT that must be applied by a render3d.ToneMapPass after an HDR scene render.
+func (e Environment) RequiresToneMapPass() bool {
+	return e.ColorAdjust.Enabled || e.LUTImage != nil
+}
+
 // ForQuality returns a copy of e adjusted for preset: when preset disables SSR or auto exposure (such as quality.DefaultPreset(quality.Low)), HasSSR and HasAutoExposure / AutoExposure.Enabled are turned off while color adjustments and tone mapping stay intact.
 func (e Environment) ForQuality(preset quality.Preset) Environment {
 	if !preset.AllowSSR() {

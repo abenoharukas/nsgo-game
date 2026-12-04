@@ -497,3 +497,13 @@ func TestEnvironmentAntialiasingSelectsSampleCount(t *testing.T) {
 		t.Errorf("center pixel %v shows the sky, want the box", mid)
 	}
 }
+
+func TestEnvironmentRequiresToneMapPass(t *testing.T) {
+	if (scenemodel.Environment{}).RequiresToneMapPass() {
+		t.Fatal("empty environment requires tone map pass")
+	}
+	e := scenemodel.Environment{ColorAdjust: render3d.ColorAdjust{Enabled: true}}
+	if !e.RequiresToneMapPass() {
+		t.Fatal("color adjustments not detected")
+	}
+}
