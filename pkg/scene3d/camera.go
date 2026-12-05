@@ -1,6 +1,7 @@
 package scene3d
 
 import (
+	"fmt"
 	"math"
 	"time"
 
@@ -18,22 +19,45 @@ const (
 	ProjectionOrthographic
 )
 
-// Projection configures a Camera's projection matrix.
+// ProjectionRegion is a rectangle of the full frame that a projection renders on its own, like Blender's render region with "Crop to Render Region". Coordinates are normalized to the full frame, with (0, 0) at its top-left corner and (1, 1) at its bottom-right, as in image coordinates. The zero value and (0, 0, 1, 1) both mean the full frame.
+//
+// A region narrows only what reaches the render target: [Projection.Matrix] maps the region to the whole of clip space, so every pixel of a region image lands exactly where the same pixel lies in the full frame. Decisions that depend on the whole frame, such as LOD selection and shadow cascade fitting, use [Projection.FullMatrix] instead. Screen-space post effects (SSAO, SSR, bloom, depth of field, motion blur) read neighboring pixels that may lie outside the region, so near its edges they can differ from the full frame.
 type ProjectionRegion struct {
 	MinX, MinY, MaxX, MaxY float32
 }
 
-func (r ProjectionRegion) IsZero() bool { return r == ProjectionRegion{} }
-func (r ProjectionRegion) Valid() bool {
-	if r.IsZero() {
-		return true
+// FullRegion returns the region that covers the whole frame, (0, 0, 1, 1).
+func FullRegion() ProjectionRegion {
+	return ProjectionRegion{MaxX: 1, MaxY: 1}
+}
+
+// IsFull reports whether r covers the whole frame: it is the zero value or equals [FullRegion].
+func (r ProjectionRegion) IsFull() bool {
+	return r == ProjectionRegion{} || r == FullRegion()
+}
+
+// Validate returns an error unless r is the zero value or a non-empty rectangle within the frame: every bound finite and within [0, 1], MinX < MaxX and MinY < MaxY.
+func (r ProjectionRegion) Validate() error {
+	if r == (ProjectionRegion{}) {
+		return nil
 	}
-	for _, v := range []float32{r.MinX, r.MinY, r.MaxX, r.MaxY} {
+	for _, v := range [...]float32{r.MinX, r.MinY, r.MaxX, r.MaxY} {
 		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) || v < 0 || v > 1 {
-			return false
+			return fmt.Errorf("scene3d: projection region (%g, %g)-(%g, %g) has a bound that is not a number within [0, 1]", r.MinX, r.MinY, r.MaxX, r.MaxY)
 		}
 	}
-	return r.MinX < r.MaxX && r.MinY < r.MaxY
+	if r.MinX >= r.MaxX || r.MinY >= r.MaxY {
+		return fmt.Errorf("scene3d: projection region (%g, %g)-(%g, %g) is empty: each Min must be below its Max", r.MinX, r.MinY, r.MaxX, r.MaxY)
+	}
+	return nil
+}
+
+// orFull returns r, or [FullRegion] when r is the zero value.
+func (r ProjectionRegion) orFull() ProjectionRegion {
+	if r == (ProjectionRegion{}) {
+		return FullRegion()
+	}
+	return r
 }
 
 // Projection configures a Camera's projection matrix.
@@ -44,7 +68,7 @@ type Projection struct {
 	Aspect      float32          // Viewport width / height
 	Near        float32          // Near clip plane distance
 	Far         float32          // Far clip plane distance
-	Region      ProjectionRegion // Optional normalized render region.
+	Region      ProjectionRegion // Rectangle of the full frame to render; the zero value renders the whole frame. Aspect stays the full frame's.
 }
 
 // PerspectiveProjection returns a perspective Projection configuration.
@@ -98,7 +122,7 @@ func (p Projection) effective() Projection {
 	return p
 }
 
-// Matrix builds the column-major projection matrix for p using [0, 1] NDC depth. Fields left at zero or otherwise out of range take defaults: Aspect 1; FOVY 60 degrees and Near 0.1 for a perspective projection; OrthoHeight 2, and Near, Far 0.1, 1000 when both are zero, for an orthographic one; and Far Near+1000 when it is not beyond Near.
+// FullMatrix builds the column-major projection matrix of the full frame for p using [0, 1] NDC depth, ignoring Region. Fields left at zero or otherwise out of range take defaults: Aspect 1; FOVY 60 degrees and Near 0.1 for a perspective projection; OrthoHeight 2, and Near, Far 0.1, 1000 when both are zero, for an orthographic one; and Far Near+1000 when it is not beyond Near.
 func (p Projection) FullMatrix() math3d.Mat4 {
 	e := p.effective()
 	switch e.Kind {
@@ -111,23 +135,22 @@ func (p Projection) FullMatrix() math3d.Mat4 {
 	}
 }
 
+// Matrix builds the column-major projection matrix for p using [0, 1] NDC depth: [Projection.FullMatrix], left-multiplied by the clip-space scale and offset that map Region to [-1, 1] in X and Y. Depth is untouched, and the same remap serves perspective and orthographic projections. A full-frame Region (see [ProjectionRegion.IsFull]) returns FullMatrix unchanged, and so does a Region that fails [ProjectionRegion.Validate]; callers that take a region from outside validate it first.
 func (p Projection) Matrix() math3d.Mat4 {
 	base := p.FullMatrix()
 	r := p.Region
-	if r.IsZero() || (r.MinX == 0 && r.MinY == 0 && r.MaxX == 1 && r.MaxY == 1) {
+	if r.IsFull() || r.Validate() != nil {
 		return base
 	}
-	if !r.Valid() {
-		return base
-	}
+	// Region X grows rightward like NDC X, so the region's clip-space center is MinX+MaxX-1. Region Y grows downward, against NDC Y, so its center is 1-(MinY+MaxY).
 	sx, sy := 1/(r.MaxX-r.MinX), 1/(r.MaxY-r.MinY)
 	ox := -(r.MinX + r.MaxX - 1) * sx
-	oy := -(r.MinY + r.MaxY - 1) * sy
-	mapm := math3d.Mat4FromCols(math3d.Vec4{X: sx}, math3d.Vec4{Y: sy}, math3d.Vec4{Z: 1}, math3d.Vec4{X: ox, Y: oy, W: 1})
-	return mapm.Mul(base)
+	oy := (r.MinY + r.MaxY - 1) * sy
+	remap := math3d.Mat4FromCols(math3d.Vec4{X: sx}, math3d.Vec4{Y: sy}, math3d.Vec4{Z: 1}, math3d.Vec4{X: ox, Y: oy, W: 1})
+	return remap.Mul(base)
 }
 
-// Lerp interpolates from p (t=0) to b (t=1). When both projections share a Kind, FOVY, OrthoHeight, Aspect, Near and Far blend linearly between the values Matrix uses, so a field left at zero blends from its default rather than from zero; when the Kinds differ there is nothing between them to blend, so Lerp returns p for t < 1 and b from t = 1 on.
+// Lerp interpolates from p (t=0) to b (t=1). When both projections share a Kind, FOVY, OrthoHeight, Aspect, Near and Far blend linearly between the values Matrix uses, so a field left at zero blends from its default rather than from zero. Region blends the same way, with the zero value standing for the full frame, and stays the zero value when both regions are full; when the Kinds differ there is nothing between them to blend, so Lerp returns p for t < 1 and b from t = 1 on.
 func (p Projection) Lerp(b Projection, t float32) Projection {
 	if p.Kind != b.Kind {
 		if t < 1 {
@@ -136,6 +159,16 @@ func (p Projection) Lerp(b Projection, t float32) Projection {
 		return b
 	}
 	p, b = p.effective(), b.effective()
+	var region ProjectionRegion
+	if !p.Region.IsFull() || !b.Region.IsFull() {
+		pr, br := p.Region.orFull(), b.Region.orFull()
+		region = ProjectionRegion{
+			MinX: math3d.Lerp(pr.MinX, br.MinX, t),
+			MinY: math3d.Lerp(pr.MinY, br.MinY, t),
+			MaxX: math3d.Lerp(pr.MaxX, br.MaxX, t),
+			MaxY: math3d.Lerp(pr.MaxY, br.MaxY, t),
+		}
+	}
 	return Projection{
 		Kind:        p.Kind,
 		FOVY:        math3d.Lerp(p.FOVY, b.FOVY, t),
@@ -143,7 +176,7 @@ func (p Projection) Lerp(b Projection, t float32) Projection {
 		Aspect:      math3d.Lerp(p.Aspect, b.Aspect, t),
 		Near:        math3d.Lerp(p.Near, b.Near, t),
 		Far:         math3d.Lerp(p.Far, b.Far, t),
-		Region:      ProjectionRegion{MinX: math3d.Lerp(p.Region.MinX, b.Region.MinX, t), MinY: math3d.Lerp(p.Region.MinY, b.Region.MinY, t), MaxX: math3d.Lerp(p.Region.MaxX, b.Region.MaxX, t), MaxY: math3d.Lerp(p.Region.MaxY, b.Region.MaxY, t)},
+		Region:      region,
 	}
 }
 
@@ -268,15 +301,25 @@ func (c *Camera) Lerp(b *Camera, t float32) Camera {
 	}
 }
 
-// ProjMatrix returns the camera's projection matrix.
-func (c *Camera) FullProjMatrix() math3d.Mat4 { return c.Projection.FullMatrix() }
+// ProjMatrix returns the camera's projection matrix, [Projection.Matrix], which renders only the projection's Region.
+func (c *Camera) ProjMatrix() math3d.Mat4 {
+	return c.Projection.Matrix()
+}
 
-func (c *Camera) ProjMatrix() math3d.Mat4 { return c.Projection.Matrix() }
+// FullProjMatrix returns the camera's full-frame projection matrix, [Projection.FullMatrix], which ignores the projection's Region. Decisions that must not change with the region, such as shadow cascade fitting, use it.
+func (c *Camera) FullProjMatrix() math3d.Mat4 {
+	return c.Projection.FullMatrix()
+}
 
-// ViewProj returns the combined projection-view matrix (Proj * View).
-func (c *Camera) FullViewProj() math3d.Mat4 { return c.FullProjMatrix().Mul(c.ViewMatrix()) }
+// ViewProj returns the combined projection-view matrix (Proj * View) of the projection's Region. Frustum culling, ScreenRay and WorldToScreen use it.
+func (c *Camera) ViewProj() math3d.Mat4 {
+	return c.ProjMatrix().Mul(c.ViewMatrix())
+}
 
-func (c *Camera) ViewProj() math3d.Mat4 { return c.ProjMatrix().Mul(c.ViewMatrix()) }
+// FullViewProj returns the combined full-frame projection-view matrix (FullProjMatrix * View), ignoring the projection's Region. Decisions that size something by its share of the frame, such as LOD selection, use it.
+func (c *Camera) FullViewProj() math3d.Mat4 {
+	return c.FullProjMatrix().Mul(c.ViewMatrix())
+}
 
 // Frustum extracts the camera's 6-plane view frustum in world space.
 func (c *Camera) Frustum() math3d.Frustum {
@@ -289,6 +332,8 @@ func (c *Camera) Frustum() math3d.Frustum {
 //
 // Screen coordinates use (0, 0) at top-left and (viewW, viewH) at bottom-right.
 // Works identically for both perspective and orthographic cameras.
+//
+// With a projection Region set, the viewport is the region image: screen coordinates are its pixels, not the full frame's.
 func (c *Camera) ScreenRay(screenX, screenY, viewW, viewH float32) math3d.Ray {
 	if viewW <= 0 || viewH <= 0 {
 		return math3d.Ray{Origin: c.Pos, Dir: c.Forward()}
@@ -308,6 +353,8 @@ func (c *Camera) ScreenRay(screenX, screenY, viewW, viewH float32) math3d.Ray {
 // WorldToScreen projects a world-space point into viewport pixel coordinates
 // (top-left origin), returning NDC depth in [0, 1] and whether the point lies
 // within the camera frustum.
+//
+// With a projection Region set, the viewport is the region image: the result is in its pixels, not the full frame's, and visible reports whether the point lies inside the region.
 func (c *Camera) WorldToScreen(worldPos math3d.Vec3, viewW, viewH float32) (screen math3d.Vec2, depth float32, visible bool) {
 	clip := c.ViewProj().MulVec4(worldPos.Vec4(1))
 	if clip.W <= 1e-6 {
