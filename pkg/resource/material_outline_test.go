@@ -14,7 +14,7 @@ func TestMaterialOutlineValidate(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m := resource.Material{Outline: &resource.OutlineSettings{Color: "#000", Width: 1}}
+			m := resource.Material{Header: resource.NewHeader(resource.KindMaterial), Outline: &resource.OutlineSettings{Color: "#000", Width: 1}}
 			if strings.Contains(tt.yaml, "nope") {
 				m.Outline.Color = "nope"
 			}
