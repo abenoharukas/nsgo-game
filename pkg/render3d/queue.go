@@ -235,6 +235,11 @@ func (q *Queue) Build(viewProj math3d.Mat4, camPos math3d.Vec3, items []DrawItem
 // culling but fail [OcclusionBuffer.TestAABB] are skipped and counted in both
 // [RenderStats.Occluded] and [RenderStats.CulledItems].
 func (q *Queue) BuildWithOcclusion(viewProj math3d.Mat4, camPos math3d.Vec3, items []DrawItem, occluder *OcclusionBuffer) RenderPlan {
+	return q.BuildWithLODViewProj(viewProj, viewProj, camPos, items, occluder)
+}
+
+// BuildWithLODViewProj is [Queue.BuildWithOcclusion] with LOD selection measuring screen coverage through lodViewProj instead of viewProj. A camera rendering a projection region culls, occludes and sorts with its region matrix ([scene3d.Camera.ViewProj]) and passes its full-frame matrix ([scene3d.Camera.FullViewProj]) as lodViewProj, so the region draws the same LOD levels as the full frame.
+func (q *Queue) BuildWithLODViewProj(viewProj, lodViewProj math3d.Mat4, camPos math3d.Vec3, items []DrawItem, occluder *OcclusionBuffer) RenderPlan {
 	q.opaque = q.opaque[:0]
 	q.transparent = q.transparent[:0]
 	q.batches = q.batches[:0]
@@ -327,7 +332,7 @@ func (q *Queue) BuildWithOcclusion(viewProj math3d.Mat4, camPos math3d.Vec3, ite
 			if dist < 0 {
 				dist = float32(math.Sqrt(float64(distSq)))
 			}
-			screenRatio := ProjectScreenRatio(item.WorldBounds, viewProj)
+			screenRatio := ProjectScreenRatio(item.WorldBounds, lodViewProj)
 			prev := -1
 			if q.LODHysteresis > 0 && item.ID != 0 && q.prevLOD != nil {
 				if p, ok := q.prevLOD[item.ID]; ok {

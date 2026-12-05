@@ -2165,7 +2165,8 @@ func (r *Renderer) prepare(cam *scene3d.Camera, lights render3d.LightRig, localL
 		}
 	}
 	r.appendFogVolumeItems()
-	r.plan = r.queue.BuildWithOcclusion(viewProj, cam.Pos, r.items, occ)
+	// LOD levels are picked by coverage of the full frame, so a projection region draws the same levels as the full frame it is cut from.
+	r.plan = r.queue.BuildWithLODViewProj(viewProj, cam.FullViewProj(), cam.Pos, r.items, occ)
 	// RenderStats reports render3d's live GPU resource totals (render3d.ResourceTotals), which render3d.Resources and frame captures sum to; the renderer's own resident counts stand in only when nothing is tracked.
 	if r.plan.Stats.TextureBytes == 0 && r.plan.Stats.BufferBytes == 0 {
 		r.plan.Stats.TextureBytes = r.residentTextureBytes + r.fixedTextureBytes

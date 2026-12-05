@@ -467,13 +467,13 @@ func FitCascades(camView, camProj math3d.Mat4, near, far float32, lightDir math3
 	return frame
 }
 
-// FitCascadesFromCamera fits cascades to a [scene3d.Camera] with the same near and far planes its [scene3d.Camera.ProjMatrix] uses (the defaults [scene3d.Projection.Matrix] fills in for zero or out-of-range fields included). Shadows cover view depths from max(near, 0.1) to the far plane or [CSMConfig.MaxShadowDistance], so an orthographic camera whose near plane is at or behind it (Near <= 0) is shadowed from 0.1 on. When cam is nil, a default perspective camera at the origin looking down -Z is used. lightDir is the world-space direction light rays travel; with [LitPBRCSMWGSL] pass the Direction of the [LightRig]'s first directional light, the one the cascades shadow.
+// FitCascadesFromCamera fits cascades to a [scene3d.Camera]'s full-frame projection, [scene3d.Camera.FullProjMatrix], with the near and far planes it uses (the defaults [scene3d.Projection.FullMatrix] fills in for zero or out-of-range fields included). A projection Region does not change the result, so a region draws the same shadows as the full frame. Shadows cover view depths from max(near, 0.1) to the far plane or [CSMConfig.MaxShadowDistance], so an orthographic camera whose near plane is at or behind it (Near <= 0) is shadowed from 0.1 on. When cam is nil, a default perspective camera at the origin looking down -Z is used. lightDir is the world-space direction light rays travel; with [LitPBRCSMWGSL] pass the Direction of the [LightRig]'s first directional light, the one the cascades shadow.
 func FitCascadesFromCamera(cam *scene3d.Camera, lightDir math3d.Vec3, cfg CSMConfig) CSMFrame {
 	if cam == nil {
 		cam = scene3d.NewPerspectiveCamera(math3d.Vec3Zero(), math3d.DegToRad(60), 1, 0.1, 100)
 	}
 	near, far := cameraDepthRange(cam.Projection)
-	return FitCascades(cam.ViewMatrix(), cam.ProjMatrix(), near, far, lightDir, cfg)
+	return FitCascades(cam.ViewMatrix(), cam.FullProjMatrix(), near, far, lightDir, cfg)
 }
 
 // cameraDepthRange returns the near and far planes [scene3d.Projection.Matrix] uses for p.

@@ -20,6 +20,8 @@ type RenderImageOptions struct {
 	MSAA          int
 	// HDR renders the scene into a linear HDR target and resolves it with a PostTarget, which applies the environment's color adjustments and LUT. RenderImage takes this path by itself when the scene sets environment.adjustments; without adjustments it stays within 2/255 per channel of the default in-shader tone map. It needs ShadingLit.
 	HDR bool
+	// Region renders only this rectangle of the Width x Height frame, in its pixels, like Blender's render region with "Crop to Render Region". The returned image has bounds image.Rect(0, 0, Region.Dx(), Region.Dy()) and its pixels match the same rectangle of the full render: the camera keeps the full frame's aspect, level of detail and shadows are chosen for the full frame, and only the region's pixels are rasterized. The zero value renders the whole frame; any other rectangle must be non-empty and lie inside the frame.
+	Region image.Rectangle
 }
 
 // RenderImage builds a scene and renders one deterministic frame with the software GPU.
@@ -36,6 +38,12 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 	}
 	if opts.MSAA <= 0 {
 		opts.MSAA = 1
+	}
+	frame := image.Rect(0, 0, opts.Width, opts.Height)
+	if opts.Region == (image.Rectangle{}) {
+		opts.Region = frame
+	} else if opts.Region.Empty() || !opts.Region.In(frame) {
+		return nil, fmt.Errorf("scenemodel: render region %v is empty or outside the %dx%d frame", opts.Region, opts.Width, opts.Height)
 	}
 	scene := scene3d.NewScene()
 	built, err := Build(doc, scene.Root(), assets)
@@ -67,6 +75,17 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 		}
 		cam = cameraDoc.SceneCamera(float32(opts.Width) / float32(opts.Height))
 	}
+	if opts.Region != frame {
+		w, h := float32(opts.Width), float32(opts.Height)
+		cam.Projection.Region = scene3d.ProjectionRegion{
+			MinX: float32(opts.Region.Min.X) / w,
+			MinY: float32(opts.Region.Min.Y) / h,
+			MaxX: float32(opts.Region.Max.X) / w,
+			MaxY: float32(opts.Region.Max.Y) / h,
+		}
+	}
+	// The software target and every viewport below are the region's size; the camera above keeps the full frame's aspect.
+	width, height := opts.Region.Dx(), opts.Region.Dy()
 	var dof render3d.DepthOfFieldConfig
 	hasDOF := false
 	if cameraDoc != nil {
@@ -76,13 +95,13 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 		return nil, errors.New("scenemodel: depth of field requires MSAA 1")
 	}
 	if opts.HDR || (built.Environment.RequiresToneMapPass() && opts.Shading == ShadingLit) {
-		return renderImageHDR(built, cam, dof, hasDOF, opts)
+		return renderImageHDR(built, cam, width, height, dof, hasDOF, opts)
 	}
 	depthFormat := gpu.FormatDepth24Plus
 	if hasDOF {
 		depthFormat = gpu.FormatDepth32Float
 	}
-	sr := gpu.NewSoftwareRendererWithConfig(opts.Width, opts.Height, gpu.FormatRGBA8Unorm, depthFormat, opts.MSAA)
+	sr := gpu.NewSoftwareRendererWithConfig(width, height, gpu.FormatRGBA8Unorm, depthFormat, opts.MSAA)
 	defer sr.Close()
 	r, err := NewRenderer(nil, sr.Device(), built, RendererOptions{ColorFormat: gpu.FormatRGBA8Unorm, DepthFormat: depthFormat, SampleCount: opts.MSAA})
 	if err != nil {
@@ -96,7 +115,7 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 	if err := r.SetShading(opts.Shading); err != nil {
 		return nil, err
 	}
-	r.SetViewport(float32(opts.Width), float32(opts.Height))
+	r.SetViewport(float32(width), float32(height))
 	if _, err := r.PrepareScene(cam); err != nil {
 		return nil, err
 	}
@@ -104,7 +123,7 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 	var post *render3d.PostStack3D
 	if hasDOF {
 		post, err = render3d.NewPostStack3D(nil, sr.Device(), render3d.PostStack3DOptions{
-			Width: uint32(opts.Width), Height: uint32(opts.Height),
+			Width: uint32(width), Height: uint32(height),
 			ColorFormat: gpu.FormatRGBA8Unorm, DepthFormat: gpu.FormatDepth32Float,
 			OutputFormat: gpu.FormatRGBA8Unorm, EnableDoF: true, DoF: dof,
 		})
@@ -146,20 +165,20 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 	return out, nil
 }
 
-// renderImageHDR is RenderImage through a PostTarget: the scene is recorded into a linear HDR target, then tone-mapped and graded into the RGBA8 software swapchain. When hasDOF is set, the target stores Depth32Float and dof blurs the linear color into a second HDR texture before the tone map reads it.
-func renderImageHDR(built *Built, cam *scene3d.Camera, dof render3d.DepthOfFieldConfig, hasDOF bool, opts RenderImageOptions) (*image.RGBA, error) {
+// renderImageHDR is RenderImage through a PostTarget: the scene is recorded into a linear HDR target of width x height, then tone-mapped and graded into the RGBA8 software swapchain. When hasDOF is set, the target stores Depth32Float and dof blurs the linear color into a second HDR texture before the tone map reads it.
+func renderImageHDR(built *Built, cam *scene3d.Camera, width, height int, dof render3d.DepthOfFieldConfig, hasDOF bool, opts RenderImageOptions) (*image.RGBA, error) {
 	// Unlit shading writes display colors, which a second tone map would distort.
 	if opts.Shading != ShadingLit {
 		return nil, fmt.Errorf("scenemodel: HDR rendering needs lit shading, not %s", opts.Shading)
 	}
-	sr := gpu.NewSoftwareRendererWithConfig(opts.Width, opts.Height, gpu.FormatRGBA8Unorm, gpu.FormatDepth24Plus, 1)
+	sr := gpu.NewSoftwareRendererWithConfig(width, height, gpu.FormatRGBA8Unorm, gpu.FormatDepth24Plus, 1)
 	defer sr.Close()
 	dev := sr.Device()
 	depthFormat := gpu.FormatDepth24Plus
 	if hasDOF {
 		depthFormat = gpu.FormatDepth32Float
 	}
-	post, err := NewPostTarget(nil, dev, built, PostTargetOptions{Width: opts.Width, Height: opts.Height, SampleCount: opts.MSAA, TargetFormat: gpu.FormatRGBA8Unorm, DepthFormat: depthFormat})
+	post, err := NewPostTarget(nil, dev, built, PostTargetOptions{Width: width, Height: height, SampleCount: opts.MSAA, TargetFormat: gpu.FormatRGBA8Unorm, DepthFormat: depthFormat})
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +194,7 @@ func renderImageHDR(built *Built, cam *scene3d.Camera, dof render3d.DepthOfField
 	if got := r.SampleCount(); got != opts.MSAA {
 		return nil, fmt.Errorf("scenemodel: renderer uses %d samples per pixel, want %d", got, opts.MSAA)
 	}
-	r.SetViewport(float32(opts.Width), float32(opts.Height))
+	r.SetViewport(float32(width), float32(height))
 	if _, err := r.PrepareScene(cam); err != nil {
 		return nil, err
 	}
