@@ -2,7 +2,6 @@ package scenemodel
 
 import (
 	"cmp"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -438,7 +437,7 @@ func makeGLTFMaterialKey(modelPath string, doc *gltf.Document, matIdx int) mater
 // fileTexKey identifies a material file texture loaded with one sampler setup: an image by path, or a generated texture by procedural.
 type fileTexKey struct {
 	path string
-	// procedural is the canonical JSON of the resolved resource.ProceduralTexture the texture is generated from (proceduralKey), or empty for an image file.
+	// procedural is the canonical form of the resolved resource.ProceduralTexture the texture is generated from (proceduralKey), or empty for an image file.
 	procedural     string
 	sampler        render3d.SamplerOptions
 	mipmaps        bool
@@ -1428,7 +1427,8 @@ func (b *builder) materialFromFile(rm *resource.Material) (Material, error) {
 		if err != nil {
 			return Material{}, fmt.Errorf("procedural: %w", err)
 		}
-		tex, err := b.materialTexture(fileTexKey{procedural: spec, sampler: opts, mipmaps: mips, explicitFilter: explicitFilter})
+		key := fileTexKey{procedural: spec, sampler: opts, mipmaps: mips, explicitFilter: explicitFilter}
+		tex, err := b.materialTexture(key, func() (*Texture, error) { return generateTexture(*rm.Procedural, key) })
 		if err != nil {
 			return Material{}, fmt.Errorf("procedural: %w", err)
 		}
@@ -1478,18 +1478,19 @@ func (b *builder) materialFromFile(rm *resource.Material) (Material, error) {
 }
 
 func (b *builder) fileTexture(texPath string, baseOpts render3d.SamplerOptions, baseMips, explicitFilter bool) (*Texture, error) {
-	return b.materialTexture(fileTexKey{path: texPath, sampler: baseOpts, mipmaps: baseMips, explicitFilter: explicitFilter})
+	key := fileTexKey{path: texPath, sampler: baseOpts, mipmaps: baseMips, explicitFilter: explicitFilter}
+	return b.materialTexture(key, func() (*Texture, error) { return loadFileTexture(b.models, key) })
 }
 
-// materialTexture returns the material file texture key, loading or generating it once per Build, or once across the builds that share b.assets.
-func (b *builder) materialTexture(key fileTexKey) (*Texture, error) {
+// materialTexture returns the material file texture key, calling load for it once per Build, or once across the builds that share b.assets.
+func (b *builder) materialTexture(key fileTexKey, load func() (*Texture, error)) (*Texture, error) {
 	if b.assets != nil {
-		return b.assets.fileTexture(key)
+		return b.assets.fileTexture(key, load)
 	}
 	if tex, ok := b.fileTexts[key]; ok {
 		return tex, nil
 	}
-	tex, err := loadFileTexture(b.models, key)
+	tex, err := load()
 	if err != nil {
 		return nil, err
 	}
@@ -1497,42 +1498,34 @@ func (b *builder) materialTexture(key fileTexKey) (*Texture, error) {
 	return tex, nil
 }
 
-// proceduralKey returns the canonical JSON of p with its defaults filled in and its colors written as #rrggbbaa, so two specs that generate the same image share one key.
+// proceduralKey returns p's canonical form, with its defaults filled in and its colors written as #rrggbbaa, so two specs that generate the same image share one key.
 func proceduralKey(p *resource.ProceduralTexture) (string, error) {
 	if err := p.Validate(); err != nil {
 		return "", err
 	}
 	r := p.Resolved()
-	r.Colors = make([]string, len(p.Colors))
-	for i, s := range p.Colors {
+	colors := make([]string, len(r.Colors))
+	for i, s := range r.Colors {
 		c, err := core.ParseColor(s)
 		if err != nil {
 			return "", err
 		}
-		r.Colors[i] = fmt.Sprintf("#%08x", uint32(c))
+		colors[i] = fmt.Sprintf("#%08x", uint32(c))
 	}
-	data, err := json.Marshal(r)
-	return string(data), err
+	return fmt.Sprintf("%s size=%d scale=%g seed=%d octaves=%d direction=%s colors=%s", r.Kind, r.Size, r.Scale, r.Seed, r.Octaves, r.Direction, strings.Join(colors, ",")), nil
 }
 
-// generateTexture generates the procedural texture key.procedural with key's sampler setup.
-func generateTexture(key fileTexKey) (*Texture, error) {
-	var p resource.ProceduralTexture
-	if err := json.Unmarshal([]byte(key.procedural), &p); err != nil {
-		return nil, err
-	}
-	img, err := proctex.Generate(p)
+// generateTexture generates the texture spec describes, with key's sampler setup.
+func generateTexture(spec resource.ProceduralTexture, key fileTexKey) (*Texture, error) {
+	img, err := proctex.Generate(spec)
 	if err != nil {
 		return nil, err
 	}
-	return &Texture{Name: "procedural " + p.Kind, Image: img, Sampler: key.sampler, Mipmaps: key.mipmaps, key: textureKey{file: key, valid: true}}, nil
+	return &Texture{Name: "procedural " + spec.Kind, Image: img, Sampler: key.sampler, Mipmaps: key.mipmaps, key: textureKey{file: key, valid: true}}, nil
 }
 
-// loadFileTexture loads the material file texture key.path through models' ImageResolver or KTX2Resolver with key's sampler setup, or generates it when key.procedural is set.
+// loadFileTexture loads the material file texture key.path through models' ImageResolver or KTX2Resolver with key's sampler setup.
 func loadFileTexture(models ModelResolver, key fileTexKey) (*Texture, error) {
-	if key.procedural != "" {
-		return generateTexture(key)
-	}
 	texPath := key.path
 	var (
 		img image.Image
