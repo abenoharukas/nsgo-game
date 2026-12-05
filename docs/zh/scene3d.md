@@ -84,7 +84,11 @@ tp.Update(cam, heroPos, heroForward, dt)
 
 相机的 `Projection` 是透视投影（`FOVY`，弧度）或正交投影（`OrthoHeight`，以世界单位计的可见高度），另有 `Aspect`、`Near` 和 `Far`；`ViewMatrix`、`ProjMatrix` 与 `ViewProj` 给出裁剪深度为 [0, 1] 的矩阵，与 WebGPU、Metal 和 Direct3D 的约定一致。绘制目标尺寸变化时调用 `cam.SetViewport(width, height)`，让 `Aspect` 随之更新；尺寸不是有限正数（零、负数、NaN 或无穷大）时相机保持不变。`cam.Eye()` 返回齐次视点：透视相机为 `(Pos, 1)`，正交相机的视点在无穷远处，为 `(-Forward, 0)`，因此着色器在两种投影下都可以用 `normalize(eye.xyz - p * eye.w)` 求出指向观察者的方向。`render3d.DepthOfFieldConfigFromCamera(cam, focusDistance, focusRange, maxBlur)` 从相机的投影读取景深通道所需的裁剪面和投影类型；场景文件中相机的 `dof` 经 `scenemodel.Camera.DepthOfField` 用它解析（[场景模型](scenemodel.md#景深)）。
 
-在 `game.Loop.Update` 中推进相机，在 `Draw` 中绘制插值后的相机：保留上一次更新时的相机，绘制 `prev.Lerp(cam, alpha)`。`Lerp` 对 `Pos` 线性插值，对 `Rot` 做最短路径球面插值，对投影的各字段在 `Matrix` 实际使用的值之间线性插值，因此留为零的字段从其默认值开始插值，而不是从零开始；类型不同的投影不混合，`t` 到达 1 之前保持第一个。
+`Projection.Region` 单独渲染完整画面中的一个矩形，相当于 Blender 的渲染区域加 "Crop to Render Region"。`ProjectionRegion{MinX, MinY, MaxX, MaxY}` 以完整画面为单位归一化，与图像坐标一致，(0, 0) 在左上角，(1, 1) 在右下角；零值和 `scene3d.FullRegion()`，即 (0, 0, 1, 1)，都表示完整画面，`Aspect` 仍是完整画面的宽高比。`Projection.Matrix` 先构建完整画面的矩阵 `Projection.FullMatrix`，再左乘把区域映射到 X、Y 方向 [-1, 1] 的裁剪空间缩放和偏移，深度不变，因此无论透视还是正交投影，区域图像的每个像素都是完整画面同一位置的像素。`ProjectionRegion.Validate` 拒绝非有限值、超出 [0, 1] 的边界和空矩形（`MinX >= MaxX` 或 `MinY >= MaxY`）；`Matrix` 会忽略未通过校验的区域，所以来自外部的区域要先校验再用于渲染。
+
+`ProjMatrix`、`ViewProj` 和 `Frustum` 跟随区域，因此剔除只去掉区域之外的物体，`ScreenRay` 和 `WorldToScreen` 接收和返回的都是区域图像的像素。`FullProjMatrix` 和 `FullViewProj` 忽略区域，所有依赖完整画面的决策都用它们：`render3d.Queue.BuildWithLODViewProj`（`scenemodel.Renderer` 传入 `FullViewProj`）按完整画面中的占比选择 LOD 级别，`render3d.FitCascadesFromCamera` 按 `FullProjMatrix` 拟合阴影级联，因此区域绘制的 LOD 级别和阴影贴图与完整画面相同。屏幕空间后处理（SSAO、SSR、泛光、景深、运动模糊）会读取相邻像素，这些像素可能在区域之外，所以在区域边缘附近，这些效果可能与完整画面不同。
+
+在 `game.Loop.Update` 中推进相机，在 `Draw` 中绘制插值后的相机：保留上一次更新时的相机，绘制 `prev.Lerp(cam, alpha)`。`Lerp` 对 `Pos` 线性插值，对 `Rot` 做最短路径球面插值，对投影的各字段在 `Matrix` 实际使用的值之间线性插值，因此留为零的字段从其默认值开始插值，而不是从零开始，`Region` 插值时把零值当作完整画面；类型不同的投影不混合，`t` 到达 1 之前保持第一个。
 
 ```go
 prev := *cam
