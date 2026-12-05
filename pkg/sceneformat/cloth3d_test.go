@@ -12,7 +12,7 @@ func TestCloth3DComponentSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got["cols"] != float64(4) || got["rows"] != float64(3) {
-		t.Fatalf("values=%v", got.Values)
+		t.Fatalf("values=%v", got)
 	}
 	if _, err := reg.Resolve(sceneformat.Cloth3DComponentName, map[string]any{"bogus": true}); err == nil {
 		t.Fatal("unknown field accepted")
