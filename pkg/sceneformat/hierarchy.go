@@ -103,12 +103,13 @@ func SpawnEntitiesWith(doc *SceneDoc, w *entities.World, opts SpawnOptions) (map
 			spawned[o.ID] = e
 			layerByID[o.ID] = l.Name
 			created = append(created, e)
+			x, y, rotation, scaleX, scaleY := o.ClampedTransform2D()
 			h.SetLocal(e, entities.Transform2D{
-				X:        o.X,
-				Y:        o.Y,
-				Rotation: o.Rotation,
-				ScaleX:   o.EffectiveScaleX(),
-				ScaleY:   o.EffectiveScaleY(),
+				X:        x,
+				Y:        y,
+				Rotation: rotation,
+				ScaleX:   scaleX,
+				ScaleY:   scaleY,
 				Hidden:   (hidden && parent == nil) || !o.IsVisible(),
 			})
 			refs.Set(e, ObjectRef{ID: o.ID, Layer: l.Name, Entity: e})

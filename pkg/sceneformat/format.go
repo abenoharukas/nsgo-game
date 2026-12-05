@@ -1265,12 +1265,33 @@ func (o *ObjectDoc) EffectiveScaleZ() float32 {
 	return *o.ScaleZ
 }
 
+// ClampedTransform2D returns the object's runtime 2D transform values after
+// applying any limits declared for x, y, rotation, scaleX, and scaleY.
+func (o *ObjectDoc) ClampedTransform2D() (x, y, rotation, scaleX, scaleY float32) {
+	if o == nil {
+		return 0, 0, 0, 1, 1
+	}
+	clamp := func(v float32, key string) float32 {
+		if l, ok := o.Limits[key]; ok {
+			if l.Min != nil && v < *l.Min {
+				v = *l.Min
+			}
+			if l.Max != nil && v > *l.Max {
+				v = *l.Max
+			}
+		}
+		return v
+	}
+	return clamp(o.X, "x"), clamp(o.Y, "y"), clamp(o.Rotation, "rotation"), clamp(o.EffectiveScaleX(), "scaleX"), clamp(o.EffectiveScaleY(), "scaleY")
+}
+
 // LocalTransform returns the object's 2D transform relative to its parent (or to its layer for a top-level object): translate by (X, Y), rotate by Rotation, then scale by (ScaleX, ScaleY). OriginX, OriginY and the flips place a sprite inside this space and are not part of it.
 func (o *ObjectDoc) LocalTransform() math2d.Affine {
 	if o == nil {
 		return math2d.Identity()
 	}
-	return math2d.TRS(math2d.Vec2{X: o.X, Y: o.Y}, o.Rotation, math2d.Vec2{X: o.EffectiveScaleX(), Y: o.EffectiveScaleY()})
+	x, y, rotation, scaleX, scaleY := o.ClampedTransform2D()
+	return math2d.TRS(math2d.Vec2{X: x, Y: y}, rotation, math2d.Vec2{X: scaleX, Y: scaleY})
 }
 
 // EffectiveAlpha returns Alpha, defaulting to 1 when nil.
