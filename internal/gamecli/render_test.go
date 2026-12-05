@@ -146,7 +146,7 @@ func TestRenderAuxiliaryShadings(t *testing.T) {
 			if r, g, b, _ := img.At(0, 0).RGBA(); [3]uint32{r >> 8, g >> 8, b >> 8} != tc.bg {
 				t.Fatalf("top-left pixel = %02x%02x%02x, want the %s background %02x%02x%02x", r>>8, g>>8, b>>8, tc.shading, tc.bg[0], tc.bg[1], tc.bg[2])
 			}
-			if r, g, b, _ := img.At(32, 24).RGBA(); [3]uint32{r >> 8, g >> 8, b >> 8} == tc.bg {
+			if r, g, b, _ := img.At(32, 18).RGBA(); [3]uint32{r >> 8, g >> 8, b >> 8} == tc.bg {
 				t.Fatalf("center pixel is the background, want the box")
 			}
 		})
