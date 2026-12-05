@@ -54,6 +54,8 @@ type Material struct {
 	AlphaCutoff float32
 	// DoubleSided draws the back faces too, lit from the side the viewer sees.
 	DoubleSided bool
+	// UVTransform scales and offsets the texture coordinates every texture is sampled at (uv * Scale + Offset), as a material file's uv block sets it; Renderer applies it per draw, so parts that share a mesh keep sharing it. The zero value is the identity.
+	UVTransform render3d.UVTransform
 }
 
 // KTX2Data holds the encoded bytes of a KTX2 container shared across materials that sample it.
@@ -164,7 +166,7 @@ type Built struct {
 //   - ObjectDoc.Model, a glTF model loaded through models: with ModelMesh, that mesh drawn on the object's node; with ModelNode, that node's mesh drawn on the object's node and each of its descendants as a child node with its own transform; and with neither, a child node for each root node of the model's default scene (or of its first scene, or every parentless node when it has none) and their descendants. The model's materials are used unless the object names a material file, which replaces them all.
 //   - ObjectDoc.GridMap, a 3D grid map loaded through a GridMapResolver and its glTF mesh library through models, instanced with world3d.GridMap.BuildInstances as child nodes of the object's node sharing the tile meshes and materials, with the built *world3d.GridMap recorded in Built.GridMaps.
 //
-// A node Build makes for a glTF node is named after it, and is added after the object's child objects. Every node that draws gets its geometry's bounds as its LocalBounds and its *Drawable as the attachment AttachmentKey. Build attaches no collider, so scene3d picking hits a drawing node's LocalBounds box; BuildWith with BuildOptions.PickColliders, or Built.AttachMeshColliders, makes picks hit its triangles. A model draws in its bind pose with its meshes' default morph weights applied; skins, lights, animations and vertex colors are not used, nor are points and lines. Cameras on glTF nodes are added to Built.Cameras and can be selected by their model-object/node ID. A primitive without normals draws flat-shaded, and the base color texture's UV set and KHR_texture_transform are applied to the UVs.
+// A node Build makes for a glTF node is named after it, and is added after the object's child objects. Every node that draws gets its geometry's bounds as its LocalBounds and its *Drawable as the attachment AttachmentKey. Build attaches no collider, so scene3d picking hits a drawing node's LocalBounds box; BuildWith with BuildOptions.PickColliders, or Built.AttachMeshColliders, makes picks hit its triangles. A model draws in its bind pose with its meshes' default morph weights applied; skins, cameras, lights, animations and vertex colors are not used, nor are points and lines. A primitive without normals draws flat-shaded, and the base color texture's UV set and KHR_texture_transform are applied to the UVs.
 //
 // models may be nil when no object names a model or grid map. It must implement sceneformat.MaterialResolver when an object names a material file, ImageResolver when such a file names a texture, and GridMapResolver when an object names a grid map; Assets does all four. A material file is read when Build runs: build again to see it edited.
 //
@@ -960,54 +962,28 @@ type gltfObject struct {
 	sidecarLODs []importsettings.ModelLOD
 }
 
-func (g *gltfObject) modelCameraID(ni int) string {
-	gn := &g.doc.Nodes[ni]
-	name := strings.TrimSpace(gn.Name)
-	if name != "" {
-		duplicate := false
-		for i := range g.doc.Nodes {
-			if i != ni && g.doc.Nodes[i].Camera >= 0 && strings.TrimSpace(g.doc.Nodes[i].Name) == name {
-				duplicate = true
-				break
-			}
-		}
-		if !duplicate {
-			return g.object + "/" + name
-		}
+func gltfCameraDoc(gc *gltf.Camera) sceneformat.Camera3DDoc {
+	doc := sceneformat.Camera3DDoc{Projection: sceneformat.ProjectionKind(gc.Type)}
+	near, far := gc.ZNear, gc.ZFar
+	if near > 0 {
+		doc.Near = &near
 	}
-	return fmt.Sprintf("%s/#%d", g.object, ni)
-}
-
-func (g *gltfObject) appendModelCamera(ni int, at *scene3d.Node) error {
-	gn := &g.doc.Nodes[ni]
-	if gn.Camera < 0 || gn.Camera >= len(g.doc.Cameras) {
-		return nil
-	}
-	id := g.modelCameraID(ni)
-	if _, exists := g.built.Nodes3D.Objects[id]; exists {
-		return fmt.Errorf("model camera object ID %q conflicts with a scene object", id)
-	}
-	gc := &g.doc.Cameras[gn.Camera]
-	doc := sceneformat.Camera3DDoc{}
-	switch gc.Type {
-	case gltf.CameraOrthographic:
-		doc.Projection = sceneformat.ProjectionOrthographic
-		h := 2 * gc.YMag
-		doc.OrthoHeight = &h
-	case gltf.CameraPerspective:
-		fov := math3d.RadToDeg(gc.YFOV)
-		doc.FOV = &fov
-	default:
-		return fmt.Errorf("model camera %d has unsupported type %q", gn.Camera, gc.Type)
-	}
-	near := gc.ZNear
-	doc.Near = &near
-	if gc.ZFar > 0 {
-		far := gc.ZFar
+	if far > 0 {
 		doc.Far = &far
 	}
-	g.built.Cameras = append(g.built.Cameras, &Camera{Node: at, Object: id, ModelNode: gn.Name, ModelCamera: true, Doc: doc})
-	return nil
+	switch gc.Type {
+	case gltf.CameraOrthographic:
+		h := gc.YMag
+		if h > 0 {
+			doc.OrthoHeight = &h
+		}
+	case gltf.CameraPerspective:
+		deg := float32(gc.YFOV * 180 / math.Pi)
+		if deg > 0 {
+			doc.FOV = &deg
+		}
+	}
+	return doc
 }
 
 // nodeWithConsumed builds glTF node ni: under n as a new child node with the glTF node's transform when child is true, and on n itself otherwise. Any coarser _LOD sibling nodes listed in primary[ni] are attached as Part.LODs instead of being emitted as separate nodes, and nodes in consumed are skipped.
@@ -1024,6 +1000,17 @@ func (g *gltfObject) nodeWithConsumed(ni int, n *scene3d.Node, child bool, consu
 			return fmt.Errorf("model node %d (%q): %w", ni, gn.Name, err)
 		}
 	}
+	if gn.Camera >= 0 && gn.Camera < len(g.doc.Cameras) {
+		doc := gltfCameraDoc(&g.doc.Cameras[gn.Camera])
+		id := g.object
+		if gn.Name != "" {
+			id += "/" + gn.Name
+		} else {
+			id += fmt.Sprintf("/camera_%d", gn.Camera)
+		}
+		g.built.Cameras = append(g.built.Cameras, &Camera{Node: at, Object: id, Doc: doc})
+	}
+
 	if gn.Mesh >= 0 && gn.Mesh < len(g.doc.Meshes) {
 		parts, err := g.meshParts(gn.Mesh, gn.Weights)
 		if err != nil {
@@ -1043,9 +1030,6 @@ func (g *gltfObject) nodeWithConsumed(ni int, n *scene3d.Node, child bool, consu
 			attachPartLODs(parts, coarseParts, ratios, dists)
 		}
 		g.attach(g.object, at, parts)
-	}
-	if err := g.appendModelCamera(ni, at); err != nil {
-		return err
 	}
 	childPrimary, childConsumed := groupSiblingLODs(g.doc, gn.Children)
 	for _, c := range gn.Children {
@@ -1407,7 +1391,7 @@ func (b *builder) fileMaterial(path string) (Material, uint32, materialKey, erro
 	return m, b.materialID(key), key, nil
 }
 
-// MaterialFromFile converts a material file into a Material without its texture: the base color and emissive CSS colors converted from sRGB to linear light, the base color's alpha times the opacity, render3d.AlphaBlend when that alpha is below 1, the metalness, roughness and double-sidedness as written. Its 2D blend mode does not apply in 3D, and a 3D surface is always lit, so Unlit is not used either.
+// MaterialFromFile converts a material file into a Material without its texture: the base color and emissive CSS colors converted from sRGB to linear light, the base color's alpha times the opacity, render3d.AlphaBlend when that alpha is below 1, the metalness, roughness and double-sidedness as written, and uv.scale and uv.offset as the UVTransform, an unset scale being [1, 1]. uv.triplanar is not drawn. Its 2D blend mode does not apply in 3D, and a 3D surface is always lit, so Unlit is not used either.
 func MaterialFromFile(rm *resource.Material) Material {
 	r, g, bl, a := rm.Color().Components()
 	m := Material{
@@ -1420,6 +1404,9 @@ func MaterialFromFile(rm *resource.Material) Material {
 	}
 	if m.BaseColor.W < 1 {
 		m.AlphaMode = render3d.AlphaBlend
+	}
+	if rm.UV.Scale != [2]float32{} || rm.UV.Offset != [2]float32{} {
+		m.UVTransform = render3d.UVTransform{Scale: rm.UV.Scale, Offset: rm.UV.Offset}.Normalized()
 	}
 	if c, ok := rm.EmissiveColor(); ok {
 		er, eg, eb, _ := c.Components()
