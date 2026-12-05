@@ -776,8 +776,8 @@ func (p *TimelinePlayer) evalActor(id string, at time.Duration) (vec2, string) {
 				toY = *cl.ToY
 			}
 			e := cl.Easing.At(u)
-			pos.x = lerpFloat32(fromX, toX, e)
-			pos.y = lerpFloat32(fromY, toY, e)
+			pos.x = lerpEased(fromX, toX, e)
+			pos.y = lerpEased(fromY, toY, e)
 			if active && cl.State != "" {
 				activeState = cl.State
 			}
@@ -798,8 +798,8 @@ func (p *TimelinePlayer) evalActor(id string, at time.Duration) (vec2, string) {
 			}
 			elapsed := min(at, end) - start
 			factor := patrolFactor(fromX, fromY, toX, toY, elapsed, u, cl.Speed, cl.Easing)
-			pos.x = lerpFloat32(fromX, toX, factor)
-			pos.y = lerpFloat32(fromY, toY, factor)
+			pos.x = lerpEased(fromX, toX, factor)
+			pos.y = lerpEased(fromY, toY, factor)
 			if active && cl.State != "" {
 				activeState = cl.State
 			}
@@ -903,8 +903,9 @@ func (p *TimelinePlayer) evalCamera(at time.Duration) camPose {
 					cam.hasZoom = true
 				}
 				e := cl.Easing.At(u)
-				cam.x = lerpFloat32(startX, endX, e)
-				cam.y = lerpFloat32(startY, endY, e)
+				cam.x = lerpEased(startX, endX, e)
+				cam.y = lerpEased(startY, endY, e)
+				// Zoom keeps the clamped lerp, so an overshooting easing holds it between its endpoints and never drives it to zero or below.
 				cam.zoom = lerpFloat32(startZoom, endZoom, e)
 			}
 		}
@@ -1109,4 +1110,12 @@ func lerpFloat32(a, b float32, t float64) float32 {
 		return b
 	}
 	return float32(float64(a) + float64((float64(b)-float64(a))*t))
+}
+
+// lerpEased is lerpFloat32 for an eased progress that may leave [0, 1]: an overshooting easing such as back_out or elastic_out carries the value past b (or behind a) instead of holding at the endpoint, while progress inside [0, 1] gives exactly what lerpFloat32 gives.
+func lerpEased(a, b float32, e float64) float32 {
+	if e >= 0 && e <= 1 {
+		return lerpFloat32(a, b, e)
+	}
+	return float32(float64(a) + (float64(b)-float64(a))*e)
 }

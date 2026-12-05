@@ -19,7 +19,14 @@ const (
 	defaultNear3D   = 0.1
 	defaultFar3D    = 1000.0
 	defaultFOVDeg3D = 60.0
+	// minEasedFOVDeg keeps an overshooting easing on a camera move from driving the field of view to zero or a straight angle.
+	minEasedFOVDeg = 1.0
 )
+
+// pathProgress clamps eased progress to [0, 1] for a path lookup, so an overshooting easing (back_*, elastic_*) keeps a dolly or move3d between the path's start and end instead of wrapping around a closed path to its far side.
+func pathProgress(e float64) float32 {
+	return float32(min(max(e, 0), 1))
+}
 
 // Scene3DTarget connects a TimelinePlayer to a 3D scene: a built scenemodel scene and/or renderer, node lookup, anim3d state machines or animation graphs, gameplay camera for blendOut, and default projection parameters.
 type Scene3DTarget struct {
@@ -773,8 +780,9 @@ func (p *TimelinePlayer) evalActor3D(id string, at time.Duration) (actorPose3D, 
 			var autoDir math3d.Vec3
 			if cl.Path != "" {
 				curve := p.paths3D[cl.Path]
-				newPos = curve.Point(float32(e))
-				autoDir = curve.Tangent(float32(e))
+				pe := pathProgress(e)
+				newPos = curve.Point(pe)
+				autoDir = curve.Tangent(pe)
 			} else if cl.ToPos != nil {
 				from := startPos
 				if cl.FromPos != nil {
@@ -816,7 +824,12 @@ func (p *TimelinePlayer) evalActor3D(id string, at time.Duration) (actorPose3D, 
 				if cl.FromScale != nil {
 					from = vec3FromArr(*cl.FromScale)
 				}
-				next.scale = from.Lerp(vec3FromArr(*cl.ToScale), float32(e))
+				to := vec3FromArr(*cl.ToScale)
+				next.scale = from.Lerp(to, float32(e))
+				if e < 0 || e > 1 {
+					// An overshooting easing must not carry a scale through zero and mirror the mesh: floor each component at zero, or at the smaller endpoint when an endpoint is authored negative.
+					next.scale = next.scale.Max(from.Min(to).Min(math3d.Vec3{}))
+				}
 				next.scaleKeyed = true
 			}
 			pose = next
@@ -1012,6 +1025,12 @@ func (p *TimelinePlayer) evalCamera3D(at time.Duration) scene3d.Camera {
 					endCam.LookAt(lookEnd, math3d.Vec3Up())
 				}
 				cam = startCam.Lerp(&endCam, float32(e))
+				if e < 0 || e > 1 {
+					// An overshooting easing must keep the field of view a valid angle: hold it inside (minEasedFOV, 180 degrees - minEasedFOV), widened to the endpoints when they lie outside that range.
+					lo := min(startCam.Projection.FOVY, endCam.Projection.FOVY, math3d.DegToRad(minEasedFOVDeg))
+					hi := max(startCam.Projection.FOVY, endCam.Projection.FOVY, math3d.DegToRad(180-minEasedFOVDeg))
+					cam.Projection.FOVY = math3d.Clamp(cam.Projection.FOVY, lo, hi)
+				}
 			case ActionOrbit:
 				var center math3d.Vec3
 				if cl.LookAt != nil {
@@ -1023,7 +1042,7 @@ func (p *TimelinePlayer) evalCamera3D(at time.Duration) scene3d.Camera {
 				if cl.StartAngle != nil {
 					startDeg = *cl.StartAngle
 				}
-				angleRad := math3d.DegToRad(lerpFloat32(startDeg, *cl.EndAngle, e))
+				angleRad := math3d.DegToRad(lerpEased(startDeg, *cl.EndAngle, e))
 				height := float32(0)
 				if cl.Height != nil {
 					height = *cl.Height
@@ -1039,7 +1058,8 @@ func (p *TimelinePlayer) evalCamera3D(at time.Duration) scene3d.Camera {
 				cam.Projection = p.defaultProjection3D(cam.Projection, cl.FOV)
 			case ActionDolly:
 				curve := p.paths3D[cl.Path]
-				cam.Pos = curve.Point(float32(e))
+				pe := pathProgress(e)
+				cam.Pos = curve.Point(pe)
 				switch {
 				case cl.Target != "":
 					look := p.worldPos3DAt(cl.Target, evalT).Add(vec3Opt(cl.Offset))
@@ -1047,7 +1067,7 @@ func (p *TimelinePlayer) evalCamera3D(at time.Duration) scene3d.Camera {
 				case cl.LookAt != nil:
 					cam.LookAt(vec3FromArr(*cl.LookAt), math3d.Vec3Up())
 				default:
-					if tan := curve.Tangent(float32(e)); tan.LenSq() > 1e-8 {
+					if tan := curve.Tangent(pe); tan.LenSq() > 1e-8 {
 						cam.Rot = math3d.LookRotation(tan, math3d.Vec3Up())
 					}
 				}
