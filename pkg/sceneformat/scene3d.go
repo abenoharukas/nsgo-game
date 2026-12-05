@@ -322,7 +322,7 @@ const (
 	SkyGradient SkyKind = "gradient"
 	// SkyHDR loads an equirectangular Radiance .hdr panorama from SkyDoc.HDR into an HDR cubemap for both skybox rendering and image-based lighting.
 	SkyHDR SkyKind = "hdr"
-	// SkyProcedural draws an artist-tuned gradient with an optional sun disk; its colors and controls are baked by the renderer.
+	// SkyProcedural describes an artist-tuned procedural sky (SkyDoc.Top, Horizon, Ground, HorizonCurve, SunDiskScale). The scene format records it for sky bakers; the renderer draws no sky for it yet.
 	SkyProcedural SkyKind = "procedural"
 	// SkyPhysical describes a physically based atmospheric sky. The scene format records it for sky bakers; the renderer draws no sky for it yet.
 	SkyPhysical SkyKind = "physical"
@@ -336,17 +336,17 @@ type SkyDoc struct {
 	Color string `yaml:"color,omitempty"`
 	// Zenith is the upper-hemisphere CSS color of a SkyGradient sky; empty defaults to "#3d6194". Refused on other sky kinds.
 	Zenith string `yaml:"zenith,omitempty"`
-	// Horizon is the horizon-band CSS color of a SkyGradient sky; empty defaults to "#a8b8c7". Refused on other sky kinds.
+	// Horizon is the horizon-band CSS color of a SkyGradient or SkyProcedural sky; empty defaults to "#a8b8c7". A procedural sky records it for sky bakers; the renderer does not read it there yet. Refused on other sky kinds.
 	Horizon string `yaml:"horizon,omitempty"`
-	// Ground is the lower-hemisphere CSS color of a SkyGradient sky; empty defaults to "#2b2b2e". Refused on other sky kinds.
+	// Ground is the lower-hemisphere CSS color of a SkyGradient or SkyProcedural sky; empty defaults to "#2b2b2e". A procedural sky records it for sky bakers; the renderer does not read it there yet. Refused on other sky kinds.
 	Ground string `yaml:"ground,omitempty"`
 	// HDR is the slash-separated path from the project root to an equirectangular Radiance .hdr or .pic panorama for a SkyHDR sky, such as "env/studio.hdr". Required for SkyHDR and refused on other sky kinds.
 	HDR string `yaml:"hdr,omitempty"`
-	// Top is the CSS color at the top of a procedural or physical sky. Procedural skies bake it into the upper hemisphere.
+	// Top is the CSS color at the top of a procedural or physical sky. The scene format records it for sky bakers; the renderer does not read it yet.
 	Top string `yaml:"top,omitempty"`
-	// HorizonCurve shapes how a procedural or physical sky blends toward the horizon; must be non-negative.
+	// HorizonCurve shapes how a procedural or physical sky blends toward the horizon; must be non-negative. Recorded for sky bakers; the renderer does not read it yet.
 	HorizonCurve float32 `yaml:"horizonCurve,omitempty" schema:"minimum=0"`
-	// Rotation rotates a procedural or physical sky about the X, Y and Z axes.
+	// Rotation rotates the sky about the X, Y and Z axes, for example to turn a day-night cycle. Recorded for sky bakers; the renderer does not read it yet.
 	Rotation [3]float32 `yaml:"rotation,omitempty"`
 	// Update selects when the sky's radiance is recomputed: "automatic", "incremental" or "everyFrame"; empty leaves it to the renderer.
 	Update string `yaml:"update,omitempty" schema:"enum=automatic|incremental|everyFrame"`
@@ -914,6 +914,9 @@ func validateSky(p []string, s *SkyDoc) error {
 	} {
 		if f.val == "" {
 			continue
+		}
+		if f.name == "zenith" && s.Kind != SkyGradient {
+			return fieldErr(at(p, f.name), "sceneformat: environment sky %s is only valid for kind %q, not %q", f.name, SkyGradient, s.Kind)
 		}
 		if s.Kind != SkyGradient && s.Kind != SkyProcedural {
 			return fieldErr(at(p, f.name), "sceneformat: environment sky %s is only valid for kinds %q and %q, not %q", f.name, SkyGradient, SkyProcedural, s.Kind)
