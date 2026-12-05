@@ -351,7 +351,7 @@ func TestNewTimelinePlayerRefusesBadIKChains(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err = cutscene.NewTimelinePlayer(c, cutscene.TimelineTarget{Scene3D: &cutscene.Scene3DTarget{Built: built}})
-		if err == nil || !strings.Contains(err.Error(), "chain root") {
+		if err == nil || !strings.Contains(err.Error(), `chain joint "hip" has non-uniform scale`) {
 			t.Fatalf("NewTimelinePlayer error = %v, want root scale refusal", err)
 		}
 	})
