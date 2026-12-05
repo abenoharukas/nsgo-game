@@ -506,4 +506,32 @@ func TestEnvironmentRequiresToneMapPass(t *testing.T) {
 	if !e.RequiresToneMapPass() {
 		t.Fatal("color adjustments not detected")
 	}
+	lut := scenemodel.Environment{LUTImage: image.NewNRGBA(image.Rect(0, 0, 4, 2))}
+	if !lut.RequiresToneMapPass() {
+		t.Fatal("LUT without enabled color adjustments not detected")
+	}
+
+	build := func(env *sceneformat.EnvironmentDoc) scenemodel.Environment {
+		t.Helper()
+		doc := &sceneformat.SceneDoc{
+			Version:     sceneformat.CurrentVersion,
+			Name:        "ToneMap",
+			Environment: env,
+			Layers:      []sceneformat.LayerDoc{{Name: "world"}},
+		}
+		built, err := scenemodel.Build(doc, scene3d.NewScene().Root(), nil)
+		if err != nil {
+			t.Fatalf("Build: %v", err)
+		}
+		return built.Environment
+	}
+	if build(nil).RequiresToneMapPass() {
+		t.Error("scene without an environment requires a tone map pass")
+	}
+	if build(&sceneformat.EnvironmentDoc{Tonemapping: sceneformat.TonemapACES}).RequiresToneMapPass() {
+		t.Error("environment without adjustments requires a tone map pass")
+	}
+	if !build(&sceneformat.EnvironmentDoc{Adjustments: &sceneformat.ColorAdjustDoc{Saturation: 0.5}}).RequiresToneMapPass() {
+		t.Error("environment.adjustments not detected")
+	}
 }
