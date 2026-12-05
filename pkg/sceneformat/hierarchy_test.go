@@ -583,3 +583,16 @@ func TestSyncRecomposesAnEditedObjectAndItsChildren(t *testing.T) {
 		}
 	}
 }
+
+func TestClampedTransform2DAndHierarchy(t *testing.T) {
+	minX, maxX := float32(-2), float32(3)
+	minScale, maxScale := float32(0.5), float32(2)
+	o := &sceneformat.ObjectDoc{ID: "limited", X: 10, Y: -4, Rotation: 2, ScaleX: sceneformat.Float32(4), ScaleY: sceneformat.Float32(0.25), Limits: map[string]sceneformat.TransformLimit{
+		"x": {Min: &minX, Max: &maxX}, "rotation": {Max: sceneformat.Float32(1)},
+		"scaleX": {Min: &minScale, Max: &maxScale}, "scaleY": {Min: &minScale, Max: &maxScale},
+	}}
+	x, y, rotation, sx, sy := o.ClampedTransform2D()
+	if x != 3 || y != -4 || rotation != 1 || sx != 2 || sy != 0.5 {
+		t.Fatalf("clamped transform = (%v,%v,%v,%v,%v)", x, y, rotation, sx, sy)
+	}
+}
