@@ -276,7 +276,7 @@ type Clip struct {
 	Duration Duration `yaml:"duration" schema:"required"`
 	// Easing is the interpolation curve for motion, camera pans and blend ramps: "linear" (default), "easeIn", "easeOut", "easeInOut" or "hold".
 	Easing Easing `yaml:"easing,omitempty" schema:"enum=linear|easeIn|easeOut|easeInOut|hold"`
-	// Action selects the operation on a camera track ("hold", "pan", "follow" in 2D; "shot", "move", "orbit", "dolly", "useCamera" in 3D) or actor track ("walk", "state", "drop", "patrol" in 2D; "move3d", "state" in 3D).
+	// Action selects the operation on a camera track ("hold", "pan", "follow" in 2D; "shot", "move", "orbit", "dolly", "useCamera", "shake" in 3D) or actor track ("walk", "state", "drop", "patrol" in 2D; "move3d", "state" in 3D).
 	Action Action `yaml:"action,omitempty" schema:"enum=hold|pan|follow|shot|move|orbit|dolly|useCamera|shake|walk|state|drop|patrol|move3d"`
 	// Target is the scene object ID a camera clip holds on, pans to, follows, looks at, orbits or activates ("useCamera"), the goal object whose world position an "ik" or "aim" clip uses, or an optional target object ID for a particle control clip.
 	Target string `yaml:"target,omitempty"`
@@ -314,17 +314,17 @@ type Clip struct {
 	ToEuler *[3]float32 `yaml:"toEuler,omitempty,flow"`
 	// Offset is an optional 3D world-space offset [x, y, z] added to a 3D camera clip's target object position.
 	Offset *[3]float32 `yaml:"offset,omitempty,flow"`
-	// ShakePosAmplitude is the world-space position amplitude for a seeded shake clip.
+	// ShakePosAmplitude is the optional per-axis world-space position amplitude [x, y, z] (non-negative) of a 3D camera "shake" clip; it defaults to camera.DefaultImpulseProfile's.
 	ShakePosAmplitude *[3]float32 `yaml:"posAmplitude,omitempty,flow"`
-	// ShakeRotAmplitude is the pitch, yaw and roll amplitude in degrees for a seeded shake clip.
+	// ShakeRotAmplitude is the optional pitch, yaw and roll amplitude in degrees [x, y, z] (non-negative) of a 3D camera "shake" clip; it defaults to camera.DefaultImpulseProfile's.
 	ShakeRotAmplitude *[3]float32 `yaml:"rotAmplitude,omitempty,flow"`
-	// ShakeFrequency is the noise frequency in cycles per second.
-	ShakeFrequency *float32 `yaml:"frequency,omitempty"`
-	// ShakeDecay is the linear strength decay per second.
-	ShakeDecay *float32 `yaml:"decay,omitempty"`
-	// ShakeStrength is the initial shake strength.
-	ShakeStrength *float32 `yaml:"strength,omitempty"`
-	// ShakeSeed selects the deterministic shake pattern.
+	// ShakeFrequency is the optional noise frequency in cycles per second (positive) of a 3D camera "shake" clip; it defaults to 18.
+	ShakeFrequency *float32 `yaml:"frequency,omitempty" schema:"exclusiveMinimum=0"`
+	// ShakeDecay is the optional strength lost per second (non-negative; 0 keeps the strength constant) of a 3D camera "shake" clip; it defaults to 2.5.
+	ShakeDecay *float32 `yaml:"decay,omitempty" schema:"minimum=0"`
+	// ShakeStrength is the optional initial strength (non-negative) of a 3D camera "shake" clip; amplitudes scale with its square. It defaults to 1.
+	ShakeStrength *float32 `yaml:"strength,omitempty" schema:"minimum=0"`
+	// ShakeSeed selects the deterministic noise pattern of a 3D camera "shake" clip; 0 uses a fixed default seed.
 	ShakeSeed uint64 `yaml:"seed,omitempty"`
 	// FOV is the optional vertical field of view in degrees, in (0, 180), for 3D camera clips ("shot", "move", "orbit", "dolly", "useCamera").
 	FOV *float32 `yaml:"fov,omitempty" schema:"exclusiveMinimum=0,exclusiveMaximum=180"`
@@ -918,6 +918,7 @@ func checkClip(ti, ci int, tr *Track, cl *Clip, length time.Duration, clipIDs ma
 		{"radius", cl.Radius}, {"height", cl.Height}, {"startAngle", cl.StartAngle}, {"endAngle", cl.EndAngle},
 		{"fromYaw", cl.FromYaw}, {"toYaw", cl.ToYaw},
 		{"speed", cl.Speed}, {"volume", cl.Volume},
+		{"frequency", cl.ShakeFrequency}, {"decay", cl.ShakeDecay}, {"strength", cl.ShakeStrength},
 	} {
 		if err := checkFinitePtr(cPath, prefix, fp.name, fp.p); err != nil {
 			return err
@@ -941,6 +942,7 @@ func checkClip(ti, ci int, tr *Track, cl *Clip, length time.Duration, clipIDs ma
 		{"fromRot", cl.FromRot}, {"toRot", cl.ToRot},
 		{"fromScale", cl.FromScale}, {"toScale", cl.ToScale},
 		{"targetPos", cl.TargetPos}, {"pole", cl.Pole},
+		{"posAmplitude", cl.ShakePosAmplitude}, {"rotAmplitude", cl.ShakeRotAmplitude},
 	} {
 		if err := checkFiniteVec3Ptr(cPath, prefix, vp.name, vp.v); err != nil {
 			return err
@@ -995,7 +997,12 @@ func has3DCameraFields(cl *Clip) bool {
 		cl.FromEuler != nil || cl.ToEuler != nil ||
 		cl.Offset != nil || cl.FOV != nil || cl.FromFOV != nil ||
 		cl.Path != "" || cl.Radius != nil || cl.Height != nil ||
-		cl.StartAngle != nil || cl.EndAngle != nil || cl.ShakePosAmplitude != nil || cl.ShakeRotAmplitude != nil || cl.ShakeFrequency != nil || cl.ShakeDecay != nil || cl.ShakeStrength != nil || cl.ShakeSeed != 0
+		cl.StartAngle != nil || cl.EndAngle != nil || hasShakeFields(cl)
+}
+
+// hasShakeFields reports whether cl sets any field that only a 3D camera "shake" clip uses.
+func hasShakeFields(cl *Clip) bool {
+	return cl.ShakePosAmplitude != nil || cl.ShakeRotAmplitude != nil || cl.ShakeFrequency != nil || cl.ShakeDecay != nil || cl.ShakeStrength != nil || cl.ShakeSeed != 0
 }
 
 func has3DActorFields(cl *Clip) bool {
@@ -1038,7 +1045,7 @@ func hasAimOther3DFields(cl *Clip) bool {
 }
 
 func checkAimClip(cPath, prefix string, cl *Clip) error {
-	if cl.Action != "" || has2DCameraFields(cl) || hasAimOther3DFields(cl) || has3DActorFields(cl) || cl.State != "" || cl.Crossfade != 0 || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Hold || cl.Cutscene != "" || cl.Particles != "" || cl.Pole != nil || len(cl.Custom) > 0 {
+	if cl.Action != "" || has2DCameraFields(cl) || hasAimOther3DFields(cl) || hasShakeFields(cl) || has3DActorFields(cl) || cl.State != "" || cl.Crossfade != 0 || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Hold || cl.Cutscene != "" || cl.Particles != "" || cl.Pole != nil || len(cl.Custom) > 0 {
 		return loaderr.Errorf(cPath, "keep only target or targetPos, offset, axis, easeIn, easeOut and easing on an aim clip", "%s (aim): uses fields belonging to another track kind", prefix)
 	}
 	hasTarget := strings.TrimSpace(cl.Target) != ""
@@ -1100,20 +1107,34 @@ func checkCameraClip(cPath, prefix string, cl *Clip) error {
 			return loaderr.Errorf(loaderr.Join(cPath, "target"), "set target to the scene object id to follow", "%s (camera follow): requires target", prefix)
 		}
 	case ActionShake:
-		if has2DCameraFields(cl) || cl.Pos != nil || cl.LookAt != nil || cl.Euler != nil || cl.FromPos != nil || cl.ToPos != nil || cl.FromLookAt != nil || cl.ToLookAt != nil || cl.FromEuler != nil || cl.ToEuler != nil || cl.Offset != nil || cl.FOV != nil || cl.FromFOV != nil || cl.Path != "" || cl.Radius != nil || cl.Height != nil || cl.StartAngle != nil || cl.EndAngle != nil || strings.TrimSpace(cl.Target) != "" {
-			return loaderr.Errorf(cPath, "remove pose fields from a camera shake clip", "%s (camera shake): pose fields are not valid", prefix)
+		if has2DCameraFields(cl) || hasAimOther3DFields(cl) || cl.Offset != nil || strings.TrimSpace(cl.Target) != "" {
+			return loaderr.Errorf(cPath, "keep only posAmplitude, rotAmplitude, frequency, decay, strength, seed and easing on a camera shake clip", "%s (camera shake): pose fields are not valid on shake", prefix)
 		}
-		for name, v := range map[string]*float32{"frequency": cl.ShakeFrequency, "decay": cl.ShakeDecay, "strength": cl.ShakeStrength} {
-			if v != nil && (*v < 0 || math.IsNaN(float64(*v)) || math.IsInf(float64(*v), 0)) {
-				return loaderr.Errorf(loaderr.Join(cPath, name), "set a finite non-negative value", "%s (camera shake): %s must be finite and non-negative", prefix, name)
+		if cl.ShakeFrequency != nil && *cl.ShakeFrequency <= 0 {
+			return loaderr.Errorf(loaderr.Join(cPath, "frequency"), "set frequency to a positive number of cycles per second, or omit it for the default 18", "%s (camera shake): frequency must be positive, got %v", prefix, *cl.ShakeFrequency)
+		}
+		for _, fp := range []struct {
+			name string
+			p    *float32
+		}{{"decay", cl.ShakeDecay}, {"strength", cl.ShakeStrength}} {
+			if fp.p != nil && *fp.p < 0 {
+				return loaderr.Errorf(loaderr.Join(cPath, fp.name), "set "+fp.name+" to zero or a positive number", "%s (camera shake): %s must not be negative, got %v", prefix, fp.name, *fp.p)
 			}
 		}
-		if cl.ShakeFrequency != nil && *cl.ShakeFrequency == 0 {
-			return loaderr.Errorf(loaderr.Join(cPath, "frequency"), "set frequency above zero", "%s (camera shake): frequency must be positive", prefix)
+		for _, vp := range []struct {
+			name string
+			v    *[3]float32
+		}{{"posAmplitude", cl.ShakePosAmplitude}, {"rotAmplitude", cl.ShakeRotAmplitude}} {
+			if vp.v != nil && (vp.v[0] < 0 || vp.v[1] < 0 || vp.v[2] < 0) {
+				return loaderr.Errorf(loaderr.Join(cPath, vp.name), "set every "+vp.name+" component to zero or a positive number", "%s (camera shake): %s components must not be negative, got %v", prefix, vp.name, *vp.v)
+			}
 		}
 	case ActionShot:
 		if has2DCameraFields(cl) {
 			return loaderr.Errorf(cPath, "remove 2D camera fields from a 3D shot clip", "%s (camera shot): 2D fields are not valid on 3D shot", prefix)
+		}
+		if hasShakeFields(cl) {
+			return loaderr.Errorf(cPath, "remove posAmplitude, rotAmplitude, frequency, decay, strength and seed, or change action to shake", "%s (camera shot): shake fields are only valid on shake", prefix)
 		}
 		if cl.FromPos != nil || cl.ToPos != nil || cl.FromLookAt != nil || cl.ToLookAt != nil || cl.FromEuler != nil || cl.ToEuler != nil || cl.FromFOV != nil || cl.Path != "" || cl.Radius != nil || cl.Height != nil || cl.StartAngle != nil || cl.EndAngle != nil {
 			return loaderr.Errorf(cPath, "remove fields that do not belong on a camera shot clip", "%s (camera shot): uses fields belonging to another camera action", prefix)
@@ -1143,6 +1164,9 @@ func checkCameraClip(cPath, prefix string, cl *Clip) error {
 	case ActionMove:
 		if has2DCameraFields(cl) {
 			return loaderr.Errorf(cPath, "remove 2D camera fields from a 3D move clip", "%s (camera move): 2D fields are not valid on 3D move", prefix)
+		}
+		if hasShakeFields(cl) {
+			return loaderr.Errorf(cPath, "remove posAmplitude, rotAmplitude, frequency, decay, strength and seed, or change action to shake", "%s (camera move): shake fields are only valid on shake", prefix)
 		}
 		if cl.Pos != nil || cl.LookAt != nil || cl.Euler != nil || cl.Path != "" || cl.Radius != nil || cl.Height != nil || cl.StartAngle != nil || cl.EndAngle != nil {
 			return loaderr.Errorf(cPath, "use fromPos/toPos, fromLookAt/toLookAt, fromEuler/toEuler, target and fromFov/fov on a camera move clip", "%s (camera move): uses fields belonging to another camera action", prefix)
@@ -1182,6 +1206,9 @@ func checkCameraClip(cPath, prefix string, cl *Clip) error {
 		if has2DCameraFields(cl) {
 			return loaderr.Errorf(cPath, "remove 2D camera fields from a 3D orbit clip", "%s (camera orbit): 2D fields are not valid on 3D orbit", prefix)
 		}
+		if hasShakeFields(cl) {
+			return loaderr.Errorf(cPath, "remove posAmplitude, rotAmplitude, frequency, decay, strength and seed, or change action to shake", "%s (camera orbit): shake fields are only valid on shake", prefix)
+		}
 		if cl.Pos != nil || cl.Euler != nil || cl.FromPos != nil || cl.ToPos != nil || cl.FromLookAt != nil || cl.ToLookAt != nil || cl.FromEuler != nil || cl.ToEuler != nil || cl.FromFOV != nil || cl.Path != "" {
 			return loaderr.Errorf(cPath, "remove fields that do not belong on a camera orbit clip", "%s (camera orbit): uses fields belonging to another camera action", prefix)
 		}
@@ -1203,6 +1230,9 @@ func checkCameraClip(cPath, prefix string, cl *Clip) error {
 		if has2DCameraFields(cl) {
 			return loaderr.Errorf(cPath, "remove 2D camera fields from a 3D dolly clip", "%s (camera dolly): 2D fields are not valid on 3D dolly", prefix)
 		}
+		if hasShakeFields(cl) {
+			return loaderr.Errorf(cPath, "remove posAmplitude, rotAmplitude, frequency, decay, strength and seed, or change action to shake", "%s (camera dolly): shake fields are only valid on shake", prefix)
+		}
 		if cl.Pos != nil || cl.Euler != nil || cl.FromPos != nil || cl.ToPos != nil || cl.FromLookAt != nil || cl.ToLookAt != nil || cl.FromEuler != nil || cl.ToEuler != nil || cl.FromFOV != nil || cl.Radius != nil || cl.Height != nil || cl.StartAngle != nil || cl.EndAngle != nil {
 			return loaderr.Errorf(cPath, "remove fields that do not belong on a camera dolly clip", "%s (camera dolly): uses fields belonging to another camera action", prefix)
 		}
@@ -1220,6 +1250,9 @@ func checkCameraClip(cPath, prefix string, cl *Clip) error {
 		if has2DCameraFields(cl) {
 			return loaderr.Errorf(cPath, "remove 2D camera fields from a 3D useCamera clip", "%s (camera useCamera): 2D fields are not valid on useCamera", prefix)
 		}
+		if hasShakeFields(cl) {
+			return loaderr.Errorf(cPath, "remove posAmplitude, rotAmplitude, frequency, decay, strength and seed, or change action to shake", "%s (camera useCamera): shake fields are only valid on shake", prefix)
+		}
 		if cl.Pos != nil || cl.LookAt != nil || cl.Euler != nil || cl.FromPos != nil || cl.ToPos != nil || cl.FromLookAt != nil || cl.ToLookAt != nil || cl.FromEuler != nil || cl.ToEuler != nil || cl.Offset != nil || cl.FromFOV != nil || cl.Path != "" || cl.Radius != nil || cl.Height != nil || cl.StartAngle != nil || cl.EndAngle != nil {
 			return loaderr.Errorf(cPath, "remove fields other than target and optional fov from a useCamera clip", "%s (camera useCamera): uses fields belonging to another camera action", prefix)
 		}
@@ -1227,7 +1260,7 @@ func checkCameraClip(cPath, prefix string, cl *Clip) error {
 			return loaderr.Errorf(loaderr.Join(cPath, "target"), "set target to the 3D camera object id in the scene", "%s (camera useCamera): requires target", prefix)
 		}
 	default:
-		return loaderr.Errorf(loaderr.Join(cPath, "action"), "set action to hold, pan, follow, shot, move, orbit, dolly or useCamera", "%s (camera): unknown action %q (want hold, pan, follow, shot, move, orbit, dolly, useCamera or shake)", prefix, cl.Action)
+		return loaderr.Errorf(loaderr.Join(cPath, "action"), "set action to hold, pan, follow, shot, move, orbit, dolly, useCamera or shake", "%s (camera): unknown action %q (want hold, pan, follow, shot, move, orbit, dolly, useCamera or shake)", prefix, cl.Action)
 	}
 	return nil
 }
@@ -1237,7 +1270,7 @@ func checkActorClip(cPath, prefix string, cl *Clip) error {
 		cl.Pos != nil || cl.LookAt != nil || cl.Euler != nil ||
 		cl.FromLookAt != nil || cl.ToLookAt != nil || cl.FromEuler != nil || cl.ToEuler != nil ||
 		cl.Offset != nil || cl.FOV != nil || cl.FromFOV != nil ||
-		cl.Radius != nil || cl.Height != nil || cl.StartAngle != nil || cl.EndAngle != nil ||
+		cl.Radius != nil || cl.Height != nil || cl.StartAngle != nil || cl.EndAngle != nil || hasShakeFields(cl) ||
 		cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || hasExtendedClipFields(cl) {
 		return loaderr.Errorf(cPath, "remove fields that do not belong on an actor clip", "%s (actor): uses fields belonging to another track kind", prefix)
 	}
