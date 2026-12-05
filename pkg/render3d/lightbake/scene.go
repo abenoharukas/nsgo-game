@@ -159,7 +159,7 @@ func BakeScene(doc *sceneformat.SceneDoc, resolver scenemodel.ModelResolver, sce
 		if dir.LenSq() <= 1e-12 {
 			dir = math3d.Vec3Forward()
 		}
-		col := parseCSSLinearRGB(l.Doc.EffectiveColor())
+		col := lightLinearColor(&l.Doc)
 		intensity := l.Doc.EffectiveIntensity()
 		var kind LightKind
 		switch l.Doc.Kind {
@@ -398,6 +398,18 @@ func buildBakeSky(env *scenemodel.Environment) Sky {
 		s.Enabled = false
 	}
 	return s
+}
+
+// lightLinearColor returns a static light's linear RGB tint the way scenemodel shades it in real time: its CSS color converted to linear light, multiplied component-wise by render3d.BlackbodyColor of its temperature when one is set.
+func lightLinearColor(doc *sceneformat.LightDoc) math3d.Vec3 {
+	c := parseCSSLinearRGB(doc.EffectiveColor())
+	if doc.Temperature != nil {
+		t := render3d.BlackbodyColor(*doc.Temperature)
+		c.X *= t.X
+		c.Y *= t.Y
+		c.Z *= t.Z
+	}
+	return c
 }
 
 func parseCSSLinearRGB(css string) math3d.Vec3 {
