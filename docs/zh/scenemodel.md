@@ -97,8 +97,6 @@ glTF 材质的所有贴图都保留在部件的 `Material` 中：`BaseColorTextu
 
 ## 绘制
 
-`RenderImage` 会通过 `render3d.PostStack3D` 解析所选相机的 `dof`。省略的焦距与范围默认为 5 和 2，`maxBlur` 是输出像素半径，启用景深时会拒绝 MSAA。
-
 `Built.AppendDrawItems` 为每个可见且启用的节点的每个部件追加一个 `render3d.DrawItem`，带有节点的世界矩阵、部件的世界包围盒，以及它的网格、材质和管线 ID，供游戏自己的 `render3d.Queue` 使用。`Built.Part` 把条目的 ID 映射回它的 drawable 和部件。
 
 `Renderer` 在 `gpu.Device` 上绘制一个 `Built`：它把每个网格、纹理（`Texture.KTX2` 以 sRGB 走 `render3d.LoadKTX2` 直接转码为设备支持的块压缩格式，PNG/JPEG `Texture.Image` 走 `render3d.UploadTexture`）、天空立方体贴图、IBL 预滤波贴图与阴影贴图上传一次，在 `RenderStats.TextureBytes` 中计入常驻 GPU 纹理显存，并通过 `render3d.ClusteredLightSystem` 进行集群前向光照。每帧调用 `PrepareScene(cam)` 上传相机、场景光源（`Built.SceneLights`）、阴影、雾效、IBL 和色调映射（或调用 `Prepare(cam, lights)` 覆盖为自定义 `render3d.LightRig`），在开启阴影时于主渲染通道前调用 `RecordShadows(frame)`，以 `ClearColor(fallback)` 清屏，并在主通道中依次调用 `DrawSky(pass)` 与 `Draw(pass)`。当绘制目标尺寸与 `dev.SurfaceSize()` 不同时，在 `PrepareScene` 前调用 `SetViewport(width, height)`；`ClusteredLights()` 暴露底层 `*render3d.ClusteredLightSystem` 以便查询运行模式与每帧统计，`RendererOptions.ClusterConfig` 可覆盖默认配置：
@@ -158,7 +156,30 @@ pass.End()
 
 在 `LinearOutput` 下，`ClearColor` 返回 `sky: color` 的线性颜色，`DrawSky` 再以完整浮点精度重绘它，因此背景和几何体经过同一套调色。场景通道会保存深度，后续通道可以采样 `DepthTexture()`（`SampleCount` 大于 1 时为多重采样纹理）。`RenderPassDesc` 和 `Resolve` 在稳态下不分配内存，`Resize` 随视图尺寸调整。没有调整时，对每种算子、天空和雾效，结果与着色器内色调映射的差异每通道不超过 2/255。编辑器视口和直接使用的 `Renderer` 保留着色器内色调映射。
 
-`Environment.RequiresToneMapPass()` 报告构建后的环境是否带有只有这条路径才会应用的调整或 LUT；渲染循环可以用它决定只在场景需要时才通过 `PostTarget` 绘制。它返回 true 时（即场景设置了 `environment.adjustments` 时）`RenderImage` 走这条路径，设置 `RenderImageOptions.HDR` 时总是走；遇到无光照着色或 HDR 目标无法匹配的 MSAA 采样数时，它返回错误，而不是输出未调色的画面。自动曝光、泛光、SSAO、景深和 SSR 尚未接入场景文件。
+`Environment.RequiresToneMapPass()` 报告构建后的环境是否带有只有这条路径才会应用的调整或 LUT；渲染循环可以用它决定只在场景需要时才通过 `PostTarget` 绘制。它返回 true 时（即场景设置了 `environment.adjustments` 时）`RenderImage` 走这条路径，设置 `RenderImageOptions.HDR` 时总是走；遇到无光照着色或 HDR 目标无法匹配的 MSAA 采样数时，它返回错误，而不是输出未调色的画面。自动曝光、泛光、SSAO 和 SSR 尚未接入场景文件；相机的景深已经接入（见下文）。
+
+### 景深
+
+`Camera.DepthOfField(cam, pixelScale)` 把相机的 `dof` 解析为针对 `cam` 的 `render3d.DepthOfFieldConfig`。`cam` 是用 `SceneCamera` 从该相机构建的 `*scene3d.Camera`，它的投影提供裁剪面以及深度是否为正交。省略的 `focusDistance` 与 `focusRange` 取 5 和 2。`maxBlur` 是以输出像素计的半径，渲染目标为输出分辨率的 `pixelScale` 倍时乘以 `pixelScale`（0 或更小的值按 1 处理）。相机没有 `dof` 或 `maxBlur` 为 0 时返回 false。`Built.ActiveDepthOfField(aspect, pixelScale)` 对当前活动相机做同样的解析。
+
+`RenderImage` 会应用所选相机（`CameraID` 指定的相机或活动相机）的景深，直接路径和 HDR 路径都会应用，因此调色后的场景同样保留模糊。景深通道采样单采样深度，所以启用景深时 `RenderImage` 拒绝大于 1 的 MSAA 采样数。没有 `dof` 的场景渲染结果与以前完全相同。
+
+自行录制场景通道的调用方（例如编辑器视口）以单采样把场景渲染到一张可采样的颜色纹理和一张由通道存储的 `gpu.FormatDepth32Float` 深度纹理（`RendererOptions.DepthFormat` 设为同一格式），然后用解析出的配置调用 `render3d.DepthOfFieldPass.Apply(dev, enc, color, depth, dst)`，或在 `render3d.PostStack3D` 上用 `EnableDoF` 启用它。使用 `PostTarget` 时，以 `DepthFormat: gpu.FormatDepth32Float` 创建它，从 `HDRTarget().ColorTexture()` 和 `DepthTexture()` 把景深应用到一张尺寸相同、格式为 `ColorFormat()` 的纹理，再用 `ResolveTexture(pass, texture)` 代替 `Resolve` 对这张纹理做色调映射：
+
+```go
+dof, ok := built.ActiveDepthOfField(float32(w)/float32(h), 1)
+// post was created with PostTargetOptions{..., DepthFormat: gpu.FormatDepth32Float}; blurred is a w x h render target in post.ColorFormat(); dofPass is a render3d.DepthOfFieldPass with ColorFormat and OutputFormat set to post.ColorFormat().
+r.RecordScene(frame, post.RenderPassDesc(r.ClearColor(core.RGB(0x000000))))
+src := post.HDRTarget().ColorTexture()
+if ok {
+	dofPass.SetConfig(dof)
+	dofPass.Apply(dev, frame, src, post.DepthTexture(), blurred.Color)
+	src = blurred.Color
+}
+pass := frame.BeginRenderPass(gpu.RenderPassDesc{})
+post.ResolveTexture(pass, src)
+pass.End()
+```
 
 ### 阴影设置
 

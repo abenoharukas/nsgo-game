@@ -38,9 +38,7 @@ type Camera struct {
 	Doc sceneformat.Camera3DDoc
 }
 
-// DepthOfField resolves the camera's authored depth-of-field settings for cam.
-// maxBlur is expressed in output pixels and pixelScale scales it for a
-// supersampled render. It returns false when depth of field is not enabled.
+// DepthOfField resolves the camera's authored dof for cam, the *scene3d.Camera built from c (SceneCamera), whose projection supplies the clip planes and projection kind. Omitted focusDistance and focusRange take render3d.DefaultDepthOfFieldConfig's values; maxBlur is an output-pixel radius, multiplied by pixelScale for a render at pixelScale times the output resolution (a value <= 0 means 1). It returns false when the camera has no dof or its maxBlur is 0.
 func (c *Camera) DepthOfField(cam *scene3d.Camera, pixelScale float32) (render3d.DepthOfFieldConfig, bool) {
 	if c == nil || c.Doc.DOF == nil || c.Doc.DOF.MaxBlur <= 0 {
 		return render3d.DepthOfFieldConfig{}, false
@@ -187,8 +185,7 @@ func (b *Built) ActiveCamera(aspect float32) (*scene3d.Camera, bool) {
 	return c.SceneCamera(aspect), true
 }
 
-// ActiveDepthOfField resolves depth of field for the active camera. pixelScale
-// scales the authored maxBlur radius for supersampled output.
+// ActiveDepthOfField is Camera.DepthOfField for the active camera (ActiveCameraObject) at the given viewport aspect ratio (width / height).
 func (b *Built) ActiveDepthOfField(aspect, pixelScale float32) (render3d.DepthOfFieldConfig, bool) {
 	if b == nil {
 		return render3d.DepthOfFieldConfig{}, false

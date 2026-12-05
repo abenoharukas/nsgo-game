@@ -1,3 +1,3 @@
-### Changed
+### Added
 
-- `scenemodel`: render camera depth of field in `RenderImage` through the single-sampled post-processing stack (#3238).
+- `scenemodel`: `RenderImage` renders a camera's `dof` (depth of field) on both its direct and HDR paths, refusing MSAA with it; `Camera.DepthOfField`, `Built.ActiveDepthOfField` and `PostTarget.ResolveTexture` let a caller that records its own passes apply it (#3238).

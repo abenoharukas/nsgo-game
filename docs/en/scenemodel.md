@@ -97,8 +97,6 @@ A glTF material keeps all its maps in the part's `Material`: `BaseColorTexture`,
 
 ## Drawing
 
-`RenderImage` resolves the selected camera's `dof` through `render3d.PostStack3D`. Omitted focus distance and range use 5 and 2, `maxBlur` is an output-pixel radius, and MSAA is refused when DOF is enabled.
-
 `Built.AppendDrawItems` appends a `render3d.DrawItem` for every part of every visible, enabled node, with the node's world matrix, the part's world bounds and its mesh, material and pipeline IDs, for a game's own `render3d.Queue`. `Built.Part` maps an item's ID back to its drawable and part.
 
 `Renderer` draws a `Built` on a `gpu.Device`: it uploads every mesh, texture (routing `Texture.KTX2` through `render3d.LoadKTX2` in sRGB so compressed textures transcode directly to the device's block format and PNG/JPEG `Texture.Image` through `render3d.UploadTexture`), sky cubemap, IBL prefilter and shadow map once, records resident GPU texture memory in `RenderStats.TextureBytes`, and lights the scene through `render3d.ClusteredLightSystem`. Each frame, call `PrepareScene(cam)` to upload the camera, the scene's lights (`Built.SceneLights`), shadows, fog, IBL and tonemapping (or `Prepare(cam, lights)` to override with a custom `render3d.LightRig`), call `RecordShadows(frame)` before the main render pass when any light casts shadows, clear with `ClearColor(fallback)`, and call `DrawSky(pass)` followed by `Draw(pass)` inside the render pass. Call `SetViewport(width, height)` before `PrepareScene` when drawing into a target whose size differs from `dev.SurfaceSize()`; `ClusteredLights()` exposes the underlying `*render3d.ClusteredLightSystem` for mode inspection and per-frame stats, and `RendererOptions.ClusterConfig` overrides its defaults:
@@ -158,7 +156,30 @@ pass.End()
 
 Under `LinearOutput`, `ClearColor` returns the linear `sky: color` color and `DrawSky` redraws it at full float precision, so the background goes through the same grade as the geometry. The scene pass stores its depth, so later passes can sample `DepthTexture()` (multisampled when `SampleCount` is above 1). `RenderPassDesc` and `Resolve` allocate nothing in steady state, and `Resize` follows the view's size. Without adjustments, the result stays within 2/255 per channel of the in-shader tone map for every operator, sky and fog. The editor viewport and a plain `Renderer` keep the in-shader tone map.
 
-`Environment.RequiresToneMapPass()` reports whether the built environment carries adjustments or a LUT that only this path applies; a render loop can use it to draw through a `PostTarget` only when the scene needs one. `RenderImage` takes this path when it returns true (that is, when the scene sets `environment.adjustments`), or always with `RenderImageOptions.HDR`; it refuses unlit shading and an MSAA count the HDR target cannot match rather than render ungraded. Auto exposure, bloom, SSAO, depth of field and SSR are not wired to scene files yet.
+`Environment.RequiresToneMapPass()` reports whether the built environment carries adjustments or a LUT that only this path applies; a render loop can use it to draw through a `PostTarget` only when the scene needs one. `RenderImage` takes this path when it returns true (that is, when the scene sets `environment.adjustments`), or always with `RenderImageOptions.HDR`; it refuses unlit shading and an MSAA count the HDR target cannot match rather than render ungraded. Auto exposure, bloom, SSAO and SSR are not wired to scene files yet; a camera's depth of field is (see below).
+
+### Depth of field
+
+`Camera.DepthOfField(cam, pixelScale)` resolves a camera's `dof` into a `render3d.DepthOfFieldConfig` for `cam`, the `*scene3d.Camera` built from it with `SceneCamera`, whose projection supplies the clip planes and whether depth is orthographic. Omitted `focusDistance` and `focusRange` use 5 and 2. `maxBlur` is a radius in output pixels, multiplied by `pixelScale` for a target rendered at `pixelScale` times the output resolution (a value of 0 or less means 1). It returns false when the camera has no `dof` or `maxBlur` is 0. `Built.ActiveDepthOfField(aspect, pixelScale)` does the same for the active camera.
+
+`RenderImage` applies the selected camera's depth of field, the one `CameraID` names or the active camera, on both its direct path and its HDR path, so a graded scene keeps its blur. The pass samples single-sampled depth, so `RenderImage` refuses an MSAA count above 1 when depth of field is on. A scene without `dof` renders exactly as before.
+
+A caller that records its own scene pass, such as an editor viewport, renders the scene single-sampled into a color texture it can sample and a `gpu.FormatDepth32Float` depth texture the pass stores (`RendererOptions.DepthFormat` set to match), then calls `render3d.DepthOfFieldPass.Apply(dev, enc, color, depth, dst)` with the resolved config, or enables it on a `render3d.PostStack3D` with `EnableDoF`. With a `PostTarget`, create it with `DepthFormat: gpu.FormatDepth32Float`, apply the pass from `HDRTarget().ColorTexture()` and `DepthTexture()` into a texture in `ColorFormat()` of the same size, and tone-map that texture with `ResolveTexture(pass, texture)` in place of `Resolve`:
+
+```go
+dof, ok := built.ActiveDepthOfField(float32(w)/float32(h), 1)
+// post was created with PostTargetOptions{..., DepthFormat: gpu.FormatDepth32Float}; blurred is a w x h render target in post.ColorFormat(); dofPass is a render3d.DepthOfFieldPass with ColorFormat and OutputFormat set to post.ColorFormat().
+r.RecordScene(frame, post.RenderPassDesc(r.ClearColor(core.RGB(0x000000))))
+src := post.HDRTarget().ColorTexture()
+if ok {
+	dofPass.SetConfig(dof)
+	dofPass.Apply(dev, frame, src, post.DepthTexture(), blurred.Color)
+	src = blurred.Color
+}
+pass := frame.BeginRenderPass(gpu.RenderPassDesc{})
+post.ResolveTexture(pass, src)
+pass.End()
+```
 
 ### Shadow settings
 

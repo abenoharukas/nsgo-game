@@ -1586,7 +1586,7 @@ if _, err := fvPass.Prepare(dev, cam, float32(w), float32(h), lights, dirShadow,
 
 ## 场景后处理设置
 
-环境文档可设置 `glow`、`ssao` 与 `antialiasing`（`none`、`fxaa`、`msaa2x`、`msaa4x`），相机文档可设置 `dof.focusDistance`、`focusRange` 与 `maxBlur`。解析时会拒绝负数、非有限值和未知的抗锯齿模式。`scenemodel.RenderImage` 在所选相机的 `dof.maxBlur > 0` 时构建单采样 `PostStack3D`，存储 `FormatDepth32Float` 并应用景深通道。`maxBlur` 的单位是输出像素半径。启用景深时使用 MSAA 会被拒绝。`scenemodel` 会把 `antialiasing` 解析为 `Built.Environment.Antialiasing`，由调用方创建相应的渲染目标，并把它的采样数传给 `RendererOptions.SampleCount`（[场景模型](scenemodel.md)）。
+环境文档可设置 `glow`、`ssao` 与 `antialiasing`（`none`、`fxaa`、`msaa2x`、`msaa4x`），相机文档可设置 `dof.focusDistance`、`focusRange` 与 `maxBlur`。解析时会拒绝负数、非有限值和未知的抗锯齿模式。所选相机的 `dof.maxBlur > 0` 时，`scenemodel.RenderImage` 会应用它的景深：以 `FormatDepth32Float` 存储场景深度，并以单采样运行 `DepthOfFieldPass`，在 HDR 路径上于色调映射之前运行。`maxBlur` 的单位是输出像素半径，省略的 `focusDistance` 与 `focusRange` 取 `DefaultDepthOfFieldConfig` 的 5 和 2，启用景深时使用 MSAA 会被拒绝。自行录制通道的调用方可用 `scenemodel.Camera.DepthOfField` 与 `Built.ActiveDepthOfField` 解析配置（[场景模型](scenemodel.md#景深)）。`scenemodel` 会把 `antialiasing` 解析为 `Built.Environment.Antialiasing`，由调用方创建相应的渲染目标，并把它的采样数传给 `RendererOptions.SampleCount`（[场景模型](scenemodel.md)）。
 
 ## 色彩分级、LUT、自动曝光与 SSR
 
