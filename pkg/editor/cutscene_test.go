@@ -1264,3 +1264,40 @@ tracks:
 		t.Fatalf("marker selection lost across Undo: ti=%d mi=%d mk=%+v ok=%v", ti, mi, mk, ok)
 	}
 }
+
+func TestCutsceneInspectorSetsNamedInterpEasing(t *testing.T) {
+	ed, err := editor.New(dungeonCutsceneSceneDoc(), sceneformat.AtlasMap{"actors": cutsceneAtlas(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ed.CutsceneCatalog = dungeonCutsceneCatalog()
+	if err := ed.OpenCutsceneYAML([]byte(floor1IntroAfterYAML)); err != nil {
+		t.Fatalf("OpenCutsceneYAML: %v", err)
+	}
+	if !ed.SelectCutsceneClipByID("cam2") {
+		t.Fatal("cam2 not found")
+	}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return editor.EditorView(cx, ed)
+	}, nsgotest.Size(1440, 900))
+
+	if got := app.Find("id:cutscene-ease-more-label").Text; got != "More" {
+		t.Fatalf("named easing menu face = %q, want More", got)
+	}
+	app.Press("id:cutscene-ease-more")
+	app.Press("id:cutscene-ease-back_out")
+	ti, ci, cl, _, ok := ed.SelectedCutsceneClip()
+	if !ok || cl.Easing != "back_out" {
+		t.Fatalf("selected clip easing = %q (ok %v), want back_out", cl.Easing, ok)
+	}
+	if got := app.Find("id:cutscene-ease-more-label").Text; got != "back_out" {
+		t.Fatalf("named easing menu face = %q, want back_out", got)
+	}
+	if err := ed.SetCutsceneClipEasing(ti, ci, "bezier"); err == nil {
+		t.Fatal("SetCutsceneClipEasing accepted bezier")
+	}
+	app.Press("id:cutscene-ease-" + string(cutscene.EaseIn))
+	if got := app.Find("id:cutscene-ease-more-label").Text; got != "More" {
+		t.Fatalf("named easing menu face after easeIn = %q, want More", got)
+	}
+}

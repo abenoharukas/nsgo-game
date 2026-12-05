@@ -1803,6 +1803,8 @@ strings:
   cutscene.easeIn: 缓入
   cutscene.easeInOut: 缓入缓出
   cutscene.easeLinear: 线性
+  cutscene.easeMore: 更多
+  cutscene.easeMoreLabel: 更多缓动
   cutscene.easeOut: 缓出
   cutscene.easing: 缓动
   cutscene.emptyInspector: 在时间轴上选择一个片段以查看其时间与缓动参数。

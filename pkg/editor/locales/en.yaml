@@ -1803,6 +1803,8 @@ strings:
   cutscene.easeIn: In
   cutscene.easeInOut: In-out
   cutscene.easeLinear: Linear
+  cutscene.easeMore: More
+  cutscene.easeMoreLabel: More easings
   cutscene.easeOut: Out
   cutscene.easing: Easing
   cutscene.emptyInspector: Select a clip on the timeline to inspect its timing and easing.

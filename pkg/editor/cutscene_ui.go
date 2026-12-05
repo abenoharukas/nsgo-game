@@ -12,8 +12,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/game/pkg/editor/theme"
 	"github.com/nsgo-dev/game/pkg/l10n"
+	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 )
 
@@ -1413,6 +1415,7 @@ func cutsceneClipInspector(cx *core.Scope, p theme.Palette, ed *Editor, rev *cor
 			}
 		})
 	}
+	easeButtons = append(easeButtons, cutsceneNamedEasingMenu(p, ed, rev))
 
 	return core.Show{
 		When: func() bool {
@@ -1874,6 +1877,84 @@ func cutsceneSegButton(p theme.Palette, testID, label string, active func() bool
 				},
 			},
 		},
+	}
+}
+
+// cutsceneNamedEasingMenu offers the named resource interps a clip easing also takes (every one but bezier and linear, which has its own button) in a menu next to the five easing buttons. Its face shows the selected clip's easing when it is one of these names.
+func cutsceneNamedEasingMenu(p theme.Palette, ed *Editor, rev *core.Signal[uint64]) core.Node {
+	named := func() (cutscene.Easing, bool) {
+		_ = rev.Get()
+		_, _, cl, _, ok := ed.SelectedCutsceneClip()
+		if !ok {
+			return "", false
+		}
+		switch cl.Easing {
+		case "", cutscene.EaseLinear, cutscene.EaseIn, cutscene.EaseOut, cutscene.EaseInOut, cutscene.EaseHold:
+			return "", false
+		}
+		return cl.Easing, true
+	}
+	var items []core.Node
+	for _, mode := range resource.Interps() {
+		if !mode.Eases() || mode == resource.InterpLinear {
+			continue
+		}
+		eVal := cutscene.Easing(mode)
+		items = append(items, ui.MenuItem{
+			TestID: "cutscene-ease-" + string(eVal),
+			Text:   string(eVal),
+			OnSelect: func() {
+				ti, ci, _, _, ok := ed.SelectedCutsceneClip()
+				if ok {
+					ed.report(ed.SetCutsceneClipEasing(ti, ci, eVal))
+				}
+			},
+		})
+	}
+	return ui.Menu{
+		TestID: "cutscene-ease-more",
+		Label:  ed.T("cutscene.easeMoreLabel"),
+		Face: core.View{
+			StyleFunc: func() core.Style {
+				var bg core.Color
+				if _, ok := named(); ok {
+					bg = p.LineRaised
+				}
+				return core.Style{
+					Direction:    core.Row,
+					AlignItems:   core.AlignCenter,
+					Gap:          4,
+					Height:       core.Pt(24),
+					Padding:      core.Symmetric(0, 8),
+					CornerRadius: 6,
+					Background:   bg,
+					FocusVisible: p.FocusRing(2),
+				}
+			},
+			Children: []core.Node{
+				core.Text{
+					TestID: "cutscene-ease-more-label",
+					ContentFunc: func() string {
+						if e, ok := named(); ok {
+							return string(e)
+						}
+						return ed.T("cutscene.easeMore")
+					},
+					StyleFunc: func() core.Style {
+						col := p.TextFaint
+						if _, ok := named(); ok {
+							col = p.TextPrimary
+						}
+						return core.Style{FontSize: 11.5, FontWeight: 500, Color: col}
+					},
+				},
+				core.Icon{
+					SVG:   lucide.ChevronDown(),
+					Style: core.Style{Width: core.Pt(12), Height: core.Pt(12), Color: p.TextMuted},
+				},
+			},
+		},
+		Children: items,
 	}
 }
 
