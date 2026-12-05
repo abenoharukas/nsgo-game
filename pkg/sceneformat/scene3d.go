@@ -2,6 +2,7 @@ package sceneformat
 
 import (
 	"fmt"
+	"math"
 	"path"
 	"slices"
 	"strconv"
@@ -242,7 +243,16 @@ type Camera3DDoc struct {
 	// Projection selects ProjectionPerspective ("perspective") or ProjectionOrthographic ("orthographic"); empty defaults to perspective.
 	Projection ProjectionKind `yaml:"projection,omitempty" schema:"enum=perspective|orthographic"`
 	// FOV is a perspective camera's vertical field of view in degrees, in (0, 180); nil defaults to 60. Refused on orthographic cameras.
-	FOV *float32 `yaml:"fov,omitempty" schema:"exclusiveMinimum=0,exclusiveMaximum=180"`
+	FOV          *float32  `yaml:"fov,omitempty" schema:"exclusiveMinimum=0,exclusiveMaximum=180"`
+	FocalLength  *float32  `yaml:"focalLength,omitempty" schema:"exclusiveMinimum=0"`
+	SensorWidth  *float32  `yaml:"sensorWidth,omitempty" schema:"exclusiveMinimum=0"`
+	SensorHeight *float32  `yaml:"sensorHeight,omitempty" schema:"exclusiveMinimum=0"`
+	SensorFit    SensorFit `yaml:"sensorFit,omitempty" schema:"enum=auto|horizontal|vertical"`
+	// FocalLength is the perspective lens focal length in millimetres. It is mutually exclusive with FOV.
+	FocalLength  *float32  `yaml:"focalLength,omitempty" schema:"exclusiveMinimum=0"`
+	SensorWidth  *float32  `yaml:"sensorWidth,omitempty" schema:"exclusiveMinimum=0"`
+	SensorHeight *float32  `yaml:"sensorHeight,omitempty" schema:"exclusiveMinimum=0"`
+	SensorFit    SensorFit `yaml:"sensorFit,omitempty" schema:"enum=auto|horizontal|vertical"`
 	// OrthoHeight is an orthographic camera's full vertical world height; nil defaults to 10. Must be finite and positive; refused on perspective cameras.
 	OrthoHeight *float32 `yaml:"orthoHeight,omitempty" schema:"exclusiveMinimum=0"`
 	// Near is the near clip plane distance; nil defaults to 0.1. Must be finite and positive for perspective cameras, and finite for orthographic cameras.
@@ -253,6 +263,74 @@ type Camera3DDoc struct {
 	Current bool `yaml:"current,omitempty"`
 	// DOF optionally configures depth of field for this camera; nil leaves it disabled.
 	DOF *DOFDoc `yaml:"dof,omitempty"`
+}
+
+type SensorFit string
+
+const (
+	SensorFitAuto       SensorFit = "auto"
+	SensorFitHorizontal SensorFit = "horizontal"
+	SensorFitVertical   SensorFit = "vertical"
+)
+
+// FOVYFromFocalLength converts a physical lens to vertical field of view in degrees.
+func FOVYFromFocalLength(focalMM, sensorW, sensorH float32, fit SensorFit, aspect float32) float32 {
+	if focalMM <= 0 || sensorW <= 0 || sensorH <= 0 || aspect <= 0 {
+		return 60
+	}
+	if fit == "" {
+		fit = SensorFitAuto
+	}
+	if fit == SensorFitVertical || (fit == SensorFitAuto && aspect < 1) {
+		return float32(2 * math.Atan(float64(sensorH/(2*focalMM))) * 180 / math.Pi)
+	}
+	fovX := 2 * math.Atan(float64(sensorW/(2*focalMM)))
+	return float32(2 * math.Atan(math.Tan(fovX/2)/float64(aspect)) * 180 / math.Pi)
+}
+
+func (c *Camera3DDoc) FOVYDegrees(aspect float32) float32 {
+	if c == nil || c.FocalLength == nil {
+		return c.EffectiveFOV()
+	}
+	w, h := float32(36), float32(24)
+	if c.SensorWidth != nil {
+		w = *c.SensorWidth
+	}
+	if c.SensorHeight != nil {
+		h = *c.SensorHeight
+	}
+	return FOVYFromFocalLength(*c.FocalLength, w, h, c.SensorFit, aspect)
+}
+
+type SensorFit string
+
+const (
+	SensorFitAuto       SensorFit = "auto"
+	SensorFitHorizontal SensorFit = "horizontal"
+	SensorFitVertical   SensorFit = "vertical"
+)
+
+func FOVYFromFocalLength(focalMM, sensorW, sensorH float32, fit SensorFit, aspect float32) float32 {
+	if focalMM <= 0 || sensorW <= 0 || sensorH <= 0 || aspect <= 0 {
+		return 60
+	}
+	if fit == SensorFitVertical || (fit == SensorFitAuto && aspect < 1) {
+		return float32(2 * math.Atan(float64(sensorH/(2*focalMM))) * 180 / math.Pi)
+	}
+	return float32(2 * math.Atan(math.Tan(math.Atan(float64(sensorW/(2*focalMM))))/float64(aspect)) * 180 / math.Pi)
+}
+func (c *Camera3DDoc) FOVYDegrees(aspect float32) float32 {
+	if c == nil || c.FocalLength == nil {
+		return c.EffectiveFOV()
+	}
+	w, h := float32(36), float32(24)
+	if c.SensorWidth != nil {
+		w = *c.SensorWidth
+	}
+	if c.SensorHeight != nil {
+		h = *c.SensorHeight
+	}
+	return FOVYFromFocalLength(*c.FocalLength, w, h, c.SensorFit, aspect)
 }
 
 // EffectiveProjection returns c.Projection, defaulting to ProjectionPerspective when empty.
@@ -302,6 +380,12 @@ func (c *Camera3DDoc) Clone() *Camera3DDoc {
 	}
 	out := *c
 	out.FOV = clonePtr(c.FOV)
+	out.FocalLength = clonePtr(c.FocalLength)
+	out.SensorWidth = clonePtr(c.SensorWidth)
+	out.SensorHeight = clonePtr(c.SensorHeight)
+	out.FocalLength = clonePtr(c.FocalLength)
+	out.SensorWidth = clonePtr(c.SensorWidth)
+	out.SensorHeight = clonePtr(c.SensorHeight)
 	out.OrthoHeight = clonePtr(c.OrthoHeight)
 	out.Near = clonePtr(c.Near)
 	out.Far = clonePtr(c.Far)

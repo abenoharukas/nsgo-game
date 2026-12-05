@@ -764,3 +764,12 @@ func TestCSGTopRadius(t *testing.T) {
 		t.Fatal("LightmapSceneHash ignores csg.topRadius")
 	}
 }
+
+func TestFOVYFromFocalLength(t *testing.T) {
+	if got := sceneformat.FOVYFromFocalLength(50, 36, 24, sceneformat.SensorFitAuto, 16.0/9); math.Abs(float64(got-22.895)) > .02 {
+		t.Fatalf("got %v", got)
+	}
+	if got := sceneformat.FOVYFromFocalLength(50, 36, 24, sceneformat.SensorFitAuto, 9.0/16); math.Abs(float64(got-39.598)) > .02 {
+		t.Fatalf("got %v", got)
+	}
+}
