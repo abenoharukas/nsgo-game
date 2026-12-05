@@ -97,6 +97,7 @@ pass.SetBindGroup(render3d.CameraGroup, camBuf.BindGroup())
 - **`PointLight`**：位于 `Position` 的全向点光源，包含线性 `Color`、`Intensity` 和可选截止距离 `Range`。当 `Range > 0` 时，距离衰减采用 glTF `KHR_lights_punctual` 平滑窗函数 `max(min(1 - (d/Range)^4, 1), 0)^2 / max(d^2, 1e-4)`，在 `Range` 处平滑归零；`Range == 0` 时采用带下界保护的纯平方反比衰减 `1 / max(d^2, 1e-4)`（`PointLightAttenuation`）。
 - **`SpotLight`**：位于 `Position`、沿 `Direction`（着色或打包时自动归一化）照射的 glTF `KHR_lights_punctual` 锥形光源，线性 `Color`、`Intensity` 与 `Range` 距离衰减和 `PointLight` 完全相同，再乘以半角 `InnerConeAngle` 与 `OuterConeAngle`（弧度，`0 <= inner < outer <= pi/2`）之间的角度衰减：内锥内为全强度，两锥之间为 `clamp(cos(angle) * angleScale + angleOffset, 0, 1)^2`，外锥外或光源背后为零（`SpotConeAttenuation`，`angleScale` 与 `angleOffset` 由 `SpotLight.ConeScaleOffset` 给出，`SpotLight.Attenuation` 返回距离与锥形的合并衰减）。`Validate` 拒绝为零的外锥角、超过 `pi/2` 的外锥角，以及不小于外锥角的内锥角。
 - **`AmbientLight`**：各向同性的均匀线性环境填充光，按 `Ambient.Color * Ambient.Intensity * BaseColor` 叠加。
+- **`BlackbodyColor(kelvin)`**：温度为 `kelvin` 的普朗克（黑体）辐射体的线性 sRGB 色调（Rec. 709 原色，D65 白点），归一化为最大通道恰好为 1，用于乘进光源的 `Color`，以色温设定光色。它把普朗克定律与 CIE 1931 2 度标准观察者配色函数积分，将 XYZ 转为线性 sRGB 并把负通道截为 0，因此约 2000 K 以下蓝色为 0；2700 K 是暖色钨丝灯橙色，6500 K 接近白色，10000 K 及以上偏蓝。`kelvin` 被限制在 [1000, 40000]（NaN 视为 1000），结果是确定的。场景光源的 `light.temperature` 使用它。
 
 `GPULightBuffer` 将校验后的 `LightRig` 上传到 1056 字节（`LightUniformSize`）、16 字节对齐的 std140/WGSL uniform 缓冲区，并绑定到 `LightGroup`（第 1 组），归属于传入的 `*core.Scope`，支持通过 `LightBufferOptions.Retained` 在 GPU 设备丢失后自动恢复：
 
