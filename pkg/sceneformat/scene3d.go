@@ -81,7 +81,7 @@ type LightDoc struct {
 	Shadow ShadowSettings `yaml:"shadow,omitempty"`
 	// Fade contains optional light and shadow distance fade settings, recorded for the renderer, which does not read them yet.
 	Fade FadeSettings `yaml:"fade,omitempty"`
-	// Projector is the slash-separated path from the project root to a cookie texture the light projects, recorded for the renderer, which does not read it yet.
+	// Projector is the slash-separated path from the project root to a cookie texture the spot light projects.
 	Projector string `yaml:"projector,omitempty"`
 }
 
@@ -1049,6 +1049,9 @@ func validateLight(version int, p []string, where string, l *LightDoc) error {
 	}
 	if l.Projector != "" && !validFilePath(l.Projector) {
 		return fieldErr(at(lp, "projector"), "sceneformat: %s light projector %q must be a slash-separated path relative to the project root", where, l.Projector)
+	}
+	if l.Projector != "" && l.Kind != LightSpot {
+		return fieldErr(at(lp, "projector"), "sceneformat: %s %s light cannot set projector", where, l.Kind)
 	}
 	if l.OuterCone != nil && (!isFinite(*l.OuterCone) || *l.OuterCone <= 0 || *l.OuterCone > 90) {
 		return fieldErr(at(lp, "outerCone"), "sceneformat: %s light outerCone %v must be finite and in (0, 90]", where, *l.OuterCone)
