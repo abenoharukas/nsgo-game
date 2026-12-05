@@ -131,6 +131,15 @@ type view3DCam struct {
 	near    float64
 	far     float64
 	ortho   bool
+	// shiftX and shiftY are the lens shift of a looked-through scene camera, as fractions of the larger frame dimension.
+	shiftX float64
+	shiftY float64
+}
+
+// shiftOffset returns the lens-shift offset of the view window's centre in units of the half height (orthographic) or tan(fov/2) at unit depth (perspective).
+func (v view3DCam) shiftOffset(aspect float64) (x, y float64) {
+	k := 2 * math.Max(aspect, 1)
+	return v.shiftX * k, v.shiftY * k
 }
 
 func (e *Editor) activeView3DCam(w, h float32) view3DCam {
@@ -187,19 +196,22 @@ func view3DCamFromSceneCamera(cam *scene3d.Camera) view3DCam {
 		near:    near,
 		far:     far,
 		ortho:   ortho,
+		shiftX:  float64(p.ShiftX),
+		shiftY:  float64(p.ShiftY),
 	}
 }
 
 func (v view3DCam) screen64(p [3]float64, w, h float32) (sx, sy float32) {
 	aspect := float64(w) / float64(h)
+	sx64, sy64 := v.shiftOffset(aspect)
 	var ndcX, ndcY float64
 	if v.ortho {
-		ndcX = p[0] / (v.halfH * aspect)
-		ndcY = p[1] / v.halfH
+		ndcX = (p[0]/v.halfH - sx64) / aspect
+		ndcY = p[1]/v.halfH - sy64
 	} else {
 		tanHalf := math.Tan(v.fov * 0.5)
-		ndcX = p[0] / (p[2] * tanHalf * aspect)
-		ndcY = p[1] / (p[2] * tanHalf)
+		ndcX = (p[0]/(p[2]*tanHalf) - sx64) / aspect
+		ndcY = p[1]/(p[2]*tanHalf) - sy64
 	}
 	return float32((ndcX + 1) * 0.5 * float64(w)), float32((1 - ndcY) * 0.5 * float64(h))
 }
@@ -245,13 +257,14 @@ func (v view3DCam) screenRay(sx, sy, w, h float32) (origin, dir [3]float32) {
 	aspect := float64(w) / float64(h)
 	ndcX := (float64(sx)/float64(w))*2 - 1
 	ndcY := 1 - (float64(sy)/float64(h))*2
+	sx64, sy64 := v.shiftOffset(aspect)
 	if v.ortho {
-		o := add64(v.eye, add64(scale64(v.right, ndcX*v.halfH*aspect), scale64(v.up, ndcY*v.halfH)))
+		o := add64(v.eye, add64(scale64(v.right, (ndcX*aspect+sx64)*v.halfH), scale64(v.up, (ndcY+sy64)*v.halfH)))
 		return vec32(o), vec32(v.forward)
 	}
 	tanHalf := math.Tan(v.fov * 0.5)
 	d := normalize64(add64(
-		add64(scale64(v.right, ndcX*tanHalf*aspect), scale64(v.up, ndcY*tanHalf)),
+		add64(scale64(v.right, (ndcX*aspect+sx64)*tanHalf), scale64(v.up, (ndcY+sy64)*tanHalf)),
 		v.forward,
 	))
 	return vec32(v.eye), vec32(d)
@@ -293,6 +306,34 @@ func (e *Editor) effectiveDirHandleLen3D(pos [3]float32, l *sceneformat.LightDoc
 	return g
 }
 
+// viewportAspect3D returns the width/height ratio of a w x h viewport, or 16:9 when the size is unknown.
+func viewportAspect3D(w, h float32) float64 {
+	if w > 0 && h > 0 {
+		return float64(w) / float64(h)
+	}
+	return 16.0 / 9.0
+}
+
+// cameraWindow3D returns the half extents of c's view window at distance dist for a frame of the given aspect, and the lens-shift offset of the window's centre, matching scene3d.Projection.Matrix.
+func cameraWindow3D(c *sceneformat.Camera3DDoc, dist, aspect float64) (halfW, halfH, offX, offY float64) {
+	if c.EffectiveProjection() == sceneformat.ProjectionOrthographic {
+		halfH = float64(c.EffectiveOrthoHeight()) * 0.5
+	} else {
+		halfH = dist * math.Tan(float64(math3d.DegToRad(c.FOVYDegrees(float32(aspect))))*0.5)
+	}
+	halfW = halfH * aspect
+	s := 2 * math.Max(halfW, halfH)
+	return halfW, halfH, float64(c.EffectiveShiftX()) * s, float64(c.EffectiveShiftY()) * s
+}
+
+// clearCameraLens3D drops c's focal length and sensor fields, so an edit that sets fov or switches to orthographic produces a valid camera.
+func clearCameraLens3D(c *sceneformat.Camera3DDoc) {
+	c.FocalLength = nil
+	c.SensorWidth = nil
+	c.SensorHeight = nil
+	c.SensorFit = ""
+}
+
 func (e *Editor) effectiveCameraPreviewDist3D(pos [3]float32, c *sceneformat.Camera3DDoc) float64 {
 	near := float64(c.EffectiveNear())
 	far := float64(c.EffectiveFar())
@@ -308,7 +349,12 @@ func (e *Editor) effectiveCameraPreviewDist3D(pos [3]float32, c *sceneformat.Cam
 
 // HandlePosition3D returns the world-space position of handle kind on the currently selected light
 // or 3D camera object, or false when the selected object does not expose that handle.
+// Camera handles assume a 16:9 frame; the viewport uses its own aspect.
 func (e *Editor) HandlePosition3D(kind Handle3DKind) ([3]float32, bool) {
+	return e.handlePosition3D(kind, viewportAspect3D(0, 0))
+}
+
+func (e *Editor) handlePosition3D(kind Handle3DKind, aspect float64) ([3]float32, bool) {
 	if e == nil || kind == Handle3DNone {
 		return [3]float32{}, false
 	}
@@ -362,14 +408,9 @@ func (e *Editor) HandlePosition3D(kind Handle3DKind) ([3]float32, bool) {
 			return [3]float32{}, false
 		}
 		d := e.effectiveCameraPreviewDist3D(pos, obj.Camera)
-		var halfH float64
-		if obj.Camera.EffectiveProjection() == sceneformat.ProjectionOrthographic {
-			halfH = float64(obj.Camera.EffectiveOrthoHeight()) * 0.5
-		} else {
-			halfH = d * math.Tan(float64(math3d.DegToRad(obj.Camera.EffectiveFOV()))*0.5)
-		}
-		center := add64(pos64, scale64(fwd, d))
-		return vec32(add64(center, scale64(up, halfH))), true
+		_, halfH, offX, offY := cameraWindow3D(obj.Camera, d, aspect)
+		center := add64(add64(pos64, scale64(fwd, d)), scale64(right, offX))
+		return vec32(add64(center, scale64(up, halfH+offY))), true
 
 	case Handle3DCameraFar:
 		if obj.Camera == nil {
@@ -445,7 +486,7 @@ func (e *Editor) PickHandle3D(sx, sy, w, h float32) Handle3DKind {
 	best := Handle3DNone
 	bestDist := float64(handle3DHitRadius)
 	for _, kind := range e.availableHandles3D(obj) {
-		hp, ok := e.HandlePosition3D(kind)
+		hp, ok := e.handlePosition3D(kind, viewportAspect3D(w, h))
 		if !ok {
 			continue
 		}
@@ -499,7 +540,7 @@ func (e *Editor) BeginHandleDragKind3D(kind Handle3DKind, sx, sy, w, h float32) 
 	if obj == nil || e.viewportFrozen(obj.ID) || e.checkAgentTouchLock(obj.ID) != nil {
 		return false
 	}
-	hp, ok := e.HandlePosition3D(kind)
+	hp, ok := e.handlePosition3D(kind, viewportAspect3D(w, h))
 	if !ok {
 		return false
 	}
@@ -740,15 +781,25 @@ func (e *Editor) UpdateHandleDrag3D(sx, sy float32) {
 		}
 		d := math.Max(st.handleBaseLen, 1e-3)
 		delta := axisDelta(st.handlePlanePt, st.handleAxis)
+		_, startHalfH, _, startOffY := cameraWindow3D(st.startCamera, d, viewportAspect3D(st.vpW, st.vpH))
+		// The handle sits on the shifted top edge, which moves (halfH+offY)/halfH times as fast as halfH.
+		if rate := (startHalfH + startOffY) / startHalfH; math.Abs(rate) > 1e-3 {
+			delta /= rate
+		}
 		if obj.Camera.EffectiveProjection() == sceneformat.ProjectionOrthographic {
-			startHalfH := float64(st.startCamera.EffectiveOrthoHeight()) * 0.5
 			newH := clamp64((startHalfH+delta)*2, 0.1, 10000)
 			obj.Camera.OrthoHeight = sceneformat.Float32(float32(math.Round(newH*100) / 100))
 		} else {
-			startHalfH := d * math.Tan(float64(math3d.DegToRad(st.startCamera.EffectiveFOV()))*0.5)
 			newHalfH := math.Max(0.01, startHalfH+delta)
 			deg := clamp64(2*math.Atan2(newHalfH, d)*180/math.Pi, 5, 170)
-			obj.Camera.FOV = sceneformat.Float32(float32(math.Round(deg*10) / 10))
+			if st.startCamera.FocalLength != nil {
+				// Every sensor fit makes the focal length inversely proportional to tan(fovY/2), so scaling it keeps the authored lens and sensor.
+				newHalfH = d * math.Tan(deg*math.Pi/360)
+				focal := float64(*st.startCamera.FocalLength) * startHalfH / newHalfH
+				obj.Camera.FocalLength = sceneformat.Float32(float32(math.Round(focal*10) / 10))
+			} else {
+				obj.Camera.FOV = sceneformat.Float32(float32(math.Round(deg*10) / 10))
+			}
 		}
 
 	case Handle3DCameraFar:
@@ -1278,23 +1329,14 @@ func (e *Editor) drawSceneHandles3D(d *core.Drawing, w, h float32) {
 				return
 			}
 		}
-		aspect := float64(16.0 / 9.0)
-		if w > 0 && h > 0 {
-			aspect = float64(w) / float64(h)
-		}
+		aspect := viewportAspect3D(w, h)
 		near := float64(obj.Camera.EffectiveNear())
 		previewDist := e.effectiveCameraPreviewDist3D(pos, obj.Camera)
 		far := float64(obj.Camera.EffectiveFar())
 
 		planeRect := func(dist float64) [4][3]float32 {
-			var halfH float64
-			if obj.Camera.EffectiveProjection() == sceneformat.ProjectionOrthographic {
-				halfH = float64(obj.Camera.EffectiveOrthoHeight()) * 0.5
-			} else {
-				halfH = dist * math.Tan(float64(math3d.DegToRad(obj.Camera.EffectiveFOV()))*0.5)
-			}
-			halfW := halfH * aspect
-			c := add64(pos64, scale64(fwd, dist))
+			halfW, halfH, offX, offY := cameraWindow3D(obj.Camera, dist, aspect)
+			c := add64(add64(pos64, scale64(fwd, dist)), add64(scale64(right, offX), scale64(up, offY)))
 			return [4][3]float32{
 				vec32(add64(c, add64(scale64(right, -halfW), scale64(up, -halfH)))),
 				vec32(add64(c, add64(scale64(right, +halfW), scale64(up, -halfH)))),
@@ -1354,10 +1396,10 @@ func (e *Editor) drawSceneHandles3D(d *core.Drawing, w, h float32) {
 			d.Restore()
 		}
 
-		if fovTip, ok := e.HandlePosition3D(Handle3DCameraFOV); ok {
+		if fovTip, ok := e.handlePosition3D(Handle3DCameraFOV, aspect); ok {
 			drawHandleKnob(Handle3DCameraFOV, fovTip, col)
 		}
-		if farTip, ok := e.HandlePosition3D(Handle3DCameraFar); ok {
+		if farTip, ok := e.handlePosition3D(Handle3DCameraFar, aspect); ok {
 			drawHandleKnob(Handle3DCameraFar, farTip, spec.Agent.Fg)
 		}
 	}
