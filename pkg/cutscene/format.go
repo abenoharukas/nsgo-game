@@ -104,6 +104,8 @@ const (
 	TrackControl TrackKind = "control"
 	// TrackIK poses a two-bone chain of 3D scene objects (upper, lower, end) so the end reaches a goal object or world point, the middle joint bending towards a pole point. 3D scenes only.
 	TrackIK TrackKind = "ik"
+	// TrackParent attaches a target object to a parent object during each clip.
+	TrackParent TrackKind = "parent"
 	// TrackCopy copies selected world transform channels from another object.
 	TrackCopy TrackKind = "copy"
 )
@@ -238,7 +240,7 @@ func (e Easing) At(u float64) float64 {
 	}
 }
 
-// Track is one lane on a timeline cutscene (camera, actor, dialogue, sound, music, signal, activation, animation, control, ik or a registered custom kind) holding timed clips or signal markers.
+// Track is one lane on a timeline cutscene (camera, actor, dialogue, sound, music, signal, activation, animation, control, ik, parent, copy or a registered custom kind) holding timed clips or signal markers.
 type Track struct {
 	// ID optionally identifies the track for tools and editors; non-empty track IDs must be unique within the cutscene.
 	ID string `yaml:"id,omitempty"`
@@ -276,7 +278,7 @@ type Clip struct {
 	Easing Easing `yaml:"easing,omitempty" schema:"enum=linear|easeIn|easeOut|easeInOut|hold"`
 	// Action selects the operation on a camera track ("hold", "pan", "follow" in 2D; "shot", "move", "orbit", "dolly", "useCamera" in 3D) or actor track ("walk", "state", "drop", "patrol" in 2D; "move3d", "state" in 3D).
 	Action Action `yaml:"action,omitempty" schema:"enum=hold|pan|follow|shot|move|orbit|dolly|useCamera|walk|state|drop|patrol|move3d"`
-	// Target is the scene object ID a camera clip holds on, pans to, follows, looks at, orbits or activates ("useCamera"), the goal object whose world position an "ik" clip reaches for, or an optional target object ID for a particle control clip.
+	// Target is the scene object ID a camera clip holds on, pans to, follows, looks at, orbits or activates ("useCamera"), the goal object whose world position an "ik" clip reaches for, the child object on a parent track, or an optional target object ID for a particle control clip.
 	Target string `yaml:"target,omitempty"`
 	// Location, Rotation and Scale select axes for a copy clip.
 	Location string `yaml:"location,omitempty"`
@@ -375,6 +377,10 @@ type Clip struct {
 	EaseOut Duration `yaml:"easeOut,omitempty"`
 	// Hold keeps the clip's final pose after an "animation" or custom track clip ends instead of restoring the pre-clip values.
 	Hold bool `yaml:"hold,omitempty"`
+	// Parent is the scene object ID the target follows during a parent clip.
+	Parent string `yaml:"parent,omitempty"`
+	// KeepWorld preserves the child world pose at the start of a parent clip; omitted defaults to true.
+	KeepWorld *bool `yaml:"keepWorld,omitempty"`
 	// TargetPos is the world point [x, y, z] an "ik" clip reaches for, instead of a target object.
 	TargetPos *[3]float32 `yaml:"targetPos,omitempty,flow"`
 	// Pole is the world point [x, y, z] the middle joint of an "ik" clip's chain bends towards (required on "ik" clips).
@@ -687,7 +693,7 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 	var customSpec TrackKindSpec
 	isCustom := false
 	switch tr.Kind {
-	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK, TrackCopy:
+	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK, TrackParent, TrackCopy:
 	default:
 		if spec, ok := LookupTrackKind(tr.Kind); ok {
 			customSpec = spec
@@ -701,8 +707,8 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 		} else {
 			return loaderr.Errorf(
 				loaderr.Join(tPath, "kind"),
-				"set kind to camera, actor, dialogue, sound, music, signal, activation, animation, control, ik, copy or a registered <namespace>.<name> kind",
-				"cutscene: track %d: unknown kind %q (want camera, actor, dialogue, sound, music, signal, activation, animation, control, ik or a registered <namespace>.<name> kind)", ti, tr.Kind,
+				"set kind to camera, actor, dialogue, sound, music, signal, activation, animation, control, ik, parent, copy or a registered <namespace>.<name> kind",
+				"cutscene: track %d: unknown kind %q (want camera, actor, dialogue, sound, music, signal, activation, animation, control, ik, parent, copy or a registered <namespace>.<name> kind)", ti, tr.Kind,
 			)
 		}
 	}
@@ -728,6 +734,14 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 		if strings.TrimSpace(tr.Target) == "" {
 			return loaderr.Errorf(loaderr.Join(tPath, "target"), "set target to the scene object id this animation track drives", "cutscene: track %d: animation track requires target", ti)
 		}
+	case TrackParent:
+		if strings.TrimSpace(tr.Target) == "" {
+			return loaderr.Errorf(loaderr.Join(tPath, "target"), "set target to the child scene object id", "cutscene: track %d: parent track requires target", ti)
+		}
+		if *seen2D {
+			return loaderr.Errorf(loaderr.Join(tPath, "kind"), "use parent tracks only in a 3D cutscene", "cutscene: track %d (parent): parent tracks are 3D only", ti)
+		}
+		*seen3D = true
 	case TrackCopy:
 		if strings.TrimSpace(tr.Target) == "" {
 			return loaderr.Errorf(loaderr.Join(tPath, "target"), "set target to the scene object id this copy track drives", "cutscene: track %d: copy track requires target", ti)
@@ -969,6 +983,8 @@ func checkClip(ti, ci int, tr *Track, cl *Clip, length time.Duration, clipIDs ma
 		return checkControlClip(cPath, prefix, cl)
 	case TrackIK:
 		return checkIKClip(cPath, prefix, cl)
+	case TrackParent:
+		return checkParentClip(cPath, prefix, cl)
 	case TrackCopy:
 		if strings.TrimSpace(cl.Target) == "" {
 			return loaderr.Errorf(loaderr.Join(cPath, "target"), "set target to the source scene object id", "%s (copy): requires target", prefix)
@@ -1412,6 +1428,23 @@ func checkIKClip(cPath, prefix string, cl *Clip) error {
 		return loaderr.Errorf(loaderr.Join(cPath, "pole"), "set pole to the world point [x, y, z] the middle joint bends towards", "%s (ik): requires pole", prefix)
 	}
 	return checkEaseBlend(cPath, prefix, "ik", cl)
+}
+
+func checkParentClip(cPath, prefix string, cl *Clip) error {
+	if strings.TrimSpace(cl.Parent) == "" {
+		return loaderr.Errorf(loaderr.Join(cPath, "parent"), "set parent to the scene object id followed by the target", "%s (parent): requires parent", prefix)
+	}
+	if cl.KeepWorld == nil {
+		v := true
+		cl.KeepWorld = &v
+	}
+	if *cl.KeepWorld && (cl.Pos != nil || cl.Euler != nil) {
+		return loaderr.Errorf(cPath, "remove pos and euler when keepWorld is true, or set keepWorld: false", "%s (parent): pos and euler require keepWorld: false", prefix)
+	}
+	if cl.Action != "" || cl.Target != "" || cl.LookAt != nil || cl.FromPos != nil || cl.ToPos != nil || cl.FromLookAt != nil || cl.ToLookAt != nil || cl.FromEuler != nil || cl.ToEuler != nil || cl.Offset != nil || cl.FOV != nil || cl.FromFOV != nil || cl.Path != "" || cl.Radius != nil || cl.Height != nil || cl.StartAngle != nil || cl.EndAngle != nil || cl.FromYaw != nil || cl.ToYaw != nil || cl.FromRot != nil || cl.ToRot != nil || cl.FromScale != nil || cl.ToScale != nil || cl.State != "" || cl.Crossfade != 0 || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Cutscene != "" || cl.Particles != "" || len(cl.Custom) > 0 || cl.TargetPos != nil || cl.Pole != nil {
+		return loaderr.Errorf(cPath, "keep only parent, keepWorld, pos, euler, hold, easeIn, easeOut and easing on a parent clip", "%s (parent): uses fields belonging to another track kind", prefix)
+	}
+	return nil
 }
 
 func checkCustomClip(cPath, prefix string, tr *Track, cl *Clip, spec TrackKindSpec) error {

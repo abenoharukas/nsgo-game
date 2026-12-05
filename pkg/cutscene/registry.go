@@ -79,6 +79,7 @@ var builtinTrackKinds = []TrackKind{
 	TrackAnimation,
 	TrackControl,
 	TrackIK,
+	TrackParent,
 }
 
 // IsBuiltinTrackKind reports whether kind is one of the built-in timeline track kinds.
