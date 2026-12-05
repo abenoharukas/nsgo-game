@@ -975,16 +975,6 @@ type Path3DPoint struct {
 	Tilt float32 `yaml:"tilt,omitempty"`
 }
 
-// DeformDoc describes a mesh-space deformation applied in order at build time.
-type DeformDoc struct {
-	Kind   string      `yaml:"kind" schema:"required,enum=twist|bend|taper"`
-	Axis   string      `yaml:"axis,omitempty" schema:"enum=|x|y|z"`
-	Angle  float32     `yaml:"angle,omitempty"`
-	Factor float32     `yaml:"factor,omitempty"`
-	Limits *[2]float32 `yaml:"limits,omitempty"`
-	Slices int         `yaml:"slices,omitempty" schema:"minimum=0,maximum=256"`
-}
-
 // ObjectDoc is one entity or visual object placed on a layer.
 type ObjectDoc struct {
 	// ID uniquely identifies the object across the entire scene.
@@ -1037,7 +1027,7 @@ type ObjectDoc struct {
 	VisibilityRange *VisibilityRangeDoc `yaml:"visibilityRange,omitempty"`
 	// SkipOcclusion skips software occlusion culling for this 3D object when true. Version 4.
 	SkipOcclusion bool `yaml:"skipOcclusion,omitempty"`
-	// Deform applies ordered mesh-space twist, bend or taper operations.
+	// Deform is the ordered list of twist, bend and taper deforms applied to the object's built 3D mesh in object space (DeformDoc). Only an object that draws a built-in primitive (mesh), a CSG root or a glTF mesh (model with modelMesh) may set it. Version 4.
 	Deform []DeformDoc `yaml:"deform,omitempty"`
 	// ExtraCullMargin expands this 3D object's world bounding box on all axes for frustum and occlusion culling; must be finite and non-negative. Version 4.
 	ExtraCullMargin float32 `yaml:"extraCullMargin,omitempty" schema:"minimum=0"`
@@ -1173,7 +1163,7 @@ type ObjectOverride struct {
 	VisibilityRange *VisibilityRangeDoc `yaml:"visibilityRange,omitempty"`
 	// SkipOcclusion replaces whether the object skips software occlusion culling. Version 4.
 	SkipOcclusion *bool `yaml:"skipOcclusion,omitempty"`
-	// Deform replaces the object's ordered mesh deformations.
+	// Deform replaces the object's ordered mesh deforms; an empty list removes them. Version 4.
 	Deform *[]DeformDoc `yaml:"deform,omitempty"`
 	// ExtraCullMargin replaces the object's extra frustum/occlusion cull margin. Version 4.
 	ExtraCullMargin *float32 `yaml:"extraCullMargin,omitempty" schema:"minimum=0"`
@@ -1939,6 +1929,9 @@ func validateObjects(version int, path []string, layer, parent string, parentWor
 		if err := validateCSGChildren(op, where, o); err != nil {
 			return err
 		}
+		if err := validateDeformSource(op, where, o); err != nil {
+			return err
+		}
 		if o.Camera != nil && o.Camera.Current {
 			if *currentCameraID != "" {
 				return fieldErr(at(op, "camera", "current"), "sceneformat: %s marks a second current 3D camera (%q is already current)", where, *currentCameraID)
@@ -2356,34 +2349,8 @@ func validateObject(version int, path []string, where string, o *ObjectDoc) erro
 	if err := validateFogVolume(version, path, where, o.FogVolume); err != nil {
 		return err
 	}
-	if len(o.Deform) > 0 {
-		if o.Mesh == "" && o.CSG == nil && (o.Model == "" || o.ModelMesh == "") {
-			return fieldErr(at(path, "deform"), "sceneformat: %s deform requires mesh, a CSG root, or model with modelMesh", where)
-		}
-		if o.GridMap != "" || o.Terrain != "" || o.ModelNode != "" || (o.CSG != nil && o.CSG.Shape == "") {
-			return fieldErr(at(path, "deform"), "sceneformat: %s deform is unsupported for this geometry source", where)
-		}
-		for i, d := range o.Deform {
-			p := at(path, "deform", strconv.Itoa(i))
-			if d.Kind != "twist" && d.Kind != "bend" && d.Kind != "taper" {
-				return fieldErr(at(p, "kind"), "sceneformat: %s deform kind must be twist, bend or taper", where)
-			}
-			if d.Axis != "" && d.Axis != "x" && d.Axis != "y" && d.Axis != "z" {
-				return fieldErr(at(p, "axis"), "sceneformat: %s deform axis must be x, y or z", where)
-			}
-			if !isFinite(d.Angle) || !isFinite(d.Factor) {
-				return fieldErr(p, "sceneformat: %s deform angle and factor must be finite", where)
-			}
-			if d.Factor < -1 {
-				return fieldErr(at(p, "factor"), "sceneformat: %s deform factor must be at least -1", where)
-			}
-			if d.Slices < 0 || d.Slices > 256 {
-				return fieldErr(at(p, "slices"), "sceneformat: %s deform slices must be in [0, 256]", where)
-			}
-			if d.Limits != nil && (!isFinite(d.Limits[0]) || !isFinite(d.Limits[1]) || d.Limits[0] < 0 || d.Limits[1] > 1 || d.Limits[0] >= d.Limits[1]) {
-				return fieldErr(at(p, "limits"), "sceneformat: %s deform limits must satisfy 0 <= lo < hi <= 1", where)
-			}
-		}
+	if err := validateDeform(version, path, where, o.Deform); err != nil {
+		return err
 	}
 	if err := validateCSG(path, where, o); err != nil {
 		return err
