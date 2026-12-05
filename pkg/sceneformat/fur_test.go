@@ -12,7 +12,7 @@ func TestFurRoundTrip(t *testing.T) {
 		t.Fatal(e)
 	}
 	var got SceneDoc
-	if e = DecodeYAML(b, &got); e != nil {
+	if e = yaml.Unmarshal(b, &got); e != nil {
 		t.Fatal(e)
 	}
 	if got.Layers[0].Objects[0].Fur.Count != 10 {

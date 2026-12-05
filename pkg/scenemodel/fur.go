@@ -48,11 +48,11 @@ func GenerateFurMesh(base render3d.Mesh, fur sceneformat.FurDoc) (render3d.Mesh,
 		baseIdx := uint32(len(out.Positions))
 		for s := 0; s <= seg; s++ {
 			t := float32(s) / float32(seg)
-			center := p.Add(n.Mul(l * t))
+			center := p.Add(n.Scale(l * t))
 			center.Y -= fur.Droop * l * t * t
 			half := width * (1 - t)
-			a := center.Sub(tangent.Mul(half))
-			b := center.Add(tangent.Mul(half))
+			a := center.Sub(tangent.Scale(half))
+			b := center.Add(tangent.Scale(half))
 			out.Positions = append(out.Positions, a, b)
 			out.Normals = append(out.Normals, n, n)
 			out.UVs = append(out.UVs, math3d.Vec2{Y: t}, math3d.Vec2{X: 1, Y: t})
@@ -70,5 +70,5 @@ func unit(v math3d.Vec3) math3d.Vec3 {
 	if l == 0 {
 		return v
 	}
-	return v.Mul(1 / l)
+	return v.Scale(1 / l)
 }
