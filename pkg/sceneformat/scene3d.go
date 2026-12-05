@@ -59,7 +59,8 @@ type LightDoc struct {
 	// Kind selects LightDirectional ("directional"), LightPoint ("point") or LightSpot ("spot").
 	Kind LightKind `yaml:"kind" schema:"required,enum=directional|point|spot"`
 	// Color is an optional CSS color string parsed with core.ParseColor (sRGB, converted to linear light when shaded); empty defaults to white.
-	Color string `yaml:"color,omitempty"`
+	Color       string   `yaml:"color,omitempty"`
+	Temperature *float32 `yaml:"temperature,omitempty" schema:"minimum=1000,maximum=40000"`
 	// Intensity scales the light's color; nil defaults to 1. Must be finite and non-negative.
 	Intensity *float32 `yaml:"intensity,omitempty" schema:"minimum=0"`
 	// Range is the smooth distance falloff cutoff in world units for point and spot lights; 0 gives unbounded inverse-square falloff. Must be finite and non-negative; refused on directional lights when non-zero.
@@ -1018,6 +1019,9 @@ func validateLight(version int, p []string, where string, l *LightDoc) error {
 		if _, err := core.ParseColor(l.Color); err != nil {
 			return fieldErr(at(lp, "color"), "sceneformat: %s light color %q: %w", where, l.Color, err)
 		}
+	}
+	if l.Temperature != nil && (!isFinite(*l.Temperature) || *l.Temperature < 1000 || *l.Temperature > 40000) {
+		return fieldErr(at(lp, "temperature"), "sceneformat: %s light temperature %v must be finite and in [1000, 40000]", where, *l.Temperature)
 	}
 	if l.Intensity != nil && (!isFinite(*l.Intensity) || *l.Intensity < 0) {
 		return fieldErr(at(lp, "intensity"), "sceneformat: %s light intensity %v must be finite and non-negative", where, *l.Intensity)
