@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/animclip"
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/particles"
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo/core"
@@ -188,8 +189,8 @@ func (p *TimelinePlayer) restoreObjectSnapshot(id string) {
 	if snap.hasSprite && o.Sprite != nil {
 		o.Sprite.Frame = snap.spriteFrame
 	}
-	if snap.light != nil {
-		o.Light = snap.light.Clone()
+	if snap.light != nil && o.Light != nil {
+		*o.Light = *snap.light.Clone()
 		if light := p.lights3D[id]; light != nil {
 			light.Doc = *o.Light.Clone()
 		}
@@ -369,6 +370,14 @@ func (p *TimelinePlayer) initExtendedTracks(hasScene bool, nesting *nestingState
 					}
 					if snap := p.initObjects[objID]; snap != nil {
 						snap.touchedByAnimation = true
+					}
+					if strings.HasPrefix(atr.Property, "light.") {
+						if o := p.docObjects[objID]; hasScene && o != nil {
+							if problem := lightTrackProblem(o, atr); problem != "" {
+								return timelineFieldError(loaderr.Path("tracks", ti, "clips", ci, "animation"), fmt.Sprintf("cutscene: track %d clip %d: animation %q track %d (%s) on object %q: %s", ti, ci, cl.Animation, ai, atr.Property, objID, problem))
+							}
+						}
+						continue
 					}
 					if comp, field, isComp := strings.Cut(atr.Property, "."); isComp && atr.Property != "sprite.frame" {
 						p.snapshotComponentField(objID, comp, field)
@@ -608,6 +617,7 @@ func (p *TimelinePlayer) evalAnimations(at time.Duration) map[string]bool {
 	}
 	alphaWritten := make(map[string]bool)
 	dirty := make(map[string]bool)
+	lightsWritten := make(map[string]bool)
 	// In 3D mode the transform properties written to an object are also copied onto its scene3d.Node after every clip has blended.
 	var nodeChannels map[string]uint8
 	if p.mode3D {
@@ -646,6 +656,9 @@ func (p *TimelinePlayer) evalAnimations(at time.Duration) map[string]bool {
 			}
 			if p.applyAnimNumeric(id, property, float64(value), weight) {
 				dirty[id] = true
+				if strings.HasPrefix(property, "light.") {
+					lightsWritten[id] = true
+				}
 				if nodeChannels != nil {
 					nodeChannels[id] |= animNodeChannel(property)
 				}
@@ -661,6 +674,7 @@ func (p *TimelinePlayer) evalAnimations(at time.Duration) map[string]bool {
 			}
 			if p.applyAnimColor(id, property, color, weight) {
 				dirty[id] = true
+				lightsWritten[id] = true
 			}
 		})
 		if weight >= 0.5 {
@@ -673,6 +687,14 @@ func (p *TimelinePlayer) evalAnimations(at time.Duration) map[string]bool {
 					dirty[id] = true
 				}
 			})
+		}
+	}
+	// Light values blend unclamped so the result does not depend on track order; once every clip has blended, the cones are made valid and the built light gets a copy.
+	for id := range lightsWritten {
+		o := p.docObjects[id]
+		clampSpotCones(o.Light)
+		if light := p.lights3D[id]; light != nil {
+			light.Doc = *o.Light.Clone()
 		}
 	}
 	for id := range dirty {
@@ -702,32 +724,28 @@ func (p *TimelinePlayer) applyAnimNumeric(id, property string, val, weight float
 		return false
 	}
 	switch property {
-	case "light.intensity", "light.range", "light.innerCone", "light.outerCone":
-		light := p.lights3D[id]
-		if o.Light == nil || light == nil {
+	case "light.intensity":
+		if o.Light == nil {
 			return false
 		}
-		v := float32(val)
-		switch property {
-		case "light.intensity":
-			v = blendFloat32(o.Light.EffectiveIntensity(), val, weight)
-			o.Light.Intensity = &v
-		case "light.range":
-			o.Light.Range = blendFloat32(o.Light.Range, val, weight)
-		case "light.innerCone":
-			o.Light.InnerCone = blendFloat32(o.Light.InnerCone, val, weight)
-		case "light.outerCone":
-			v = blendFloat32(o.Light.EffectiveOuterCone(), val, weight)
-			o.Light.OuterCone = &v
+		v := max(blendFloat32(o.Light.EffectiveIntensity(), val, weight), 0)
+		o.Light.Intensity = &v
+	case "light.range":
+		if o.Light == nil || o.Light.Kind == sceneformat.LightDirectional {
+			return false
 		}
-		if o.Light.InnerCone < 0 {
-			o.Light.InnerCone = 0
+		o.Light.Range = max(blendFloat32(o.Light.Range, val, weight), 0)
+	case "light.innerCone":
+		if o.Light == nil || o.Light.Kind != sceneformat.LightSpot {
+			return false
 		}
-		if o.Light.OuterCone != nil && *o.Light.OuterCone <= o.Light.InnerCone {
-			*o.Light.OuterCone = o.Light.InnerCone + 0.001
+		o.Light.InnerCone = blendFloat32(o.Light.InnerCone, val, weight)
+	case "light.outerCone":
+		if o.Light == nil || o.Light.Kind != sceneformat.LightSpot {
+			return false
 		}
-		light.Doc = *o.Light.Clone()
-		return true
+		v := blendFloat32(o.Light.EffectiveOuterCone(), val, weight)
+		o.Light.OuterCone = &v
 	case "x":
 		o.X = blendFloat32(o.X, val, weight)
 	case "y":
@@ -811,24 +829,85 @@ func (p *TimelinePlayer) applyAnimColor(id, property string, color core.Color, w
 		return false
 	}
 	o := p.docObjects[id]
-	light := p.lights3D[id]
-	if o == nil || o.Light == nil || light == nil {
+	if o == nil || o.Light == nil {
 		return false
 	}
 	if weight < 1 {
-		base, err := core.ParseColor(o.Light.Color)
-		if err == nil {
-			blend := func(a, b uint8) uint8 { return uint8(float64(a) + (float64(b)-float64(a))*weight) }
-			r := blend(uint8(base>>24), uint8(color>>24))
-			g := blend(uint8(base>>16), uint8(color>>16))
-			b := blend(uint8(base>>8), uint8(color>>8))
-			a := blend(uint8(base), uint8(color))
-			color = core.RGBA(uint32(r)<<16|uint32(g)<<8|uint32(b), float32(a)/255)
-		}
+		color = blendLinearColor(parseLightColor(o.Light.EffectiveColor()), color, weight)
 	}
 	o.Light.Color = animclip.FormatColor(color)
-	light.Doc = *o.Light.Clone()
 	return true
+}
+
+// parseLightColor parses a light's color as the renderer does, falling back to white for a string core.ParseColor refuses.
+func parseLightColor(css string) core.Color {
+	c, err := core.ParseColor(css)
+	if err != nil {
+		return core.RGBA(0xffffff, 1)
+	}
+	return c
+}
+
+// blendLinearColor mixes from toward to by weight in linear light, the space the renderer shades light colors in, so a partial blend between two colors does not dim through sRGB. Alpha mixes linearly.
+func blendLinearColor(from, to core.Color, weight float64) core.Color {
+	fr, fg, fb, fa := from.Components()
+	tr, tg, tb, ta := to.Components()
+	mix := func(a, b float64) uint32 {
+		la := float64(render3d.SRGBToLinearChannel(float32(a)))
+		lb := float64(render3d.SRGBToLinearChannel(float32(b)))
+		srgb := render3d.LinearToSRGBChannel(float32(la + (lb-la)*weight))
+		return uint32(math.Round(float64(srgb) * 255))
+	}
+	hex := mix(fr, tr)<<16 | mix(fg, tg)<<8 | mix(fb, tb)
+	return core.RGBA(hex, float32(fa+(ta-fa)*weight))
+}
+
+// minOuterCone is the smallest outer cone half-angle, in degrees, an animated spot light keeps; LightDoc refuses 0.
+const minOuterCone = 0.001
+
+// clampSpotCones keeps an animated spot light's cones inside what LightDoc validation accepts: outerCone in (0, 90] and innerCone in [0, outerCone). The outer cone wins, so an inner cone keyed past it is pinned just below it.
+func clampSpotCones(l *sceneformat.LightDoc) {
+	if l.Kind != sceneformat.LightSpot {
+		return
+	}
+	if l.OuterCone != nil {
+		*l.OuterCone = min(max(*l.OuterCone, minOuterCone), 90)
+	}
+	outer := l.EffectiveOuterCone()
+	l.InnerCone = max(l.InnerCone, 0)
+	if l.InnerCone >= outer {
+		l.InnerCone = math.Nextafter32(outer, 0)
+	}
+}
+
+// lightTrackProblem says why the animation track tr cannot drive the light of scene object o, or returns "" when it can.
+func lightTrackProblem(o *sceneformat.ObjectDoc, tr *resource.Track) string {
+	switch tr.Property {
+	case "light.color":
+		if !tr.IsColorTrack() {
+			return "light.color needs a colors track"
+		}
+	case "light.intensity", "light.range", "light.innerCone", "light.outerCone":
+		if len(tr.Keys) == 0 {
+			return tr.Property + " needs a numeric keys track"
+		}
+	default:
+		return "unknown light property (want light.intensity, light.range, light.innerCone, light.outerCone or light.color)"
+	}
+	if o.Light == nil {
+		return "the object has no light"
+	}
+	switch tr.Property {
+	case "light.innerCone", "light.outerCone":
+		if o.Light.Kind != sceneformat.LightSpot {
+			return fmt.Sprintf("a %s light has no cone angles; only spot lights do", o.Light.Kind)
+		}
+	case "light.range":
+		if o.Light.Kind == sceneformat.LightDirectional {
+			return "a directional light has no range"
+		}
+	}
+	return ""
 }
 
 func (p *TimelinePlayer) applyAnimFrame(id, property, frame string) bool {
