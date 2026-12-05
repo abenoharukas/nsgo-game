@@ -243,3 +243,7 @@ world.Root().RemoveChild(projNode)
 ### 管线预热
 
 `NewRenderer` 通过设备上已连接的管线缓存编译；设备没有缓存时，它用 `render3d.AttachPipelineCache` 连接一个，因此第二次启动会从 `cx.CacheDir()/pipelines` 读取已编译的管线。游戏先连接的缓存会被保留，并由该设备上的所有渲染器共用。在加载阶段构造渲染器，使内置的 lit 管线在第一帧前完成编译。如果游戏会切换到 `ShadingUnlit`，设置 `RendererOptions.PrecompileUnlit`，让 `NewRenderer` 一并创建这组管线，游戏过程中的 `SetShading` 就不会再编译。`PipelineCacheStats` 报告缓存的命中、未命中与编译次数。
+
+### 导出构建后的场景
+
+`scenemodel.ExportGLB` 将 `Built` 中可见节点层级以确定性的 glTF 2.0 二进制写出。设置 `ExportOptions.IncludeHidden` 可包含隐藏或禁用节点。当前导出提供稳定的节点名称和变换；网格数据、材质纹理及动画轨道将在后续工作中加入。

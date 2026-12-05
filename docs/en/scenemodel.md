@@ -243,3 +243,7 @@ A model's import sidecar can record clip slices and material remaps beside the g
 ### Pipeline warm-up
 
 `NewRenderer` compiles through the pipeline cache attached to the device, and attaches one with `render3d.AttachPipelineCache` when the device has none, so a second launch reads the compiled pipelines from `cx.CacheDir()/pipelines`. A cache the game attached first is kept and shared by every renderer on the device. Construct the renderer during loading so its built-in lit pipeline is compiled before the first frame. If a game switches to `ShadingUnlit`, set `RendererOptions.PrecompileUnlit` so `NewRenderer` creates that set too and `SetShading` compiles nothing during play. `PipelineCacheStats` reports the cache's hits, misses and compilations.
+
+### Exporting a built scene
+
+`scenemodel.ExportGLB` writes a deterministic glTF 2.0 binary containing the visible node hierarchy of a `Built`. Set `ExportOptions.IncludeHidden` to include disabled or hidden nodes. The current export establishes stable node names and transforms; mesh payloads, material textures, and animation tracks are intentionally deferred to follow-up work.
