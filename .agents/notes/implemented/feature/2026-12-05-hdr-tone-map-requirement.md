@@ -4,16 +4,20 @@ Status: implemented
 
 ## Problem
 
-Scene environments can resolve color adjustments and LUT images, but callers need a single deterministic check before choosing an HDR render target and ToneMapPass resolve.
+[The scenemodel HDR post target](2026-12-05-scenemodel-hdr-post-target.md) applies `environment.adjustments` and its LUT only when a scene is drawn through a `PostTarget`; a `Renderer` drawing straight to the screen leaves them out. `RenderImage` chose its path by inspecting the source document (`doc.Environment.Adjustments != nil`), and a render loop driving `RecordScene` itself had no public way to make the same choice, so it had to copy that rule and could drift from it (#3236).
 
 ## Decision
 
-`scenemodel.Environment.RequiresToneMapPass` reports whether resolved color adjustments or a LUT are present. It is a pure check and does not alter the existing in-shader path.
+`scenemodel.Environment.RequiresToneMapPass` reports `ColorAdjust.Enabled || LUTImage != nil` on the built environment. `Build` sets `ColorAdjust.Enabled` exactly when the scene sets `adjustments`, and only then decodes `LUTImage`, so for a built scene this is the same condition `RenderImage` used before. `RenderImage` now calls it (`opts.HDR || (built.Environment.RequiresToneMapPass() && opts.Shading == ShadingLit)`), so the rule lives in one place. Including `LUTImage` also covers an `Environment` a caller assembles by hand with a LUT but no enabled adjustments, which `PostTarget` would still upload and apply.
 
 ## Alternatives considered
 
-Inspecting the source document at each render call was rejected because the resolved environment already owns decoded LUT state. Always forcing an HDR pass was rejected because scenes without grading retain the byte-stable existing path.
+- **Keep the document check in `RenderImage` and add the method beside it**: two copies of the rule that can diverge, the problem this note is about.
+- **Check `ColorAdjust.Enabled` alone**: equivalent for built scenes, but misses a hand-built environment that carries only a LUT.
+- **Always draw through a `PostTarget`**: rejected in the post target note, because it moves every unadjusted golden by up to 2/255 per channel.
 
 ## Consequences
 
-Render loops can opt into an HDR resolve only when grading data requires it. The actual target allocation and resolve remain follow-up work.
+- **Benefits**: `RenderImage` and any render loop choose the HDR path by the same rule; unadjusted scenes keep the byte-identical in-shader path.
+- **Costs**: none at runtime; the check reads two fields of the built environment.
+- **Testing**: `TestEnvironmentRequiresToneMapPass` covers the empty environment, enabled adjustments, a LUT alone, and built scenes without an environment, without adjustments, and with adjustments; the existing `post_target_test.go` goldens cover `RenderImage` choosing the graded path.

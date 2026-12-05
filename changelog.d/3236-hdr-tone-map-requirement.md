@@ -1,3 +1,3 @@
 ### Added
 
-- Added `scenemodel.Environment.RequiresToneMapPass` so render loops can detect when environment grading requires an HDR tone-map resolve.
+- `pkg/scenemodel`: `Environment.RequiresToneMapPass` reports whether a scene's color adjustments or LUT need a `PostTarget`, so a render loop can choose the HDR path by the same rule `RenderImage` uses (#3236).
