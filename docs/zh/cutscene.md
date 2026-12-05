@@ -143,6 +143,7 @@ tracks:
 | `signal` | `id`、`name`、`kind`、`markers` | 信号标记包含 `at`、`name`、可选标量 `args`（确定性键序）与可选 `onSkip`（默认 `ignore`，或 `fire`）。 |
 | `activation` | `id`、`name`、`kind`、`target`（场景对象 ID）、`clips` | 仅包含时间字段（`start`、`duration`）；目标对象仅在片段期间可见（3D 场景中即目标的 `scene3d.Node.Visible`）。 |
 | `animation` | `id`、`name`、`kind`、`target`（场景对象 ID）、`clips` | `animation`（`resource.Animation` 文件路径），可选 `easeIn`、`easeOut`、`easing` 与 `hold`（为 `false` 时在片段结束后恢复原值）。3D 场景中，`x`、`y`、`posZ`、`rotX`、`rotY`、`rotZ`、`scaleX`、`scaleY` 与 `scaleZ` 同时驱动目标的 `scene3d.Node`。 |
+| `driver` | `id`、`name`、`kind`、`target`、`property`、`expr`、可选 `vars`、`clips` | 每帧计算数值表达式。变量包括 `t`、`local`、`self`、`pi`、对象通道（如 `cart.x`）和别名；函数包括 `sin`、`cos`、`tan`、`atan2`、`sqrt`、`pow`、`lerp` 与 `mod`。在 activation 之后、IK 和 camera 之前运行，依赖按通道顺序求值，循环依赖会被拒绝。 |
 | `control` | `id`、`name`、`kind`，可选 `target`、`clips` | 在 `cutscene`（嵌套时间轴过场动画路径，防循环且上限为 `MaxNestingDepth`）与 `particles`（2D 粒子定义路径，可选片段 `target`、`offsetX`、`offsetY`）中二选一。 |
 | `ik`（3D，场景 v4+） | `id`、`name`、`kind`、`upper`、`lower`、`end`（场景对象 ID，每个都是前一个的子对象）、`clips` | 在 `target`（场景对象 ID）与 `targetPos`（`[x, y, z]` 世界坐标点）中二选一，`pole`（中间关节弯向的 `[x, y, z]` 世界坐标点），可选 `easeIn`、`easeOut`、`easing`。见下文“两段骨骼 IK 轨道（3D）”。 |
 | `<namespace>.<name>` | `id`、`name`、`kind`，可选 `target`、`clips` | 通过 `cutscene.RegisterTrackKind(spec)` 注册；片段参数写在 `custom:` 下（确定性键序），可选 `easeIn`、`easeOut`、`easing` 与 `hold`。 |
