@@ -1344,6 +1344,7 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 		Name:             mergePtr(m, st, ctx, fn("name"), b.Name, o.Name, t.Name),
 		Prefab:           mergePtr(m, st, ctx, fn("prefab"), b.Prefab, o.Prefab, t.Prefab),
 		Groups:           m.mergeGroupsPtr(st, ctx, fn("groups"), b.Groups, o.Groups, t.Groups),
+		Limits:           m.mergeLimitsPtr(st, ctx, fn("limits"), b.Limits, o.Limits, t.Limits),
 		X:                mergePtr(m, st, ctx, fn("x"), b.X, o.X, t.X),
 		Y:                mergePtr(m, st, ctx, fn("y"), b.Y, o.Y, t.Y),
 		PosZ:             mergePtr(m, st, ctx, fn("posZ"), b.PosZ, o.PosZ, t.PosZ),
@@ -1404,6 +1405,47 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 		Grid:             mergePtr(m, st, ctx, fn("grid"), b.Grid, o.Grid, t.Grid),
 		DataLayers:       m.mergeStringSlice(st, ctx, fn("dataLayers"), b.DataLayers, o.DataLayers, t.DataLayers),
 	}
+}
+
+func (m *sceneMerger) mergeLimits(st *sideTracker, ctx conflictCtx, field string, base, ours, theirs map[string]TransformLimit) map[string]TransformLimit {
+	eq := func(a, b map[string]TransformLimit) bool { return reflect.DeepEqual(a, b) }
+	if eq(ours, theirs) {
+		if !eq(ours, base) {
+			st.mark(true, true)
+		}
+		return cloneLimits(ours)
+	}
+	if eq(ours, base) {
+		st.mark(false, true)
+		return cloneLimits(theirs)
+	}
+	if eq(theirs, base) {
+		st.mark(true, false)
+		return cloneLimits(ours)
+	}
+	m.addConflict(MergeConflict{Kind: ConflictField, Scope: ctx.scope, Layer: ctx.layer, Target: ctx.target, Field: field, Base: toYAMLValue(base), Ours: toYAMLValue(ours), Theirs: toYAMLValue(theirs), Message: fmt.Sprintf("both sides changed %s differently", field)})
+	return cloneLimits(ours)
+}
+func (m *sceneMerger) mergeLimitsPtr(st *sideTracker, ctx conflictCtx, field string, base, ours, theirs *map[string]TransformLimit) *map[string]TransformLimit {
+	eq := func(a, b *map[string]TransformLimit) bool {
+		if a == nil || b == nil {
+			return a == b
+		}
+		return reflect.DeepEqual(*a, *b)
+	}
+	var chosen *map[string]TransformLimit
+	switch {
+	case eq(ours, theirs):
+		chosen = ours
+	case eq(ours, base):
+		chosen = theirs
+	case eq(theirs, base):
+		chosen = ours
+	default:
+		m.addConflict(MergeConflict{Kind: ConflictField, Scope: ctx.scope, Layer: ctx.layer, Target: ctx.target, Field: field, Message: fmt.Sprintf("both sides changed %s differently", field)})
+		chosen = ours
+	}
+	return cloneLimitsPtr(chosen)
 }
 
 func groupsEqual(a, b []string) bool {
@@ -2554,6 +2596,7 @@ func (m *sceneMerger) mergeObjectFields(st *sideTracker, ctx conflictCtx, b, o, 
 		Name:             mergeScalar(m, st, ctx, "name", b.Name, o.Name, t.Name),
 		Prefab:           mergeScalar(m, st, ctx, "prefab", b.Prefab, o.Prefab, t.Prefab),
 		Groups:           m.mergeGroups(st, ctx, "groups", b.Groups, o.Groups, t.Groups),
+		Limits:           m.mergeLimits(st, ctx, "limits", b.Limits, o.Limits, t.Limits),
 		X:                mergeScalar(m, st, ctx, "x", b.X, o.X, t.X),
 		Y:                mergeScalar(m, st, ctx, "y", b.Y, o.Y, t.Y),
 		PosZ:             mergeScalar(m, st, ctx, "posZ", b.PosZ, o.PosZ, t.PosZ),

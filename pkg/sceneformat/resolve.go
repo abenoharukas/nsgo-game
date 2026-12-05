@@ -598,6 +598,9 @@ func validateOverrides(version int, path []string, where string, ovs map[string]
 
 // applyTo sets every field of o that ov sets.
 func (ov *ObjectOverride) applyTo(o *ObjectDoc) {
+	if ov.Limits != nil {
+		o.Limits = cloneLimits(*ov.Limits)
+	}
 	setValue(&o.Name, ov.Name)
 	setValue(&o.Prefab, ov.Prefab)
 	if ov.Groups != nil {
@@ -895,6 +898,7 @@ func (o *ObjectDoc) Clone() ObjectDoc {
 func cloneObjectFields(o *ObjectDoc) ObjectDoc {
 	out := *o
 	out.Groups = slices.Clone(o.Groups)
+	out.Limits = cloneLimits(o.Limits)
 	out.ScaleX = clonePtr(o.ScaleX)
 	out.ScaleY = clonePtr(o.ScaleY)
 	out.ScaleZ = clonePtr(o.ScaleZ)
@@ -929,6 +933,17 @@ func cloneObjectFields(o *ObjectDoc) ObjectDoc {
 	return out
 }
 
+func cloneLimits(m map[string]TransformLimit) map[string]TransformLimit {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]TransformLimit, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
 func cloneOverrides(ovs map[string]ObjectOverride) map[string]ObjectOverride {
 	if ovs == nil {
 		return nil
@@ -939,6 +954,7 @@ func cloneOverrides(ovs map[string]ObjectOverride) map[string]ObjectOverride {
 		c.Name = clonePtr(ov.Name)
 		c.Prefab = clonePtr(ov.Prefab)
 		c.Groups = cloneStringSlicePtr(ov.Groups)
+		c.Limits = cloneLimitsPtr(ov.Limits)
 		c.X = clonePtr(ov.X)
 		c.Y = clonePtr(ov.Y)
 		c.PosZ = clonePtr(ov.PosZ)

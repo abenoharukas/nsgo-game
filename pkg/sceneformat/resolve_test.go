@@ -604,6 +604,12 @@ func TestObjectOverrideCoversEveryObjectField(t *testing.T) {
 			switch f.Kind() {
 			case reflect.Pointer:
 				p := reflect.New(f.Type().Elem())
+				if p.Elem().Kind() == reflect.Map {
+					p.Elem().Set(reflect.MakeMap(f.Type().Elem()))
+					p.Elem().SetMapIndex(reflect.ValueOf("x"), reflect.ValueOf(sceneformat.TransformLimit{}))
+					f.Set(p)
+					continue
+				}
 				switch e := p.Elem(); e.Kind() {
 				case reflect.String:
 					v, ok := look[key]
