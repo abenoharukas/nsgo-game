@@ -177,7 +177,9 @@ layers:
 
 ## Scene-authored 3D objects
 
-Scene objects can carry `decal`, `particles3d`, `label3d`, `sprite3d` and `path3d` records. Validation checks project-relative asset paths, parses referenced `*.particles3d.yaml` files, and checks finite non-negative sizes and ranges, positive sprite frame grids, supported billboard modes and at least two finite path points. Paths use explicit points with in/out handles and tilt, while labels and sprites keep their texture/font paths and billboard settings in text for deterministic tooling. Runtime construction and rendering remain follow-up work for these records.
+Scene objects can carry `decal`, `particles3d`, `label3d`, `sprite3d` and `path3d` records. Validation checks project-relative asset paths, finite non-negative sizes and ranges, positive sprite frame grids, supported billboard modes and at least two finite path points. Paths use explicit points with in/out handles and tilt, while labels and sprites keep their texture/font paths and billboard settings in text for deterministic tooling. Runtime construction and rendering remain follow-up work.
+
+`game check` parses every `*.particles3d.yaml` file a scene object names and reports a malformed or missing one at its `particles3d.file` line. Moving the file with `game mv` or in the editor rewrites `particles3d.file` in scenes, prefabs, overrides and nested objects, including scenes open in the editor.
 
 ## On-screen visibility notifier (`VisibleOnScreenNotifier3D`)
 
