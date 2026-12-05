@@ -246,7 +246,7 @@ type Track struct {
 	ID string `yaml:"id,omitempty"`
 	// Name is an optional human-readable display label for the track.
 	Name string `yaml:"name,omitempty"`
-	// Kind selects what the track drives: "camera", "actor", "dialogue", "sound", "music", "signal", "activation", "animation", "control", "ik", "aim" or a registered "<namespace>.<name>" track kind.
+	// Kind selects what the track drives: "camera", "actor", "dialogue", "sound", "music", "signal", "activation", "animation", "control", "ik", "aim", "simulation" or a registered "<namespace>.<name>" track kind.
 	Kind TrackKind `yaml:"kind" schema:"required,minLength=1"`
 	// Target is the scene object ID driven by an "actor", "activation" or "animation" track (required for those kinds), or an optional target object ID on a "control" or custom track.
 	Target string `yaml:"target,omitempty"`
@@ -368,7 +368,7 @@ type Clip struct {
 	EaseIn Duration `yaml:"easeIn,omitempty"`
 	// EaseOut is the blend-out duration at the end of an "animation", "ik" or custom track clip, as a Go duration string such as "200ms".
 	EaseOut Duration `yaml:"easeOut,omitempty"`
-	// Hold keeps the clip's final pose after an "animation" or custom track clip ends instead of restoring the pre-clip values.
+	// Hold keeps the clip's final pose after an "animation", "simulation" or custom track clip ends instead of restoring the pre-clip values (for a simulation clip, the bodies' initial snapshot pose).
 	Hold bool `yaml:"hold,omitempty"`
 	// TargetPos is the world point [x, y, z] an "ik" or "aim" clip uses instead of a target object.
 	TargetPos *[3]float32 `yaml:"targetPos,omitempty,flow"`
@@ -1427,6 +1427,7 @@ func checkIKTrack(ti int, tr *Track, seen2D, seen3D *bool) error {
 	return nil
 }
 
+// checkSimulationTrack checks a simulation track: no target, and no 2D actions anywhere in the cutscene.
 func checkSimulationTrack(ti int, tr *Track, seen2D, seen3D *bool) error {
 	tPath := loaderr.Path("tracks", ti)
 	if tr.Target != "" {
@@ -1439,11 +1440,12 @@ func checkSimulationTrack(ti int, tr *Track, seen2D, seen3D *bool) error {
 	return nil
 }
 
+// checkSimulationClip checks a simulation clip: a duration of at most 60s and no field other than start, duration and hold.
 func checkSimulationClip(cPath, prefix string, cl *Clip) error {
 	if cl.Duration > Duration(60*time.Second) {
 		return loaderr.Errorf(loaderr.Join(cPath, "duration"), "keep simulation clips at or below 60s", "%s (simulation): duration %v exceeds the 60s simulation limit", prefix, time.Duration(cl.Duration))
 	}
-	if cl.Action != "" || has2DCameraFields(cl) || hasAny3DFields(cl) || cl.State != "" || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.EaseIn != 0 || cl.EaseOut != 0 || cl.Target != "" || cl.TargetPos != nil || cl.Pole != nil || cl.Cutscene != "" || cl.Particles != "" || len(cl.Custom) > 0 {
+	if cl.Easing != "" || cl.Action != "" || has2DCameraFields(cl) || hasAny3DFields(cl) || cl.State != "" || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.EaseIn != 0 || cl.EaseOut != 0 || cl.Target != "" || cl.TargetPos != nil || cl.Pole != nil || cl.Axis != "" || cl.Cutscene != "" || cl.Particles != "" || len(cl.Custom) > 0 {
 		return loaderr.Errorf(cPath, "keep only start, duration and hold on a simulation clip", "%s (simulation): uses fields belonging to another track kind", prefix)
 	}
 	return nil
