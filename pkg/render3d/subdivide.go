@@ -14,7 +14,7 @@ const (
 	// MaxSubdivideLevels is the largest number of levels [Mesh.Subdivide] accepts.
 	MaxSubdivideLevels = 3
 	// MaxSubdivideTriangles is the largest triangle count [Mesh.Subdivide] produces; each level multiplies the count by 4, so a mesh of more than MaxSubdivideTriangles / 4^levels triangles is refused with [ErrSubdivideTooLarge] before anything is allocated.
-	MaxSubdivideTriangles = 1 << 20
+	MaxSubdivideTriangles = 1 << 19
 )
 
 // ErrSubdivideTooLarge is wrapped by the error [Mesh.Subdivide] returns when the result would exceed [MaxSubdivideTriangles] triangles.
