@@ -136,6 +136,17 @@ func TestProjectionLensShift(t *testing.T) {
 	}
 }
 
+func TestOrthographicLensShift(t *testing.T) {
+	p := scene3d.OrthographicProjection(10, 2, 0.1, 100)
+	p.ShiftX = 0.1
+	p.ShiftY = -0.2
+	// The window is 20 by 10, so the shift unit is 20: the centre moves by (2, -4).
+	want := math3d.Ortho(-10+2, 10+2, -5-4, 5-4, 0.1, 100)
+	if got := p.Matrix(); got != want {
+		t.Fatalf("shifted orthographic matrix = %v, want %v", got, want)
+	}
+}
+
 func projApprox(a, b scene3d.Projection) bool {
 	return a.Kind == b.Kind && math3d.ApproxEqual(a.FOVY, b.FOVY, eps) && math3d.ApproxEqual(a.OrthoHeight, b.OrthoHeight, eps) &&
 		math3d.ApproxEqual(a.Aspect, b.Aspect, eps) && math3d.ApproxEqual(a.Near, b.Near, eps) && math3d.ApproxEqual(a.Far, b.Far, eps)
