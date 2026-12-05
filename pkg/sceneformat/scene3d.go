@@ -353,7 +353,7 @@ type SkyDoc struct {
 	Rotation [3]float32 `yaml:"rotation,omitempty"`
 	// Update selects when the sky's radiance is recomputed: "automatic", "incremental" or "everyFrame"; empty leaves it to the renderer.
 	Update string `yaml:"update,omitempty" schema:"enum=automatic|incremental|everyFrame"`
-	// RadianceSize is the edge length in pixels of an HDR sky's visible radiance cubemap, in [16, 2048]. Zero derives a size from the panorama width and caps it at 1024.
+	// RadianceSize is the edge length in pixels of an HDR sky's visible radiance cubemap, in [16, 2048]. When zero, the renderer derives the size from one quarter of the panorama width and clamps it to [16, 1024].
 	RadianceSize uint32 `yaml:"radianceSize,omitempty" schema:"maximum=2048"`
 	// SunDiskScale scales the sun disk drawn in a procedural or physical sky; must be non-negative.
 	SunDiskScale float32 `yaml:"sunDiskScale,omitempty" schema:"minimum=0"`
