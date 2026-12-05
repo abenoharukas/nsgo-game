@@ -635,6 +635,9 @@ func (ov *ObjectOverride) applyTo(o *ObjectDoc) {
 		o.VisibilityRange = ov.VisibilityRange.Clone()
 	}
 	setValue(&o.SkipOcclusion, ov.SkipOcclusion)
+	if ov.Deform != nil {
+		o.Deform = append([]DeformDoc(nil), (*ov.Deform)...)
+	}
 	setValue(&o.ExtraCullMargin, ov.ExtraCullMargin)
 	setValue(&o.FlipX, ov.FlipX)
 	setValue(&o.FlipY, ov.FlipY)
@@ -963,6 +966,10 @@ func cloneOverrides(ovs map[string]ObjectOverride) map[string]ObjectOverride {
 		c.Layers = clonePtr(ov.Layers)
 		c.VisibilityRange = ov.VisibilityRange.Clone()
 		c.SkipOcclusion = clonePtr(ov.SkipOcclusion)
+		if ov.Deform != nil {
+			v := append([]DeformDoc(nil), (*ov.Deform)...)
+			c.Deform = &v
+		}
 		c.ExtraCullMargin = clonePtr(ov.ExtraCullMargin)
 		c.FlipX = clonePtr(ov.FlipX)
 		c.FlipY = clonePtr(ov.FlipY)
