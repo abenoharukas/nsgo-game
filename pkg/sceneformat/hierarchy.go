@@ -329,12 +329,6 @@ func ObjectLocalTransform3D(o *ObjectDoc) math3d.Transform {
 		return math3d.TransformIdentity()
 	}
 	rot := math3d.QuatIdentity()
-	rx, ry, rz = cl(rx, "rotX"), cl(ry, "rotY"), cl(rz, "rotZ")
-	if rx != 0 || ry != 0 || rz != 0 {
-		rx := math3d.QuatFromAxisAngle(math3d.Vec3{X: 1}, rx)
-		ry := math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, ry)
-		rz := math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, rz)
-		rot = rz.Mul(ry).Mul(rx)
 	}
 	x, y, z, rx, ry, rz := o.X, o.Y, o.PosZ, o.RotX, o.RotY, o.RotZ
 	cl := func(v float32, k string) float32 {
@@ -349,6 +343,12 @@ func ObjectLocalTransform3D(o *ObjectDoc) math3d.Transform {
 		return v
 	}
 	x, y, z, rx, ry, rz = cl(x, "x"), cl(y, "y"), cl(z, "posZ"), cl(rx, "rotX"), cl(ry, "rotY"), cl(rz, "rotZ")
+	if rx != 0 || ry != 0 || rz != 0 {
+		qx := math3d.QuatFromAxisAngle(math3d.Vec3{X: 1}, rx)
+		qy := math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, ry)
+		qz := math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, rz)
+		rot = qz.Mul(qy).Mul(qx)
+	}
 	return math3d.Transform{
 		Pos:   math3d.Vec3{X: x, Y: y, Z: z},
 		Rot:   rot,
