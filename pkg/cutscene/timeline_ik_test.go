@@ -595,3 +595,27 @@ tracks:
 		t.Fatalf("hip rotation after Update = %v, want the construction rotation", hip.Local.Rot)
 	}
 }
+
+func TestTimelineIKLimitsClampSwingCone(t *testing.T) {
+	const doc = `version: 2
+kind: timeline
+length: 1s
+tracks:
+  - kind: ik
+    upper: hip
+    lower: knee
+    end: ankle
+    limits:
+      - {joint: hip, max: 10}
+    clips:
+      - {start: 0s, duration: 1s, targetPos: [0.9, 0.3, -0.8], pole: [0, 0.5, -2]}
+`
+	built := buildIKRig(t)
+	tl := newIKPlayer(t, doc, built)
+	tl.Seek(time.Second)
+	q := built.Objects["hip"].Local.Rot
+	angle := 2 * math.Atan2(math.Sqrt(float64(q.X*q.X+q.Y*q.Y+q.Z*q.Z)), float64(q.W)) * 180 / math.Pi
+	if angle > 10.01 {
+		t.Fatalf("hip swing angle = %g degrees, want <= 10", angle)
+	}
+}
