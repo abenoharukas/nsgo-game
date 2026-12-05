@@ -821,6 +821,8 @@ type CSGDoc struct {
 	Rings int `yaml:"rings,omitempty" schema:"minimum=0"`
 	// Points are the 2D XY cross-section vertices for a "polygon" shape: at least three finite points forming a simple outline with non-zero area whose edges do not cross or touch; in "spin" mode every point has X >= 0 and at least one has X > 0.
 	Points [][2]float32 `yaml:"points,omitempty"`
+	// Holes are inner closed outlines cut from a polygon profile.
+	Holes [][][2]float32 `yaml:"holes,omitempty"`
 	// Mode selects how a "polygon" shape is extruded: "depth" (default), "spin" or "path".
 	Mode string `yaml:"mode,omitempty" schema:"enum=depth|spin|path"`
 	// Depth is the Z extrusion distance for a "polygon" shape in "depth" mode.
@@ -2457,6 +2459,9 @@ func validateCSG(p []string, where string, o *ObjectDoc) error {
 			return fieldErr(at(p, "csg", "points", strconv.Itoa(i)), "sceneformat: %s CSG points[%d] must be finite", where, i)
 		}
 	}
+	if len(c.Holes) > 0 && c.Shape != "polygon" {
+		return fieldErr(at(p, "csg", "holes"), "sceneformat: %s CSG holes are only valid for polygon shapes", where)
+	}
 	if c.Shape == "" {
 		return nil
 	}
@@ -2482,6 +2487,28 @@ func validateCSG(p []string, where string, o *ObjectDoc) error {
 			return fieldErr(at(p, "csg"), "sceneformat: %s CSG torus requires 0 < tubeRadius < radius", where)
 		}
 	case "polygon":
+		if len(c.Holes) > 0 {
+			outline := make([]csgpoly.Point, len(c.Points))
+			for i, pt := range c.Points {
+				outline[i] = csgpoly.Point{X: float64(pt[0]), Y: float64(pt[1])}
+			}
+			holes := make([][]csgpoly.Point, len(c.Holes))
+			for h, ring := range c.Holes {
+				holes[h] = make([]csgpoly.Point, len(ring))
+				for i, pt := range ring {
+					holes[h][i] = csgpoly.Point{X: float64(pt[0]), Y: float64(pt[1])}
+				}
+			}
+			if err := csgpoly.ValidateHoles(outline, holes); err != nil {
+				if err.Hole >= 0 {
+					if err.Index >= 0 {
+						return fieldErr(at(p, "csg", "holes", strconv.Itoa(err.Hole), strconv.Itoa(err.Index)), "sceneformat: %s CSG %s", where, err.Reason)
+					}
+					return fieldErr(at(p, "csg", "holes", strconv.Itoa(err.Hole)), "sceneformat: %s CSG %s", where, err.Reason)
+				}
+				return fieldErr(at(p, "csg", "holes"), "sceneformat: %s CSG %s", where, err.Reason)
+			}
+		}
 		if len(c.Points) < 3 {
 			return fieldErr(at(p, "csg", "points"), "sceneformat: %s CSG polygon requires at least 3 points", where)
 		}

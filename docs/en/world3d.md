@@ -244,3 +244,5 @@ A foliage layer may include `instances`, each with `position: [x, z]`, optional 
 ## Obstacle tile queries
 
 `TiledNavMesh.ObstacleTiles` returns a stable copy of the sorted tiles affected by a dynamic obstacle. Crowd and corridor systems can queue only those tiles after an obstacle update without inspecting internal mesh state.
+
+CSG polygon profiles may also provide `holes`, a list of inner outlines. Each hole must be a simple, finite outline strictly inside the outer `points` outline; holes may not touch, cross, or contain one another. The total point count is bounded by the CSG polygon limit. For example: `holes: [[[ -0.4, -0.4 ], [ -0.4, 0.4 ], [ 0.4, 0.4 ], [ 0.4, -0.4 ]]]`.
