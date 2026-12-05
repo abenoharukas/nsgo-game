@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/game/pkg/expr"
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/particles"
 	"github.com/nsgo-dev/game/pkg/resource"
@@ -1216,4 +1217,73 @@ func (p *TimelinePlayer) stopAllNestedMusic(fadeOut time.Duration) {
 		ch.stopAllNestedMusic(fadeOut)
 		ch.playing = false
 	}
+}
+
+func (p *TimelinePlayer) evalDriverTracks(at time.Duration) {
+	for _, tr := range p.c.Tracks {
+		if tr.Kind != TrackDriver {
+			continue
+		}
+		for _, cl := range tr.Clips {
+			start, dur := time.Duration(cl.Start), time.Duration(cl.Duration)
+			end := start + dur
+			if at < start || (at >= end && !cl.Hold) {
+				continue
+			}
+			vars := map[string]expr.Kind{}
+			for name := range tr.Vars {
+				vars[name] = expr.KindNumber
+			}
+			e, err := expr.ParseVars(tr.Expr, vars, nil)
+			if err != nil {
+				continue
+			}
+			env := &expr.Env{Vars: func(name string) (expr.Value, bool) {
+				path, ok := tr.Vars[name]
+				if !ok {
+					return expr.Value{}, false
+				}
+				v, ok := p.driverValue(path)
+				return expr.Number(v), ok
+			}}
+			v, err := e.Number(env)
+			if err != nil {
+				continue
+			}
+			w := clipBlendWeight(at-start, dur, time.Duration(cl.EaseIn), time.Duration(cl.EaseOut), cl.Easing)
+			if p.target.OnDriver != nil {
+				p.target.OnDriver(tr.Target, tr.Property, v, w)
+			}
+		}
+	}
+}
+
+func (p *TimelinePlayer) driverValue(path string) (float64, bool) {
+	parts := strings.Split(path, ".")
+	if len(parts) != 2 {
+		return 0, false
+	}
+	o := p.docObjects[parts[0]]
+	if o == nil {
+		return 0, false
+	}
+	var v float32
+	switch parts[1] {
+	case "x":
+		v = o.X
+	case "y":
+		v = o.Y
+	case "rotation":
+		v = o.Rotation
+	case "rotZ":
+		v = o.RotZ
+	case "alpha":
+		if o.Alpha == nil {
+			return 0, false
+		}
+		v = *o.Alpha
+	default:
+		return 0, false
+	}
+	return float64(v), true
 }

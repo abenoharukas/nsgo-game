@@ -72,6 +72,8 @@ type TimelineTarget struct {
 	OnSignal func(name string, args map[string]any)
 	// OnActivation is called whenever an activation track's target visibility changes.
 	OnActivation func(target string, active bool)
+	// OnDriver receives evaluated numeric properties from driver tracks.
+	OnDriver func(target, property string, value float64, weight float64)
 	// OnControlParticles is called when a control track's particle emitter becomes active or inactive (allowing the game to bind an atlas/frames or observe lifecycle).
 	OnControlParticles func(clip Clip, emitter *particles.Emitter, active bool)
 	// OnDone is called once when the cutscene finishes, is skipped or is stopped.
