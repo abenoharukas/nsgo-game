@@ -39,7 +39,7 @@ layers:
 | Field | Meaning |
 | --- | --- |
 | `mesh` | A built-in primitive: `box` (1 on each side), `sphere` (1 across), `plane` (1 by 1 in the XZ plane, facing +Y), `cylinder` (1 across and 1 tall) or `capsule` (1 across and 2 tall), centered on the object's origin with the round axis along Y, sized so that the object's scale reads as meters. Any other value is refused. |
-| `model` | Version 2. The model the object draws: `.gltf`/`.glb` files use the glTF 2.0 loader, while `.obj` and `.stl` files are converted in memory. OBJ groups become named nodes and MTL diffuse colors are preserved. Paths are slash-separated from the project root. Without `modelNode` or `modelMesh` the object draws every node of the model's default scene (or of its first scene, or every parentless node when it has none), each as a child node of the object with its glTF transform. It cannot be combined with `mesh`. |
+| `model` | Version 2. The model the object draws, named by its slash-separated path from the project root: a `.gltf` file (whose separate buffers and images are read from beside it), a `.glb` file, or an OBJ (`.obj`) or STL (`.stl`) file, which is converted to glTF on load ([OBJ and STL models](#obj-and-stl-models)). Without `modelNode` or `modelMesh` the object draws every node of the model's default scene (or of its first scene, or every parentless node when it has none), each as a child node of the object with its glTF transform. It cannot be combined with `mesh`. |
 | `modelNode` | Version 2, with `model`. The first node of the model with this name, drawn on the object's node with its descendants as child nodes; the object's transform replaces the node's own. |
 | `modelMesh` | Version 2, with `model`, not with `modelNode`. The first mesh of the model with this name, drawn at the object's origin. |
 | `gridMap` | Version 2. A modular 3D [`*.gridmap.yaml` file](world3d.md#modular-3d-gridmap), named by its slash-separated path from the project root. `Build` loads the grid map and its glTF `meshLibrary`, calls `world3d.GridMap.BuildInstances`, creates child nodes for each tile instance sharing `MeshID` and `MaterialID`, and sets the object node's `LocalBounds` from `GridMap.Bounds()`. Cannot be combined with `mesh` or `model`. |
@@ -52,6 +52,17 @@ layers:
 | `extraCullMargin` | Version 4. Expands the world-space AABB by this distance for frustum and occlusion culling (for example, displaced or animated bounds). |
 
 An override (`overrides`) can replace each of these fields on an object of an instanced or inherited scene. The merged object must still follow the rules above, so an override that turns a primitive into a model or grid map writes `mesh: ""` beside its `model` or `gridMap`, and one that keeps a `modelNode` or `modelMesh` while it changes `model` needs that part in the new model. `scene.v2.json` describes them for editors and AI tools ([schemas](schemas.md)).
+
+### OBJ and STL models
+
+`Assets` loads every model with `gltf.LoadModelFS`, which converts an OBJ or STL file into an in-memory glTF document, so `modelNode`, `modelMesh`, materials, LODs, `game check`, navmesh baking and mesh colliders treat it like a glTF model:
+
+- OBJ: `v`, `vt`, `vn` and `f`, with negative (relative) indices and polygons triangulated as fans. Each `o` or `g` becomes a node with a mesh of the same name, and each material the object uses becomes one primitive of that mesh, however often `usemtl` or `s` switch inside it. Faces without `vn` get flat face normals. Every face must use the same `v`/`vt`/`vn` layout.
+- MTL (`mtllib`, resolved relative to the `.obj`): `Kd` becomes `baseColorFactor` (white when absent), `d` or `Tr` its alpha with `alphaMode: BLEND` below 1, `Ke` `emissiveFactor`, and `map_Kd` a `baseColorTexture` (a PNG or JPEG resolved relative to the `.mtl`, without options). Colors are clamped to 0..1, and other statements are ignored.
+- STL, ASCII or binary: one node and mesh named after the file, with flat normals derived from each facet's winding; the facet normals in the file are ignored.
+- No unit or axis conversion: OBJ is read as Y-up and STL as written. A Z-up millimeter CAD part needs `rotX: -1.5708` and `scaleX`/`scaleY`/`scaleZ: 0.001` on its object.
+
+A malformed file, an out-of-range index, a missing `.mtl` or texture, and a truncated binary STL are errors naming the file and the line or byte offset. `.glb` stays the recommended format to ship.
 
 ## LOD levels and occluders (#904)
 

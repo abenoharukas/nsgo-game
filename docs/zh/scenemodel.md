@@ -39,7 +39,7 @@ layers:
 | 字段 | 含义 |
 | --- | --- |
 | `mesh` | 内置基本形体：`box`（边长 1）、`sphere`（直径 1）、`plane`（XZ 平面上 1 × 1，朝向 +Y）、`cylinder`（直径 1、高 1）或 `capsule`（直径 1、高 2），以对象原点为中心，圆形的轴沿 Y，因此对象的缩放就是以米为单位的大小。其他取值会被拒绝。 |
-| `model` | 版本 2。对象绘制的模型：`.gltf` 文件（它的单独缓冲区和图片从同一目录读取）或 `.glb` 文件，用从项目根目录起、以斜杠分隔的路径指定。没有 `modelNode` 或 `modelMesh` 时，对象绘制模型默认场景（没有默认场景时取第一个场景，没有场景时取所有没有父节点的节点）的每个节点，每个都作为对象的子节点，带有它的 glTF 变换。不能与 `mesh` 同时使用。 |
+| `model` | 版本 2。对象绘制的模型，用从项目根目录起、以斜杠分隔的路径指定：`.gltf` 文件（它的单独缓冲区和图片从同一目录读取）、`.glb` 文件，或在加载时转换为 glTF 的 OBJ（`.obj`）或 STL（`.stl`）文件（[OBJ 与 STL 模型](#obj-与-stl-模型)）。没有 `modelNode` 或 `modelMesh` 时，对象绘制模型默认场景（没有默认场景时取第一个场景，没有场景时取所有没有父节点的节点）的每个节点，每个都作为对象的子节点，带有它的 glTF 变换。不能与 `mesh` 同时使用。 |
 | `modelNode` | 版本 2，需要 `model`。模型中第一个叫这个名字的节点，画在对象的节点上，它的后代作为子节点；对象自己的变换取代该节点的变换。 |
 | `modelMesh` | 版本 2，需要 `model`，不能与 `modelNode` 同时使用。模型中第一个叫这个名字的网格，画在对象原点。 |
 | `gridMap` | 版本 2。模块化 3D [`*.gridmap.yaml` 文件](world3d.md#模块化-3d-gridmap)，用从项目根目录起、以斜杠分隔的路径指定。`Build` 加载网格地图及其 glTF `meshLibrary`，调用 `world3d.GridMap.BuildInstances`，为每个瓦片实例创建共用 `MeshID` 和 `MaterialID` 的子节点，并按 `GridMap.Bounds()` 设置对象节点的 `LocalBounds`。不能与 `mesh` 或 `model` 同时使用。 |
@@ -52,6 +52,17 @@ layers:
 | `extraCullMargin` | 版本 4。按该距离向外扩展世界空间 AABB 进行视锥与遮挡剔除（例如顶点偏移或骨骼动画包围盒）。 |
 
 覆盖项（`overrides`）可以在被实例化或被继承的场景的对象上替换上面每个字段。合并后的对象仍要遵守上面的规则，所以把基本形体换成模型或网格地图的覆盖项要在 `model` 或 `gridMap` 旁边写上 `mesh: ""`；只改 `model` 而保留 `modelNode` 或 `modelMesh` 的覆盖项，新模型里也要有那个部分。`scene.v2.json` 为编辑器和 AI 工具描述了这些字段（[schemas](schemas.md)）。
+
+### OBJ 与 STL 模型
+
+`Assets` 用 `gltf.LoadModelFS` 加载每个模型，它把 OBJ 或 STL 文件转换为内存中的 glTF 文档，因此 `modelNode`、`modelMesh`、材质、LOD、`game check`、导航网格烘焙和网格碰撞体都像对待 glTF 模型一样对待它：
+
+- OBJ：支持 `v`、`vt`、`vn` 和 `f`，包括负（相对）索引，多边形按扇形三角化。每个 `o` 或 `g` 成为一个节点，带有同名网格；对象用到的每种材质成为该网格的一个图元，不论其中 `usemtl` 或 `s` 切换多少次。没有 `vn` 的面使用平面法线。所有面必须使用相同的 `v`/`vt`/`vn` 布局。
+- MTL（`mtllib`，相对 `.obj` 解析）：`Kd` 成为 `baseColorFactor`（缺省为白色），`d` 或 `Tr` 成为它的 alpha，小于 1 时 `alphaMode: BLEND`；`Ke` 成为 `emissiveFactor`；`map_Kd` 成为 `baseColorTexture`（相对 `.mtl` 解析的 PNG 或 JPEG，不带选项）。颜色被限制在 0..1，其他语句被忽略。
+- STL（ASCII 或二进制）：一个以文件名命名的节点和网格，平面法线由每个面片的绕序得出，文件中的面片法线被忽略。
+- 不做单位或坐标轴转换：OBJ 按 Y 轴朝上读取，STL 按文件原样读取。Z 轴朝上、以毫米为单位的 CAD 零件需要在其对象上设置 `rotX: -1.5708` 和 `scaleX`/`scaleY`/`scaleZ: 0.001`。
+
+格式错误的文件、越界索引、缺失的 `.mtl` 或纹理，以及被截断的二进制 STL 都会报错，错误中给出文件以及行号或字节偏移。发布时仍推荐使用 `.glb`。
 
 ## LOD 级别与遮挡体（#904）
 
