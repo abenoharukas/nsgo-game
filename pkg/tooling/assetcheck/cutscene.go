@@ -47,7 +47,7 @@ func cutsceneClipName(cl *cutscene.Clip, ci int) string {
 	return fmt.Sprintf("#%d", ci)
 }
 
-// checkCutscene checks the cutscene file at p: that cutscene.Parse accepts it, that its referenced video/audio files and scene file exist, that its actor, camera, useCamera, Path3D and ik object IDs exist and match the scene's 2D/3D kind, that each ik track's upper, lower and end form a parent chain with a uniformly scaled upper, and that its dialogue line IDs exist in the project's localization string tables.
+// checkCutscene checks the cutscene file at p: that cutscene.Parse accepts it, that its referenced video/audio files and scene file exist, that its actor, camera, useCamera, Path3D and ik object IDs exist and match the scene's 2D/3D kind, that each ik track's upper, lower and end, or its chain, form a parent chain with uniform scale on upper or on every chain joint but the last two, and that its dialogue line IDs exist in the project's localization string tables.
 func (c *checker) checkCutscene(p string) {
 	c.report.Cutscenes++
 	data, ok := c.readFile(p)
@@ -290,11 +290,16 @@ func (c *checker) checkIKTrack(p, scene string, sInfo *sceneCutsceneInfo, tr *cu
 				chainOK = false
 			}
 		}
-		if sc := sInfo.objects[chain[0]].scale; !uniformScale3(sc) {
-			if len(tr.Chain) == 0 {
+		if len(tr.Chain) == 0 {
+			if sc := sInfo.objects[chain[0]].scale; !uniformScale3(sc) {
 				c.problem(p, lineAt("tracks", tIdx, fields[0]), "cutscene ik upper %q: in scene %q it has non-uniform scale [%g, %g, %g]; an ik chain's upper joint must scale every axis alike", chain[0], scene, sc[0], sc[1], sc[2])
-			} else {
-				c.problem(p, lineAt("tracks", tIdx, "chain", "0"), "cutscene ik chain[0] %q: in scene %q it has non-uniform scale [%g, %g, %g]; an ik chain's root joint must scale every axis alike", chain[0], scene, sc[0], sc[1], sc[2])
+			}
+		} else {
+			// Every joint whose child is also turned (all but the last two) must scale alike, as cutscene.NewTimelinePlayer requires.
+			for i, id := range chain[:len(chain)-2] {
+				if sc := sInfo.objects[id].scale; !uniformScale3(sc) {
+					c.problem(p, lineAt("tracks", tIdx, "chain", strconv.Itoa(i)), "cutscene ik chain[%d] %q: in scene %q it has non-uniform scale [%g, %g, %g]; every ik chain joint but the last two must scale every axis alike", i, id, scene, sc[0], sc[1], sc[2])
+				}
 			}
 		}
 	}
