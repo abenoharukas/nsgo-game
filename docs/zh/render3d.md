@@ -1586,7 +1586,7 @@ if _, err := fvPass.Prepare(dev, cam, float32(w), float32(h), lights, dirShadow,
 
 ## 场景后处理设置
 
-环境文档可设置 `glow`、`ssao` 与 `antialiasing`（`none`、`fxaa`、`msaa2x`、`msaa4x`），相机文档可设置 `dof.focusDistance`、`focusRange` 与 `maxBlur`。解析时会拒绝负数、非有限值和未知的抗锯齿模式。场景格式记录这些设置；`scenemodel` 目前尚未据此构建 `PostStack3D`。`scenemodel` 会把 `glow` 解析为 `Built.Environment.Bloom`：这个 `BloomConfig` 以 `DefaultBloomConfig` 为起点，只用块中写出的字段覆盖（显式写的 `0` 会保留），解析后的强度为正时设置 `Built.Environment.HasBloom`；`scenemodel.Renderer` 目前还不绘制它，需要泛光的调用方自行据此运行 `BloomPass`。`quality.Preset.AllowBloom` 为假时（`quality.Low` 下默认如此，除非预设写了 `bloom: true`），`Environment.ForQuality` 会关闭 `HasBloom`。`scenemodel` 会把 `antialiasing` 解析为 `Built.Environment.Antialiasing`，由调用方创建相应的渲染目标，并把它的采样数传给 `RendererOptions.SampleCount`（[场景模型](scenemodel.md)）。
+环境文档可设置 `glow`、`ssao` 与 `antialiasing`（`none`、`fxaa`、`msaa2x`、`msaa4x`），相机文档可设置 `dof.focusDistance`、`focusRange` 与 `maxBlur`。解析时会拒绝负数、非有限值和未知的抗锯齿模式。场景格式记录这些设置；`scenemodel` 目前尚未据此构建 `PostStack3D`。`scenemodel` 会把 `glow` 解析为 `Built.Environment.Bloom`：这个 `BloomConfig` 以 `DefaultBloomConfig` 为起点，只用块中写出的字段覆盖（显式写的 `0` 会保留），解析后的强度为正时设置 `Built.Environment.HasBloom`；`scenemodel.PostTarget` 在色调映射之前把它作用于线性 HDR 颜色，`RenderImage` 对带泛光的场景使用这条路径，编辑器视口和直接使用的 `scenemodel.Renderer` 不绘制泛光（[场景模型](scenemodel.md#hdr-后处理目标与调色)）。`quality.Preset.AllowBloom` 为假时（`quality.Low` 下默认如此，除非预设写了 `bloom: true`），`Environment.ForQuality` 会关闭 `HasBloom`。`scenemodel` 会把 `antialiasing` 解析为 `Built.Environment.Antialiasing`，由调用方创建相应的渲染目标，并把它的采样数传给 `RendererOptions.SampleCount`（[场景模型](scenemodel.md)）。
 
 ## 色彩分级、LUT、自动曝光与 SSR
 
@@ -1605,8 +1605,6 @@ if _, err := fvPass.Prepare(dev, cam, float32(w), float32(h), lights, dirShadow,
 ## 程序化与物理天空
 
 天空文档除 `color`、`gradient` 与 `hdr` 外还支持 `procedural` 与 `physical` 类型，可设置 `top`（CSS 颜色，其他类型会拒绝）、`horizonCurve`、`rotation`、`update`（`automatic`、`incremental`、`everyFrame`）、`radianceSize`（取值 `[16, 2048]`）与 `sunDiskScale`。解析时会拒绝未知的更新模式、超出范围的尺寸以及负数或非有限值。场景格式为天空烘焙器记录这些天空；`scenemodel` 目前尚不为它们绘制天空或生成基于图像的光照。
-
-场景环境的 `glow` 会解析为 `Built.Environment.Bloom`；强度为正时，渲染器在色调映射前应用泛光。省略的 glow 字段使用 `render3d.DefaultBloomConfig` 的默认值，显式写入的零值仍保持禁用。普通材质的 `emissive` 每个通道最多为 1.0；若阈值高于 1，应使用 `emissiveMap.strength` 或 glTF `KHR_materials_emissive_strength`。
 
 ## GPU 调试分组、帧捕获与实时资源列表
 
