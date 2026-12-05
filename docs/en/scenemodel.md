@@ -95,6 +95,8 @@ A model draws in its bind pose with its meshes' default morph weights applied. T
 
 A glTF material keeps all its maps in the part's `Material`: `BaseColorTexture`, `MetallicRoughnessTexture`, `NormalTexture` with `NormalScale`, `OcclusionTexture` with `OcclusionStrength`, and `EmissiveTexture`, each a shared `*Texture` (base color and emissive are sRGB, the others linear data). `Renderer` samples only the base color texture so far; a game's own renderer can upload the other maps without parsing the model again. Only the base color texture's UV set and transform are applied to the mesh's UVs.
 
+A [material file](resources.md#shader-materials) with a `shader` keeps that path in the part's `Material.Shader` and its typed `params` in `Material.ShaderParams`, which is nil for every other material. `Renderer` does not draw shader materials yet: it neither binds them to a `render3d.CustomMaterial` nor compiles the shader, so such a part draws with the built-in surface. A game's own renderer can read both fields.
+
 ## Drawing
 
 `Built.AppendDrawItems` appends a `render3d.DrawItem` for every part of every visible, enabled node, with the node's world matrix, the part's world bounds and its mesh, material and pipeline IDs, for a game's own `render3d.Queue`. `Built.Part` maps an item's ID back to its drawable and part.
@@ -243,5 +245,3 @@ A model's import sidecar can record clip slices and material remaps beside the g
 ### Pipeline warm-up
 
 `NewRenderer` compiles through the pipeline cache attached to the device, and attaches one with `render3d.AttachPipelineCache` when the device has none, so a second launch reads the compiled pipelines from `cx.CacheDir()/pipelines`. A cache the game attached first is kept and shared by every renderer on the device. Construct the renderer during loading so its built-in lit pipeline is compiled before the first frame. If a game switches to `ShadingUnlit`, set `RendererOptions.PrecompileUnlit` so `NewRenderer` creates that set too and `SetShading` compiles nothing during play. `PipelineCacheStats` reports the cache's hits, misses and compilations.
-
-Custom shader material metadata (`shader` and typed `params`) is preserved on `scenemodel.Material` for renderer integration; drawing through `render3d.CustomMaterial` remains a follow-up.
