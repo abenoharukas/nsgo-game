@@ -13,39 +13,6 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// BlackbodyColor returns a normalized linear-sRGB approximation of a blackbody radiator.
-func BlackbodyColor(kelvin float32) math3d.Vec3 {
-	if kelvin < 1000 {
-		kelvin = 1000
-	}
-	if kelvin > 40000 {
-		kelvin = 40000
-	}
-	k := float64(kelvin)
-	var r, g, b float64
-	if k <= 6600 {
-		r = 1
-		g = 0.3900815788*math.Log(k) - 0.6318414438
-		if k <= 1900 {
-			b = 0
-		} else {
-			b = 0.5432067891*math.Log(k-1000) - 1.1962540891
-		}
-	} else {
-		r = 1.2929361861 * math.Pow(k/100-10, -0.1332047592)
-		g = 1.129890861 * math.Pow(k/100-10, -0.0755148492)
-		b = 1
-	}
-	if g < 0 {
-		g = 0
-	}
-	if b < 0 {
-		b = 0
-	}
-	m := math.Max(r, math.Max(g, b))
-	return math3d.Vec3{X: float32(r / m), Y: float32(g / m), Z: float32(b / m)}
-}
-
 const (
 	// LightGroup is the bind group index the 3D shaders in this repository reserve for scene lights:
 	// [GPULightBuffer.BindGroup] goes in this slot of lit 3D pipelines' Layouts, and [LightWGSL] declares it there.
