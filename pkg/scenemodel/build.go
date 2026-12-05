@@ -1370,6 +1370,19 @@ func MaterialFromFile(rm *resource.Material) Material {
 	if m.BaseColor.W < 1 {
 		m.AlphaMode = render3d.AlphaBlend
 	}
+	// An explicit alpha mode overrides the legacy inference from base color
+	// alpha. Hash is currently rendered using the deterministic cutout path.
+	switch rm.Alpha.Mode {
+	case "opaque":
+		m.AlphaMode = render3d.AlphaOpaque
+	case "cutout", "hash":
+		m.AlphaMode = render3d.AlphaMask
+		if rm.Alpha.Cutoff != nil {
+			m.AlphaCutoff = *rm.Alpha.Cutoff
+		}
+	case "blend":
+		m.AlphaMode = render3d.AlphaBlend
+	}
 	if rm.UV.Scale != [2]float32{} || rm.UV.Offset != [2]float32{} {
 		m.UVTransform = render3d.UVTransform{Scale: rm.UV.Scale, Offset: rm.UV.Offset}.Normalized()
 	}

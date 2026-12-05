@@ -354,3 +354,26 @@ func TestMaterialFromFile(t *testing.T) {
 		t.Fatalf("empty material file = %+v, want opaque white, fully rough", m)
 	}
 }
+
+func TestMaterialFromFileAlphaModes(t *testing.T) {
+	cutoff := float32(0.2)
+	for _, tc := range []struct {
+		name, mode string
+		want       render3d.AlphaMode
+	}{
+		{"opaque", "opaque", render3d.AlphaOpaque},
+		{"cutout", "cutout", render3d.AlphaMask},
+		{"hash", "hash", render3d.AlphaMask},
+		{"blend", "blend", render3d.AlphaBlend},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := scenemodel.MaterialFromFile(&resource.Material{Opacity: func() *float32 { v := float32(0.5); return &v }(), Alpha: resource.AlphaSettings{Mode: tc.mode, Cutoff: &cutoff}})
+			if m.AlphaMode != tc.want {
+				t.Fatalf("AlphaMode = %v, want %v", m.AlphaMode, tc.want)
+			}
+			if tc.mode == "cutout" && m.AlphaCutoff != cutoff {
+				t.Fatalf("AlphaCutoff = %v, want %v", m.AlphaCutoff, cutoff)
+			}
+		})
+	}
+}
