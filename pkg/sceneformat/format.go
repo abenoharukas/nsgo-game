@@ -804,7 +804,7 @@ type CSGDoc struct {
 	// Op is how this node combines with the CSG siblings before it in its parent combiner: "union", "intersection" or "subtract", default "union", on a combiner and a primitive alike. It has no effect on a CSG node that is not inside a combiner, nor on the first CSG child of a combiner, which starts the result; game check reports a value other than "union" in either place.
 	Op string `yaml:"op,omitempty" schema:"enum=union|intersection|subtract"`
 	// Shape is the primitive's shape: "box", "sphere", "cylinder", "cone", "capsule", "plane", "torus", "polygon" or "mesh"; empty makes the node a combiner.
-	Shape string `yaml:"shape,omitempty" schema:"enum=box|sphere|cylinder|cone|capsule|plane|torus|polygon|mesh"`
+	Shape string `yaml:"shape,omitempty" schema:"enum=box|sphere|cylinder|cone|capsule|plane|torus|polygon|mesh|text"`
 	// Size is a box's or plane's width, height and depth; each must be positive for those shapes and finite and non-negative otherwise.
 	Size [3]float32 `yaml:"size,omitempty"`
 	// Radius is a sphere's, cylinder's, cone's, capsule's or torus's (major) radius, and the bottom radius of a cylinder or cone; must be positive for those shapes, except that a cylinder or cone with a positive TopRadius may leave it 0.
@@ -839,6 +839,16 @@ type CSGDoc struct {
 	Joined bool `yaml:"joined,omitempty"`
 	// Mesh is the slash-separated project-relative path to a .gltf or .glb model for a "mesh" shape.
 	Mesh string `yaml:"mesh,omitempty"`
+	// Text is the string for a text CSG shape.
+	Text string `yaml:"text,omitempty"`
+	// Font is an optional project-relative font path.
+	Font string `yaml:"font,omitempty"`
+	// FontSize is the em height for text.
+	FontSize float32 `yaml:"fontSize,omitempty"`
+	// Align controls text alignment: left, center or right.
+	Align string `yaml:"align,omitempty" schema:"enum=left|center|right"`
+	// LineSpacing controls baseline spacing for multiline text.
+	LineSpacing float32 `yaml:"lineSpacing,omitempty"`
 	// Collision asks the scene builder to generate a physics3d.TriMeshCollider for the combined geometry.
 	Collision bool `yaml:"collision,omitempty"`
 	// CollisionLayer is the optional physics layer bitmask for the generated collider; 0 uses the default layer.
@@ -2499,6 +2509,13 @@ func validateCSG(p []string, where string, o *ObjectDoc) error {
 			if c.Path == "" {
 				return fieldErr(at(p, "csg", "path"), "sceneformat: %s CSG polygon path mode requires a path object ID", where)
 			}
+		}
+	case "text":
+		if c.Text == "" || c.FontSize <= 0 || c.Depth <= 0 {
+			return fieldErr(at(p, "csg"), "sceneformat: %s CSG text requires text, positive fontSize and depth", where)
+		}
+		if c.Align != "" && c.Align != "left" && c.Align != "center" && c.Align != "right" {
+			return fieldErr(at(p, "csg", "align"), "sceneformat: unsupported text alignment %q", c.Align)
 		}
 	case "mesh":
 		if c.Mesh == "" || !validFilePath(c.Mesh) {

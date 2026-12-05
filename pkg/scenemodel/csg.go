@@ -21,6 +21,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/world3d"
 	"github.com/nsgo-dev/game/pkg/world3d/csg"
+	"golang.org/x/image/font/gofont/goregular"
+	"golang.org/x/image/font/opentype"
 )
 
 const maxCSGCacheEntries = 128
@@ -520,6 +522,19 @@ func (b *builder) evalCSGShape(o *sceneformat.ObjectDoc, prep *csgEvalPrep) (*cs
 			Rotation:    rot,
 			Joined:      c.Joined,
 		}.Build()
+	case "text":
+		f, err := opentype.Parse(goregular.TTF)
+		if err != nil {
+			return nil, err
+		}
+		align := csg.TextAlignLeft
+		if c.Align == "center" {
+			align = csg.TextAlignCenter
+		}
+		if c.Align == "right" {
+			align = csg.TextAlignRight
+		}
+		return (csg.Text{Text: c.Text, Font: f, Size: c.FontSize, Depth: c.Depth, Segments: c.Segments, Align: align, LineSpacing: c.LineSpacing}).Build()
 	case "mesh":
 		return csg.FromMesh(prep.meshes[o], 0)
 	default:
