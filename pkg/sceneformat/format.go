@@ -975,12 +975,19 @@ type Path3DPoint struct {
 	Tilt float32 `yaml:"tilt,omitempty"`
 }
 
-// ObjectDoc is one entity or visual object placed on a layer.
+// SubdivideDoc asks for Loop subdivision of an object's built-in primitive or CSG root geometry (ObjectDoc.Subdivide). Version 4.
 type SubdivideDoc struct {
-	Levels int `yaml:"levels" schema:"minimum=1,maximum=3"`
+	// Levels is how many times the triangle mesh is subdivided, from 1 to 3; each level multiplies the triangle count by 4.
+	Levels int `yaml:"levels" schema:"required,minimum=1,maximum=3"`
 }
 
-// ObjectDoc describes a scene object.
+// SubdivideOverride replaces an object's subdivision (ObjectOverride.Subdivide). Version 4.
+type SubdivideOverride struct {
+	// Levels replaces the object's subdivision levels, from 1 to 3; 0 removes the object's subdivide block, as an override that gives the object a Model in place of a primitive must.
+	Levels int `yaml:"levels" schema:"required,minimum=0,maximum=3"`
+}
+
+// ObjectDoc is one entity or visual object placed on a layer.
 type ObjectDoc struct {
 	// ID uniquely identifies the object across the entire scene.
 	ID string `yaml:"id" schema:"required,minLength=1"`
@@ -1012,7 +1019,7 @@ type ObjectDoc struct {
 	Depth float32 `yaml:"depth,omitempty" schema:"minimum=0"`
 	// Mesh optionally names the built-in primitive the object draws in 3D: "box", "sphere", "plane", "capsule" or "cylinder" (MeshPrimitives lists them, and package scenemodel builds them). It cannot be combined with Model; scale the object to size the primitive.
 	Mesh string `yaml:"mesh,omitempty" schema:"enum=box|sphere|plane|capsule|cylinder"`
-	// Subdivide optionally applies Loop subdivision to mesh or CSG geometry.
+	// Subdivide optionally smooths the object's geometry with Loop subdivision before it is drawn. It requires Mesh or a CSG root (an object with CSG that is not a child of a CSG combiner) and cannot be combined with Model; package scenemodel subdivides the drawn mesh and BakeCSG output, never a CSG collider. Version 4.
 	Subdivide *SubdivideDoc `yaml:"subdivide,omitempty"`
 	// Model optionally names the glTF 2.0 model the object draws in 3D, a .gltf or .glb file named by its slash-separated path from the project root, such as "models/crate.glb". Without ModelNode or ModelMesh the object draws every node of the model's default scene; package scenemodel loads it through a ModelResolver. Version 2.
 	Model string `yaml:"model,omitempty"`
@@ -1148,8 +1155,8 @@ type ObjectOverride struct {
 	Depth *float32 `yaml:"depth,omitempty" schema:"minimum=0"`
 	// Mesh replaces the built-in 3D primitive the object draws; "" removes it, as an override that gives the object a Model in place of a primitive must.
 	Mesh *string `yaml:"mesh,omitempty" schema:"enum=|box|sphere|plane|capsule|cylinder"`
-	// Subdivide replaces subdivision settings.
-	Subdivide *SubdivideDoc `yaml:"subdivide,omitempty"`
+	// Subdivide replaces the object's subdivision; levels 0 removes it.
+	Subdivide *SubdivideOverride `yaml:"subdivide,omitempty"`
 	// Model replaces the glTF model the object draws, a slash-separated path from the project root.
 	Model *string `yaml:"model,omitempty"`
 	// ModelNode replaces the node of the model the object draws.
@@ -2269,6 +2276,9 @@ func validateObject(version int, path []string, where string, o *ObjectDoc) erro
 	if version < 4 && o.Terrain != "" {
 		return fieldErr(at(path, "terrain"), "sceneformat: %s: terrain needs version 4, not %d", where, version)
 	}
+	if version < 4 && o.Subdivide != nil {
+		return fieldErr(at(path, "subdivide"), "sceneformat: %s: subdivide needs version 4, not %d", where, version)
+	}
 	if !isFinite(o.Depth) || o.Depth < 0 {
 		return fieldErr(at(path, "depth"), "sceneformat: %s depth %v must be finite and non-negative", where, o.Depth)
 	}
@@ -2549,6 +2559,12 @@ func validateCSGChildren(p []string, where string, o *ObjectDoc) error {
 	if o.CSG.Shape != "" && len(o.Children) != 0 {
 		return fieldErr(at(p, "children"), "sceneformat: %s CSG primitive %q cannot have children", where, o.CSG.Shape)
 	}
+	for i := range o.Children {
+		// Only the CSG root's evaluated mesh is drawn, so subdividing a child would be dropped without a word; scenemodel subdivides the root's whole result.
+		if ch := &o.Children[i]; ch.CSG != nil && ch.Subdivide != nil {
+			return fieldErr(at(p, "children", strconv.Itoa(i), "subdivide"), "sceneformat: %s CSG child %q cannot set subdivide; set it on the CSG root", where, ch.ID)
+		}
+	}
 	return nil
 }
 
@@ -2681,13 +2697,10 @@ func IsTerrainPath(p string) bool {
 func validateModel(p []string, where string, o *ObjectDoc) error {
 	if o.Subdivide != nil {
 		if o.Subdivide.Levels < 1 || o.Subdivide.Levels > 3 {
-			return fieldErr(at(p, "subdivide", "levels"), "sceneformat: %s subdivision levels must be in [1, 3]", where)
+			return fieldErr(at(p, "subdivide", "levels"), "sceneformat: %s subdivide levels %d must be in [1, 3]", where, o.Subdivide.Levels)
 		}
 		if o.Model != "" {
-			return fieldErr(at(p, "subdivide"), "sceneformat: %s subdivision cannot be used with model", where)
-		}
-		if o.Mesh == "" && o.CSG == nil {
-			return fieldErr(at(p, "subdivide"), "sceneformat: %s subdivision requires mesh or csg", where)
+			return fieldErr(at(p, "subdivide"), "sceneformat: %s names both subdivide and model %q; subdivide needs mesh or csg", where, o.Model)
 		}
 	}
 	if o.Mesh != "" && !slices.Contains(meshPrimitives, o.Mesh) {
@@ -2808,6 +2821,9 @@ func checkModelRefs(p []string, where string, o *ObjectDoc) error {
 	}
 	if o.Occluder != nil && o.Occluder.Mode == OccluderModel && o.Mesh == "" && o.Model == "" {
 		return fieldErr(at(p, "occluder", "mode"), "sceneformat: %s occluder mode %q requires mesh or model", where, OccluderModel)
+	}
+	if o.Subdivide != nil && o.Mesh == "" && o.CSG == nil {
+		return fieldErr(at(p, "subdivide"), "sceneformat: %s subdivide requires mesh or csg", where)
 	}
 	return nil
 }
