@@ -11,7 +11,7 @@ func TestCloth3DComponentSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got["cols"] != float64(4) || got["rows"] != float64(3) {
+	if got["cols"] != 4 || got["rows"] != 3 {
 		t.Fatalf("values=%v", got)
 	}
 	if _, err := reg.Resolve(sceneformat.Cloth3DComponentName, map[string]any{"bogus": true}); err == nil {
