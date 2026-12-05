@@ -75,6 +75,31 @@ type ToonSettings struct {
 	Rim float32 `yaml:"rim,omitempty"`
 }
 
+// RimSettings controls an edge light on lit materials.
+type RimSettings struct {
+	Amount float32 `yaml:"amount"`
+	Tint   float32 `yaml:"tint"`
+}
+
+// BacklightSettings controls wrapped back-face lighting. Strength defaults to 1.
+type BacklightSettings struct {
+	Color    string   `yaml:"color"`
+	Strength *float32 `yaml:"strength,omitempty"`
+}
+
+// AnisotropySettings controls anisotropic highlights. Rotation is in radians.
+type AnisotropySettings struct {
+	Strength float32 `yaml:"strength"`
+	Rotation float32 `yaml:"rotation"`
+}
+
+// OutlineSettings controls an inverted-hull silhouette pass.
+type OutlineSettings struct {
+	Color string  `yaml:"color"`
+	Width float32 `yaml:"width"`
+	Space string  `yaml:"space,omitempty"`
+}
+
 // Material describes how a surface draws: its color and texture, how opaque it is and how it blends with what is beneath. 2D sprites use Opacity and Blend; 3D renderers also read the PBR fields.
 type Material struct {
 	Header `yaml:",inline"`
@@ -129,7 +154,11 @@ type Material struct {
 	// Shading selects pbr, unlit or toon shading.
 	Shading string `yaml:"shading,omitempty"`
 	// Toon holds the toon shading controls.
-	Toon ToonSettings `yaml:"toon,omitempty"`
+	Toon       ToonSettings        `yaml:"toon,omitempty"`
+	Rim        *RimSettings        `yaml:"rim,omitempty"`
+	Backlight  *BacklightSettings  `yaml:"backlight,omitempty"`
+	Anisotropy *AnisotropySettings `yaml:"anisotropy,omitempty"`
+	Outline    *OutlineSettings    `yaml:"outline,omitempty"`
 }
 
 var blendModes = map[string]core.CompositeOp{
@@ -192,7 +221,7 @@ func (m *Material) Validate() error {
 		}{
 			{"texture", m.Texture != ""}, {"metallic", m.Metallic != 0}, {"roughness", m.Roughness != nil}, {"emissive", m.Emissive != ""}, {"unlit", m.Unlit},
 			{"normalMap", m.NormalMap != nil}, {"ormMap", m.ORMMap != ""}, {"metallicMap", m.MetallicMap != ""}, {"roughnessMap", m.RoughnessMap != ""}, {"emissiveMap", m.EmissiveMap != nil},
-			{"vertexColors", m.VertexColors}, {"shading", m.Shading != ""}, {"toon", m.Toon != ToonSettings{}},
+			{"vertexColors", m.VertexColors}, {"shading", m.Shading != ""}, {"toon", m.Toon != ToonSettings{}}, {"rim", m.Rim != nil}, {"backlight", m.Backlight != nil}, {"anisotropy", m.Anisotropy != nil}, {"outline", m.Outline != nil},
 		} {
 			if f.set {
 				return loaderr.Errorf(f.name, "remove "+f.name+" or shader: a shader material passes its values through params", "resource: material shader cannot be combined with the built-in field %s", f.name)
@@ -275,6 +304,43 @@ func (m *Material) Validate() error {
 	}
 	if err := checkUnit("toon.rim", "material toon rim", m.Toon.Rim); err != nil {
 		return err
+	}
+	if m.Rim != nil {
+		if err := checkUnit("rim.amount", "material rim amount", m.Rim.Amount); err != nil {
+			return err
+		}
+		if err := checkUnit("rim.tint", "material rim tint", m.Rim.Tint); err != nil {
+			return err
+		}
+	}
+	if m.Backlight != nil {
+		if _, err := core.ParseColor(m.Backlight.Color); err != nil {
+			return loaderr.Errorf("backlight.color", "set backlight.color to a valid CSS color", "resource: material backlight color: %w", err)
+		}
+		if m.Backlight.Strength != nil {
+			if err := checkNonNegative("backlight.strength", "material backlight strength", *m.Backlight.Strength); err != nil {
+				return err
+			}
+		}
+	}
+	if m.Anisotropy != nil {
+		if m.Anisotropy.Strength < -1 || m.Anisotropy.Strength > 1 || !isFinite(m.Anisotropy.Strength) {
+			return loaderr.Errorf("anisotropy.strength", "set anisotropy.strength from -1 to 1", "resource: material anisotropy strength is out of range")
+		}
+		if !isFinite(m.Anisotropy.Rotation) {
+			return loaderr.Errorf("anisotropy.rotation", "set anisotropy.rotation to a finite number", "resource: material anisotropy rotation is not finite")
+		}
+	}
+	if m.Outline != nil {
+		if _, err := core.ParseColor(m.Outline.Color); err != nil {
+			return loaderr.Errorf("outline.color", "set outline.color to a valid CSS color", "resource: material outline color: %w", err)
+		}
+		if !isFinite(m.Outline.Width) || m.Outline.Width <= 0 {
+			return loaderr.Errorf("outline.width", "set outline.width to a finite number greater than zero", "resource: material outline width must be greater than zero")
+		}
+		if m.Outline.Space != "" && m.Outline.Space != "screen" && m.Outline.Space != "world" {
+			return loaderr.Errorf("outline.space", "set outline.space to screen or world", "resource: material outline space %q is unknown", m.Outline.Space)
+		}
 	}
 	for i, v := range append(m.UV.Scale[:], m.UV.Offset[:]...) {
 		if !isFinite(v) {
