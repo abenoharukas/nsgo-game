@@ -269,4 +269,4 @@ world.Root().RemoveChild(projNode)
 
 ### 屏幕空间反射
 
-启用 `environment.ssr` 时，无头 `RenderImage` 要求 `MSAA: 1`；多重采样目标不能直接供 SSR 后处理使用。
+无头 `RenderImage` 目前还不绘制屏幕空间反射，因此启用 `environment.ssr` 的场景渲染出来没有反射（#3240）。启用 `environment.ssr` 且 `MSAA` 大于 1 时，它返回错误，因为 SSR 通道读取单采样的颜色与深度，而 `RenderImage` 不会把多重采样目标解析成这样的纹理。

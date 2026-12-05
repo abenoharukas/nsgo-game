@@ -269,4 +269,4 @@ A model's import sidecar can record clip slices and material remaps beside the g
 
 ### Screen-space reflections
 
-Headless `RenderImage` requires `MSAA: 1` when `environment.ssr` is enabled; multisampled targets cannot be consumed directly by the SSR post pass.
+Headless `RenderImage` does not draw screen-space reflections yet, so a scene with `environment.ssr` renders without them (#3240). It returns an error when `environment.ssr` is enabled with `MSAA` above 1, because the SSR pass reads single-sampled color and depth and `RenderImage` does not resolve multisampled targets into them.
