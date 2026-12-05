@@ -37,7 +37,7 @@ const (
 	Collider3DComponentName = "collider3d"
 	// Trigger3DComponentName is the built-in 3D non-solid trigger sensor component (box, sphere, capsule, cylinder, or convex).
 	Trigger3DComponentName = "trigger3d"
-	// Cloth3DComponentName is the built-in 3D XPBD cloth component.
+	// Cloth3DComponentName is the built-in 3D XPBD cloth grid component. Package sceneformat defines and validates its schema; building, simulating and drawing it in scenemodel is tracked by issue #3268.
 	Cloth3DComponentName = "cloth3d"
 )
 
@@ -258,23 +258,43 @@ func Trigger3DComponent() ComponentType {
 	}
 }
 
-// Cloth3DComponent returns the schema for a deterministic XPBD cloth grid.
+// ClothMaxCells is the largest number of quads a cloth3d grid may have along either axis (cols and rows), which bounds a cloth to 129×129 particles.
+const ClothMaxCells = 128
+
+// clothPins lists the pin names a cloth3d component accepts: the four corners, then the four edges (every particle on that edge). Row 0 is the -Z edge ("top") and column 0 the -X edge ("left").
+var clothPins = []string{"topLeft", "topRight", "bottomLeft", "bottomRight", "top", "bottom", "left", "right"}
+
+// Cloth3DComponent returns the ComponentType schema for the built-in "cloth3d" component: an XPBD cloth grid in the object's local XZ plane, centered on its origin like mesh: plane, with row 0 on the -Z edge and column 0 on the -X edge. Its fields map to physics3d.ClothConfig and physics3d.SoftWorld; every default is the value the simulation uses, so a file states what is simulated.
 func Cloth3DComponent() ComponentType {
-	return ComponentType{Name: Cloth3DComponentName, Doc: "3D XPBD cloth grid with optional corner pins.", Fields: []Field{
-		{Name: "version", Kind: FieldInt, Default: PhysicsComponentVersion, Min: Float64(PhysicsComponentVersion), Max: Float64(PhysicsComponentVersion), Step: 1},
-		{Name: "originX", Kind: FieldFloat}, {Name: "originY", Kind: FieldFloat}, {Name: "originZ", Kind: FieldFloat},
-		{Name: "axisUX", Kind: FieldFloat, Default: 1.0}, {Name: "axisUY", Kind: FieldFloat}, {Name: "axisUZ", Kind: FieldFloat},
-		{Name: "axisVX", Kind: FieldFloat}, {Name: "axisVY", Kind: FieldFloat}, {Name: "axisVZ", Kind: FieldFloat, Default: 1.0},
-		{Name: "width", Kind: FieldFloat, Default: 1.0, Min: Float64(0)}, {Name: "height", Kind: FieldFloat, Default: 1.0, Min: Float64(0)},
-		{Name: "cols", Kind: FieldInt, Default: 1, Min: Float64(1)}, {Name: "rows", Kind: FieldInt, Default: 1, Min: Float64(1)},
-		{Name: "totalMass", Kind: FieldFloat, Default: 1.0, Min: Float64(0)}, {Name: "particleRadius", Kind: FieldFloat, Default: 0.04, Min: Float64(0)},
-		{Name: "stretchCompliance", Kind: FieldFloat, Min: Float64(0)}, {Name: "bendCompliance", Kind: FieldFloat, Min: Float64(0)}, {Name: "disableBending", Kind: FieldBool},
-		{Name: "pinTopLeft", Kind: FieldBool}, {Name: "pinTopRight", Kind: FieldBool}, {Name: "pinBottomLeft", Kind: FieldBool}, {Name: "pinBottomRight", Kind: FieldBool},
-		{Name: "friction", Kind: FieldFloat, Min: Float64(0)}, {Name: "layer", Kind: FieldString}, {Name: "mask", Kind: FieldStringList},
-	}}
+	return ComponentType{
+		Name: Cloth3DComponentName,
+		Doc:  "3D XPBD cloth grid in the object's local XZ plane, with corner or edge pins, wind, layer and mask.",
+		Fields: []Field{
+			{Name: "version", Kind: FieldInt, Default: PhysicsComponentVersion, Min: Float64(PhysicsComponentVersion), Max: Float64(PhysicsComponentVersion), Step: 1, Doc: "Component schema version (1)."},
+			{Name: "width", Kind: FieldFloat, Default: 1.0, Min: Float64(0.01), Step: 0.25, Doc: "Extent along local X in meters."},
+			{Name: "height", Kind: FieldFloat, Default: 1.0, Min: Float64(0.01), Step: 0.25, Doc: "Extent along local Z in meters."},
+			{Name: "cols", Kind: FieldInt, Default: 16, Min: Float64(1), Max: Float64(ClothMaxCells), Step: 1, Doc: "Quads along local X (1..128)."},
+			{Name: "rows", Kind: FieldInt, Default: 16, Min: Float64(1), Max: Float64(ClothMaxCells), Step: 1, Doc: "Quads along local Z (1..128)."},
+			{Name: "mass", Kind: FieldFloat, Default: 1.0, Min: Float64(0.001), Step: 0.1, Doc: "Total mass in kilograms, spread evenly over the particles."},
+			{Name: "particleRadius", Kind: FieldFloat, Default: 0.04, Min: Float64(0.001), Step: 0.01, Doc: "Collision radius of each particle in meters."},
+			{Name: "stretchCompliance", Kind: FieldFloat, Default: 0.0, Min: Float64(0), Step: 0.001, Doc: "Structural and shear compliance (0 is inextensible)."},
+			{Name: "bendCompliance", Kind: FieldFloat, Default: 0.01, Min: Float64(0), Step: 0.01, Doc: "Dihedral bending compliance (higher bends more easily)."},
+			{Name: "disableBending", Kind: FieldBool, Default: false, Doc: "When true, builds no bending constraints."},
+			{Name: "pins", Kind: FieldStringList, Enum: clothPins, Doc: `Pinned particles: corners "topLeft", "topRight", "bottomLeft", "bottomRight", or every particle on edge "top", "bottom", "left", "right".`},
+			{Name: "friction", Kind: FieldFloat, Default: 0.4, Min: Float64(0), Step: 0.05, Doc: "Contact friction against colliders."},
+			{Name: "layer", Kind: FieldString, Default: "", Doc: "Named collision layer declared in game.yaml physics.layers (empty matches all)."},
+			{Name: "mask", Kind: FieldStringList, Doc: "Named collision layers the cloth collides with (empty matches all)."},
+			{Name: "substeps", Kind: FieldInt, Default: physics3d.DefaultSoftSubsteps, Min: Float64(1), Max: Float64(64), Step: 1, Doc: "XPBD substeps per simulation step."},
+			{Name: "iterations", Kind: FieldInt, Default: physics3d.DefaultSoftIterations, Min: Float64(1), Max: Float64(64), Step: 1, Doc: "Constraint solver iterations per substep."},
+			{Name: "windX", Kind: FieldFloat, Default: 0.0, Step: 0.25, Doc: "Constant wind acceleration along world X in m/s²."},
+			{Name: "windY", Kind: FieldFloat, Default: 0.0, Step: 0.25, Doc: "Constant wind acceleration along world Y in m/s²."},
+			{Name: "windZ", Kind: FieldFloat, Default: 0.0, Step: 0.25, Doc: "Constant wind acceleration along world Z in m/s²."},
+			{Name: "rate", Kind: FieldInt, Default: 60, Min: Float64(1), Max: Float64(1000), Step: 1, Doc: "Fixed simulation rate in steps per second."},
+		},
+	}
 }
 
-// RegisterPhysicsComponents registers all six built-in 2D and 3D physics component types on reg.
+// RegisterPhysicsComponents registers all seven built-in 2D and 3D physics component types on reg.
 func RegisterPhysicsComponents(reg *ComponentRegistry) error {
 	for _, ct := range []ComponentType{
 		Body2DComponent(),
@@ -282,7 +302,8 @@ func RegisterPhysicsComponents(reg *ComponentRegistry) error {
 		Trigger2DComponent(),
 		Body3DComponent(),
 		Collider3DComponent(),
-		Trigger3DComponent(), Cloth3DComponent(),
+		Trigger3DComponent(),
+		Cloth3DComponent(),
 	} {
 		if err := reg.Register(ct); err != nil {
 			return err
