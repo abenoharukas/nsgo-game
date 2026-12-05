@@ -833,7 +833,7 @@
       "additionalProperties": false
     },
     "DOFDoc": {
-      "description": "DOFDoc configures practical depth of field (Camera3DDoc.DOF). The scene format records it for the renderer, which does not read it yet.",
+      "description": "DOFDoc configures practical depth of field (Camera3DDoc.DOF). MaxBlur is an output-pixel radius. Omitted focusDistance and focusRange use render3d's defaults.",
       "type": "object",
       "properties": {
         "focusDistance": {
@@ -849,7 +849,7 @@
           "maximum": 3.4028234663852886e+38
         },
         "maxBlur": {
-          "description": "MaxBlur is the largest blur radius out of focus; must be finite and non-negative.",
+          "description": "MaxBlur is the largest blur radius out of focus in output pixels; must be finite and non-negative. Zero disables depth of field.",
           "type": "number",
           "minimum": 0,
           "maximum": 3.4028234663852886e+38
