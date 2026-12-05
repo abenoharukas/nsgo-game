@@ -1546,28 +1546,31 @@ func (d *Document) loadLights(root map[string]json.RawMessage) error {
 	}
 	d.Lights = make([]Light, len(ext.Lights))
 	for i, rl := range ext.Lights {
-		p := loaderr.Path("extensions", extLightsPunctual, "lights", i)
+		// p is the JSON path of a field of light i; loaderr.Path quotes a part that already holds a path, so the parts are joined here.
+		p := func(field ...any) string {
+			return loaderr.Path(append([]any{"extensions", extLightsPunctual, "lights", i}, field...)...)
+		}
 		if rl.Type != string(LightDirectional) && rl.Type != string(LightPoint) && rl.Type != string(LightSpot) {
-			return loaderr.Errorf(loaderr.Path(p, "type"), fixGLTF, "gltf: light type %q must be directional, point, or spot", rl.Type)
+			return loaderr.Errorf(p("type"), fixGLTF, "gltf: light type %q must be directional, point, or spot", rl.Type)
 		}
 		intensity := float32(1)
 		if rl.Intensity != nil {
 			intensity = *rl.Intensity
 		}
 		if !finite32(intensity) || intensity < 0 {
-			return loaderr.Errorf(loaderr.Path(p, "intensity"), fixGLTF, "gltf: light intensity must be finite and non-negative")
+			return loaderr.Errorf(p("intensity"), fixGLTF, "gltf: light intensity must be finite and non-negative")
 		}
 		if rl.Range != nil && (!finite32(*rl.Range) || *rl.Range <= 0) {
-			return loaderr.Errorf(loaderr.Path(p, "range"), fixGLTF, "gltf: light range must be finite and positive")
+			return loaderr.Errorf(p("range"), fixGLTF, "gltf: light range must be finite and positive")
 		}
 		color := [3]float32{1, 1, 1}
 		if len(rl.Color) > 0 {
 			if len(rl.Color) != 3 {
-				return loaderr.Errorf(loaderr.Path(p, "color"), fixGLTF, "gltf: light color must have 3 elements")
+				return loaderr.Errorf(p("color"), fixGLTF, "gltf: light color must have 3 elements")
 			}
 			for j, c := range rl.Color {
 				if !finite32(c) || c < 0 {
-					return loaderr.Errorf(loaderr.Path(p, "color", j), fixGLTF, "gltf: light color must be finite and non-negative")
+					return loaderr.Errorf(p("color", j), fixGLTF, "gltf: light color must be finite and non-negative")
 				}
 				color[j] = c
 			}
@@ -1578,7 +1581,7 @@ func (d *Document) loadLights(root map[string]json.RawMessage) error {
 		}
 		if rl.Type == string(LightSpot) {
 			if rl.Spot == nil {
-				return loaderr.Errorf(loaderr.Path(p, "spot"), fixGLTF, "gltf: spot light requires spot settings")
+				return loaderr.Errorf(p("spot"), fixGLTF, "gltf: spot light requires spot settings")
 			}
 			inner, outer := float32(0), float32(math.Pi/4)
 			if rl.Spot.InnerConeAngle != nil {
@@ -1588,11 +1591,11 @@ func (d *Document) loadLights(root map[string]json.RawMessage) error {
 				outer = *rl.Spot.OuterConeAngle
 			}
 			if !finite32(inner) || !finite32(outer) || inner < 0 || inner >= outer || outer > float32(math.Pi/2) {
-				return loaderr.Errorf(loaderr.Path(p, "spot"), fixGLTF, "gltf: spot cone angles must satisfy 0 <= inner < outer <= pi/2")
+				return loaderr.Errorf(p("spot"), fixGLTF, "gltf: spot cone angles must satisfy 0 <= inner < outer <= pi/2")
 			}
 			light.InnerCone, light.OuterCone = inner, outer
 		} else if rl.Spot != nil {
-			return loaderr.Errorf(loaderr.Path(p, "spot"), fixGLTF, "gltf: spot settings are only valid for spot lights")
+			return loaderr.Errorf(p("spot"), fixGLTF, "gltf: spot settings are only valid for spot lights")
 		}
 		d.Lights[i] = light
 	}
