@@ -1434,10 +1434,6 @@ func checkParentClip(cPath, prefix string, cl *Clip) error {
 	if strings.TrimSpace(cl.Parent) == "" {
 		return loaderr.Errorf(loaderr.Join(cPath, "parent"), "set parent to the scene object id followed by the target", "%s (parent): requires parent", prefix)
 	}
-	if cl.KeepWorld == nil {
-		v := true
-		cl.KeepWorld = &v
-	}
 	if *cl.KeepWorld && (cl.Pos != nil || cl.Euler != nil) {
 		return loaderr.Errorf(cPath, "remove pos and euler when keepWorld is true, or set keepWorld: false", "%s (parent): pos and euler require keepWorld: false", prefix)
 	}
