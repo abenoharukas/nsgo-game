@@ -2,6 +2,7 @@ package scenemodel_test
 
 import (
 	"bytes"
+	"image"
 	"strings"
 	"testing"
 
@@ -120,13 +121,106 @@ func TestRenderImageMSAADrawsScene(t *testing.T) {
 	}
 }
 
-func TestRenderImageDepthOfFieldRejectsMSAA(t *testing.T) {
-	doc := renderImageDoc(false)
-	doc.Layers[0].Objects[3].Camera.DOF = &sceneformat.DOFDoc{FocusDistance: 5, FocusRange: 1, MaxBlur: 4}
-	if _, err := scenemodel.RenderImage(doc, nil, scenemodel.RenderImageOptions{Width: 48, Height: 32, MSAA: 4}); err == nil || !strings.Contains(err.Error(), "depth of field requires MSAA 1") {
-		t.Fatalf("RenderImage DOF with MSAA error = %v", err)
+// withDOF returns doc with dof set on the camera object id.
+func withDOF(doc *sceneformat.SceneDoc, id string, dof *sceneformat.DOFDoc) *sceneformat.SceneDoc {
+	for i := range doc.Layers[0].Objects {
+		if o := &doc.Layers[0].Objects[i]; o.ID == id {
+			o.Camera.DOF = dof
+		}
 	}
-	if _, err := scenemodel.RenderImage(doc, nil, scenemodel.RenderImageOptions{Width: 48, Height: 32}); err != nil {
-		t.Fatalf("RenderImage DOF single-sample: %v", err)
+	return doc
+}
+
+// focusOnBox focuses cam_main on the front of renderImageDoc's box, about 5 units away, with a narrow range so the horizon and the box's far edges blur.
+func focusOnBox() *sceneformat.DOFDoc {
+	return &sceneformat.DOFDoc{FocusDistance: 5, FocusRange: 0.5, MaxBlur: 6}
+}
+
+// regionDiff sums the absolute RGB differences between a and b over r.
+func regionDiff(a, b *image.RGBA, r image.Rectangle) int {
+	sum := 0
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			i := a.PixOffset(x, y)
+			for c := range 3 {
+				sum += max(int(a.Pix[i+c])-int(b.Pix[i+c]), int(b.Pix[i+c])-int(a.Pix[i+c]))
+			}
+		}
+	}
+	return sum
+}
+
+func TestRenderImageDepthOfFieldBlursOutOfFocus(t *testing.T) {
+	plain := renderImage(t, renderImageDoc(true), nil, scenemodel.RenderImageOptions{})
+	focused := renderImage(t, withDOF(renderImageDoc(true), "cam_main", focusOnBox()), nil, scenemodel.RenderImageOptions{})
+	defocused := renderImage(t, withDOF(renderImageDoc(true), "cam_main", &sceneformat.DOFDoc{FocusDistance: 30, FocusRange: 0.5, MaxBlur: 6}), nil, scenemodel.RenderImageOptions{})
+	// The horizon, far behind the focus distance, blurs.
+	if d := regionDiff(focused, plain, image.Rect(0, 0, postW, 12)); d == 0 {
+		t.Fatal("depth of field focused on the box leaves the far horizon unchanged")
+	}
+	// The box stays close to the sharp render when it is in focus, and blurs when the focus is far behind it.
+	box := image.Rect(postW/2-14, postH/2-12, postW/2+14, postH/2+12)
+	if f, d := regionDiff(focused, plain, box), regionDiff(defocused, plain, box); f*2 > d {
+		t.Fatalf("box region differs from the sharp render by %d in focus and %d out of focus, want the in-focus difference under half", f, d)
+	}
+	if got, want := focused.RGBAAt(postW/2, postH/2), plain.RGBAAt(postW/2, postH/2); got != want {
+		t.Fatalf("in-focus box center = %v, want %v from the sharp render", got, want)
+	}
+	again := renderImage(t, withDOF(renderImageDoc(true), "cam_main", focusOnBox()), nil, scenemodel.RenderImageOptions{})
+	if !bytes.Equal(focused.Pix, again.Pix) {
+		d, x, y := maxChannelDiff(focused, again)
+		t.Fatalf("two depth-of-field renders differ by %d at (%d, %d)", d, x, y)
+	}
+	// maxBlur 0 disables the pass, so the frame is the direct render byte for byte.
+	off := renderImage(t, withDOF(renderImageDoc(true), "cam_main", &sceneformat.DOFDoc{FocusDistance: 5, FocusRange: 0.5}), nil, scenemodel.RenderImageOptions{})
+	if !bytes.Equal(off.Pix, plain.Pix) {
+		t.Fatal("dof with maxBlur 0 changes the frame")
+	}
+}
+
+func TestRenderImageDepthOfFieldFollowsCameraID(t *testing.T) {
+	opts := scenemodel.RenderImageOptions{CameraID: "cam_top"}
+	plainTop := renderImage(t, renderImageDoc(true), nil, opts)
+	// cam_main's dof does not apply to a render through cam_top.
+	if got := renderImage(t, withDOF(renderImageDoc(true), "cam_main", focusOnBox()), nil, opts); !bytes.Equal(got.Pix, plainTop.Pix) {
+		t.Fatal("cam_main's dof changes a render through cam_top")
+	}
+	if got := renderImage(t, withDOF(renderImageDoc(true), "cam_top", &sceneformat.DOFDoc{FocusDistance: 2, FocusRange: 0.5, MaxBlur: 6}), nil, opts); bytes.Equal(got.Pix, plainTop.Pix) {
+		t.Fatal("cam_top's dof leaves a render through cam_top unchanged")
+	}
+}
+
+func TestRenderImageDepthOfFieldWithAdjustments(t *testing.T) {
+	graded := renderImage(t, gradedDoc(reproAdjust()), nil, scenemodel.RenderImageOptions{})
+	blurred := renderImage(t, withDOF(gradedDoc(reproAdjust()), "cam_main", focusOnBox()), nil, scenemodel.RenderImageOptions{})
+	if regionDiff(blurred, graded, image.Rect(0, 0, postW, 12)) == 0 {
+		t.Fatal("a graded scene drops the camera's depth of field")
+	}
+	if got, want := blurred.RGBAAt(postW/2, postH/2), graded.RGBAAt(postW/2, postH/2); got != want {
+		t.Fatalf("graded in-focus box center = %v, want %v", got, want)
+	}
+	hdr := renderImage(t, withDOF(renderImageDoc(true), "cam_main", focusOnBox()), nil, scenemodel.RenderImageOptions{HDR: true})
+	plainHDR := renderImage(t, renderImageDoc(true), nil, scenemodel.RenderImageOptions{HDR: true})
+	if bytes.Equal(hdr.Pix, plainHDR.Pix) {
+		t.Fatal("RenderImageOptions.HDR drops the camera's depth of field")
+	}
+}
+
+func TestRenderImageDepthOfFieldRejectsMSAA(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		doc  *sceneformat.SceneDoc
+		opts scenemodel.RenderImageOptions
+	}{
+		{"direct", renderImageDoc(false), scenemodel.RenderImageOptions{Width: 48, Height: 32, MSAA: 4}},
+		{"hdr", renderImageDoc(false), scenemodel.RenderImageOptions{Width: 48, Height: 32, MSAA: 4, HDR: true}},
+		{"adjustments", gradedDoc(reproAdjust()), scenemodel.RenderImageOptions{Width: 48, Height: 32, MSAA: 4}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := withDOF(tc.doc, "cam_main", focusOnBox())
+			if _, err := scenemodel.RenderImage(doc, nil, tc.opts); err == nil || !strings.Contains(err.Error(), "depth of field requires MSAA 1") {
+				t.Fatalf("RenderImage DOF with MSAA error = %v", err)
+			}
+		})
 	}
 }

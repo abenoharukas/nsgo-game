@@ -48,6 +48,45 @@ func TestCameraDepthOfFieldResolvesDefaultsAndProjection(t *testing.T) {
 	}
 }
 
+func TestCameraDepthOfFieldOrthographic(t *testing.T) {
+	c := &scenemodel.Camera{Doc: sceneformat.Camera3DDoc{DOF: &sceneformat.DOFDoc{FocusDistance: 4, FocusRange: 1, MaxBlur: 3}}}
+	cam := scene3d.NewOrthographicCamera(math3d.Vec3Zero(), 10, 1, 0.5, 40)
+	cfg, ok := c.DepthOfField(cam, 1)
+	if !ok || !cfg.Orthographic || !math3d.ApproxEqual(cfg.Near, 0.5, 1e-4) || !math3d.ApproxEqual(cfg.Far, 40, 0.01) {
+		t.Fatalf("orthographic DepthOfField config = %+v, enabled=%v", cfg, ok)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("orthographic DepthOfField config invalid: %v", err)
+	}
+}
+
+func TestBuiltActiveDepthOfField(t *testing.T) {
+	built, err := scenemodel.Build(withDOF(renderImageDoc(false), "cam_top", focusOnBox()), scene3d.NewScene().Root(), nil)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	// The active camera is cam_main, which has no dof; cam_top's does not leak into it.
+	if cfg, ok := built.ActiveDepthOfField(1.5, 1); ok {
+		t.Fatalf("ActiveDepthOfField without dof on the active camera = %+v, want disabled", cfg)
+	}
+	built, err = scenemodel.Build(withDOF(renderImageDoc(false), "cam_main", focusOnBox()), scene3d.NewScene().Root(), nil)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	cfg, ok := built.ActiveDepthOfField(1.5, 2)
+	if !ok || cfg.FocusDistance != 5 || cfg.FocusRange != 0.5 || cfg.MaxBlurRadius != 12 || cfg.Orthographic {
+		t.Fatalf("ActiveDepthOfField = %+v, enabled=%v", cfg, ok)
+	}
+	// cam_main leaves near and far at 0.1 and 1000; far comes back from the float32 projection matrix within a few units.
+	if !math3d.ApproxEqual(cfg.Near, 0.1, 1e-4) || !math3d.ApproxEqual(cfg.Far, 1000, 5) {
+		t.Fatalf("ActiveDepthOfField clip planes = %v, %v, want 0.1, 1000", cfg.Near, cfg.Far)
+	}
+	var nilBuilt *scenemodel.Built
+	if _, ok := nilBuilt.ActiveDepthOfField(1, 1); ok {
+		t.Fatal("nil Built reports depth of field")
+	}
+}
+
 // renderSceneSampled is renderSceneWithCamera on a software GPU whose swapchain has samples samples per pixel, drawn by a Renderer created with the same RendererOptions.SampleCount.
 func renderSceneSampled(t *testing.T, built *scenemodel.Built, w, h int, cam *scene3d.Camera, samples int) *image.RGBA {
 	t.Helper()
