@@ -1,0 +1,1 @@
+- Keep scene SSAO enabled when a quality preset disables SSR independently (#3239).

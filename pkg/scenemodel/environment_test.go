@@ -397,6 +397,20 @@ func TestBuildEnvironmentGradingAutoExposureSSRAndQuality(t *testing.T) {
 		t.Fatalf("High quality preset should keep SSR and auto exposure enabled: ssr=%v ae=%v/%v", highEnv.HasSSR, highEnv.HasAutoExposure, highEnv.AutoExposure.Enabled)
 	}
 
+	// SSAO follows the general effects budget independently of the SSR override.
+	// A preset may disable reflections while retaining other post effects.
+	ssaoEnv := env
+	ssaoEnv.HasSSAO = true
+	ssrOff := quality.DefaultPreset(quality.High)
+	ssrOff.SSR = new(bool)
+	*ssrOff.SSR = false
+	if !ssaoEnv.ForQuality(ssrOff).HasSSAO {
+		t.Fatal("SSAO was disabled when only SSR was disabled")
+	}
+	if ssaoEnv.ForQuality(quality.DefaultPreset(quality.Low)).HasSSAO {
+		t.Fatal("Low quality preset should disable SSAO effects")
+	}
+
 	// PNG strip LUT also loads and validates cleanly.
 	docPNG := doc.Clone()
 	docPNG.Environment.Adjustments.LUT = "luts/look.png"
