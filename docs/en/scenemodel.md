@@ -135,7 +135,7 @@ Every pass the renderer draws in must have attachments with `RendererOptions.Sam
 
 `Renderer` also honors per-object shadow modes (`castShadow`), render layers (`layers`, filtered in the main pass with `SetLayerMask` and in lighting/shadows via `light.lightMask` and `light.shadowMask`), and `visibilityRange` (culling and Bayer screen-door dithering). Each `Prepare` / `PrepareScene` call diffs per-object on-screen visibility through an internal `render3d.VisibilityTracker`, queryable with `Visible(objectID)`, `EnteredObjects()`, `ExitedObjects()`, `DispatchVisibility(onEnter, onExit)` (re-entrancy safe, zero steady-state allocations), and `ResetVisibility()`.
 
-Scene files may also declare `light.kind: area` with a positive `size: [width, height]` rectangle. Area lights currently validate and round-trip as authoring data, while clustered area-light shading, shadows, and static baking remain unsupported.
+Scene files may also declare `light.kind: area` with a positive `size: [width, height]` rectangle facing the object's local -Z axis. There is no rectangle shading yet: `SceneLights` passes an area light to the clustered path as a `render3d.ClusterLightArea` and `LightRig`, `LightRigNear` and `DynamicLightRig` give it a point-light slot, and both light it from its center like a point light, honoring `lightMask`. Area lights refuse `shadows: true` and `bake: static`.
 
 ### HDR post target and color grading
 

@@ -135,7 +135,7 @@ pass.End()
 
 `Renderer` 同时遵循逐对象阴影模式（`castShadow`）、渲染图层（`layers`，主通道通过 `SetLayerMask` 过滤，光照与阴影通过 `light.lightMask` 和 `light.shadowMask` 过滤）以及 `visibilityRange`（距离剔除与 Bayer 屏幕门抖动淡出）。每次 `Prepare` / `PrepareScene` 都会通过内置的 `render3d.VisibilityTracker` 跨帧比对逐对象在屏可见性，可通过 `Visible(objectID)`、`EnteredObjects()`、`ExitedObjects()`、防重入且稳态零分配的 `DispatchVisibility(onEnter, onExit)` 以及 `ResetVisibility()` 读取或重置。
 
-场景文件也可以声明带正数 `size: [width, height]` 矩形的 `light.kind: area`。区域光目前支持校验和往返保存作为创作数据，聚类区域光着色、阴影和静态烘焙仍不支持。
+场景文件也可以声明 `light.kind: area`，并用正数 `size: [width, height]` 给出朝向对象局部 -Z 轴的矩形。目前还没有矩形着色：`SceneLights` 把区域光作为 `render3d.ClusterLightArea` 交给聚类路径，`LightRig`、`LightRigNear` 和 `DynamicLightRig` 为它占用一个点光源槽位，两者都像点光源一样从其中心照亮，并遵循 `lightMask`。区域光拒绝 `shadows: true` 和 `bake: static`。
 
 ### HDR 后处理目标与调色
 
