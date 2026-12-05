@@ -1368,7 +1368,7 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 		Layers:           mergePtr(m, st, ctx, fn("layers"), b.Layers, o.Layers, t.Layers),
 		VisibilityRange:  m.mergeVisibilityRange(st, ctx, fn("visibilityRange"), b.VisibilityRange, o.VisibilityRange, t.VisibilityRange),
 		SkipOcclusion:    mergePtr(m, st, ctx, fn("skipOcclusion"), b.SkipOcclusion, o.SkipOcclusion, t.SkipOcclusion),
-		Deform:           mergeDeformSlice(m, st, ctx, fn("deform"), b.Deform, o.Deform, t.Deform),
+		Deform:           mergeDeformSlicePtr(m, st, ctx, fn("deform"), b.Deform, o.Deform, t.Deform),
 		ExtraCullMargin:  mergePtr(m, st, ctx, fn("extraCullMargin"), b.ExtraCullMargin, o.ExtraCullMargin, t.ExtraCullMargin),
 		FlipX:            mergePtr(m, st, ctx, fn("flipX"), b.FlipX, o.FlipX, t.FlipX),
 		FlipY:            mergePtr(m, st, ctx, fn("flipY"), b.FlipY, o.FlipY, t.FlipY),
@@ -3855,4 +3855,14 @@ func mergeDeformSlice(m *sceneMerger, st *sideTracker, ctx conflictCtx, field st
 		return append([]DeformDoc(nil), theirs...)
 	}
 	return append([]DeformDoc(nil), ours...)
+}
+
+func mergeDeformSlicePtr(m *sceneMerger, st *sideTracker, ctx conflictCtx, field string, base, ours, theirs *[]DeformDoc) *[]DeformDoc {
+	if reflect.DeepEqual(ours, theirs) {
+		return cloneDeformSlicePtr(ours)
+	}
+	if reflect.DeepEqual(ours, base) {
+		return cloneDeformSlicePtr(theirs)
+	}
+	return cloneDeformSlicePtr(ours)
 }

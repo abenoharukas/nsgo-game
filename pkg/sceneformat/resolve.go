@@ -638,6 +638,9 @@ func (ov *ObjectOverride) applyTo(o *ObjectDoc) {
 	if ov.Deform != nil {
 		o.Deform = append([]DeformDoc(nil), (*ov.Deform)...)
 	}
+	if ov.Deform != nil {
+		o.Deform = append([]DeformDoc(nil), (*ov.Deform)...)
+	}
 	setValue(&o.ExtraCullMargin, ov.ExtraCullMargin)
 	setValue(&o.FlipX, ov.FlipX)
 	setValue(&o.FlipY, ov.FlipY)
