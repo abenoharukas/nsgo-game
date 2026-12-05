@@ -27,7 +27,26 @@ import (
 const AttachmentKey = "scenemodel.drawable"
 
 // Material is the surface a Part draws with, in glTF 2.0's metallic-roughness terms.
+type MaterialShading uint8
+
+const (
+	MaterialPBR MaterialShading = iota
+	MaterialUnlit
+	MaterialToon
+)
+
+// ToonShading controls cel-shaded lighting.
+type ToonShading struct {
+	Bands int
+	Rim   float32
+}
+
+// Material is the surface a Part draws with, in glTF 2.0's metallic-roughness terms.
 type Material struct {
+	// Shading selects the built-in lighting model.
+	Shading MaterialShading
+	// Toon contains cel-shading controls when Shading is MaterialToon.
+	Toon ToonShading
 	// BaseColor is the linear RGBA base color, multiplied by BaseColorTexture's texels.
 	BaseColor math3d.Vec4
 	// Metallic and Roughness are the metalness and perceptual roughness, from 0 to 1.
@@ -1360,12 +1379,22 @@ func (b *builder) fileMaterial(path string) (Material, uint32, materialKey, erro
 func MaterialFromFile(rm *resource.Material) Material {
 	r, g, bl, a := rm.Color().Components()
 	m := Material{
+		Shading:     MaterialPBR,
 		BaseColor:   math3d.Vec4{X: srgbToLinear(r), Y: srgbToLinear(g), Z: srgbToLinear(bl), W: float32(a) * rm.EffectiveOpacity()},
 		Metallic:    rm.Metallic,
 		Roughness:   rm.EffectiveRoughness(),
 		AlphaMode:   render3d.AlphaOpaque,
 		AlphaCutoff: 0.5,
 		DoubleSided: rm.DoubleSided,
+	}
+	if rm.Shading == "unlit" {
+		m.Shading = MaterialUnlit
+	} else if rm.Shading == "toon" {
+		m.Shading = MaterialToon
+		m.Toon = ToonShading{Bands: render3d.DefaultToonBands, Rim: rm.Toon.Rim}
+		if rm.Toon.Bands > 0 {
+			m.Toon.Bands = int(rm.Toon.Bands)
+		}
 	}
 	if m.BaseColor.W < 1 {
 		m.AlphaMode = render3d.AlphaBlend
@@ -1415,6 +1444,9 @@ func materialSampler(rm *resource.Material) (opts render3d.SamplerOptions, mips,
 func (b *builder) materialFromFile(rm *resource.Material) (Material, error) {
 	if rm == nil {
 		return Material{}, errors.New("the MaterialResolver returned no material")
+	}
+	if rm.Shading == "toon" && (rm.Toon.Bands != float32(int(rm.Toon.Bands)) || (rm.Toon.Bands != 0 && (rm.Toon.Bands < render3d.MinToonBands || rm.Toon.Bands > render3d.MaxToonBands))) {
+		return Material{}, &sceneformat.FieldError{Path: []string{"toon", "bands"}, Err: fmt.Errorf("toon bands must be an integer from %d to %d", render3d.MinToonBands, render3d.MaxToonBands)}
 	}
 	m := MaterialFromFile(rm)
 	opts, mips, explicitFilter := materialSampler(rm)
