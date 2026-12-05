@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/anim3d"
@@ -701,6 +702,8 @@ func (p *TimelinePlayer) applyPose3D(at time.Duration, notify bool, gen uint64) 
 	// 2. Evaluate animation tracks over the actor poses, then activation tracks, so camera tracks see the animated nodes.
 	alphaWritten := p.evalAnimations(at)
 	p.evalActivations(at, notify, alphaWritten)
+	// Copy tracks apply source 3D pose before IK and camera evaluation.
+	p.evalCopy3D(at)
 	if p.poseGen != gen {
 		return
 	}
@@ -1212,5 +1215,58 @@ func (p *TimelinePlayer) writeAnimNode3D(id string, channels uint8) {
 	}
 	if channels&animNodeScaleZ != 0 {
 		n.Local.Scale.Z = o.EffectiveScaleZ()
+	}
+}
+
+// evalCopy3D applies rotation, depth and scale channels for active copy clips.
+// Location X/Y and 2D rotation are handled by evalCopy2D; this pass adds the
+// remaining 3D channels so a copy track works for scene objects in 3D mode.
+func (p *TimelinePlayer) evalCopy3D(at time.Duration) {
+	for _, tr := range p.copyTracks {
+		target := p.docObjects[tr.Target]
+		if target == nil {
+			continue
+		}
+		for _, cl := range tr.Clips {
+			start, end := time.Duration(cl.Start), time.Duration(cl.Start+cl.Duration)
+			if at < start || at > end || cl.Target == "" {
+				continue
+			}
+			source := p.docObjects[cl.Target]
+			if source == nil {
+				continue
+			}
+			w := float32(1)
+			if cl.Influence != nil {
+				w = *cl.Influence
+			}
+			if strings.Contains(cl.Location, "z") {
+				target.PosZ += (source.PosZ - target.PosZ) * w
+			}
+			if strings.Contains(cl.Rotation, "x") {
+				target.RotX += (source.RotX - target.RotX) * w
+			}
+			if strings.Contains(cl.Rotation, "y") {
+				target.RotY += (source.RotY - target.RotY) * w
+			}
+			for _, item := range []struct {
+				axis     string
+				dst, src **float32
+			}{
+				{"x", &target.ScaleX, &source.ScaleX}, {"y", &target.ScaleY, &source.ScaleY}, {"z", &target.ScaleZ, &source.ScaleZ},
+			} {
+				if !strings.Contains(cl.Scale, item.axis) {
+					continue
+				}
+				sv := float32(1)
+				if *item.src != nil {
+					sv = **item.src
+				}
+				if *item.dst == nil {
+					*item.dst = ptrFloat32(1)
+				}
+				**item.dst += (sv - **item.dst) * w
+			}
+		}
 	}
 }

@@ -56,3 +56,14 @@ func TestCopyTrackRuntimeRotationAndScale(t *testing.T) {
 		t.Fatalf("copied pose = rotation %v scale %v,%v", target.Rotation, *target.ScaleX, *target.ScaleY)
 	}
 }
+
+func TestCopyTrackRuntime3DChannels(t *testing.T) {
+	tx, ty, tz, sx, sz := float32(1), float32(1), float32(1), float32(3), float32(4)
+	target := &sceneformat.ObjectDoc{ID: "target", PosZ: 2, RotX: 0.2, RotY: 0.4, ScaleX: &tx, ScaleY: &ty, ScaleZ: &tz}
+	source := &sceneformat.ObjectDoc{ID: "source", PosZ: 8, RotX: 1.2, RotY: 1.4, ScaleX: &sx, ScaleZ: &sz}
+	p := &TimelinePlayer{docObjects: map[string]*sceneformat.ObjectDoc{"target": target, "source": source}, copyTracks: []*Track{{Target: "target", Clips: []Clip{{Duration: Duration(time.Second), Target: "source", Location: "z", Rotation: "xy", Scale: "xz"}}}}}
+	p.evalCopy3D(500 * time.Millisecond)
+	if target.PosZ != 8 || target.RotX != 1.2 || target.RotY != 1.4 || *target.ScaleX != 3 || *target.ScaleZ != 4 || *target.ScaleY != 1 {
+		t.Fatalf("unexpected 3D copy: z=%v rot=%v,%v scale=%v,%v,%v", target.PosZ, target.RotX, target.RotY, *target.ScaleX, *target.ScaleY, *target.ScaleZ)
+	}
+}
