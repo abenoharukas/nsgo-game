@@ -12,6 +12,7 @@ import (
 	"slices"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/game/pkg/gltf"
@@ -141,8 +142,14 @@ func renderView(t testing.TB, built *scenemodel.Built, cam *scene3d.Camera, ligh
 	t.Helper()
 	sr := gpu.NewSoftwareRendererWithConfig(w, h, gpu.FormatUndefined, gpu.FormatDepth24Plus, 1)
 	t.Cleanup(sr.Close)
-	dev := sr.Device()
-	r, err := scenemodel.NewRenderer(nil, dev, built, scenemodel.RendererOptions{Label: "normalmap"})
+	r := newTestRenderer(t, sr.Device(), built, scenemodel.RendererOptions{Label: "normalmap"})
+	return drawView(t, sr, r, cam, lights)
+}
+
+// newTestRenderer creates a Renderer of built on dev with opts and closes it when the test ends.
+func newTestRenderer(t testing.TB, dev *gpu.Device, built *scenemodel.Built, opts scenemodel.RendererOptions) *scenemodel.Renderer {
+	t.Helper()
+	r, err := scenemodel.NewRenderer(nil, dev, built, opts)
 	if err != nil {
 		t.Fatalf("NewRenderer: %v", err)
 	}
@@ -151,6 +158,13 @@ func renderView(t testing.TB, built *scenemodel.Built, cam *scene3d.Camera, ligh
 			t.Errorf("Close: %v", err)
 		}
 	})
+	return r
+}
+
+// drawView prepares and draws r on sr from cam under lights and returns the image.
+func drawView(t testing.TB, sr *gpu.SoftwareRenderer, r *scenemodel.Renderer, cam *scene3d.Camera, lights render3d.LightRig) *image.RGBA {
+	t.Helper()
+	dev := sr.Device()
 	if _, err := r.Prepare(cam, lights); err != nil {
 		t.Fatalf("Prepare: %v", err)
 	}
@@ -327,7 +341,7 @@ layers:
 	}
 }
 
-// TestNormalMapLightsFromTheLightsSide renders each face of a normal-mapped box head on, its normal map tilted toward the image's right and then its top, lit from either side, and checks that the side the map tilts toward is brighter, on every face, which pins the tangent's direction and handedness (#3213).
+// TestNormalMapLightsFromTheLightsSide renders each face of a normal-mapped box head on, its normal map tilted toward the image's right and then its top, lit from either side, and checks that the side the map tilts toward is brighter, on every face, which pins the tangent's direction and handedness (#3213). It does so for the plain box, for a material whose uv.scale mirrors U or V, and for a box mirrored by a negative scale, where the image's right and top run the other way.
 func TestNormalMapLightsFromTheLightsSide(t *testing.T) {
 	const size = 24
 	// The box's faces: outward normal, and the directions the image's right (U) and top (against V) run along, as primitive.go lays them out.
@@ -347,18 +361,45 @@ func TestNormalMapLightsFromTheLightsSide(t *testing.T) {
 		{"right", math3d.Vec3{X: 0.6, Z: 0.8}, func(r, _ math3d.Vec3) math3d.Vec3 { return r }},
 		{"up", math3d.Vec3{Y: 0.6, Z: 0.8}, func(_, u math3d.Vec3) math3d.Vec3 { return u }},
 	}
-	for _, tilt := range tilts {
-		built := buildYAML(t, normalMapSceneYAML("materials/bricks.material.yaml", 0), normalMapFS(t, tiltedNormalMap(tilt.n), ""))
-		for _, f := range faces {
-			camUp := f.up
-			cam := scene3d.NewPerspectiveCamera(f.n.Scale(2.5), math3d.DegToRad(30), 1, 0.1, 10)
-			cam.LookAt(f.n.Scale(0.5), camUp)
-			side := tilt.side(f.right, f.up)
-			toward := renderView(t, built, cam, normalMapLight(f.n.Add(side.Scale(0.9)).Scale(-1)), size, size)
-			away := renderView(t, built, cam, normalMapLight(f.n.Sub(side.Scale(0.9)).Scale(-1)), size, size)
-			lt, la := luma(toward, size/2, size/2), luma(away, size/2, size/2)
-			if lt <= la+20 {
-				t.Errorf("face %v tilted %s: lit from the tilt's side %d, from the other side %d; want the tilt's side clearly brighter", f.n, tilt.name, lt, la)
+	variants := []struct {
+		name string
+		// uv is appended to the material file; mirrorX scales the box by -1 along X.
+		uv      string
+		su, sv  float32
+		mirrorX bool
+	}{
+		{name: "plain", su: 1, sv: 1},
+		{name: "uv scale [-1, 1]", uv: "uv:\n  scale: [-1, 1]\n", su: -1, sv: 1},
+		{name: "uv scale [1, -1]", uv: "uv:\n  scale: [1, -1]\n", su: 1, sv: -1},
+		{name: "mirrored", su: 1, sv: 1, mirrorX: true},
+	}
+	for _, v := range variants {
+		mirror := func(p math3d.Vec3) math3d.Vec3 {
+			if v.mirrorX {
+				p.X = -p.X
+			}
+			return p
+		}
+		scene := normalMapSceneYAML("materials/bricks.material.yaml", 0)
+		if v.mirrorX {
+			scene += "        scaleX: -1\n"
+		}
+		for _, tilt := range tilts {
+			fsys := normalMapFS(t, tiltedNormalMap(tilt.n), "")
+			mf := fsys["materials/bricks.material.yaml"]
+			mf.Data = append(slices.Clone(mf.Data), v.uv...)
+			built := buildYAML(t, scene, fsys)
+			for _, f := range faces {
+				n, right, up := mirror(f.n), mirror(f.right).Scale(v.su), mirror(f.up).Scale(v.sv)
+				cam := scene3d.NewPerspectiveCamera(n.Scale(2.5), math3d.DegToRad(30), 1, 0.1, 10)
+				cam.LookAt(n.Scale(0.5), up)
+				side := tilt.side(right, up)
+				toward := renderView(t, built, cam, normalMapLight(n.Add(side.Scale(0.9)).Scale(-1)), size, size)
+				away := renderView(t, built, cam, normalMapLight(n.Sub(side.Scale(0.9)).Scale(-1)), size, size)
+				lt, la := luma(toward, size/2, size/2), luma(away, size/2, size/2)
+				if lt <= la+20 {
+					t.Errorf("%s, face %v tilted %s: lit from the tilt's side %d, from the other side %d; want the tilt's side clearly brighter", v.name, n, tilt.name, lt, la)
+				}
 			}
 		}
 	}
@@ -463,5 +504,69 @@ func TestNormalMapScale(t *testing.T) {
 	_, two := imageDiff(render("materials/bricks.material.yaml", "2"), flat)
 	if one == 0 || two <= one*3/2 {
 		t.Errorf("total difference from the plain box: scale 1 %d, scale 2 %d; want scale 2 clearly stronger", one, two)
+	}
+}
+
+// TestNormalMapAsyncUploadMatchesSync adds a box whose material has a base color texture and a normal map to a Renderer that uploads through a render3d.Uploader, so the normal-mapped bind group is made when the base color texture lands, and checks that it draws exactly as the synchronous upload does (#3213).
+func TestNormalMapAsyncUploadMatchesSync(t *testing.T) {
+	const w, h = 96, 72
+	fsys := normalMapFS(t, bricksNormalMap(), "")
+	var base bytes.Buffer
+	writePNG(t, &base, tiltedNormalMap(math3d.Vec3{X: 0.3, Y: -0.2, Z: 1}))
+	fsys["textures/base.png"] = &fstest.MapFile{Data: base.Bytes()}
+	fsys["materials/textured.material.yaml"] = &fstest.MapFile{Data: []byte("type: material\nversion: 1\nname: Textured\nbaseColor: '#ffffff'\ntexture: textures/base.png\nroughness: 0.6\nnormalMap:\n  texture: textures/normal.png\n")}
+	scene := normalMapSceneYAML("materials/textured.material.yaml", 0.6)
+	cam := wallCamera(w, h)
+
+	sync := renderView(t, buildYAML(t, scene, fsys), cam, wallLight, w, h)
+
+	sr := gpu.NewSoftwareRendererWithConfig(w, h, gpu.FormatUndefined, gpu.FormatDepth24Plus, 1)
+	t.Cleanup(sr.Close)
+	dev := sr.Device()
+	u := render3d.NewUploader(nil, dev, render3d.UploaderOptions{BytesPerFrame: 512, ChunkBytes: 256, Workers: 2})
+	t.Cleanup(func() { _ = u.Close() })
+	empty, err := scenemodel.Build(&sceneformat.SceneDoc{Version: 2}, scene3d.NewScene().Root(), scenemodel.NewAssets(fsys))
+	if err != nil {
+		t.Fatalf("Build empty base: %v", err)
+	}
+	r := newTestRenderer(t, dev, empty, scenemodel.RendererOptions{Label: "normalmap.async", Uploader: u})
+	hd, err := r.Add(buildYAML(t, scene, fsys))
+	if err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !hd.Ready() && hd.Err() == nil {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for the uploader (pending=%d)", u.Pending())
+		}
+		u.Step()
+		time.Sleep(time.Millisecond)
+	}
+	if err := hd.Err(); err != nil {
+		t.Fatalf("async handle: %v", err)
+	}
+	async := drawView(t, sr, r, cam, wallLight)
+	if px, _ := imageDiff(async, sync); px != 0 {
+		t.Errorf("the asynchronously uploaded normal-mapped box differs from the synchronous one in %d pixels, want none", px)
+	}
+}
+
+// TestNormalMapUnlitDrawsThePlainPipeline checks that under ShadingUnlit a normal-mapped box falls back to the plain unlit pipeline and draws exactly as the same box without a normal map (#3213).
+func TestNormalMapUnlitDrawsThePlainPipeline(t *testing.T) {
+	const w, h = 96, 72
+	fsys := normalMapFS(t, bricksNormalMap(), "")
+	unlit := func(material string) *image.RGBA {
+		t.Helper()
+		sr := gpu.NewSoftwareRendererWithConfig(w, h, gpu.FormatUndefined, gpu.FormatDepth24Plus, 1)
+		t.Cleanup(sr.Close)
+		r := newTestRenderer(t, sr.Device(), buildYAML(t, normalMapSceneYAML(material, 0.6), fsys), scenemodel.RendererOptions{Label: "normalmap.unlit"})
+		if err := r.SetShading(scenemodel.ShadingUnlit); err != nil {
+			t.Fatalf("SetShading: %v", err)
+		}
+		return drawView(t, sr, r, wallCamera(w, h), wallLight)
+	}
+	bumpy, flat := unlit("materials/bricks.material.yaml"), unlit("materials/plain.material.yaml")
+	if px, _ := imageDiff(bumpy, flat); px != 0 {
+		t.Errorf("unlit normal-mapped box differs from the plain one in %d pixels, want none", px)
 	}
 }
