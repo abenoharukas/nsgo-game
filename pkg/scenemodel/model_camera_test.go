@@ -44,3 +44,29 @@ func TestModelCamerasBecomeBuiltCameras(t *testing.T) {
 		t.Fatalf("ActiveCameraObject = %v, %v", active, ok)
 	}
 }
+
+func TestModelCameraDuplicateNamesUseNodeIndexIDs(t *testing.T) {
+	doc := &gltf.Document{
+		Scene: 0, Scenes: []gltf.Scene{{Roots: []int{0, 1}}},
+		Nodes: []gltf.Node{
+			{Name: "Shot", Camera: 0, Parent: -1, Scale: math3d.Vec3One(), Rotation: math3d.QuatIdentity()},
+			{Name: "Shot", Camera: 0, Parent: -1, Scale: math3d.Vec3One(), Rotation: math3d.QuatIdentity()},
+		},
+		Cameras: []gltf.Camera{{Type: gltf.CameraPerspective, YFOV: 1, ZNear: 0.1, ZFar: 10}},
+	}
+	resolver := &mapModelResolver{models: map[string]*gltf.Document{"dup.glb": doc}}
+	scene := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion, Layers: []sceneformat.LayerDoc{{Name: "main", Objects: []sceneformat.ObjectDoc{{ID: "room", Model: "dup.glb"}}}}}
+	built, err := scenemodel.Build(scene, scene3d.NewScene().Root(), resolver)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if len(built.Cameras) != 2 {
+		t.Fatalf("len(Cameras) = %d, want 2", len(built.Cameras))
+	}
+	if got := built.Cameras[0].Object; got != "room/#0" {
+		t.Fatalf("camera 0 ID = %q", got)
+	}
+	if got := built.Cameras[1].Object; got != "room/#1" {
+		t.Fatalf("camera 1 ID = %q", got)
+	}
+}
