@@ -770,3 +770,17 @@ func TestCSGTopRadius(t *testing.T) {
 		t.Fatal("LightmapSceneHash ignores csg.topRadius")
 	}
 }
+
+func TestSkinReferencesRequireExistingNonDescendantJoints(t *testing.T) {
+	for name, tc := range map[string]struct{ joint, want string }{"unknown": {"ghost", "ghost"}, "descendant": {"mesh_child", "descendant"}} {
+		yaml := "version: 4\nname: test\nlayers:\n- name: main\n  objects:\n  - id: mesh\n    mesh: box\n    skin: {joints: [" + tc.joint + "]}\n    children:\n    - id: mesh_child\n  - id: hip\n"
+		if name == "descendant" {
+			yaml = strings.Replace(yaml, "- id: hip", "- id: hip", 1)
+		}
+		doc, err := sceneformat.Parse([]byte(yaml))
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("%s: err=%v, want %q", name, err, tc.want)
+		}
+		_ = doc
+	}
+}

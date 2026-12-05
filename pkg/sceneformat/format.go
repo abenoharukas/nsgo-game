@@ -1881,7 +1881,56 @@ func validateDoc(doc *SceneDoc, reg *ComponentRegistry) error {
 			return err
 		}
 	}
+	if err := validateSkinReferences(doc); err != nil {
+		return err
+	}
 	return validateConnections(doc, objectIDs)
+}
+
+// validateSkinReferences checks that automatic skin joints name existing scene objects
+// and never point at the skinned object itself or one of its descendants.
+func validateSkinReferences(doc *SceneDoc) error {
+	type entry struct {
+		obj    *ObjectDoc
+		path   []string
+		parent string
+	}
+	entries := map[string]entry{}
+	var walk func([]ObjectDoc, []string, string)
+	walk = func(objs []ObjectDoc, path []string, parent string) {
+		for i := range objs {
+			o := &objs[i]
+			op := at(path, strconv.Itoa(i))
+			entries[o.ID] = entry{o, op, parent}
+			walk(o.Children, at(op, "children"), o.ID)
+		}
+	}
+	for i := range doc.Layers {
+		walk(doc.Layers[i].Objects, []string{"layers", strconv.Itoa(i), "objects"}, "")
+	}
+	for _, e := range entries {
+		if e.obj.Skin == nil {
+			continue
+		}
+		for i, id := range e.obj.Skin.Joints {
+			jp := at(e.path, "skin", "joints", strconv.Itoa(i))
+			je, ok := entries[id]
+			if !ok {
+				return fieldErr(jp, "sceneformat: skin joint %q does not name an existing scene object", id)
+			}
+			for p := je.parent; p != ""; {
+				if p == e.obj.ID {
+					return fieldErr(jp, "sceneformat: skin joint %q may not be a descendant of skinned object %q", id, e.obj.ID)
+				}
+				pe, ok := entries[p]
+				if !ok {
+					break
+				}
+				p = pe.parent
+			}
+		}
+	}
+	return nil
 }
 
 // validateObjects checks objs, found at path in the document (the top-level objects of layer when parent is empty, or the children of the object parent, whose world transform is parentWorld), at nesting depth and their descendants, recording every ID in ids and tracking any camera marked current.
