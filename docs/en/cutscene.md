@@ -34,7 +34,7 @@ fit: cover
 
 ### Timeline cutscenes (version 2)
 
-A version 2 timeline cutscene (`*.cutscene.yaml`) sets `kind: timeline`, `length` and ordered `tracks` of clips, each with a `start`, `duration` and optional `easing` (`linear`, `easeIn`, `easeOut`, `easeInOut`, `hold`):
+A version 2 timeline cutscene (`*.cutscene.yaml`) sets `kind: timeline`, `length` and ordered `tracks` of clips, each with a `start`, `duration` and optional `easing` (the accepted names follow the example):
 
 ```yaml
 # yaml-language-server: $schema=https://nsgo.games/schemas/cutscene.v2.json
@@ -131,6 +131,8 @@ tracks:
         source: audio/cellar_theme.ogg
         fadeIn: 2s
 ```
+
+Clip easing is `linear` (the default), `easeIn`, `easeOut`, `easeInOut` or `hold`, or any named key interp from [curve](resources.md#curve) except `bezier`, which needs key handles a clip does not have: `smooth`, `step` (the same as `hold`), and `sine`, `quad`, `cubic`, `expo`, `back`, `bounce` or `elastic` with `_in`, `_out` or `_in_out`, such as `back_out` or `bounce_out`. `back_*` and `elastic_*` overshoot: positions, rotations, yaw, the orbit angle and the 2D camera's `x`/`y` move past the end value (or behind the start) mid-clip and settle on it at the clip's end. Where an overshoot would be invalid it is held back: `dolly` and `move3d` with `path` stay between the path's start and end, a 3D camera `move` keeps its field of view between 1 and 179 degrees (or the authored values, if they lie outside that), a `move3d` scale component does not drop below zero (or below a negative endpoint), the 2D camera's `zoom` stays between its start and end values, and blend weights stay in [0, 1].
 
 | Track kind | Track fields | Clip actions & fields |
 | --- | --- | --- |
@@ -466,5 +468,3 @@ app.Progress("id:cutscene", 3*time.Second, 3*time.Second) // done gets Finished
 ## Captions for dialogue
 
 `cutscene.NewCaptionBridge(player, captions)` mirrors the timeline's active dialogue line into an `a11y.CaptionTrack`, so cutscene lines get the player's caption settings in `CaptionsView`. Call its `Update` after `Player.Step` on each fixed update. It shows each line once with its speaker, and dismisses the caption when the dialogue clip ends or the next line replaces it, so the caption lasts as long as the clip and a replayed line shows again. Visual novels and branching dialogue runners have matching bridges in `vn.NewCaptionBridge` ([vn](vn.md#captions-for-dialogue)) and `a11y.NewDialogueCaptionBridge` ([dialogue](dialogue.md#captions-for-dialogue)).
-
-Clip easing accepts the named interpolation modes from the resource curves (`smooth`, `step`, sine, quad, cubic, expo, back, bounce and elastic variants) in addition to `linear`, `easeIn`, `easeOut`, `easeInOut` and `hold`. `bezier` remains unavailable because clips do not provide key handles.

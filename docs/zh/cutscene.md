@@ -34,7 +34,7 @@ fit: cover
 
 ### 时间轴过场动画（版本 2）
 
-版本 2 时间轴过场动画（`*.cutscene.yaml`）设置 `kind: timeline`、总时长 `length` 和按顺序排列的轨道 `tracks`，每个片段包含 `start`、`duration` 和可选的缓动曲线 `easing`（`linear`、`easeIn`、`easeOut`、`easeInOut`、`hold`）：
+版本 2 时间轴过场动画（`*.cutscene.yaml`）设置 `kind: timeline`、总时长 `length` 和按顺序排列的轨道 `tracks`，每个片段包含 `start`、`duration` 和可选的缓动曲线 `easing`（可取的名称见示例之后）：
 
 ```yaml
 # yaml-language-server: $schema=https://nsgo.games/schemas/cutscene.v2.json
@@ -131,6 +131,8 @@ tracks:
         source: audio/cellar_theme.ogg
         fadeIn: 2s
 ```
+
+片段缓动 `easing` 可取 `linear`（默认）、`easeIn`、`easeOut`、`easeInOut` 或 `hold`，也可取 [curve](resources.md#curve) 中除 `bezier` 以外的任一具名关键帧插值（`bezier` 需要关键帧控制柄，而片段没有）：`smooth`、`step`（与 `hold` 相同），以及 `sine`、`quad`、`cubic`、`expo`、`back`、`bounce`、`elastic` 与 `_in`、`_out`、`_in_out` 的组合，例如 `back_out` 或 `bounce_out`。`back_*` 与 `elastic_*` 会过冲：位置、旋转、偏航角、环绕角度以及 2D 相机的 `x`/`y` 在片段中途会越过终值（或退到起始值之前），并在片段结束时落到终值。过冲会产生无效值的地方会被限制：`dolly` 和带 `path` 的 `move3d` 保持在路径起点与终点之间，3D 相机 `move` 的视场角保持在 1 到 179 度之间（若编写的值超出此范围，则以编写的值为界），`move3d` 的缩放分量不会低于零（或低于为负的端点值），2D 相机的 `zoom` 保持在起止值之间，混合权重保持在 [0, 1] 内。
 
 | 轨道类型 | 轨道字段 | 片段动作与字段 |
 | --- | --- | --- |
@@ -466,5 +468,3 @@ app.Progress("id:cutscene", 3*time.Second, 3*time.Second) // done 收到 Finishe
 ## 对话字幕
 
 `cutscene.NewCaptionBridge(player, captions)` 把时间线当前的对话行同步到 `a11y.CaptionTrack`，过场对话因此会在 `CaptionsView` 中套用玩家的字幕设置。在每次固定步长更新中，于 `Player.Step` 之后调用它的 `Update`。每条对话只显示一次并带上说话人，在对话片段结束或被下一行替换时撤下字幕，因此字幕持续时间与片段一致，重播时会再次显示。视觉小说与分支对话也有对应的桥接器 `vn.NewCaptionBridge`（[vn](vn.md#对话字幕)）与 `a11y.NewDialogueCaptionBridge`（[dialogue](dialogue.md#对话字幕)）。
-
-片段缓动除 `linear`、`easeIn`、`easeOut`、`easeInOut` 和 `hold` 外，还支持 resource 曲线中的命名模式（`smooth`、`step` 以及 sine、quad、cubic、expo、back、bounce、elastic 变体）。由于片段没有关键帧控制柄，仍不支持 `bezier`。
