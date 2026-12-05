@@ -21,11 +21,11 @@ func TestParentTrackContract(t *testing.T) {
 	if string(out) != raw {
 		t.Fatalf("round trip = %q, want %q", out, raw)
 	}
-	_, err = Parse([]byte(strings.Replace(raw, "    parent: hand\n", "", 1)))
+	_, err = Parse([]byte(strings.Replace(raw, "        parent: hand\n", "", 1)))
 	if err == nil || !strings.Contains(err.Error(), "parent") {
 		t.Fatalf("expected parent error, got %v", err)
 	}
-	_, err = Parse([]byte(strings.Replace(raw, "    keepWorld: false\n", "    keepWorld: true\n", 1)))
+	_, err = Parse([]byte(strings.Replace(raw, "        keepWorld: false\n", "        keepWorld: true\n", 1)))
 	if err == nil || !strings.Contains(err.Error(), "keepWorld") {
 		t.Fatalf("expected keepWorld error, got %v", err)
 	}
