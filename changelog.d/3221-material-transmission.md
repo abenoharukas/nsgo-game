@@ -1,0 +1,1 @@
+- resource: material files now accept validated `transmission` and `ior` fields for transmissive materials.

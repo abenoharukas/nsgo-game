@@ -12,6 +12,8 @@ func TestMaterialMapsRoundTripAndValidation(t *testing.T) {
 	data := []byte(`type: material
 version: 1
 baseColor: '#ffffff'
+transmission: 0.8
+ior: 1.5
 normalMap:
   texture: textures/wall_normal.png
   scale: 0.7
@@ -42,7 +44,7 @@ toon:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.NormalMap == nil || r.NormalMap.Texture != "textures/wall_normal.png" || r.Alpha.Mode != "cutout" || !r.UV.Triplanar {
+	if r.Transmission != 0.8 || r.IOR != 1.5 || r.NormalMap == nil || r.NormalMap.Texture != "textures/wall_normal.png" || r.Alpha.Mode != "cutout" || !r.UV.Triplanar {
 		t.Fatalf("fields not decoded: %#v", r)
 	}
 	encoded, err := resource.Encode(r)
@@ -72,6 +74,8 @@ func TestMaterialMapsRejectUnknownAndBadPaths(t *testing.T) {
 
 func TestMaterialMapsRefuseNonFiniteControls(t *testing.T) {
 	for _, tc := range []struct{ name, extra, field string }{
+		{"transmission above 1", "transmission: 2\n", "transmission"},
+		{"invalid ior", "ior: 0.5\n", "ior"},
 		{"NaN normal scale", "normalMap:\n  texture: textures/n.png\n  scale: .nan\n", "normalMap.scale"},
 		{"negative emission strength", "emissiveMap:\n  texture: textures/e.png\n  strength: -1\n", "emissiveMap.strength"},
 		{"NaN toon bands", "toon:\n  bands: .nan\n", "toon.bands"},

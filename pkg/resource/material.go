@@ -92,6 +92,10 @@ type Material struct {
 	Metallic float32 `yaml:"metallic,omitempty"`
 	// Roughness is the PBR roughness from 0 to 1; nil is 1.
 	Roughness *float32 `yaml:"roughness,omitempty"`
+	// Transmission is the fraction of light transmitted through the surface, from 0 to 1.
+	Transmission float32 `yaml:"transmission,omitempty"`
+	// IOR is the index of refraction; zero uses the renderer default (1.5), otherwise it must be at least 1.
+	IOR float32 `yaml:"ior,omitempty"`
 	// Emissive is an optional CSS color the surface gives off; empty is none.
 	Emissive string `yaml:"emissive,omitempty"`
 	// DoubleSided draws a 3D surface's back faces too.
@@ -190,7 +194,7 @@ func (m *Material) Validate() error {
 			name string
 			set  bool
 		}{
-			{"texture", m.Texture != ""}, {"metallic", m.Metallic != 0}, {"roughness", m.Roughness != nil}, {"emissive", m.Emissive != ""}, {"unlit", m.Unlit},
+			{"texture", m.Texture != ""}, {"metallic", m.Metallic != 0}, {"roughness", m.Roughness != nil}, {"transmission", m.Transmission != 0}, {"ior", m.IOR != 0}, {"emissive", m.Emissive != ""}, {"unlit", m.Unlit},
 			{"normalMap", m.NormalMap != nil}, {"ormMap", m.ORMMap != ""}, {"metallicMap", m.MetallicMap != ""}, {"roughnessMap", m.RoughnessMap != ""}, {"emissiveMap", m.EmissiveMap != nil},
 			{"vertexColors", m.VertexColors}, {"shading", m.Shading != ""}, {"toon", m.Toon != ToonSettings{}},
 		} {
@@ -223,6 +227,12 @@ func (m *Material) Validate() error {
 		if _, ok := blendModes[m.Blend]; !ok {
 			return loaderr.Errorf("blend", "set blend to a known blend mode such as sourceOver, multiply, screen, or lighter", "resource: material blend %q is not one of %v", m.Blend, BlendModes())
 		}
+	}
+	if err := checkUnit("transmission", "material transmission", m.Transmission); err != nil {
+		return err
+	}
+	if m.IOR != 0 && (m.IOR < 1 || !isFinite(m.IOR)) {
+		return loaderr.Errorf("ior", "set material ior to 0 (the default) or a finite number at least 1", "resource: material ior %v must be 0 or at least 1", m.IOR)
 	}
 	if err := checkUnit("metallic", "material metallic", m.Metallic); err != nil {
 		return err
