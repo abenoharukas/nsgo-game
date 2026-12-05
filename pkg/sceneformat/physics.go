@@ -80,7 +80,7 @@ func IsPhysicsComponent(name string) bool {
 func isLayeredPhysicsComponent(name string) bool {
 	switch name {
 	case Collider2DComponentName, Trigger2DComponentName,
-		Body3DComponentName, Collider3DComponentName, Trigger3DComponentName, Joint3DComponentName:
+		Body3DComponentName, Collider3DComponentName, Trigger3DComponentName:
 		return true
 	default:
 		return false
@@ -1242,6 +1242,10 @@ func (ps *PhysicsScene) buildObject3D(
 	assetCache *physics3DAssetCache,
 ) error {
 	o := bo.Doc
+	// joint3d is a registered schema so scenes and tools can describe constraints, but nothing builds it into a physics3d joint yet (#3267); refuse it rather than leave the bodies silently unconstrained.
+	if _, hasJoint := o.Components[Joint3DComponentName]; hasJoint {
+		return &ComponentError{Object: o.ID, Component: Joint3DComponentName, Msg: "BuildPhysics does not build joint3d constraints yet (#3267)"}
+	}
 	rawBody, hasBody := o.Components[Body3DComponentName]
 	rawCol, hasCol := o.Components[Collider3DComponentName]
 	rawTrig, hasTrig := o.Components[Trigger3DComponentName]
