@@ -246,4 +246,21 @@ world.Root().RemoveChild(projNode)
 
 ### `cloth3d` 组件
 
-场景对象可使用内置 `cloth3d` 组件声明确定性的 XPBD 布料网格。其字段对应 `physics3d.ClothConfig`：`width`/`height` 为正尺寸，`cols`/`rows` 设置网格分辨率，`totalMass` 与 `particleRadius` 设置物理属性，`stretchCompliance`/`bendCompliance` 控制约束。使用 `pinTopLeft`、`pinTopRight`、`pinBottomLeft` 或 `pinBottomRight` 固定角点；`friction`、`layer` 与 `mask` 选择接触行为。该组件目前提供场景契约，模拟与渲染接入将在后续完成。
+场景对象使用内置 `cloth3d` 组件声明 XPBD 布料。布料是对象本地 XZ 平面上的网格，像 `mesh: plane` 一样以对象原点为中心，第 0 行在 -Z 边（`top`），第 0 列在 -X 边（`left`）。对象的 `material` 是布料的表面材质。
+
+| 字段 | 默认值 | 含义 |
+| --- | --- | --- |
+| `width`、`height` | `1` | 沿本地 X 与 Z 的尺寸（米），至少 `0.01` |
+| `cols`、`rows` | `16` | 沿 X 与 Z 的四边形数，`1` 到 `128` |
+| `mass` | `1` | 总质量（千克） |
+| `particleRadius` | `0.04` | 每个粒子的碰撞半径 |
+| `stretchCompliance` | `0` | 结构与剪切柔度 |
+| `bendCompliance` | `0.01` | 弯曲柔度；`disableBending: true` 时不建立弯曲约束 |
+| `pins` | 无 | 角点 `topLeft`、`topRight`、`bottomLeft`、`bottomRight`，或整条边 `top`、`bottom`、`left`、`right` 上的所有粒子 |
+| `friction` | `0.4` | 接触摩擦 |
+| `layer`、`mask` | 全部 | 具名碰撞层，与 `collider3d` 相同 |
+| `substeps`、`iterations` | `8`、`6` | 即 `physics3d.DefaultSoftSubsteps` 与 `DefaultSoftIterations`，各为 `1` 到 `64` |
+| `windX`、`windY`、`windZ` | `0` | 恒定风加速度（m/s²） |
+| `rate` | `60` | 固定模拟频率（每秒步数） |
+
+超出范围的值、未知的固定点、字段或层名，以及在同时设置了 `mesh`、`model`、`gridMap` 或 `terrain` 的对象上使用 `cloth3d`，都会让加载失败，并给出文件、行号与列号。当前版本只定义并校验该组件：`scenemodel.Build` 还不会据此构建布料，`Renderer` 也还不会绘制它（#3268）。

@@ -246,4 +246,21 @@ A model's import sidecar can record clip slices and material remaps beside the g
 
 ### `cloth3d` component
 
-Scene objects may declare a deterministic XPBD cloth grid with the built-in `cloth3d` component. The schema mirrors `physics3d.ClothConfig`: `width`/`height` are positive dimensions, `cols`/`rows` set the grid resolution, `totalMass` and `particleRadius` set physical properties, and `stretchCompliance`/`bendCompliance` control constraints. Set `pinTopLeft`, `pinTopRight`, `pinBottomLeft`, or `pinBottomRight` for fixed corners; `friction`, `layer`, and `mask` select contact behavior. The component is a scene contract; simulation and rendering integration are planned separately.
+A scene object declares an XPBD cloth with the built-in `cloth3d` component. The cloth is a grid in the object's local XZ plane, centered on its origin like `mesh: plane`, with row 0 on the -Z edge (`top`) and column 0 on the -X edge (`left`). The object's `material` is the cloth's surface.
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `width`, `height` | `1` | Extent along local X and Z in meters, at least `0.01` |
+| `cols`, `rows` | `16` | Quads along X and Z, `1` to `128` |
+| `mass` | `1` | Total mass in kilograms |
+| `particleRadius` | `0.04` | Collision radius of each particle |
+| `stretchCompliance` | `0` | Structural and shear compliance |
+| `bendCompliance` | `0.01` | Bending compliance; `disableBending: true` builds no bending constraints |
+| `pins` | none | Corners `topLeft`, `topRight`, `bottomLeft`, `bottomRight`, or every particle on edge `top`, `bottom`, `left`, `right` |
+| `friction` | `0.4` | Contact friction |
+| `layer`, `mask` | all | Named collision layers, as on `collider3d` |
+| `substeps`, `iterations` | `8`, `6` | `physics3d.DefaultSoftSubsteps` and `DefaultSoftIterations`, each `1` to `64` |
+| `windX`, `windY`, `windZ` | `0` | Constant wind acceleration in m/s² |
+| `rate` | `60` | Fixed simulation rate in steps per second |
+
+Loading refuses an out-of-range value, an unknown pin, field or layer name, and `cloth3d` on an object that also sets `mesh`, `model`, `gridMap` or `terrain`, with the file, line and column. This release defines and validates the component only: `scenemodel.Build` does not build a cloth from it and `Renderer` draws nothing for it yet (#3268).
