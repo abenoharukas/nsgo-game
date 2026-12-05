@@ -106,7 +106,7 @@ const (
 	TrackIK TrackKind = "ik"
 	// TrackAim turns a 3D scene object to face a moving target object or world point.
 	TrackAim TrackKind = "aim"
-	// TrackSpring describes deterministic secondary motion for a chain of 3D scene objects. Runtime simulation is applied by the spring-track evaluator.
+	// TrackSpring simulates secondary motion (lag, overshoot and settling) on a parent chain of 3D scene objects from root to tip, deterministically in time. 3D scenes only.
 	TrackSpring TrackKind = "spring"
 )
 
@@ -256,11 +256,11 @@ type Track struct {
 	Lower string `yaml:"lower,omitempty"`
 	// End is the scene object ID of the end of an "ik" track's chain (the ankle or wrist), a direct child of Lower, which the track places on the goal; its own rotation is left alone (required on "ik" tracks, refused on others).
 	End string `yaml:"end,omitempty"`
-	// Root is the first joint of a spring track's scene-object chain.
+	// Root is the scene object ID of the first joint of a "spring" track's chain, whose local rotation the track simulates (required on "spring" tracks, refused on others).
 	Root string `yaml:"root,omitempty"`
-	// Tip is the final descendant of a spring track's scene-object chain. Its own rotation is not simulated.
+	// Tip is the scene object ID of the last object of a "spring" track's chain, a descendant of Root; it gives the last segment's end and its own rotation is left alone (required on "spring" tracks, refused on others).
 	Tip string `yaml:"tip,omitempty"`
-	// Spring contains the physical parameters and optional colliders for a spring track.
+	// Spring holds the physical parameters and optional colliders of a "spring" track (required on "spring" tracks, refused on others).
 	Spring *SpringSettings `yaml:"spring,omitempty"`
 	// Group is the default mixer group for audio clips on a "sound" or "music" track (defaults to "sfx" for sound and "music" for music).
 	Group string `yaml:"group,omitempty"`
@@ -272,18 +272,27 @@ type Track struct {
 
 // SpringSettings configures deterministic secondary motion for a spring track.
 type SpringSettings struct {
-	Stiffness float32          `yaml:"stiffness,omitempty" schema:"minimum=0"`
-	Drag      float32          `yaml:"drag,omitempty" schema:"minimum=0,maximum=1"`
-	Gravity   *[3]float32      `yaml:"gravity,omitempty,flow"`
-	Radius    float32          `yaml:"radius,omitempty" schema:"minimum=0"`
-	Wind      *[3]float32      `yaml:"wind,omitempty,flow"`
+	// Stiffness pulls each joint back toward the pose the other tracks give (>= 0).
+	Stiffness float32 `yaml:"stiffness,omitempty" schema:"minimum=0"`
+	// Drag is the per-step velocity damping in [0, 1].
+	Drag float32 `yaml:"drag,omitempty" schema:"minimum=0,maximum=1"`
+	// Gravity is the world-space gravity acceleration as [x, y, z].
+	Gravity *[3]float32 `yaml:"gravity,omitempty,flow"`
+	// Radius is each joint's hit radius against the colliders (>= 0).
+	Radius float32 `yaml:"radius,omitempty" schema:"minimum=0"`
+	// Wind is an optional world-space force as [x, y, z].
+	Wind *[3]float32 `yaml:"wind,omitempty,flow"`
+	// Colliders are optional spheres on other scene objects that the chain's joints cannot enter.
 	Colliders []SpringCollider `yaml:"colliders,omitempty"`
 }
 
 // SpringCollider describes a spherical collider used by a spring track.
 type SpringCollider struct {
-	Object string      `yaml:"object" schema:"required,minLength=1"`
-	Radius float32     `yaml:"radius,omitempty" schema:"minimum=0"`
+	// Object is the scene object ID the sphere follows; it must not be part of the chain.
+	Object string `yaml:"object" schema:"required,minLength=1"`
+	// Radius is the sphere's radius in the object's local units, scaled by the object's world scale (>= 0).
+	Radius float32 `yaml:"radius,omitempty" schema:"minimum=0"`
+	// Offset is the sphere's center in the object's local space as [x, y, z] (defaults to the origin).
 	Offset *[3]float32 `yaml:"offset,omitempty,flow"`
 }
 
@@ -788,7 +797,14 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 		return loaderr.Errorf(loaderr.Join(tPath, field), "remove upper, lower and end from tracks that are not ik tracks", "cutscene: track %d (%s): upper, lower and end are only valid on ik tracks", ti, tr.Kind)
 	}
 	if tr.Kind != TrackSpring && (tr.Root != "" || tr.Tip != "" || tr.Spring != nil) {
-		return loaderr.Errorf(loaderr.Join(tPath, "root"), "remove root, tip and spring from tracks that are not spring tracks", "cutscene: track %d (%s): root, tip and spring are only valid on spring tracks", ti, tr.Kind)
+		field := "root"
+		if tr.Root == "" {
+			field = "tip"
+			if tr.Tip == "" {
+				field = "spring"
+			}
+		}
+		return loaderr.Errorf(loaderr.Join(tPath, field),"remove root, tip and spring from tracks that are not spring tracks", "cutscene: track %d (%s): root, tip and spring are only valid on spring tracks", ti, tr.Kind)
 	}
 
 	if tr.Group != "" && tr.Kind != TrackSound && tr.Kind != TrackMusic {
@@ -1060,7 +1076,7 @@ func checkSpringSettings(path string, ti int, s *SpringSettings) error {
 }
 
 func checkSpringClip(cPath, prefix string, cl *Clip) error {
-	if cl.Action != "" || has2DCameraFields(cl) || hasAny3DFields(cl) || cl.State != "" || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Target != "" || cl.TargetPos != nil || cl.Pole != nil || cl.Cutscene != "" || cl.Particles != "" || len(cl.Custom) > 0 || cl.Hold {
+	if cl.Action != "" || has2DCameraFields(cl) || hasAny3DFields(cl) || cl.State != "" || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Target != "" || cl.TargetPos != nil || cl.Pole != nil || cl.Cutscene != "" || cl.Particles != "" || len(cl.Custom) > 0 || cl.Hold || cl.Axis != "" {
 		return loaderr.Errorf(cPath, "keep only easing, easeIn and easeOut on a spring clip", "%s (spring): uses fields belonging to another track kind", prefix)
 	}
 	return checkEaseBlend(cPath, prefix, "spring", cl)

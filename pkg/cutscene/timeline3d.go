@@ -389,6 +389,14 @@ func (p *TimelinePlayer) init3D(has2D, has3D bool) error {
 				resolveID(tr.End)
 			case TrackAim:
 				resolveID(tr.Target)
+			case TrackSpring:
+				resolveID(tr.Root)
+				resolveID(tr.Tip)
+				if tr.Spring != nil {
+					for _, c := range tr.Spring.Colliders {
+						resolveID(c.Object)
+					}
+				}
 			}
 			for ci := range tr.Clips {
 				cl := &tr.Clips[ci]
@@ -532,11 +540,8 @@ func firstDimensionMismatchError(c Cutscene, sceneIs3D bool) error {
 func first3DVersionError(c Cutscene, version int) error {
 	for ti := range c.Tracks {
 		tr := &c.Tracks[ti]
-		if tr.Kind == TrackIK || tr.Kind == TrackAim {
+		if tr.Kind == TrackIK || tr.Kind == TrackAim || tr.Kind == TrackSpring {
 			return timelineFieldError(loaderr.Path("tracks", ti, "kind"), fmt.Sprintf("cutscene: track %d (%s): %s tracks require a version 4+ 3D scene, got scene version %d", ti, tr.Kind, tr.Kind, version))
-		}
-		if tr.Kind == TrackSpring {
-			return timelineFieldError(loaderr.Path("tracks", ti, "kind"), fmt.Sprintf("cutscene: track %d (spring): spring tracks require a version 4+ 3D scene, got scene version %d", ti, version))
 		}
 		for ci := range tr.Clips {
 			cl := &tr.Clips[ci]
@@ -727,10 +732,10 @@ func (p *TimelinePlayer) applyPose3D(at time.Duration, notify bool, gen uint64) 
 		return
 	}
 
-	// 2b. Aim tracks and solve ik tracks in file order over what actors, animations and activations left, so cameras see the posed objects.
+	// 2b. Aim tracks, then ik tracks, then spring tracks, each in file order over what actors, animations and activations left, so cameras see the posed objects.
 	p.evalAim(at)
 	p.evalIK(at)
-	p.evalSpring(at)
+	p.evalSpring()
 
 	// 3. Evaluate 3D camera tracks and optional BlendOut.
 	if len(p.camTracks) > 0 || (p.c.BlendOut > 0 && p.hadCam3D) {
