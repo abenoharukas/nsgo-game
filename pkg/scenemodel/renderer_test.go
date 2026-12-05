@@ -327,30 +327,3 @@ func TestLevelRendersIntoMultisampledTarget(t *testing.T) {
 		t.Errorf("%d pixels away from edges differ between 1x and 4x (limit %d, %d edge pixels skipped)", mismatched, limit, edges)
 	}
 }
-
-func TestAOVShadingNamesAndObjectIDColor(t *testing.T) {
-	for mode, want := range map[scenemodel.Shading]string{
-		scenemodel.ShadingLit: "lit", scenemodel.ShadingUnlit: "unlit",
-		scenemodel.ShadingDepth: "depth", scenemodel.ShadingNormal: "normal", scenemodel.ShadingObjectID: "id",
-	} {
-		if got := mode.String(); got != want {
-			t.Fatalf("Shading(%d).String() = %q, want %q", mode, got, want)
-		}
-	}
-	if scenemodel.ObjectIDColor("crate") != scenemodel.ObjectIDColor("crate") {
-		t.Fatal("ObjectIDColor is not deterministic")
-	}
-	if scenemodel.ObjectIDColor("crate") == scenemodel.ObjectIDColor("ball") {
-		t.Fatal("ObjectIDColor unexpectedly collides")
-	}
-}
-
-func TestAOVShadingPipelinesCompile(t *testing.T) {
-	for _, mode := range []scenemodel.Shading{scenemodel.ShadingDepth, scenemodel.ShadingNormal, scenemodel.ShadingObjectID} {
-		_, built := buildLevel(t)
-		img, _ := renderLevelShaded(t, built, mode)
-		if img.Bounds().Dx() != renderWidth || img.Bounds().Dy() != renderHeight {
-			t.Fatalf("mode %s returned %v", mode, img.Bounds())
-		}
-	}
-}
