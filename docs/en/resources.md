@@ -46,6 +46,8 @@ roughness: 0.9
 | `blend` | `sourceOver` | A canvas composite operation in camel case, such as `multiply`, `screen` or `lighter` (`resource.BlendModes`). |
 | `metallic` | `0` | PBR metalness, from `0` to `1`. |
 | `roughness` | `1` | PBR roughness, from `0` to `1`. |
+| `transmission` | `0` | The fraction of light transmitted through the surface, from `0` to `1`. |
+| `ior` | `0` | The index of refraction; `0` is the default of `1.5`, and any other value is a finite number of at least `1`. |
 | `emissive` | | A CSS color the surface gives off. |
 | `doubleSided`, `unlit` | `false` | Draw back faces; skip lighting. |
 
@@ -399,11 +401,11 @@ In release builds (`-tags release`) `WatchResources` does nothing.
 
 ### Shader materials
 
-Set `shader` to a project-relative `.wgsl` or `.kage` file and use `params.float`, `params.vec2`, `params.vec3`, `params.vec4`, `params.color` and `params.texture` for typed uniform values. A shader material cannot set the built-in surface fields (`texture`, `metallic`, `roughness`, `emissive`, `unlit`, the texture maps, `vertexColors`, `shading` and `toon`), and `params` requires `shader`. Each parameter name, which is the uniform's, appears in one map only, numbers must be finite, and maps are written in sorted key order. Nothing draws a shader material from a material file yet: `scenemodel` does not bind it to a `render3d.CustomMaterial`.
+Set `shader` to a project-relative `.wgsl` or `.kage` file and use `params.float`, `params.vec2`, `params.vec3`, `params.vec4`, `params.color` and `params.texture` for typed uniform values. A shader material cannot set the built-in surface fields (`texture`, `metallic`, `roughness`, `transmission`, `ior`, `emissive`, `unlit`, the texture maps, `vertexColors`, `shading` and `toon`), and `params` requires `shader`. Each parameter name, which is the uniform's, appears in one map only, numbers must be finite, and maps are written in sorted key order. Nothing draws a shader material from a material file yet: `scenemodel` does not bind it to a `render3d.CustomMaterial`.
 
 ### 3D material maps and modes
 
-Material resources accept optional `normalMap`, `ormMap` (or separate `metallicMap` and `roughnessMap`), `emissiveMap`, `alpha`, `cull`, `depth`, `uv`, `filter`, `repeat`, `vertexColors`, `shading` and `toon` fields. Texture paths are project-relative and validated during `resource.Parse`. `scenemodel` maps the texture maps, `filter`, `repeat`, `uv.scale` and `uv.offset` onto the materials it builds (see [scenemodel](scenemodel.md)); the other fields, `uv.triplanar` included, are validated but not drawn yet. `alpha.mode` accepts `opaque`, `cutout`, `hash` or `blend`, while `shading` accepts `pbr`, `unlit` or `toon`.
+Material resources accept optional `normalMap`, `ormMap` (or separate `metallicMap` and `roughnessMap`), `emissiveMap`, `alpha`, `cull`, `depth`, `uv`, `filter`, `repeat`, `vertexColors`, `shading` and `toon` fields. Texture paths are project-relative and validated during `resource.Parse`. `scenemodel` maps the texture maps, `filter`, `repeat`, `uv.scale` and `uv.offset` onto the materials it builds (see [scenemodel](scenemodel.md)); the other fields, `uv.triplanar` included, and the scalar `transmission` and `ior` fields are validated but not drawn yet. `alpha.mode` accepts `opaque`, `cutout`, `hash` or `blend`, while `shading` accepts `pbr`, `unlit` or `toon`.
 
 ## Plugin resource kinds
 

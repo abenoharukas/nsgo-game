@@ -46,6 +46,8 @@ roughness: 0.9
 | `blend` | `sourceOver` | 驼峰形式的画布合成操作，例如 `multiply`、`screen` 或 `lighter`（见 `resource.BlendModes`）。 |
 | `metallic` | `0` | PBR 金属度，取值 `0` 到 `1`。 |
 | `roughness` | `1` | PBR 粗糙度，取值 `0` 到 `1`。 |
+| `transmission` | `0` | 透过表面的光的比例，取值 `0` 到 `1`。 |
+| `ior` | `0` | 折射率；`0` 表示默认值 `1.5`，其他取值必须是不小于 `1` 的有限数。 |
 | `emissive` | | 表面自发光的 CSS 颜色。 |
 | `doubleSided`、`unlit` | `false` | 绘制背面；不受光照影响。 |
 
@@ -399,11 +401,11 @@ w.WatchResources(lib, func(path string, err error) {
 
 ### 着色器材质
 
-将 `shader` 设置为项目相对的 `.wgsl` 或 `.kage` 文件，并使用 `params.float`、`params.vec2`、`params.vec3`、`params.vec4`、`params.color` 与 `params.texture` 提供类型化 uniform 值。着色器材质不能设置内置表面字段（`texture`、`metallic`、`roughness`、`emissive`、`unlit`、各类贴图、`vertexColors`、`shading` 与 `toon`），`params` 也必须与 `shader` 一起使用。每个参数名（即 uniform 名）只能出现在一个映射中，数值必须是有限数，映射按键名排序写出。目前还没有流程会根据材质文件绘制着色器材质：`scenemodel` 尚不会把它绑定到 `render3d.CustomMaterial`。
+将 `shader` 设置为项目相对的 `.wgsl` 或 `.kage` 文件，并使用 `params.float`、`params.vec2`、`params.vec3`、`params.vec4`、`params.color` 与 `params.texture` 提供类型化 uniform 值。着色器材质不能设置内置表面字段（`texture`、`metallic`、`roughness`、`transmission`、`ior`、`emissive`、`unlit`、各类贴图、`vertexColors`、`shading` 与 `toon`），`params` 也必须与 `shader` 一起使用。每个参数名（即 uniform 名）只能出现在一个映射中，数值必须是有限数，映射按键名排序写出。目前还没有流程会根据材质文件绘制着色器材质：`scenemodel` 尚不会把它绑定到 `render3d.CustomMaterial`。
 
 ### 3D 材质贴图与模式
 
-材质资源支持可选的 `normalMap`、`ormMap`（或单独的 `metallicMap` 与 `roughnessMap`）、`emissiveMap`、`alpha`、`cull`、`depth`、`uv`、`filter`、`repeat`、`vertexColors`、`shading` 与 `toon` 字段。纹理路径必须相对于项目根目录，并在 `resource.Parse` 时校验。`scenemodel` 会把各类贴图、`filter`、`repeat`、`uv.scale` 与 `uv.offset` 映射到它构建的材质上（见 [scenemodel](scenemodel.md)）；其余字段（包括 `uv.triplanar`）会被校验，但目前还不会被绘制。`alpha.mode` 支持 `opaque`、`cutout`、`hash` 和 `blend`，`shading` 支持 `pbr`、`unlit` 和 `toon`。
+材质资源支持可选的 `normalMap`、`ormMap`（或单独的 `metallicMap` 与 `roughnessMap`）、`emissiveMap`、`alpha`、`cull`、`depth`、`uv`、`filter`、`repeat`、`vertexColors`、`shading` 与 `toon` 字段。纹理路径必须相对于项目根目录，并在 `resource.Parse` 时校验。`scenemodel` 会把各类贴图、`filter`、`repeat`、`uv.scale` 与 `uv.offset` 映射到它构建的材质上（见 [scenemodel](scenemodel.md)）；其余字段（包括 `uv.triplanar`）以及标量字段 `transmission` 与 `ior` 会被校验，但目前还不会被绘制。`alpha.mode` 支持 `opaque`、`cutout`、`hash` 和 `blend`，`shading` 支持 `pbr`、`unlit` 和 `toon`。
 
 ## 插件资源类型
 
