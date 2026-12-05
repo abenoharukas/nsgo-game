@@ -973,7 +973,7 @@ func gltfCameraDoc(gc *gltf.Camera) sceneformat.Camera3DDoc {
 	}
 	switch gc.Type {
 	case gltf.CameraOrthographic:
-		h := gc.YMag
+		h := 2 * gc.YMag
 		if h > 0 {
 			doc.OrthoHeight = &h
 		}
