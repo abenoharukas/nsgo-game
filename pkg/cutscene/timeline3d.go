@@ -705,6 +705,9 @@ func (p *TimelinePlayer) applyPose3D(at time.Duration, notify bool, gen uint64) 
 		return
 	}
 
+	// Drivers depend on the animated and activated pose and must run before IK and camera evaluation.
+	p.evalDriverTracks(at)
+
 	// 2b. Solve ik tracks in file order over what actors, animations and activations left, so cameras see the posed chains.
 	p.evalIK(at)
 
