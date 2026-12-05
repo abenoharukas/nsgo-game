@@ -69,3 +69,17 @@ func TestGenerateFurMeshRejectsNonFiniteBase(t *testing.T) {
 		t.Fatal("expected non-finite normal error")
 	}
 }
+
+func TestGenerateFurMeshRejectsNonFiniteSettings(t *testing.T) {
+	base := render3d.Mesh{Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}}}
+	values := []float32{float32(math.NaN()), float32(math.Inf(1)), float32(math.Inf(-1))}
+	for _, value := range values {
+		for _, mutate := range []func(*sceneformat.FurDoc){func(f *sceneformat.FurDoc) { f.Length = value }, func(f *sceneformat.FurDoc) { f.LengthVariation = value }, func(f *sceneformat.FurDoc) { f.RootWidth = value }, func(f *sceneformat.FurDoc) { f.TipWidth = value }, func(f *sceneformat.FurDoc) { f.Droop = value }, func(f *sceneformat.FurDoc) { f.NormalJitter = value }} {
+			f := sceneformat.FurDoc{Version: 2, Count: 1, Length: 1, Segments: 1}
+			mutate(&f)
+			if _, err := GenerateFurMesh(base, f); err == nil {
+				t.Fatalf("expected non-finite setting %v to fail", value)
+			}
+		}
+	}
+}
