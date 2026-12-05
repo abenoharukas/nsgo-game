@@ -1003,12 +1003,21 @@ func (g *gltfObject) nodeWithConsumed(ni int, n *scene3d.Node, child bool, consu
 	if gn.Camera >= 0 && gn.Camera < len(g.doc.Cameras) {
 		doc := gltfCameraDoc(&g.doc.Cameras[gn.Camera])
 		id := g.object
-		if gn.Name != "" {
+		uniqueName := gn.Name != ""
+		if uniqueName {
+			for i, other := range g.doc.Nodes {
+				if i != ni && other.Camera >= 0 && other.Name == gn.Name {
+					uniqueName = false
+					break
+				}
+			}
+		}
+		if uniqueName {
 			id += "/" + gn.Name
 		} else {
-			id += fmt.Sprintf("/camera_%d", gn.Camera)
+			id += fmt.Sprintf("/#%d", ni)
 		}
-		g.built.Cameras = append(g.built.Cameras, &Camera{Node: at, Object: id, Doc: doc})
+		g.built.Cameras = append(g.built.Cameras, &Camera{Node: at, Object: id, ModelNode: gn.Name, ModelCamera: true, Doc: doc})
 	}
 
 	if gn.Mesh >= 0 && gn.Mesh < len(g.doc.Meshes) {
