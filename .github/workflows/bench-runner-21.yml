@@ -1,0 +1,49 @@
+name: Bench runner 21
+
+# Temporary benchmark: runs the iOS vet and IPA build of quality.yml's ios-size-budget job on self-hosted runner 21 and on depot-macos-15 side by side.
+on:
+  push:
+    branches:
+      - bench/runner-21
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: bench (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: runner-21
+            runner: '["self-hosted","macOS","ARM64"]'
+          - name: depot
+            runner: '"depot-macos-15"'
+    runs-on: ${{ fromJSON(matrix.runner) }}
+    timeout-minutes: 30
+    steps:
+      - name: Machine info
+        run: |
+          sw_vers || true
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize || true
+          xcodebuild -version || true
+          df -h . || true
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
+      - name: Build and vet iOS
+        run: go tool nsgo check -target ios,ios_simulator
+      - name: Build iOS IPA
+        run: |
+          GOFLAGS=-tags=release go tool nsgo build -target ios -output .sizecheck-ios ./internal/sizeprobe
+          ls -la ./internal/sizeprobe/.sizecheck-ios/releases
+          rm -rf ./internal/sizeprobe/.sizecheck-ios
