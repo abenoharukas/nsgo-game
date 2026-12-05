@@ -1,3 +1,3 @@
 ### Added
 
-- `cutscene`: add the validated 3D `stretch` track format for aiming and scaling scene objects (#3256).
+- `cutscene`: reserve the 3D `stretch` track format (`object`, `axis`, `volume`, `restLength`, clip `target`/`targetPos` and `bulge`) and validate it in `Parse`; `NewTimelinePlayer` refuses it and `game check` reports it until its pose solver lands (#3256).

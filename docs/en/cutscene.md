@@ -146,6 +146,7 @@ tracks:
 | `control` | `id`, `name`, `kind`, optional `target`, `clips` | Exactly one of `cutscene` (nested timeline cutscene path, guarded against cycles and capped at `MaxNestingDepth`) or `particles` (2D particle definition path, optional clip `target`, `offsetX`, `offsetY`). |
 | `ik` (3D, scene v4+) | `id`, `name`, `kind`, `upper`, `lower`, `end` (scene object IDs, each the child of the one before), `clips` | Exactly one of `target` (scene object ID) or `targetPos` (`[x, y, z]` world point), `pole` (`[x, y, z]` world point the middle joint bends towards), optional `easeIn`, `easeOut`, `easing`. See Two-bone IK tracks (3D) below. |
 | `aim` (3D, scene v4+) | `id`, `name`, `kind`, `target` (scene object ID), `clips` | Exactly one of `target` and `targetPos`, optional `offset`, `axis: full|yaw`, `easeIn`, `easeOut`, `easing`; turns the object's local -Z axis toward the target. |
+| `stretch` (3D, format only) | `id`, `name`, `kind`, `object` (scene object ID), optional `axis`, `volume`, `restLength`, `clips` | Exactly one of `target` and `targetPos`, optional `bulge`, `easeIn`, `easeOut`, `easing`. Not playable yet; see Stretch tracks (3D, format only) below. |
 | `<namespace>.<name>` | `id`, `name`, `kind`, optional `target`, `clips` | Registered via `cutscene.RegisterTrackKind(spec)`; clip parameters live under `custom:` (deterministic key order) with optional `easeIn`, `easeOut`, `easing` and `hold`. |
 
 An `aim` track turns a scene object's local -Z axis toward a moving scene object or world point on every `Update` and `Seek`. `axis: yaw` turns only around +Y, preserving pitch and roll. Aim tracks require 3D scene objects and reject the object itself or a descendant as a target.
@@ -233,19 +234,31 @@ A `kind: ik` track poses a chain of three scene objects, each the direct child o
 - A goal within reach puts `end` on it, where the scene is drawn; one out of reach points the chain straight at it, fully stretched. Bone lengths never change. The chain is solved in the space of `upper`'s parent with the matrices the scene is drawn with, so ancestors may have any scale, non-uniform included, and `lower` and `end` may too; `upper` itself must scale every axis alike. An actor or animation track that scales `upper` unevenly during playback is not caught and leaves `end` off the goal.
 - `ik` tracks are 3D only, like `move3d`. `Parse` refuses a track without `upper`, `lower` or `end`, with a repeated joint or a track-level `target`, and a clip without exactly one of `target` and `targetPos`, without `pole`, or with a non-finite point. `NewTimelinePlayer` and `game check` refuse an object the scene does not have, a chain whose joints are not each the child of the one before, an `upper` with non-uniform scale, and a `target` that is part of the chain or below it.
 
-### Stretch tracks (3D)
+### Stretch tracks (3D, format only)
 
-`kind: stretch` aims a scene object axis at a moving `target` or `targetPos` and scales it to the goal distance. Set `object`, optionally choose `axis` (`x`, `y`, `z`, or a negative axis), and choose volume compensation with `volume: xz`, `x`, `z`, or `none`. Clips support `bulge` and ease blending.
+`kind: stretch` is reserved for aiming one axis of a scene object at a moving goal and scaling the object to the goal distance. Only the file format exists so far: `Parse` and `Validate` accept and check it, but `NewTimelinePlayer` refuses a cutscene with a `stretch` track (`stretch tracks are not playable yet`) and `game check` reports it, until the pose solver lands (#3256).
 
 ```yaml
-- kind: stretch
-  object: rod_pivot
-  axis: y
+- id: piston
+  kind: stretch
+  object: rod_pivot      # scene object whose origin is the fixed end
+  axis: y                # optional: x, y (default), z, -x, -y or -z
+  volume: xz             # optional: one or two axes other than axis, or none; default both other axes
+  restLength: 1          # optional finite positive goal distance at which the object keeps its scene scale
   clips:
-    - start: 0s
+    - id: follow
+      start: 0s
       duration: 2s
-      target: crank_pin
+      target: crank_pin  # or targetPos: [x, y, z]
+      bulge: 1           # optional finite volume exponent, default 1
+      easeIn: 200ms
+      easeOut: 200ms
 ```
+
+- The track needs `object` and refuses a track-level `target`; `object`, `axis`, `volume` and `restLength` are refused on other tracks.
+- `volume` names the axes that shrink as the object stretches: `xy`, `xz`, `yz`, `x`, `y`, `z` or `none`. It may not name the stretch axis, so with `axis: x` the choices are `yz`, `y`, `z` and `none`. Omitted, it means both axes other than `axis` (`xz` for the default `y`).
+- Each clip names exactly one goal, `target` or a finite `targetPos`, and may set a finite `bulge`, which is refused on other clips. `easeIn`, `easeOut` and `easing` are checked as on `ik` clips; `hold` and fields of other track kinds are refused.
+- Like `ik`, the track is 3D only: `Parse` refuses it in a cutscene that uses 2D actions.
 
 ### Signal markers, activation, animation, control and custom tracks
 
@@ -384,6 +397,7 @@ Unlike video cutscenes, `PlayTimeline` leaves `Options.Loop` and `Options.Mixer`
 - Verifies that every actor, camera, activation, animation, control and custom track `target` (and `path` on `dolly` / `move3d`) names an object in the referenced scene (including inherited and instanced scenes), that `useCamera` targets a 3D camera object, and that `dolly` / `move3d` `path` names a `Path3D` object.
 - Refuses 2D-only actions (`hold`, `pan`, `follow`, `walk`, `drop`, `patrol`) in a 3D scene and 3D-only actions (`shot`, `move`, `orbit`, `dolly`, `useCamera`, `move3d`) in a 2D or pre-v4 scene, naming the clip.
 - Verifies that an `ik` track runs against a v4+ 3D scene, that its `upper`, `lower`, `end` and clip `target` objects exist, that each joint is the direct child of the one before, and that no clip `target` is part of the chain or below it.
+- Reports every `stretch` track as not playable yet, since `NewTimelinePlayer` refuses it until its pose solver lands.
 - Detects recursive nested cutscene cycles and nesting beyond `cutscene.MaxNestingDepth`.
 - Verifies that every dialogue clip `line` ID exists in the project's YAML localization string tables (`l10n.ParseYAML`), reporting missing IDs with file and line.
 
