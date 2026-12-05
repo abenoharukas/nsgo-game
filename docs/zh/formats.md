@@ -1668,6 +1668,8 @@ events:
 
 动画轨道还可通过 `colors`（`time`、CSS `color` 与可选 `interp`）为对象 `tint` 或已注册的 `FieldColor` 组件字段打 RGBA 颜色关键帧，数值 `keys` 支持 `interp: bezier` 及保持时间单调的单帧 `[dt, dv]` `in`/`out` 手柄。事件支持可选的纯标量 `args`，片段还支持按时间排列的 `sounds`（`time`、`sound`）与嵌套 `clips`（`time`、可选 `target`、`clip`）列表。
 
+时间轴过场动画在带有 3D `light` 的场景对象上播放动画时，片段可以为灯光打关键帧：数值 `keys` 可用于 `light.intensity`、`light.range`（世界单位，仅点光源与聚光灯）、`light.innerCone` 和 `light.outerCone`（半角，单位为度，仅聚光灯），`colors` 可用于 `light.color`。混合后的值始终落在场景格式允许的范围内：强度和范围不小于 0，`outerCone` 在 (0, 90] 内，`innerCone` 超过 `outerCone` 时被压到略小于 `outerCone`。片段权重不足 1 时（`easeIn`、`easeOut`），`light.color` 在线性光空间中混合。与变换一样，`Seek` 回退、`Reset` 以及未设置 `hold: true` 的片段结束时，灯光恢复为场景中的值。若片段在没有灯光的对象上设置 `light.*`、在非聚光灯上设置锥角、在平行光上设置 `light.range`，或使用未知的 `light.*` 属性，加载过场动画会失败，错误中注明动画文件、轨道和属性。
+
 ```yaml
 # yaml-language-server: $schema=https://nsgo.games/schemas/resource.v1.json
 type: animgraph

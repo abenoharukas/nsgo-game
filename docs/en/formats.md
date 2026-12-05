@@ -1668,6 +1668,8 @@ events:
 
 Animation tracks may also key RGBA colors via `colors` (`time`, CSS `color`, optional `interp`) for object `tint` or registered `FieldColor` component fields, and numeric `keys` may use `interp: bezier` with per-key `[dt, dv]` `in` and `out` handles kept monotonic in time. Events accept optional scalar-only `args`, and clips accept timed `sounds` (`time`, `sound`) and nested `clips` (`time`, optional `target`, `clip`) lists.
 
+When a timeline cutscene plays an animation on a scene object that carries a 3D `light`, the clip can key the light: numeric `keys` on `light.intensity`, `light.range` (world units, point and spot lights), `light.innerCone` and `light.outerCone` (half-angles in degrees, spot lights only), and `colors` on `light.color`. Blended values stay inside what the scene format accepts: intensity and range are kept non-negative, `outerCone` in (0, 90], and `innerCone` just below `outerCone` when keyed past it. A partial clip weight (`easeIn`, `easeOut`) mixes `light.color` in linear light. Like transforms, the light returns to its scene values on `Seek` back, `Reset`, and the end of a clip without `hold: true`. Loading the cutscene fails, naming the animation file, track and property, when a clip keys `light.*` on an object without a light, a cone on a non-spot light, `light.range` on a directional light, or an unknown `light.*` property.
+
 ```yaml
 # yaml-language-server: $schema=https://nsgo.games/schemas/resource.v1.json
 type: animgraph
