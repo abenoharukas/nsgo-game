@@ -585,14 +585,14 @@ func TestObjectOverrideCoversEveryObjectField(t *testing.T) {
 		t.Errorf("ObjectOverride has %d fields, want %d", len(overrideKeys), ot.NumField()-len(notOverridable))
 	}
 
-	// Setting every override field changes every overridable field of a zero object. The 3D look fields exclude each other (a primitive, a model narrowed to a node or to a mesh, or a grid map), so each variant sets one valid combination of them, and together they set them all. CSG excludes the others too, so only the variant whose look names csg sets it.
+	// Setting every override field changes every overridable field of a zero object. The 3D look fields exclude each other (a primitive, a model narrowed to a node or to a mesh, or a grid map), so each variant sets one valid combination of them, and together they set them all; modelLights and modelLightIntensity need model, so only the model variants set them. CSG excludes the others too, so only the variant whose look names csg sets it.
 	variants := []map[string]string{
-		{"mesh": "box", "model": "", "modelNode": "", "modelMesh": "", "gridMap": "", "terrain": "", "grid": ""},
+		{"mesh": "box", "model": "", "modelNode": "", "modelMesh": "", "gridMap": "", "terrain": "", "grid": "", "modelLights": "false", "modelLightIntensity": ""},
 		{"mesh": "", "model": "m.glb", "modelNode": "n", "modelMesh": "", "gridMap": "", "terrain": "", "grid": ""},
 		{"mesh": "", "model": "m.glb", "modelNode": "", "modelMesh": "m", "gridMap": "", "terrain": "", "grid": ""},
-		{"mesh": "", "model": "", "modelNode": "", "modelMesh": "", "gridMap": "levels/keep.gridmap.yaml", "terrain": "", "grid": ""},
-		{"mesh": "", "model": "", "modelNode": "", "modelMesh": "", "gridMap": "", "terrain": "terrain/island.terrain.yaml", "grid": "far", "alwaysLoaded": "false"},
-		{"mesh": "", "model": "", "modelNode": "", "modelMesh": "", "gridMap": "", "terrain": "", "grid": "", "csg": "set"},
+		{"mesh": "", "model": "", "modelNode": "", "modelMesh": "", "gridMap": "levels/keep.gridmap.yaml", "terrain": "", "grid": "", "modelLights": "false", "modelLightIntensity": ""},
+		{"mesh": "", "model": "", "modelNode": "", "modelMesh": "", "gridMap": "", "terrain": "terrain/island.terrain.yaml", "grid": "far", "alwaysLoaded": "false", "modelLights": "false", "modelLightIntensity": ""},
+		{"mesh": "", "model": "", "modelNode": "", "modelMesh": "", "gridMap": "", "terrain": "", "grid": "", "csg": "set", "modelLights": "false", "modelLightIntensity": ""},
 	}
 	set := make(map[string]bool)
 	for _, look := range variants {
@@ -626,15 +626,15 @@ func TestObjectOverrideCoversEveryObjectField(t *testing.T) {
 						e.Set(reflect.ValueOf([]string{"p1"}))
 					}
 				case reflect.Float32:
+					if v, ok := look[key]; ok && v == "" {
+						continue
+					}
 					e.SetFloat(0.25)
 				case reflect.Int:
 					e.SetInt(2)
 				case reflect.Uint32:
 					e.SetUint(2)
 				case reflect.Bool:
-					if key == "modelLights" && look["model"] == "" {
-						continue
-					}
 					if look[key] == "false" {
 						continue
 					}

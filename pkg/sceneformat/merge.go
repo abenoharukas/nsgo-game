@@ -1361,8 +1361,6 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 		Model:            mergePtr(m, st, ctx, fn("model"), b.Model, o.Model, t.Model),
 		ModelNode:        mergePtr(m, st, ctx, fn("modelNode"), b.ModelNode, o.ModelNode, t.ModelNode),
 		ModelMesh:        mergePtr(m, st, ctx, fn("modelMesh"), b.ModelMesh, o.ModelMesh, t.ModelMesh),
-		ModelLights:      mergePtr(m, st, ctx, fn("modelLights"), b.ModelLights, o.ModelLights, t.ModelLights),
-		ModelLightIntensity: mergePtr(m, st, ctx, fn("modelLightIntensity"), b.ModelLightIntensity, o.ModelLightIntensity, t.ModelLightIntensity),
 		GridMap:          mergePtr(m, st, ctx, fn("gridMap"), b.GridMap, o.GridMap, t.GridMap),
 		Terrain:          mergePtr(m, st, ctx, fn("terrain"), b.Terrain, o.Terrain, t.Terrain),
 		Occluder:         m.mergeOccluder(st, ctx, fn("occluder"), b.Occluder, o.Occluder, t.Occluder),
@@ -1405,6 +1403,9 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 		AlwaysLoaded:     mergePtr(m, st, ctx, fn("alwaysLoaded"), b.AlwaysLoaded, o.AlwaysLoaded, t.AlwaysLoaded),
 		Grid:             mergePtr(m, st, ctx, fn("grid"), b.Grid, o.Grid, t.Grid),
 		DataLayers:       m.mergeStringSlice(st, ctx, fn("dataLayers"), b.DataLayers, o.DataLayers, t.DataLayers),
+
+		ModelLights:         mergePtr(m, st, ctx, fn("modelLights"), b.ModelLights, o.ModelLights, t.ModelLights),
+		ModelLightIntensity: mergePtr(m, st, ctx, fn("modelLightIntensity"), b.ModelLightIntensity, o.ModelLightIntensity, t.ModelLightIntensity),
 	}
 }
 
@@ -2573,8 +2574,6 @@ func (m *sceneMerger) mergeObjectFields(st *sideTracker, ctx conflictCtx, b, o, 
 		Model:            mergeScalar(m, st, ctx, "model", b.Model, o.Model, t.Model),
 		ModelNode:        mergeScalar(m, st, ctx, "modelNode", b.ModelNode, o.ModelNode, t.ModelNode),
 		ModelMesh:        mergeScalar(m, st, ctx, "modelMesh", b.ModelMesh, o.ModelMesh, t.ModelMesh),
-		ModelLights:      mergeScalar(m, st, ctx, "modelLights", b.ModelLights, o.ModelLights, t.ModelLights),
-		ModelLightIntensity: mergePtr(m, st, ctx, "modelLightIntensity", b.ModelLightIntensity, o.ModelLightIntensity, t.ModelLightIntensity),
 		GridMap:          mergeScalar(m, st, ctx, "gridMap", b.GridMap, o.GridMap, t.GridMap),
 		Terrain:          mergeScalar(m, st, ctx, "terrain", b.Terrain, o.Terrain, t.Terrain),
 		Occluder:         m.mergeOccluder(st, ctx, "occluder", b.Occluder, o.Occluder, t.Occluder),
@@ -2619,6 +2618,9 @@ func (m *sceneMerger) mergeObjectFields(st *sideTracker, ctx conflictCtx, b, o, 
 		DataLayers:       m.mergeStringSlice(st, ctx, "dataLayers", b.DataLayers, o.DataLayers, t.DataLayers),
 		Scene:            mergeScalar(m, st, ctx, "scene", b.Scene, o.Scene, t.Scene),
 		Overrides:        m.mergeObjectOverrides(st, ctx, "overrides", b.Overrides, o.Overrides, t.Overrides),
+
+		ModelLights:         mergeScalar(m, st, ctx, "modelLights", b.ModelLights, o.ModelLights, t.ModelLights),
+		ModelLightIntensity: mergePtr(m, st, ctx, "modelLightIntensity", b.ModelLightIntensity, o.ModelLightIntensity, t.ModelLightIntensity),
 	}
 }
 
@@ -3454,8 +3456,6 @@ func cloneObjectOverride(o ObjectOverride) ObjectOverride {
 		Model:            clonePtr(o.Model),
 		ModelNode:        clonePtr(o.ModelNode),
 		ModelMesh:        clonePtr(o.ModelMesh),
-		ModelLights:      clonePtr(o.ModelLights),
-		ModelLightIntensity: clonePtr(o.ModelLightIntensity),
 		GridMap:          clonePtr(o.GridMap),
 		Terrain:          clonePtr(o.Terrain),
 		Occluder:         cloneOccluder(o.Occluder),
@@ -3497,6 +3497,9 @@ func cloneObjectOverride(o ObjectOverride) ObjectOverride {
 		AlwaysLoaded:     clonePtr(o.AlwaysLoaded),
 		Grid:             clonePtr(o.Grid),
 		DataLayers:       slices.Clone(o.DataLayers),
+
+		ModelLights:         clonePtr(o.ModelLights),
+		ModelLightIntensity: clonePtr(o.ModelLightIntensity),
 	}
 }
 

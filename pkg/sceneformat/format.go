@@ -1013,9 +1013,9 @@ type ObjectDoc struct {
 	ModelNode string `yaml:"modelNode,omitempty"`
 	// ModelMesh optionally names one mesh of Model, the first with that name in the file, which the object draws at its origin in place of the whole model. It requires Model and cannot be combined with ModelNode. Version 2.
 	ModelMesh string `yaml:"modelMesh,omitempty"`
-	// ModelLights opts into lights embedded in the model's KHR_lights_punctual extension. Version 4.
+	// ModelLights, when true, adds a 3D light for every node of Model that carries a KHR_lights_punctual light, attached to that node so it moves and turns with the object: with ModelNode only the lights in that node's subtree, and with ModelMesh none. Shadows stay off. It requires Model. Version 4.
 	ModelLights bool `yaml:"modelLights,omitempty"`
-	// ModelLightIntensity multiplies intensities of embedded model lights. Version 4.
+	// ModelLightIntensity multiplies the intensity of every light ModelLights adds; nil means 1. glTF light intensities are photometric (candela for point and spot lights, lux for directional ones) while a scene light's intensity is a unitless scale, so this adapts an exporter's units to the scene. It requires Model and must be finite and non-negative. Version 4.
 	ModelLightIntensity *float32 `yaml:"modelLightIntensity,omitempty" schema:"minimum=0"`
 	// GridMap optionally names a 3D grid map file (*.gridmap.yaml or *.gridmap.yml) by its slash-separated path from the project root, such as "levels/dungeon.gridmap.yaml". Package scenemodel loads it and instances its tiles with world3d.GridMap.BuildInstances. It cannot be combined with Mesh or Model. Version 2.
 	GridMap string `yaml:"gridMap,omitempty"`
@@ -1151,9 +1151,9 @@ type ObjectOverride struct {
 	ModelNode *string `yaml:"modelNode,omitempty"`
 	// ModelMesh replaces the mesh of the model the object draws.
 	ModelMesh *string `yaml:"modelMesh,omitempty"`
-	// ModelLights replaces whether lights embedded in the model are used.
+	// ModelLights replaces whether the object adds the KHR_lights_punctual lights of its model.
 	ModelLights *bool `yaml:"modelLights,omitempty"`
-	// ModelLightIntensity replaces the multiplier for embedded model lights.
+	// ModelLightIntensity replaces the multiplier of the object's model light intensities.
 	ModelLightIntensity *float32 `yaml:"modelLightIntensity,omitempty" schema:"minimum=0"`
 	// GridMap replaces the 3D grid map file the object draws, a slash-separated path from the project root; "" removes it.
 	GridMap *string `yaml:"gridMap,omitempty"`
@@ -2685,11 +2685,8 @@ func IsTerrainPath(p string) bool {
 
 // validateModel checks the 3D look fields of o, found at path in the document; where names it in errors.
 func validateModel(p []string, where string, o *ObjectDoc) error {
-	if o.ModelLights && o.Model == "" {
-		return fieldErr(at(p, "modelLights"), "sceneformat: %s modelLights requires model", where)
-	}
-	if o.ModelLightIntensity != nil && !isFinite(*o.ModelLightIntensity) {
-		return fieldErr(at(p, "modelLightIntensity"), "sceneformat: %s modelLightIntensity must be finite", where)
+	if o.ModelLightIntensity != nil && (!isFinite(*o.ModelLightIntensity) || *o.ModelLightIntensity < 0) {
+		return fieldErr(at(p, "modelLightIntensity"), "sceneformat: %s modelLightIntensity %v must be finite and non-negative", where, *o.ModelLightIntensity)
 	}
 	if o.Mesh != "" && !slices.Contains(meshPrimitives, o.Mesh) {
 		return fieldErr(at(p, "mesh"), "sceneformat: %s mesh %q is not a built-in primitive (want one of %s); name a glTF file in model instead", where, o.Mesh, strings.Join(meshPrimitives, ", "))
@@ -2797,7 +2794,7 @@ func CheckObjectModel(o *ObjectDoc) error {
 	return checkModelRefs(nil, where, o)
 }
 
-// checkModelRefs checks that o's ModelNode, ModelMesh and model-mode Occluder refer to geometry o has, which an override may set alone on an object of another file and so is only checked on a whole object.
+// checkModelRefs checks that o's ModelNode, ModelMesh, ModelLights, ModelLightIntensity and model-mode Occluder refer to geometry o has, which an override may set alone on an object of another file and so is only checked on a whole object.
 func checkModelRefs(p []string, where string, o *ObjectDoc) error {
 	if o.Model == "" {
 		switch {
@@ -2805,6 +2802,10 @@ func checkModelRefs(p []string, where string, o *ObjectDoc) error {
 			return fieldErr(at(p, "modelNode"), "sceneformat: %s modelNode %q requires model", where, o.ModelNode)
 		case o.ModelMesh != "":
 			return fieldErr(at(p, "modelMesh"), "sceneformat: %s modelMesh %q requires model", where, o.ModelMesh)
+		case o.ModelLights:
+			return fieldErr(at(p, "modelLights"), "sceneformat: %s modelLights requires model", where)
+		case o.ModelLightIntensity != nil:
+			return fieldErr(at(p, "modelLightIntensity"), "sceneformat: %s modelLightIntensity requires model", where)
 		}
 	}
 	if o.Occluder != nil && o.Occluder.Mode == OccluderModel && o.Mesh == "" && o.Model == "" {

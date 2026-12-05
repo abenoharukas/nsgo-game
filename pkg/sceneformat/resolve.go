@@ -585,6 +585,10 @@ func validateOverrides(version int, path []string, where string, ovs map[string]
 				return fieldErr(at(op, "skipOcclusion"), "sceneformat: %s: skipOcclusion needs version 4, not %d", owhere, version)
 			case ov.ExtraCullMargin != nil:
 				return fieldErr(at(op, "extraCullMargin"), "sceneformat: %s: extraCullMargin needs version 4, not %d", owhere, version)
+			case ov.ModelLights != nil:
+				return fieldErr(at(op, "modelLights"), "sceneformat: %s: modelLights needs version 4, not %d", owhere, version)
+			case ov.ModelLightIntensity != nil:
+				return fieldErr(at(op, "modelLightIntensity"), "sceneformat: %s: modelLightIntensity needs version 4, not %d", owhere, version)
 			}
 		}
 		var probe ObjectDoc
