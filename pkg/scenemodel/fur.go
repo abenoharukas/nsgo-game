@@ -13,7 +13,7 @@ import (
 // GenerateFurMesh creates deterministic ribbon strands rooted on base. It is
 // intended for static fur authored in a scene's Fur component.
 func GenerateFurMesh(base render3d.Mesh, fur sceneformat.FurDoc) (render3d.Mesh, error) {
-	if fur.Version != 2 || fur.Count < 1 || fur.Count > 200000 || fur.Length <= 0 || fur.Segments < 1 {
+	if fur.Version != 2 || fur.Count < 1 || fur.Count > 200000 || fur.Length <= 0 || fur.Segments < 1 || fur.Segments > 16 {
 		return render3d.Mesh{}, fmt.Errorf("scenemodel: invalid fur settings")
 	}
 	// Reject non-finite values before they reach mesh vertices; NaNs would make
@@ -75,6 +75,10 @@ func GenerateFurMesh(base render3d.Mesh, fur sceneformat.FurDoc) (render3d.Mesh,
 			n = math3d.Vec3{Y: 1}
 		}
 		n = unit(n)
+		if fur.NormalJitter > 0 {
+			n = n.Add(math3d.Vec3{X: (rng.Float32()*2 - 1) * fur.NormalJitter, Y: (rng.Float32()*2 - 1) * fur.NormalJitter, Z: (rng.Float32()*2 - 1) * fur.NormalJitter})
+			n = unit(n)
+		}
 		tangent := math3d.Vec3{X: n.Z, Y: 0, Z: -n.X}
 		if tangent.Len() == 0 {
 			tangent = math3d.Vec3{X: 1}

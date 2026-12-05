@@ -48,3 +48,28 @@ func TestGenerateFurMeshRejectsMalformedBaseAndCount(t *testing.T) {
 		t.Fatal("expected count limit error")
 	}
 }
+
+func TestGenerateFurMeshNormalJitterAffectsStrands(t *testing.T) {
+	base := render3d.Mesh{Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}}, Normals: []math3d.Vec3{{Y: 1}, {Y: 1}, {Y: 1}}}
+	f := sceneformat.FurDoc{Version: 2, Count: 1, Seed: 3, Length: 1, RootWidth: .1, Segments: 1}
+	a, err := GenerateFurMesh(base, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.NormalJitter = 1
+	b, err := GenerateFurMesh(base, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Positions[2] == b.Positions[2] && a.Normals[2] == b.Normals[2] {
+		t.Fatal("normal jitter did not affect strand")
+	}
+}
+
+func TestGenerateFurMeshRejectsTooManySegments(t *testing.T) {
+	base := render3d.Mesh{Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}}}
+	_, err := GenerateFurMesh(base, sceneformat.FurDoc{Version: 2, Count: 1, Length: 1, Segments: 17})
+	if err == nil {
+		t.Fatal("expected segments limit error")
+	}
+}
