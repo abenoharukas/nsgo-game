@@ -2287,6 +2287,8 @@ func applyLightFieldFrom(dst **sceneformat.LightDoc, src *sceneformat.LightDoc, 
 	switch sub {
 	case "color":
 		(*dst).Color = src.Color
+	case "temperature":
+		(*dst).Temperature = cloneFloat32Ptr(src.Temperature)
 	case "intensity":
 		(*dst).Intensity = cloneFloat32Ptr(src.Intensity)
 	case "range":
