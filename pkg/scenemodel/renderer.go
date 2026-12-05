@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"image"
 	"math"
 	"slices"
 	"strings"
@@ -3058,4 +3059,13 @@ func (r *Renderer) Close() error {
 	err = errors.Join(err, r.fogVols.close())
 	*r = Renderer{closed: true}
 	return err
+}
+
+// ApplyScreenEffects applies the prepared scene's screen-effect chain to a frame read back from a renderer.
+// Effects run after tone mapping and sRGB encoding. A nil or empty chain returns frame unchanged.
+func (r *Renderer) ApplyScreenEffects(frame *image.RGBA) (*image.RGBA, error) {
+	if r == nil {
+		return frame, nil
+	}
+	return r.built.ApplyScreenEffects(frame)
 }
