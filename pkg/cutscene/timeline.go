@@ -660,6 +660,7 @@ func (p *TimelinePlayer) applyPose(at time.Duration, notify, fromSeek bool) {
 			}
 		}
 		p.evalCustomTracks(at)
+		p.evalDriverTracks(at)
 		return
 	}
 	// 0. Restore base snapshots for objects touched by animation or activation tracks.
@@ -722,6 +723,7 @@ func (p *TimelinePlayer) applyPose(at time.Duration, notify, fromSeek bool) {
 
 	// 7. Evaluate custom registered tracks.
 	p.evalCustomTracks(at)
+	p.evalDriverTracks(at)
 }
 
 func (p *TimelinePlayer) syncDialogue(at time.Duration, notify bool) {
