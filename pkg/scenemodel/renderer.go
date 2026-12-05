@@ -2414,7 +2414,7 @@ func (r *Renderer) Plan() render3d.RenderPlan {
 	return r.plan
 }
 
-// RecordShadows records the depth shadow passes for any active shadow-casting lights prepared by PrepareScene into target (a *gpu.Frame or *gpu.Encoder). Call it before BeginRenderPass for the main scene pass. It does nothing when no shadows are active or in ShadingUnlit. When SetGPUTimer is set, shadow passes are timed under the "shadows" label.
+// RecordShadows records the depth shadow passes for any active shadow-casting lights prepared by PrepareScene into target (a *gpu.Frame or *gpu.Encoder). Call it before BeginRenderPass for the main scene pass. It does nothing when no shadows are active or in any shading but ShadingLit. When SetGPUTimer is set, shadow passes are timed under the "shadows" label.
 func (r *Renderer) RecordShadows(target render3d.ShadowPassTarget) {
 	if r == nil || target == nil || r.cam == nil || r.shading != ShadingLit {
 		return
@@ -2643,9 +2643,9 @@ func (r *Renderer) capturedSceneDraw(rd render3d.ResolvedDraw) render3d.Captured
 	}
 }
 
-// DrawSky draws the scene's gradient or HDR skybox cubemap into pass using the scene's exposure and tone mapping operator, or under RendererOptions.LinearOutput as linear radiance, where it also draws a `sky: color` sky. Call it before Draw inside the render pass; it does nothing when HasSky is false.
+// DrawSky draws the scene's gradient or HDR skybox cubemap into pass using the scene's exposure and tone mapping operator, or under RendererOptions.LinearOutput as linear radiance, where it also draws a `sky: color` sky. Call it before Draw inside the render pass; it does nothing when HasSky is false or in ShadingDepth, ShadingNormal and ShadingObjectID.
 func (r *Renderer) DrawSky(pass *gpu.RenderPass) {
-	if r == nil || pass == nil || r.shading != ShadingLit || r.skyPipe == nil || r.skyGroup == nil {
+	if r == nil || pass == nil || r.shading.auxiliary() || r.skyPipe == nil || r.skyGroup == nil {
 		return
 	}
 	if fc := r.activeCapture(); fc != nil {
