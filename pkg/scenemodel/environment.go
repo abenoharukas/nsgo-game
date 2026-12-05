@@ -701,7 +701,7 @@ func buildEnvironment(doc *sceneformat.EnvironmentDoc, resolver ModelResolver) (
 
 	if doc.Sky != nil {
 		env.SkyKind = doc.Sky.Kind
-		skyRotation, hasSkyRotation := skyRotationMatrix(doc.Sky.Rotation)
+		skyRotation, hasSkyRotation := SkyRotationMatrix(doc.Sky.Rotation)
 		switch doc.Sky.Kind {
 		case sceneformat.SkyColor:
 			lin := parseCSSLinearRGB(doc.Sky.EffectiveColor())
@@ -773,7 +773,8 @@ func buildEnvironment(doc *sceneformat.EnvironmentDoc, resolver ModelResolver) (
 	return env, nil
 }
 
-func skyRotationMatrix(rotation [3]float32) (math3d.Mat4, bool) {
+// SkyRotationMatrix returns the matrix for sceneformat.SkyDoc.Rotation, Euler angles in radians composed as Rz * Ry * Rx about fixed axes like an object's rotX, rotY and rotZ. It reports false, with the identity, when all three angles are zero, so callers can keep the unrotated bakers.
+func SkyRotationMatrix(rotation [3]float32) (math3d.Mat4, bool) {
 	if rotation[0] == 0 && rotation[1] == 0 && rotation[2] == 0 {
 		return math3d.Mat4Identity(), false
 	}
