@@ -159,6 +159,12 @@
               "$ref": "#/definitions/ToonSettings"
             }
           ]
+        },
+        "outline": {
+          "description": "Outline holds inverted-hull silhouette settings.",
+          "allOf": [
+            { "$ref": "#/definitions/OutlineSettings" }
+          ]
         }
       },
       "required": [
@@ -286,6 +292,17 @@
               "maximum": 3.4028234663852886e+38
             }
           },
+          "additionalProperties": false
+        },
+        "OutlineSettings": {
+          "description": "OutlineSettings controls an inverted-hull silhouette outline.",
+          "type": "object",
+          "properties": {
+            "color": { "type": "string" },
+            "width": { "type": "number", "exclusiveMinimum": 0 },
+            "space": { "type": "string", "enum": ["screen", "world"] }
+          },
+          "required": ["color", "width"],
           "additionalProperties": false
         },
         "ToonSettings": {

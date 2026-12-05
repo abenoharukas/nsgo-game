@@ -1,0 +1,1 @@
+- Materials accept validated `outline` color, width, and screen/world space settings for scene outline rendering.
