@@ -16,6 +16,14 @@ func GenerateFurMesh(base render3d.Mesh, fur sceneformat.FurDoc) (render3d.Mesh,
 	if fur.Version != 2 || fur.Count < 1 || fur.Length <= 0 || fur.Segments < 1 {
 		return render3d.Mesh{}, fmt.Errorf("scenemodel: invalid fur settings")
 	}
+	// Reject non-finite values before they reach mesh vertices; NaNs would make
+	// validation and GPU uploads nondeterministic. Keep authored ranges aligned
+	// with FurDoc's schema even when this helper is called directly.
+	if !finite(fur.Length, fur.LengthVariation, fur.RootWidth, fur.TipWidth, fur.Droop, fur.NormalJitter) ||
+		fur.LengthVariation < 0 || fur.LengthVariation > 1 || fur.RootWidth < 0 || fur.TipWidth < 0 ||
+		fur.Droop < 0 || fur.Droop > 1 || fur.NormalJitter < 0 || fur.NormalJitter > 1 {
+		return render3d.Mesh{}, fmt.Errorf("scenemodel: invalid fur settings")
+	}
 	if len(base.Positions) == 0 {
 		return render3d.Mesh{}, fmt.Errorf("scenemodel: fur base mesh has no positions")
 	}
@@ -87,6 +95,15 @@ func GenerateFurMesh(base render3d.Mesh, fur sceneformat.FurDoc) (render3d.Mesh,
 		}
 	}
 	return out, nil
+}
+
+func finite(vs ...float32) bool {
+	for _, v := range vs {
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+			return false
+		}
+	}
+	return true
 }
 
 func unit(v math3d.Vec3) math3d.Vec3 {
