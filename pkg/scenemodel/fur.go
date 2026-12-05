@@ -30,6 +30,9 @@ func GenerateFurMesh(base render3d.Mesh, fur sceneformat.FurDoc) (render3d.Mesh,
 	if len(base.Indices)%3 != 0 {
 		return render3d.Mesh{}, fmt.Errorf("scenemodel: fur base mesh indices are not triangles")
 	}
+	if len(base.Indices) == 0 && (len(base.Positions) == 2 || (len(base.Positions) >= 3 && len(base.Positions)%3 != 0)) {
+		return render3d.Mesh{}, fmt.Errorf("scenemodel: fur base mesh positions are not whole triangles")
+	}
 	for _, idx := range base.Indices {
 		if uint64(idx) >= uint64(len(base.Positions)) {
 			return render3d.Mesh{}, fmt.Errorf("scenemodel: fur base mesh index %d out of range", idx)

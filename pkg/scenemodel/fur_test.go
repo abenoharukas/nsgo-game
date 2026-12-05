@@ -47,4 +47,10 @@ func TestGenerateFurMeshRejectsMalformedBaseAndCount(t *testing.T) {
 	if _, err := GenerateFurMesh(render3d.Mesh{Positions: base.Positions}, sceneformat.FurDoc{Version: 2, Count: 200001, Length: 1, Segments: 1}); err == nil {
 		t.Fatal("expected count limit error")
 	}
+	for _, n := range []int{2, 4} {
+		positions := make([]math3d.Vec3, n)
+		if _, err := GenerateFurMesh(render3d.Mesh{Positions: positions}, sceneformat.FurDoc{Version: 2, Count: 1, Length: 1, Segments: 1}); err == nil {
+			t.Fatalf("expected non-indexed position count %d to be rejected", n)
+		}
+	}
 }

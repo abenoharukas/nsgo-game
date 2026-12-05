@@ -1,0 +1,1 @@
+- Reject fur generation from non-indexed base meshes whose positions do not form complete triangles.
