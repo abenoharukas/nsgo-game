@@ -7,7 +7,7 @@ import (
 
 func TestCloth3DComponentSchema(t *testing.T) {
 	reg := sceneformat.PhysicsComponentRegistry()
-	got, err := reg.Resolve(sceneformat.Cloth3DComponentName, map[string]any{"cols": 4.0, "rows": 3.0, "pinTopLeft": true})
+	got, err := reg.Resolve(sceneformat.Cloth3DComponentName, map[string]any{"cols": 4, "rows": 3, "pinTopLeft": true})
 	if err != nil {
 		t.Fatal(err)
 	}
