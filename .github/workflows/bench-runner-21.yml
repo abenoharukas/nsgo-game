@@ -40,10 +40,25 @@ jobs:
           go-version-file: go.mod
           cache: true
           cache-dependency-path: go.sum
-      - name: Build and vet iOS
-        run: go tool nsgo check -target ios,ios_simulator
-      - name: Build iOS IPA
+      - name: Go build (cold build cache)
+        env:
+          CGO_ENABLED: "0"
+          GOCACHE: ${{ runner.temp }}/gocache-bench
         run: |
-          GOFLAGS=-tags=release go tool nsgo build -target ios -output .sizecheck-ios ./internal/sizeprobe
-          ls -la ./internal/sizeprobe/.sizecheck-ios/releases
-          rm -rf ./internal/sizeprobe/.sizecheck-ios
+          rm -rf "$GOCACHE"
+          time go build ./...
+      - name: Go vet darwin (warm build cache)
+        env:
+          CGO_ENABLED: "0"
+          GOCACHE: ${{ runner.temp }}/gocache-bench
+        run: time go vet ./pkg/...
+      - name: Go test subset
+        env:
+          CGO_ENABLED: "0"
+          GOCACHE: ${{ runner.temp }}/gocache-bench
+        run: time go test -count=1 ./pkg/scenemodel/... ./pkg/assets/...
+      - name: Clean up
+        if: always()
+        env:
+          GOCACHE: ${{ runner.temp }}/gocache-bench
+        run: rm -rf "$GOCACHE"
