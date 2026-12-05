@@ -160,5 +160,6 @@ func renderImageHDR(built *Built, cam *scene3d.Camera, opts RenderImageOptions) 
 	src := sr.Image()
 	out := image.NewRGBA(src.Bounds())
 	copy(out.Pix, src.Pix)
-	return out, nil
+	// Resolve wrote tone-mapped sRGB into the swapchain, so the screen effects see the same display-referred frame as on the LDR path.
+	return built.ApplyScreenEffects(out)
 }
