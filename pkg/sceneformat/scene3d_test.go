@@ -555,6 +555,7 @@ func TestScene3DSettingsRefuseNonFiniteValuesAtTheirField(t *testing.T) {
 		"fade length":      {obj("light: {kind: point, fade: {length: .inf}}"), "layers.0.objects.0.light.fade.length"},
 		"projector path":   {obj("light: {kind: spot, projector: ../cookie.png}"), "layers.0.objects.0.light.projector"},
 		"projector point":  {obj("light: {kind: point, projector: cookie.png}"), "layers.0.objects.0.light.projector"},
+		"projector sun":    {obj("light: {kind: directional, projector: cookie.png}"), "layers.0.objects.0.light.projector"},
 		"dof":              {obj("camera: {dof: {maxBlur: .nan}}"), "layers.0.objects.0.camera.dof.maxBlur"},
 		"sky rotation":     {"version: 4\nenvironment: {sky: {kind: procedural, rotation: [0, .nan, 0]}}\n", "environment.sky.rotation.1"},
 		"sky horizonCurve": {"version: 4\nenvironment: {sky: {kind: physical, horizonCurve: .nan}}\n", "environment.sky.horizonCurve"},
