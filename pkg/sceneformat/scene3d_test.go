@@ -169,6 +169,21 @@ func TestSceneV4ValidationErrors(t *testing.T) {
 	}
 }
 
+func TestProceduralSkyAcceptsHorizonAndGround(t *testing.T) {
+	yaml := []byte("version: 4\nenvironment:\n  sky:\n    kind: procedural\n    top: '#204060'\n    horizon: '#a0b0c0'\n    ground: '#101820'\n")
+	doc, err := sceneformat.Parse(yaml)
+	if err != nil {
+		t.Fatalf("Parse procedural sky: %v", err)
+	}
+	if doc.Environment.Sky.Horizon != "#a0b0c0" || doc.Environment.Sky.Ground != "#101820" {
+		t.Fatalf("colors not preserved: %#v", doc.Environment.Sky)
+	}
+	_, err = sceneformat.Parse([]byte("version: 4\nenvironment:\n  sky:\n    kind: color\n    horizon: '#fff'\n"))
+	if err == nil || !strings.Contains(err.Error(), "horizon") {
+		t.Fatalf("color sky accepted horizon: %v", err)
+	}
+}
+
 func TestSceneV4ResolveInheritanceAndOverrides(t *testing.T) {
 	base := &sceneformat.SceneDoc{
 		Version: 4,

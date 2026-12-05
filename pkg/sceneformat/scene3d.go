@@ -322,7 +322,7 @@ const (
 	SkyGradient SkyKind = "gradient"
 	// SkyHDR loads an equirectangular Radiance .hdr panorama from SkyDoc.HDR into an HDR cubemap for both skybox rendering and image-based lighting.
 	SkyHDR SkyKind = "hdr"
-	// SkyProcedural describes an artist-tuned procedural sky (SkyDoc.Top, HorizonCurve, SunDiskScale). The scene format records it for sky bakers; the renderer draws no sky for it yet.
+	// SkyProcedural draws an artist-tuned gradient with an optional sun disk; its colors and controls are baked by the renderer.
 	SkyProcedural SkyKind = "procedural"
 	// SkyPhysical describes a physically based atmospheric sky. The scene format records it for sky bakers; the renderer draws no sky for it yet.
 	SkyPhysical SkyKind = "physical"
@@ -342,11 +342,11 @@ type SkyDoc struct {
 	Ground string `yaml:"ground,omitempty"`
 	// HDR is the slash-separated path from the project root to an equirectangular Radiance .hdr or .pic panorama for a SkyHDR sky, such as "env/studio.hdr". Required for SkyHDR and refused on other sky kinds.
 	HDR string `yaml:"hdr,omitempty"`
-	// Top is the CSS color at the top of a procedural or physical sky. The scene format records it for sky bakers; the renderer does not read it yet.
+	// Top is the CSS color at the top of a procedural or physical sky. Procedural skies bake it into the upper hemisphere.
 	Top string `yaml:"top,omitempty"`
-	// HorizonCurve shapes how a procedural or physical sky blends toward the horizon; must be non-negative. Recorded for sky bakers; the renderer does not read it yet.
+	// HorizonCurve shapes how a procedural or physical sky blends toward the horizon; must be non-negative.
 	HorizonCurve float32 `yaml:"horizonCurve,omitempty" schema:"minimum=0"`
-	// Rotation rotates the sky about the X, Y and Z axes, for example to turn a day-night cycle. Recorded for sky bakers; the renderer does not read it yet.
+	// Rotation rotates a procedural or physical sky about the X, Y and Z axes.
 	Rotation [3]float32 `yaml:"rotation,omitempty"`
 	// Update selects when the sky's radiance is recomputed: "automatic", "incremental" or "everyFrame"; empty leaves it to the renderer.
 	Update string `yaml:"update,omitempty" schema:"enum=automatic|incremental|everyFrame"`
@@ -915,8 +915,8 @@ func validateSky(p []string, s *SkyDoc) error {
 		if f.val == "" {
 			continue
 		}
-		if s.Kind != SkyGradient {
-			return fieldErr(at(p, f.name), "sceneformat: environment sky %s is only valid for kind %q, not %q", f.name, SkyGradient, s.Kind)
+		if s.Kind != SkyGradient && s.Kind != SkyProcedural {
+			return fieldErr(at(p, f.name), "sceneformat: environment sky %s is only valid for kinds %q and %q, not %q", f.name, SkyGradient, SkyProcedural, s.Kind)
 		}
 		if _, err := core.ParseColor(f.val); err != nil {
 			return fieldErr(at(p, f.name), "sceneformat: environment sky %s %q: %w", f.name, f.val, err)

@@ -1,0 +1,1 @@
+- sceneformat: allow horizon and ground colors on procedural skies and document their baked rendering controls.
