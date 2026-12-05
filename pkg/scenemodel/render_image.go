@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 
+	"github.com/nsgo-dev/game/pkg/postfx"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo/core"
@@ -101,6 +102,22 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 	src := sr.Image()
 	out := image.NewRGBA(src.Bounds())
 	copy(out.Pix, src.Pix)
+	// Apply the scene environment's glow as a deterministic post-processing pass.
+	// RenderImage has no GPU postfx view, so use the Bloom reference implementation
+	// which matches the shader's premultiplied-color semantics.
+	if doc.Environment.Glow != nil {
+		g := doc.Environment.Glow
+		chain := postfx.MustCompile(postfx.Bloom())
+		var err error
+		out, err = chain.Reference(out, opts.Width, opts.Height, []core.Uniforms{{
+			"Threshold": g.Threshold,
+			"Intensity": g.Intensity,
+			"Radius":    g.Radius,
+		}})
+		if err != nil {
+			return nil, fmt.Errorf("scenemodel: apply glow: %w", err)
+		}
+	}
 	return out, nil
 }
 

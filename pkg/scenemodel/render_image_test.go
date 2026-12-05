@@ -119,3 +119,21 @@ func TestRenderImageMSAADrawsScene(t *testing.T) {
 		t.Fatal("msaa 4 center pixel equals the sky, want the box")
 	}
 }
+
+func TestRenderImageAppliesEnvironmentGlow(t *testing.T) {
+	const w, h = 64, 48
+	base := renderImageDoc(false)
+	plain, err := scenemodel.RenderImage(base, nil, scenemodel.RenderImageOptions{Width: w, Height: h})
+	if err != nil {
+		t.Fatal(err)
+	}
+	glow := renderImageDoc(false)
+	glow.Environment.Glow = &sceneformat.GlowDoc{Threshold: 0, Intensity: 2, Radius: 3}
+	withGlow, err := scenemodel.RenderImage(glow, nil, scenemodel.RenderImageOptions{Width: w, Height: h})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Equal(plain.Pix, withGlow.Pix) {
+		t.Fatal("environment glow did not change rendered image")
+	}
+}
