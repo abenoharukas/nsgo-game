@@ -38,3 +38,23 @@ func TestGenerateFurMeshRejectsInvalid(t *testing.T) {
 		t.Fatal("expected invalid base error")
 	}
 }
+
+func TestGenerateFurMeshUsesRootNormal(t *testing.T) {
+	base := render3d.Mesh{Positions: []math3d.Vec3{{X: 0}, {X: 10}}, Normals: []math3d.Vec3{{Y: 1}, {X: 1}}}
+	mesh, err := GenerateFurMesh(base, sceneformat.FurDoc{Version: 2, Count: 1, Seed: 1, Length: 1, RootWidth: .1, Segments: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Seed 1 selects the second root; its strand must point along +X.
+	if mesh.Positions[2].X <= 10 || mesh.Positions[2].Y != 0 {
+		t.Fatalf("root normal mismatch: %+v", mesh.Positions[2])
+	}
+}
+
+func TestGenerateFurMeshRejectsInvalidVariation(t *testing.T) {
+	base := render3d.Mesh{Positions: []math3d.Vec3{{}}}
+	_, err := GenerateFurMesh(base, sceneformat.FurDoc{Version: 2, Count: 1, Length: 1, Segments: 1, LengthVariation: 2})
+	if err == nil {
+		t.Fatal("expected invalid variation error")
+	}
+}

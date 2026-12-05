@@ -1,0 +1,1 @@
+- Fix fur strand generation to use the normal at each selected root vertex and reject invalid variation settings.

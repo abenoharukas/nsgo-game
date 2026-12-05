@@ -13,7 +13,7 @@ import (
 // GenerateFurMesh creates deterministic ribbon strands rooted on base. It is
 // intended for static fur authored in a scene's Fur component.
 func GenerateFurMesh(base render3d.Mesh, fur sceneformat.FurDoc) (render3d.Mesh, error) {
-	if fur.Version != 2 || fur.Count < 1 || fur.Length <= 0 || fur.Segments < 1 {
+	if fur.Version != 2 || fur.Count < 1 || fur.Length <= 0 || fur.Segments < 1 || fur.LengthVariation < 0 || fur.LengthVariation > 1 || fur.RootWidth < 0 {
 		return render3d.Mesh{}, fmt.Errorf("scenemodel: invalid fur settings")
 	}
 	if len(base.Positions) == 0 {
@@ -26,10 +26,11 @@ func GenerateFurMesh(base render3d.Mesh, fur sceneformat.FurDoc) (render3d.Mesh,
 	out := render3d.Mesh{Positions: make([]math3d.Vec3, 0, fur.Count*(seg+1)*2), Normals: make([]math3d.Vec3, 0, fur.Count*(seg+1)*2), UVs: make([]math3d.Vec2, 0, fur.Count*(seg+1)*2), Indices: make([]uint32, 0, fur.Count*seg*6)}
 	rng := rand.New(rand.NewSource(int64(fur.Seed)))
 	for i := 0; i < fur.Count; i++ {
-		p := base.Positions[rng.Intn(len(base.Positions))]
+		rootIndex := rng.Intn(len(base.Positions))
+		p := base.Positions[rootIndex]
 		n := math3d.Vec3{X: 0, Y: 1, Z: 0}
 		if len(base.Normals) == len(base.Positions) {
-			n = base.Normals[rng.Intn(len(base.Normals))]
+			n = base.Normals[rootIndex]
 		}
 		if n.Len() == 0 {
 			n = math3d.Vec3{Y: 1}
