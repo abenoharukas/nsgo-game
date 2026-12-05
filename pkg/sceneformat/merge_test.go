@@ -693,7 +693,7 @@ func TestMergeCoversAllDocumentFields(t *testing.T) {
 		reflect.TypeFor[sceneformat.OccluderDoc]():        4,
 		reflect.TypeFor[sceneformat.SpriteRef]():          2,
 		reflect.TypeFor[sceneformat.ParticlesRef]():       4,
-		reflect.TypeFor[sceneformat.LightDoc]():           13,
+		reflect.TypeFor[sceneformat.LightDoc]():           14,
 		reflect.TypeFor[sceneformat.Camera3DDoc]():        7,
 		reflect.TypeFor[sceneformat.ReflectionProbeDoc](): 8,
 		reflect.TypeFor[sceneformat.LightProbeGridDoc]():  5,
@@ -1229,5 +1229,46 @@ func TestMergeLightMaskFields(t *testing.T) {
 	}
 	if len(resConflict.Conflicts) != 1 || resConflict.Conflicts[0].Field != "lightMask" {
 		t.Fatalf("expected 1 lightMask conflict, got %+v", resConflict.Conflicts)
+	}
+}
+
+func TestMergeAreaLightSize(t *testing.T) {
+	base := &sceneformat.SceneDoc{
+		Version: sceneformat.CurrentVersion,
+		Layers: []sceneformat.LayerDoc{{
+			Name: "world",
+			Objects: []sceneformat.ObjectDoc{{
+				ID:    "softbox",
+				Light: &sceneformat.LightDoc{Kind: sceneformat.LightArea, Size: &[2]float32{2, 1}},
+			}},
+		}},
+	}
+	ours := cloneDoc(t, base)
+	theirs := cloneDoc(t, base)
+	ours.Layers[0].Objects[0].Light.Size = &[2]float32{4, 3}
+	theirs.Layers[0].Objects[0].Light.Intensity = sceneformat.Float32(5)
+
+	res, err := sceneformat.Merge(base, ours, theirs)
+	if err != nil {
+		t.Fatalf("Merge: %v", err)
+	}
+	if res.HasConflicts() {
+		t.Fatalf("unexpected conflicts: %+v", res.Conflicts)
+	}
+	got := res.Doc.Layers[0].Objects[0].Light
+	if got.Size == nil || *got.Size != [2]float32{4, 3} || got.Intensity == nil || *got.Intensity != 5 {
+		t.Fatalf("merged area light = %+v size=%v", got, got.Size)
+	}
+
+	oursC := cloneDoc(t, base)
+	theirsC := cloneDoc(t, base)
+	oursC.Layers[0].Objects[0].Light.Size = &[2]float32{4, 3}
+	theirsC.Layers[0].Objects[0].Light.Size = &[2]float32{1, 1}
+	resC, err := sceneformat.Merge(base, oursC, theirsC)
+	if err != nil {
+		t.Fatalf("Merge conflict case: %v", err)
+	}
+	if len(resC.Conflicts) != 1 || resC.Conflicts[0].Field != "light.size" {
+		t.Fatalf("conflicts = %+v, want one on light.size", resC.Conflicts)
 	}
 }

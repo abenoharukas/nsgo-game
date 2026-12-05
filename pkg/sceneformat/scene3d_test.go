@@ -122,7 +122,7 @@ func TestSceneV4ValidationErrors(t *testing.T) {
 		{"v3_light", "version: 3\nlayers:\n  - name: a\n    objects:\n      - id: l\n        light:\n          kind: point\n", "light needs version 4"},
 		{"v3_camera", "version: 3\nlayers:\n  - name: a\n    objects:\n      - id: c\n        camera:\n          current: true\n", "camera needs version 4"},
 		{"v3_override_light", "version: 3\ninherits: base.scene.yaml\noverrides:\n  l:\n    light:\n      kind: point\n", "light needs version 4"},
-		{"bad_light_kind", "version: 4\nlayers:\n  - name: a\n    objects:\n      - id: l\n        light:\n          kind: area\n", "light kind"},
+		{"bad_light_kind", "version: 4\nlayers:\n  - name: a\n    objects:\n      - id: l\n        light:\n          kind: banana\n", "light kind"},
 		{"bad_light_color", "version: 4\nlayers:\n  - name: a\n    objects:\n      - id: l\n        light:\n          kind: point\n          color: nope\n", "light color"},
 		{"neg_light_intensity", "version: 4\nlayers:\n  - name: a\n    objects:\n      - id: l\n        light:\n          kind: point\n          intensity: -1\n", "intensity"},
 		{"dir_light_range", "version: 4\nlayers:\n  - name: a\n    objects:\n      - id: l\n        light:\n          kind: directional\n          range: 5\n", "directional light cannot set range"},
@@ -771,15 +771,37 @@ func TestAreaLightSizeRoundTripAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse area light: %v", err)
 	}
-	if got := doc.Layers[0].Objects[0].Light.Size; got != [2]float32{2, 1} {
+	if got := doc.Layers[0].Objects[0].Light.Size; got == nil || *got != [2]float32{2, 1} {
 		t.Fatalf("Size = %v", got)
 	}
 	encoded, err := sceneformat.Encode(doc)
 	if err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
-	if _, err := sceneformat.Parse(encoded); err != nil {
+	if !strings.Contains(string(encoded), "size: [2, 1]") {
+		t.Fatalf("encoded area light has no flow size:\n%s", encoded)
+	}
+	again, err := sceneformat.Parse(encoded)
+	if err != nil {
 		t.Fatalf("round trip Parse: %v", err)
+	}
+	reencoded, err := sceneformat.Encode(again)
+	if err != nil {
+		t.Fatalf("re-Encode: %v", err)
+	}
+	if string(reencoded) != string(encoded) {
+		t.Fatalf("round trip changed area light:\n%s\nthen\n%s", encoded, reencoded)
+	}
+	point, err := sceneformat.Parse([]byte("version: 4\nlayers:\n  - name: main\n    objects:\n      - id: bulb\n        light: {kind: point}\n"))
+	if err != nil {
+		t.Fatalf("Parse point light: %v", err)
+	}
+	pointEncoded, err := sceneformat.Encode(point)
+	if err != nil {
+		t.Fatalf("Encode point light: %v", err)
+	}
+	if strings.Contains(string(pointEncoded), "size") {
+		t.Fatalf("point light encoded a size:\n%s", pointEncoded)
 	}
 	for _, tc := range []struct{ name, body, want string }{
 		{"missing", "kind: area", "size"},

@@ -20,7 +20,7 @@ const (
 	LightPoint LightKind = "point"
 	// LightSpot is a cone-shaped punctual light at the object's position shining along its local -Z axis.
 	LightSpot LightKind = "spot"
-	// LightArea is a one-sided rectangular area emitter (clustered lighting only).
+	// LightArea is a rectangular area emitter at the object's position facing its local -Z axis, sized by LightDoc.Size. The renderer currently shades it as a point light at its center.
 	LightArea LightKind = "area"
 )
 
@@ -58,13 +58,12 @@ type FadeSettings struct {
 
 // LightDoc configures a 3D light attached to an object (ObjectDoc.Light). Its world position and forward direction (local -Z) come from the object's 3D transform. Version 4.
 type LightDoc struct {
-	// Kind selects LightDirectional ("directional"), LightPoint ("point") or LightSpot ("spot").
-	Kind LightKind `yaml:"kind" schema:"required,enum=directional|point|spot"`
+	// Kind selects LightDirectional ("directional"), LightPoint ("point"), LightSpot ("spot") or LightArea ("area").
+	Kind LightKind `yaml:"kind" schema:"required,enum=directional|point|spot|area"`
 	// Color is an optional CSS color string parsed with core.ParseColor (sRGB, converted to linear light when shaded); empty defaults to white.
 	Color string `yaml:"color,omitempty"`
-	// Size is the area light rectangle width and height in world units. It is required and positive for area lights.
-	Size [2]float32 `yaml:"size,omitempty" schema:"minItems=2,maxItems=2"`
-
+	// Size is an area light's rectangle [width, height] in world units. It is required, finite and positive for area lights and refused on every other kind.
+	Size *[2]float32 `yaml:"size,omitempty,flow" schema:"minItems=2,maxItems=2"`
 	// Intensity scales the light's color; nil defaults to 1. Must be finite and non-negative.
 	Intensity *float32 `yaml:"intensity,omitempty" schema:"minimum=0"`
 	// Range is the smooth distance falloff cutoff in world units for point and spot lights; 0 gives unbounded inverse-square falloff. Must be finite and non-negative; refused on directional lights when non-zero.
@@ -195,6 +194,7 @@ func (l *LightDoc) Clone() *LightDoc {
 	out := *l
 	out.Intensity = clonePtr(l.Intensity)
 	out.OuterCone = clonePtr(l.OuterCone)
+	out.Size = clonePtr(l.Size)
 	return &out
 }
 
@@ -1017,7 +1017,7 @@ func validateLight(version int, p []string, where string, l *LightDoc) error {
 	switch l.Kind {
 	case LightDirectional, LightPoint, LightSpot, LightArea:
 	default:
-		return fieldErr(at(lp, "kind"), "sceneformat: %s light kind %q is invalid (want directional, point or spot)", where, l.Kind)
+		return fieldErr(at(lp, "kind"), "sceneformat: %s light kind %q is invalid (want directional, point, spot or area)", where, l.Kind)
 	}
 	if l.Color != "" {
 		if _, err := core.ParseColor(l.Color); err != nil {
@@ -1034,7 +1034,7 @@ func validateLight(version int, p []string, where string, l *LightDoc) error {
 		return fieldErr(at(lp, "range"), "sceneformat: %s directional light cannot set range", where)
 	}
 	if l.Kind == LightArea {
-		if l.Size[0] <= 0 || l.Size[1] <= 0 || !isFinite(l.Size[0]) || !isFinite(l.Size[1]) {
+		if l.Size == nil || !isFinite(l.Size[0]) || !isFinite(l.Size[1]) || l.Size[0] <= 0 || l.Size[1] <= 0 {
 			return fieldErr(at(lp, "size"), "sceneformat: %s area light size must be finite and positive", where)
 		}
 		if l.Shadows {
@@ -1043,7 +1043,7 @@ func validateLight(version int, p []string, where string, l *LightDoc) error {
 		if l.Bake == "static" {
 			return fieldErr(at(lp, "bake"), "sceneformat: %s area light static baking is not supported", where)
 		}
-	} else if l.Size != [2]float32{} {
+	} else if l.Size != nil {
 		return fieldErr(at(lp, "size"), "sceneformat: %s %s light cannot set size", where, l.Kind)
 	}
 	if !isFinite(l.InnerCone) || l.InnerCone < 0 || l.InnerCone > 90 {

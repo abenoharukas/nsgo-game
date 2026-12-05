@@ -1834,12 +1834,13 @@
       "type": "object",
       "properties": {
         "kind": {
-          "description": "Kind selects LightDirectional (\"directional\"), LightPoint (\"point\") or LightSpot (\"spot\").",
+          "description": "Kind selects LightDirectional (\"directional\"), LightPoint (\"point\"), LightSpot (\"spot\") or LightArea (\"area\").",
           "type": "string",
           "enum": [
             "directional",
             "point",
-            "spot"
+            "spot",
+            "area"
           ]
         },
         "color": {
@@ -1847,7 +1848,7 @@
           "type": "string"
         },
         "size": {
-          "description": "Size is the area light rectangle width and height in world units. It is required and positive for area lights.",
+          "description": "Size is an area light's rectangle [width, height] in world units. It is required, finite and positive for area lights and refused on every other kind.",
           "type": "array",
           "minItems": 2,
           "maxItems": 2,
