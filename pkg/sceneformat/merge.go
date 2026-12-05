@@ -3441,6 +3441,7 @@ func cloneObjectOverride(o ObjectOverride) ObjectOverride {
 		ScaleX:           clonePtr(o.ScaleX),
 		ScaleY:           clonePtr(o.ScaleY),
 		ScaleZ:           clonePtr(o.ScaleZ),
+		Limits:           cloneLimitsPtr(o.Limits),
 		Depth:            clonePtr(o.Depth),
 		Mesh:             clonePtr(o.Mesh),
 		Model:            clonePtr(o.Model),
@@ -3835,4 +3836,15 @@ func (m *sceneMerger) mergeStringSlice(st *sideTracker, ctx conflictCtx, field s
 		Message: fmt.Sprintf("both sides changed %s differently", field),
 	})
 	return slices.Clone(ours)
+}
+
+func cloneLimitsPtr(m *map[string]TransformLimit) *map[string]TransformLimit {
+	if m == nil {
+		return nil
+	}
+	c := make(map[string]TransformLimit, len(*m))
+	for k, v := range *m {
+		c[k] = v
+	}
+	return &c
 }
