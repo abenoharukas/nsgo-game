@@ -705,7 +705,10 @@ func (p *TimelinePlayer) applyPose3D(at time.Duration, notify bool, gen uint64) 
 		return
 	}
 
-	// 2b. Solve ik tracks in file order over what actors, animations and activations left, so cameras see the posed chains.
+	// 2b. Apply parent attachments after actor/animation tracks.
+	p.evalParents3D(at)
+
+	// 2c. Solve ik tracks in file order over what actors, animations and activations left, so cameras see the posed chains.
 	p.evalIK(at)
 
 	// 3. Evaluate 3D camera tracks and optional BlendOut.
@@ -1212,5 +1215,40 @@ func (p *TimelinePlayer) writeAnimNode3D(id string, channels uint8) {
 	}
 	if channels&animNodeScaleZ != 0 {
 		n.Local.Scale.Z = o.EffectiveScaleZ()
+	}
+}
+
+func (p *TimelinePlayer) evalParents3D(at time.Duration) {
+	for id, tr := range p.parentTracks {
+		var cl *Clip
+		for i := range tr.Clips {
+			c := &tr.Clips[i]
+			st := time.Duration(c.Start)
+			en := st + time.Duration(c.Duration)
+			if at >= st && (at < en || (c.Hold && at >= en)) {
+				cl = c
+				break
+			}
+		}
+		if cl == nil {
+			continue
+		}
+		parent := p.nodes3D[cl.Parent]
+		child := p.nodes3D[id]
+		if parent == nil || child == nil {
+			continue
+		}
+		off := p.parentOffsets[id]
+		if cl.Pos != nil && cl.KeepWorld != nil && !*cl.KeepWorld {
+			off = vec3FromArr(*cl.Pos)
+		}
+		if cl.KeepWorld == nil || *cl.KeepWorld {
+			child.Local.Pos = parent.WorldTransform().Pos.Add(off)
+		} else {
+			child.Local.Pos = parent.WorldTransform().Pos.Add(off)
+		}
+		if o := p.docObjects[id]; o != nil {
+			o.X, o.Y, o.PosZ = child.Local.Pos.X, child.Local.Pos.Y, child.Local.Pos.Z
+		}
 	}
 }

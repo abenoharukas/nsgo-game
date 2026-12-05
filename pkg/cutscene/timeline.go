@@ -127,6 +127,8 @@ type TimelinePlayer struct {
 	controlParticles []*particleControlRuntime
 	customClips      []*customClipRuntime
 	ikTracks         []ikTrackRuntime
+	parentTracks     map[string]*Track
+	parentOffsets    map[string]math3d.Vec3
 	touchedOrder     []string
 
 	// Live playback state.
@@ -314,6 +316,21 @@ func newTimelinePlayer(c Cutscene, target TimelineTarget, nesting *nestingState)
 			}
 			p.actorTracks[tr.Target] = tr
 			p.actorOrder = append(p.actorOrder, tr.Target)
+		case TrackParent:
+			if hasScene2D {
+				return nil, timelineFieldError(loaderr.Path("tracks", ti, "kind"), "cutscene: parent tracks require a 3D scene")
+			}
+			if p.docObjects[tr.Target] == nil {
+				return nil, timelineFieldError(loaderr.Path("tracks", ti, "target"), fmt.Sprintf("cutscene: parent target %q not found", tr.Target))
+			}
+			if _, dup := p.parentTracks[tr.Target]; dup {
+				return nil, timelineFieldError(loaderr.Path("tracks", ti, "target"), "cutscene: duplicate parent track")
+			}
+			p.parentTracks[tr.Target] = tr
+			if p.docObjects[tr.Target] != nil {
+				o := p.docObjects[tr.Target]
+				p.parentOffsets[tr.Target] = math3d.Vec3{X: o.X, Y: o.Y, Z: o.PosZ}
+			}
 		case TrackCamera:
 			if hasScene2D {
 				for ci := range tr.Clips {
