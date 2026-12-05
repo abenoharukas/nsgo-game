@@ -3435,7 +3435,6 @@ func mergeSubdivide(m *sceneMerger, st *sideTracker, ctx conflictCtx, path strin
 	if reflect.DeepEqual(o, t) {
 		return clonePtr(o)
 	}
-	m.conflict(path)
 	return clonePtr(o)
 }
 
