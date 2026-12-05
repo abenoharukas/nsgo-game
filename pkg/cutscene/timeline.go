@@ -116,6 +116,7 @@ type TimelinePlayer struct {
 	hadCam      bool
 
 	// Tracks grouped by kind for fast evaluation.
+	copyTracks       []*Track
 	actorTracks      map[string]*Track
 	actorOrder       []string
 	camTracks        []*Track
@@ -236,6 +237,7 @@ func newTimelinePlayer(c Cutscene, target TimelineTarget, nesting *nestingState)
 		docObjects:   make(map[string]*sceneformat.ObjectDoc),
 		initActors:   make(map[string]vec2),
 		initObjects:  make(map[string]*objectSnapshot),
+		copyTracks:   nil,
 		actorTracks:  make(map[string]*Track),
 		curActors:    make(map[string]vec2),
 		actorStates:  make(map[string]string),
@@ -305,6 +307,8 @@ func newTimelinePlayer(c Cutscene, target TimelineTarget, nesting *nestingState)
 		tr := &p.c.Tracks[ti]
 		p.fired[ti] = make([]bool, len(tr.Clips))
 		switch tr.Kind {
+		case TrackCopy:
+			p.copyTracks = append(p.copyTracks, tr)
 		case TrackActor:
 			if hasScene2D && p.docObjects[tr.Target] == nil {
 				return nil, timelineFieldError(loaderr.Path("tracks", ti, "target"), fmt.Sprintf("cutscene: track %d: scene has no actor object %q", ti, tr.Target))
@@ -683,6 +687,9 @@ func (p *TimelinePlayer) applyPose(at time.Duration, notify, fromSeek bool) {
 
 	// 2. Evaluate animation tracks (blending over base/actor poses with easeIn/easeOut weights).
 	alphaWritten := p.evalAnimations(at)
+
+	// 2b. Copy selected transform channels after animation blending.
+	p.evalCopy2D(at)
 
 	// 3. Evaluate activation tracks (controlling visibility during clips).
 	p.evalActivations(at, notify, alphaWritten)

@@ -1217,3 +1217,33 @@ func (p *TimelinePlayer) stopAllNestedMusic(fadeOut time.Duration) {
 		ch.playing = false
 	}
 }
+
+// evalCopy2D applies active copy clips to 2D scene objects after animation tracks.
+func (p *TimelinePlayer) evalCopy2D(at time.Duration) {
+	for _, tr := range p.copyTracks {
+		target := p.docObjects[tr.Target]
+		if target == nil {
+			continue
+		}
+		for _, cl := range tr.Clips {
+			start, end := time.Duration(cl.Start), time.Duration(cl.Start+cl.Duration)
+			if at < start || at > end || cl.Target == "" {
+				continue
+			}
+			source := p.docObjects[cl.Target]
+			if source == nil {
+				continue
+			}
+			w := float32(1)
+			if cl.Influence != nil {
+				w = *cl.Influence
+			}
+			if strings.Contains(cl.Location, "x") {
+				target.X += (source.X - target.X) * w
+			}
+			if strings.Contains(cl.Location, "y") {
+				target.Y += (source.Y - target.Y) * w
+			}
+		}
+	}
+}
