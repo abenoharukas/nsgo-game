@@ -48,3 +48,10 @@ func TestGenerateFurMeshRejectsMalformedBaseAndCount(t *testing.T) {
 		t.Fatal("expected count limit error")
 	}
 }
+
+func TestGenerateFurMeshRejectsUnindexedRemainder(t *testing.T) {
+	base := render3d.Mesh{Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}, {Z: 1}}}
+	if _, err := GenerateFurMesh(base, sceneformat.FurDoc{Version: 2, Count: 1, Length: 1, Segments: 1}); err == nil {
+		t.Fatal("expected unindexed remainder error")
+	}
+}
