@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/game/internal/yamlzero"
+	"github.com/nsgo-dev/game/pkg/expr"
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo/core"
 	"go.yaml.in/yaml/v3"
@@ -104,6 +105,8 @@ const (
 	TrackControl TrackKind = "control"
 	// TrackIK poses a two-bone chain of 3D scene objects (upper, lower, end) so the end reaches a goal object or world point, the middle joint bending towards a pole point. 3D scenes only.
 	TrackIK TrackKind = "ik"
+	// TrackDriver computes a numeric channel from an expression.
+	TrackDriver TrackKind = "driver"
 )
 
 // SkipBehavior controls whether an unfired signal marker still fires when the player skips the cutscene.
@@ -246,6 +249,12 @@ type Track struct {
 	Kind TrackKind `yaml:"kind" schema:"required,minLength=1"`
 	// Target is the scene object ID driven by an "actor", "activation" or "animation" track (required for those kinds), or an optional target object ID on a "control" or custom track.
 	Target string `yaml:"target,omitempty"`
+	// Property is the numeric channel written by a driver track.
+	Property string `yaml:"property,omitempty"`
+	// Expr is the expression evaluated by a driver track.
+	Expr string `yaml:"expr,omitempty"`
+	// Vars maps aliases to object channels used by a driver expression.
+	Vars map[string]string `yaml:"vars,omitempty"`
 	// Upper is the scene object ID of the first joint of an "ik" track's chain (the hip or shoulder), whose local rotation the track turns (required on "ik" tracks, refused on others).
 	Upper string `yaml:"upper,omitempty"`
 	// Lower is the scene object ID of the middle joint of an "ik" track's chain (the knee or elbow), a direct child of Upper, whose local rotation the track turns (required on "ik" tracks, refused on others).
@@ -678,7 +687,7 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 	var customSpec TrackKindSpec
 	isCustom := false
 	switch tr.Kind {
-	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK:
+	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK, TrackDriver:
 	default:
 		if spec, ok := LookupTrackKind(tr.Kind); ok {
 			customSpec = spec
@@ -726,6 +735,22 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 	case TrackIK:
 		if err := checkIKTrack(ti, tr, seen2D, seen3D); err != nil {
 			return err
+		}
+	case TrackDriver:
+		if strings.TrimSpace(tr.Target) == "" {
+			return loaderr.Errorf(loaderr.Join(tPath, "target"), "set target to the scene object id this driver writes", "cutscene: track %d: driver track requires target", ti)
+		}
+		if strings.TrimSpace(tr.Property) == "" {
+			return loaderr.Errorf(loaderr.Join(tPath, "property"), "set a numeric channel", "cutscene: track %d: driver track requires property", ti)
+		}
+		if strings.TrimSpace(tr.Expr) == "" {
+			return loaderr.Errorf(loaderr.Join(tPath, "expr"), "set a numeric expression", "cutscene: track %d: driver track requires expr", ti)
+		}
+		if err := expr.CheckSyntax(tr.Expr); err != nil {
+			return loaderr.Errorf(loaderr.Join(tPath, "expr"), "fix the expression syntax", "cutscene: track %d: invalid driver expression: %v", ti, err)
+		}
+		if len(tr.Markers) > 0 {
+			return loaderr.Errorf(loaderr.Join(tPath, "markers"), "remove markers from driver tracks", "cutscene: track %d: markers are not valid on driver tracks", ti)
 		}
 	default:
 		if isCustom {

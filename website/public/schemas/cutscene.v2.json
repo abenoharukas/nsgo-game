@@ -519,6 +519,21 @@
           "description": "Target is the scene object ID driven by an \"actor\", \"activation\" or \"animation\" track (required for those kinds), or an optional target object ID on a \"control\" or custom track.",
           "type": "string"
         },
+        "property": {
+          "description": "Property is the numeric channel written by a driver track.",
+          "type": "string"
+        },
+        "expr": {
+          "description": "Expr is the expression evaluated by a driver track.",
+          "type": "string"
+        },
+        "vars": {
+          "description": "Vars maps aliases to object channels used by a driver expression.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "upper": {
           "description": "Upper is the scene object ID of the first joint of an \"ik\" track's chain (the hip or shoulder), whose local rotation the track turns (required on \"ik\" tracks, refused on others).",
           "type": "string"
