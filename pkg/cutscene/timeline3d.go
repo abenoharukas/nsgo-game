@@ -492,6 +492,9 @@ func (p *TimelinePlayer) init3D(has2D, has3D bool) error {
 			if err := p.initAimTrack(ti, tr, hasScene3D); err != nil {
 				return err
 			}
+		case TrackSimulation:
+			// The format accepts simulation tracks ahead of their evaluator (#3264); refuse them here so a file never plays without its simulated motion.
+			return timelineFieldError(loaderr.Path("tracks", ti, "kind"), fmt.Sprintf("cutscene: track %d (simulation): TimelinePlayer does not play simulation tracks yet", ti))
 		}
 	}
 	return nil
