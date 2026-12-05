@@ -970,15 +970,49 @@ func checkClip(ti, ci int, tr *Track, cl *Clip, length time.Duration, clipIDs ma
 	case TrackIK:
 		return checkIKClip(cPath, prefix, cl)
 	case TrackCopy:
-		if strings.TrimSpace(cl.Target) == "" {
-			return loaderr.Errorf(loaderr.Join(cPath, "target"), "set target to the source scene object id", "%s (copy): requires target", prefix)
+		return checkCopyClip(cPath, prefix, cl)
+	}
+	return nil
+}
+
+func checkCopyClip(cPath, prefix string, cl *Clip) error {
+	if strings.TrimSpace(cl.Target) == "" {
+		return loaderr.Errorf(loaderr.Join(cPath, "target"), "set target to the source scene object id", "%s (copy): requires target", prefix)
+	}
+	for field, axes := range map[string]string{"location": cl.Location, "rotation": cl.Rotation, "scale": cl.Scale} {
+		seen := [3]bool{}
+		for _, axis := range axes {
+			var i int
+			switch axis {
+			case 'x':
+				i = 0
+			case 'y':
+				i = 1
+			case 'z':
+				i = 2
+			default:
+				return loaderr.Errorf(loaderr.Join(cPath, field), "use a distinct combination of x, y and z", "%s (copy): invalid %s axis %q", prefix, field, string(axis))
+			}
+			if seen[i] {
+				return loaderr.Errorf(loaderr.Join(cPath, field), "list each axis at most once", "%s (copy): duplicate %s axis %q", prefix, field, string(axis))
+			}
+			seen[i] = true
 		}
-		if cl.Location == "" && cl.Rotation == "" && cl.Scale == "" {
-			return loaderr.Errorf(cPath, "set location, rotation or scale axes", "%s (copy): requires at least one channel", prefix)
-		}
-		if cl.Mix != "" && cl.Mix != "replace" && cl.Mix != "add" {
-			return loaderr.Errorf(loaderr.Join(cPath, "mix"), "set mix to replace or add", "%s (copy): unknown mix %q", prefix, cl.Mix)
-		}
+	}
+	if cl.Location == "" && cl.Rotation == "" && cl.Scale == "" {
+		return loaderr.Errorf(cPath, "set location, rotation or scale axes", "%s (copy): requires at least one channel", prefix)
+	}
+	if cl.Mix != "" && cl.Mix != "replace" && cl.Mix != "add" {
+		return loaderr.Errorf(loaderr.Join(cPath, "mix"), "set mix to replace or add", "%s (copy): unknown mix %q", prefix, cl.Mix)
+	}
+	if cl.Offset != nil && cl.Location == "" {
+		return loaderr.Errorf(loaderr.Join(cPath, "offset"), "set location when using offset", "%s (copy): offset requires location", prefix)
+	}
+	if cl.Influence != nil && (math.IsNaN(float64(*cl.Influence)) || math.IsInf(float64(*cl.Influence), 0) || *cl.Influence <= 0 || *cl.Influence > 1) {
+		return loaderr.Errorf(loaderr.Join(cPath, "influence"), "set influence in (0, 1]", "%s (copy): influence must be in (0, 1]", prefix)
+	}
+	if err := checkEaseBlend(cPath, prefix, "copy", cl); err != nil {
+		return err
 	}
 	return nil
 }
