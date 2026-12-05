@@ -42,4 +42,12 @@ func TestGltfCameraDocRejectsNonFiniteValues(t *testing.T) {
 			t.Fatalf("non-finite orthographic value %v should use scene defaults: %+v", bad, d)
 		}
 	}
+	d := gltfCameraDoc(&gltf.Camera{Type: gltf.CameraPerspective, YFOV: math.Pi / 4, ZNear: float32(math.NaN()), ZFar: 80})
+	if d.Near != nil || d.Far == nil || d.FOV == nil {
+		t.Fatalf("mixed perspective values should filter independently: %+v", d)
+	}
+	d = gltfCameraDoc(&gltf.Camera{Type: gltf.CameraOrthographic, YMag: 6, ZNear: .1, ZFar: float32(math.Inf(1))})
+	if d.Near == nil || d.Far != nil || d.OrthoHeight == nil {
+		t.Fatalf("mixed orthographic values should filter independently: %+v", d)
+	}
 }
