@@ -21,8 +21,6 @@ type Point struct{ X, Y float64 }
 type Error struct {
 	// Index is the input index of the point that breaks the rule, or -1 when the rule is about the outline as a whole.
 	Index int
-	// Hole identifies the hole that failed, or -1 for the outer outline.
-	Hole int
 	// TooComplex is true when the outline has more than MaxPoints points, a complexity limit rather than invalid input.
 	TooComplex bool
 	// Reason describes the broken rule, such as "polygon has zero area".
@@ -148,44 +146,40 @@ func selfIntersecting(pts []Point) bool {
 	return false
 }
 
-// ValidateHoles validates inner outlines against an outer outline. It returns normalized rings only through errors; callers retain their original coordinates.
-func ValidateHoles(outer []Point, holes [][]Point) *Error {
-	normOuter, err := Normalize(outer)
-	if err != nil {
-		return err
-	}
+// NormalizeHoles checks holes against outer, an outline Normalize has returned: the outline's and holes' points together number at most MaxPoints, each hole is an outline Normalize accepts, every hole point lies strictly inside outer, no hole crosses or touches outer or another hole, and no hole lies inside another. It returns each hole normalized as Normalize does (counter-clockwise). On failure hole is the index of the hole at fault, or -1 for a rule about the holes as a whole (the point limit), and the error's Index is the point within that hole, or -1 for a rule about the whole hole.
+func NormalizeHoles(outer []Point, holes [][]Point) (norm [][]Point, hole int, err *Error) {
 	total := len(outer)
-	normHoles := make([][]Point, len(holes))
-	for h, ring := range holes {
+	for _, ring := range holes {
 		total += len(ring)
-		if total > MaxPoints {
-			return &Error{Hole: h, Reason: fmt.Sprintf("polygon has %d points (max %d)", total, MaxPoints), TooComplex: true}
-		}
+	}
+	if total > MaxPoints {
+		return nil, -1, &Error{Index: -1, TooComplex: true, Reason: fmt.Sprintf("polygon and its holes have %d points (max %d)", total, MaxPoints)}
+	}
+	norm = make([][]Point, len(holes))
+	for h, ring := range holes {
 		n, e := Normalize(ring)
 		if e != nil {
-			e.Hole = h
-			return e
+			return nil, h, e
 		}
-		normHoles[h] = n
 		for i, p := range ring {
-			if !pointInStrict(p, normOuter) {
-				return &Error{Hole: h, Index: i, Reason: "polygon hole must lie strictly inside the outer outline"}
+			if !pointInStrict(p, outer) {
+				return nil, h, &Error{Index: i, Reason: fmt.Sprintf("polygon hole point %d must lie strictly inside the outline", i)}
 			}
 		}
-		if ringsTouch(n, normOuter) {
-			return &Error{Hole: h, Reason: "polygon hole crosses or touches the outer outline"}
+		if ringsTouch(n, outer) {
+			return nil, h, &Error{Index: -1, Reason: "polygon hole crosses or touches the outline"}
 		}
-	}
-	for i := range normHoles {
-		for j := i + 1; j < len(normHoles); j++ {
-			if ringsTouch(normHoles[i], normHoles[j]) || pointInStrict(normHoles[i][0], normHoles[j]) || pointInStrict(normHoles[j][0], normHoles[i]) {
-				return &Error{Hole: j, Reason: "polygon holes cross, touch, or overlap"}
+		for g := range h {
+			if ringsTouch(norm[g], n) || pointInStrict(norm[g][0], n) || pointInStrict(n[0], norm[g]) {
+				return nil, h, &Error{Index: -1, Reason: fmt.Sprintf("polygon hole crosses, touches or contains hole %d", g)}
 			}
 		}
+		norm[h] = n
 	}
-	return nil
+	return norm, -1, nil
 }
 
+// pointInStrict reports whether p lies inside ring and not on its boundary.
 func pointInStrict(p Point, ring []Point) bool {
 	inside := false
 	for i, a := range ring {
@@ -199,6 +193,8 @@ func pointInStrict(p Point, ring []Point) bool {
 	}
 	return inside
 }
+
+// ringsTouch reports whether an edge of a crosses or touches an edge of b.
 func ringsTouch(a, b []Point) bool {
 	for i, p := range a {
 		q := a[(i+1)%len(a)]
