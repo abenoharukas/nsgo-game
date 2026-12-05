@@ -1224,39 +1224,106 @@ func (p *TimelinePlayer) evalDriverTracks(at time.Duration) {
 		if tr.Kind != TrackDriver {
 			continue
 		}
+		vars := map[string]expr.Kind{"t": expr.KindNumber, "local": expr.KindNumber, "self": expr.KindNumber, "pi": expr.KindNumber}
+		for id := range p.docObjects {
+			for _, ch := range driverChannels {
+				vars[id+"."+ch] = expr.KindNumber
+			}
+		}
+		for name, path := range tr.Vars {
+			vars[name] = expr.KindNumber
+			vars[path] = expr.KindNumber
+		}
+		funcs := map[string]expr.Func{
+			"sin": {Params: []expr.Kind{expr.KindNumber}, Result: expr.KindNumber, Call: func(a []expr.Value) (expr.Value, error) {
+				v, _ := a[0].AsNumber()
+				return expr.Number(math.Sin(v)), nil
+			}},
+			"cos": {Params: []expr.Kind{expr.KindNumber}, Result: expr.KindNumber, Call: func(a []expr.Value) (expr.Value, error) {
+				v, _ := a[0].AsNumber()
+				return expr.Number(math.Cos(v)), nil
+			}},
+			"tan": {Params: []expr.Kind{expr.KindNumber}, Result: expr.KindNumber, Call: func(a []expr.Value) (expr.Value, error) {
+				v, _ := a[0].AsNumber()
+				return expr.Number(math.Tan(v)), nil
+			}},
+			"sqrt": {Params: []expr.Kind{expr.KindNumber}, Result: expr.KindNumber, Call: func(a []expr.Value) (expr.Value, error) {
+				v, _ := a[0].AsNumber()
+				if v < 0 {
+					return expr.Value{}, fmt.Errorf("sqrt of negative number")
+				}
+				return expr.Number(math.Sqrt(v)), nil
+			}},
+			"atan2": {Params: []expr.Kind{expr.KindNumber, expr.KindNumber}, Result: expr.KindNumber, Call: func(a []expr.Value) (expr.Value, error) {
+				y, _ := a[0].AsNumber()
+				x, _ := a[1].AsNumber()
+				return expr.Number(math.Atan2(y, x)), nil
+			}},
+			"pow": {Params: []expr.Kind{expr.KindNumber, expr.KindNumber}, Result: expr.KindNumber, Call: func(a []expr.Value) (expr.Value, error) {
+				x, _ := a[0].AsNumber()
+				y, _ := a[1].AsNumber()
+				return expr.Number(math.Pow(x, y)), nil
+			}},
+			"lerp": {Params: []expr.Kind{expr.KindNumber, expr.KindNumber, expr.KindNumber}, Result: expr.KindNumber, Call: func(a []expr.Value) (expr.Value, error) {
+				a0, _ := a[0].AsNumber()
+				a1, _ := a[1].AsNumber()
+				t, _ := a[2].AsNumber()
+				return expr.Number(a0 + (a1-a0)*t), nil
+			}},
+		}
+		e, err := expr.ParseVars(tr.Expr, vars, funcs)
+		if err != nil {
+			continue
+		}
 		for _, cl := range tr.Clips {
 			start, dur := time.Duration(cl.Start), time.Duration(cl.Duration)
 			end := start + dur
 			if at < start || (at >= end && !cl.Hold) {
 				continue
 			}
-			vars := map[string]expr.Kind{}
-			for name := range tr.Vars {
-				vars[name] = expr.KindNumber
+			local := at - start
+			if local > dur {
+				local = dur
 			}
-			e, err := expr.ParseVars(tr.Expr, vars, nil)
-			if err != nil {
+			weight := clipBlendWeight(local, dur, time.Duration(cl.EaseIn), time.Duration(cl.EaseOut), cl.Easing)
+			if weight <= 0 {
 				continue
 			}
-			env := &expr.Env{Vars: func(name string) (expr.Value, bool) {
-				path, ok := tr.Vars[name]
-				if !ok {
-					return expr.Value{}, false
+			env := &expr.Env{Funcs: funcs, Vars: func(name string) (expr.Value, bool) {
+				switch name {
+				case "t":
+					return expr.Number(at.Seconds()), true
+				case "local":
+					return expr.Number(local.Seconds()), true
+				case "pi":
+					return expr.Number(math.Pi), true
+				case "self":
+					v, ok := p.driverValue(tr.Target + "." + tr.Property)
+					return expr.Number(v), ok
 				}
-				v, ok := p.driverValue(path)
+				path, ok := tr.Vars[name]
+				if ok {
+					name = path
+				}
+				v, ok := p.driverValue(name)
 				return expr.Number(v), ok
 			}}
 			v, err := e.Number(env)
 			if err != nil {
 				continue
 			}
-			w := clipBlendWeight(at-start, dur, time.Duration(cl.EaseIn), time.Duration(cl.EaseOut), cl.Easing)
+			p.applyAnimNumeric(tr.Target, tr.Property, v, weight)
+			if bo := p.builtObjects[tr.Target]; bo != nil {
+				bo.Sync()
+			}
 			if p.target.OnDriver != nil {
-				p.target.OnDriver(tr.Target, tr.Property, v, w)
+				p.target.OnDriver(tr.Target, tr.Property, v, weight)
 			}
 		}
 	}
 }
+
+var driverChannels = []string{"x", "y", "posZ", "originX", "originY", "rotation", "rotX", "rotY", "rotZ", "scaleX", "scaleY", "scaleZ", "alpha"}
 
 func (p *TimelinePlayer) driverValue(path string) (float64, bool) {
 	parts := strings.Split(path, ".")
