@@ -1388,6 +1388,7 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 		ReflectionProbe:  m.mergeReflectionProbe(st, ctx, fn("reflectionProbe"), b.ReflectionProbe, o.ReflectionProbe, t.ReflectionProbe),
 		LightProbeGrid:   m.mergeLightProbeGrid(st, ctx, fn("lightProbeGrid"), b.LightProbeGrid, o.LightProbeGrid, t.LightProbeGrid),
 		FogVolume:        m.mergeFogVolume(st, ctx, fn("fogVolume"), b.FogVolume, o.FogVolume, t.FogVolume),
+		SmokeDomain:      m.mergeSmokeDomain(st, ctx, fn("smokeDomain"), b.SmokeDomain, o.SmokeDomain, t.SmokeDomain),
 		CSG:              mergeScene3DPtr(m, st, ctx, fn("csg"), b.CSG, o.CSG, t.CSG),
 		Sound:            mergePtr(m, st, ctx, fn("sound"), b.Sound, o.Sound, t.Sound),
 		SoundZone:        mergePtr(m, st, ctx, fn("soundZone"), b.SoundZone, o.SoundZone, t.SoundZone),
@@ -1973,6 +1974,20 @@ func (m *sceneMerger) mergeFogVolume(st *sideTracker, ctx conflictCtx, prefix st
 		Anisotropy:    mergeScalar(m, st, ctx, prefix+".anisotropy", b.Anisotropy, ours.Anisotropy, theirs.Anisotropy),
 	}
 }
+func (m *sceneMerger) mergeSmokeDomain(st *sideTracker, ctx conflictCtx, prefix string, base, ours, theirs *SmokeDomainDoc) *SmokeDomainDoc {
+	if reflect.DeepEqual(ours, theirs) {
+		return ours.Clone()
+	}
+	if reflect.DeepEqual(ours, base) {
+		return theirs.Clone()
+	}
+	if reflect.DeepEqual(theirs, base) {
+		return ours.Clone()
+	}
+	m.addConflict(MergeConflict{Kind: ConflictField, Scope: ctx.scope, Layer: ctx.layer, Object: ctx.object, Target: ctx.target, Field: prefix, Message: "smokeDomain changed on both sides", Base: toYAMLValue(base), Ours: toYAMLValue(ours), Theirs: toYAMLValue(theirs)})
+	return ours.Clone()
+}
+
 func (m *sceneMerger) mergeAnyMap(st *sideTracker, ctx conflictCtx, prefix string, base, ours, theirs map[string]any) map[string]any {
 	keys := unionKeys(base, ours, theirs)
 	if len(keys) == 0 {
@@ -3473,6 +3488,7 @@ func cloneObjectOverride(o ObjectOverride) ObjectOverride {
 		ReflectionProbe:  o.ReflectionProbe.Clone(),
 		LightProbeGrid:   o.LightProbeGrid.Clone(),
 		FogVolume:        o.FogVolume.Clone(),
+		SmokeDomain:      o.SmokeDomain.Clone(),
 		CSG:              cloneScene3D(o.CSG),
 		Sound:            clonePtr(o.Sound),
 		SoundZone:        clonePtr(o.SoundZone),
@@ -3527,6 +3543,7 @@ func cloneObjectOwn(o *ObjectDoc) *ObjectDoc {
 	cp.ReflectionProbe = o.ReflectionProbe.Clone()
 	cp.LightProbeGrid = o.LightProbeGrid.Clone()
 	cp.FogVolume = o.FogVolume.Clone()
+	cp.SmokeDomain = o.SmokeDomain.Clone()
 	cp.CSG = cloneScene3D(o.CSG)
 	cp.Sound = clonePtr(o.Sound)
 	cp.SoundZone = clonePtr(o.SoundZone)

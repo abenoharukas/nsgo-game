@@ -1,0 +1,1 @@
+- Add version 4 `smokeDomain` scene format documents with deterministic simulation settings, fire ramps, and source declarations.
