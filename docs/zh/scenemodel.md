@@ -243,3 +243,6 @@ world.Root().RemoveChild(projNode)
 ### 管线预热
 
 `NewRenderer` 通过设备上已连接的管线缓存编译；设备没有缓存时，它用 `render3d.AttachPipelineCache` 连接一个，因此第二次启动会从 `cx.CacheDir()/pipelines` 读取已编译的管线。游戏先连接的缓存会被保留，并由该设备上的所有渲染器共用。在加载阶段构造渲染器，使内置的 lit 管线在第一帧前完成编译。如果游戏会切换到 `ShadingUnlit`，设置 `RendererOptions.PrecompileUnlit`，让 `NewRenderer` 一并创建这组管线，游戏过程中的 `SetShading` 就不会再编译。`PipelineCacheStats` 报告缓存的命中、未命中与编译次数。
+
+
+环境 glow 会解析到 `Built.Environment.Bloom`，并在 `HasBloom` 为真时于色调映射前应用；省略字段采用 `DefaultBloomConfig` 默认值，显式零值保持不变。普通 `emissive` 每通道上限为 1.0，更高阈值需使用 `emissiveMap.strength` 或 glTF `KHR_materials_emissive_strength`。

@@ -1606,6 +1606,8 @@ if _, err := fvPass.Prepare(dev, cam, float32(w), float32(h), lights, dirShadow,
 
 天空文档除 `color`、`gradient` 与 `hdr` 外还支持 `procedural` 与 `physical` 类型，可设置 `top`（CSS 颜色，其他类型会拒绝）、`horizonCurve`、`rotation`、`update`（`automatic`、`incremental`、`everyFrame`）、`radianceSize`（取值 `[16, 2048]`）与 `sunDiskScale`。解析时会拒绝未知的更新模式、超出范围的尺寸以及负数或非有限值。场景格式为天空烘焙器记录这些天空；`scenemodel` 目前尚不为它们绘制天空或生成基于图像的光照。
 
+场景环境的 `glow` 会解析为 `Built.Environment.Bloom`；强度为正时，渲染器在色调映射前应用泛光。省略的 glow 字段使用 `render3d.DefaultBloomConfig` 的默认值，显式写入的零值仍保持禁用。普通材质的 `emissive` 每个通道最多为 1.0；若阈值高于 1，应使用 `emissiveMap.strength` 或 glTF `KHR_materials_emissive_strength`。
+
 ## GPU 调试分组、帧捕获与实时资源列表
 
 `render3d` 的每个渲染通道与绘制分组都会通过 NSGo GPU 调试分组（`PushDebugGroup`/`PopDebugGroup`）打标，让 Xcode、RenderDoc 与 WebGPU 抓帧清晰区分阴影、天空盒、不透明/透明几何体、多视口与后处理阶段，且在发布构建中零运行时开销。
