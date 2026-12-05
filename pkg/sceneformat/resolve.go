@@ -671,6 +671,8 @@ func (ov *ObjectOverride) applyTo(o *ObjectDoc) {
 	}
 	if ov.FogVolume != nil {
 		o.FogVolume = ov.FogVolume.Clone()
+	}
+	if ov.SmokeDomain != nil {
 		o.SmokeDomain = ov.SmokeDomain.Clone()
 	}
 	if ov.CSG != nil {

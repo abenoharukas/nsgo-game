@@ -1974,18 +1974,11 @@ func (m *sceneMerger) mergeFogVolume(st *sideTracker, ctx conflictCtx, prefix st
 		Anisotropy:    mergeScalar(m, st, ctx, prefix+".anisotropy", b.Anisotropy, ours.Anisotropy, theirs.Anisotropy),
 	}
 }
-func (m *sceneMerger) mergeSmokeDomain(st *sideTracker, ctx conflictCtx, prefix string, base, ours, theirs *SmokeDomainDoc) *SmokeDomainDoc {
-	if reflect.DeepEqual(ours, theirs) {
-		return ours.Clone()
-	}
-	if reflect.DeepEqual(ours, base) {
-		return theirs.Clone()
-	}
-	if reflect.DeepEqual(theirs, base) {
-		return ours.Clone()
-	}
-	m.addConflict(MergeConflict{Kind: ConflictField, Scope: ctx.scope, Layer: ctx.layer, Object: ctx.object, Target: ctx.target, Field: prefix, Message: "smokeDomain changed on both sides", Base: toYAMLValue(base), Ours: toYAMLValue(ours), Theirs: toYAMLValue(theirs)})
-	return ours.Clone()
+
+// mergeSmokeDomain merges a smoke domain as one value: a change on one side wins, and changes on both sides that differ conflict. Sources have no IDs to match list entries by, so a field-by-field merge could not tell an edited source from a replaced one.
+func (m *sceneMerger) mergeSmokeDomain(st *sideTracker, ctx conflictCtx, field string, base, ours, theirs *SmokeDomainDoc) *SmokeDomainDoc {
+	// mergeScene3DPtr copies the struct only; Clone copies its slices too.
+	return mergeScene3DPtr(m, st, ctx, field, base, ours, theirs).Clone()
 }
 
 func (m *sceneMerger) mergeAnyMap(st *sideTracker, ctx conflictCtx, prefix string, base, ours, theirs map[string]any) map[string]any {
@@ -2613,6 +2606,7 @@ func (m *sceneMerger) mergeObjectFields(st *sideTracker, ctx conflictCtx, b, o, 
 		ReflectionProbe:  m.mergeReflectionProbe(st, ctx, "reflectionProbe", b.ReflectionProbe, o.ReflectionProbe, t.ReflectionProbe),
 		LightProbeGrid:   m.mergeLightProbeGrid(st, ctx, "lightProbeGrid", b.LightProbeGrid, o.LightProbeGrid, t.LightProbeGrid),
 		FogVolume:        m.mergeFogVolume(st, ctx, "fogVolume", b.FogVolume, o.FogVolume, t.FogVolume),
+		SmokeDomain:      m.mergeSmokeDomain(st, ctx, "smokeDomain", b.SmokeDomain, o.SmokeDomain, t.SmokeDomain),
 		CSG:              mergeScene3DPtr(m, st, ctx, "csg", b.CSG, o.CSG, t.CSG),
 		Sound:            mergePtr(m, st, ctx, "sound", b.Sound, o.Sound, t.Sound),
 		SoundZone:        mergePtr(m, st, ctx, "soundZone", b.SoundZone, o.SoundZone, t.SoundZone),
@@ -3241,6 +3235,7 @@ func objectOverrideEqual(a, b ObjectOverride) bool {
 		reflectionProbeEqual(a.ReflectionProbe, b.ReflectionProbe) &&
 		lightProbeGridEqual(a.LightProbeGrid, b.LightProbeGrid) &&
 		fogVolumeEqual(a.FogVolume, b.FogVolume) &&
+		reflect.DeepEqual(a.SmokeDomain, b.SmokeDomain) &&
 		reflect.DeepEqual(a.CSG, b.CSG) &&
 		ptrEqual(a.Sound, b.Sound) &&
 		ptrEqual(a.SoundZone, b.SoundZone) &&
@@ -3310,6 +3305,7 @@ func objectOwnEqual(a, b *ObjectDoc) bool {
 		reflectionProbeEqual(a.ReflectionProbe, b.ReflectionProbe) &&
 		lightProbeGridEqual(a.LightProbeGrid, b.LightProbeGrid) &&
 		fogVolumeEqual(a.FogVolume, b.FogVolume) &&
+		reflect.DeepEqual(a.SmokeDomain, b.SmokeDomain) &&
 		reflect.DeepEqual(a.CSG, b.CSG) &&
 		ptrEqual(a.Sound, b.Sound) &&
 		ptrEqual(a.SoundZone, b.SoundZone) &&
