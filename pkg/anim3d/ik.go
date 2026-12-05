@@ -306,47 +306,58 @@ func SolveCCD(joints []math3d.Vec3, target math3d.Vec3, iterations int, toleranc
 	return out
 }
 
-// SolveChainRotations converts solved chain positions into local joint rotations.
-// local contains the original root-to-tip local transforms and solved contains
-// positions in the root parent's space. The tip rotation is returned unchanged.
-// The conversion preserves each joint's existing twist while aiming each segment
-// at its solved direction. Input slices are not mutated.
+// SolveChainRotations converts solved chain positions into new local joint rotations, the step ChainIK's FABRIK solve takes after it moves the points.
+//
+// local holds the chain's local transforms from root to tip, and solved holds the solved positions in the space of the root's parent, one per joint. Going from the root, each joint but the tip is turned by the shortest arc that points its bone from where its child now is to the child's solved position, which keeps the joint's twist, and the joints below it are carried along before the next one is turned. The tip's rotation is returned unchanged. The positions are rebuilt with math3d.Transform.Mul, so every joint but the last two must scale its axes alike for them to match a drawn world matrix. Input slices are not mutated; nil is returned when the lengths differ or are zero.
 func SolveChainRotations(local []math3d.Transform, solved []math3d.Vec3) []math3d.Quat {
-	if len(local) == 0 || len(local) != len(solved) {
+	n := len(local)
+	if n == 0 || n != len(solved) {
 		return nil
 	}
-	rotations := make([]math3d.Quat, len(local))
-	positions := make([]math3d.Vec3, len(local))
-	worldRotations := make([]math3d.Quat, len(local))
-	parent := math3d.TransformIdentity()
-	for i, tr := range local {
-		parent = parent.Mul(tr)
-		positions[i] = parent.Pos
-		worldRotations[i] = parent.Rot
-		rotations[i] = tr.Rot
-		if !positions[i].IsFinite() || math.IsNaN(float64(worldRotations[i].W)) || math.IsInf(float64(worldRotations[i].W), 0) {
+	chain := make([]math3d.Transform, n)
+	copy(chain, local)
+	rotations := make([]math3d.Quat, n)
+	for i := range chain {
+		rotations[i] = chain[i].Rot
+	}
+	world := make([]math3d.Transform, n)
+	fk := func(from int) {
+		parent := math3d.TransformIdentity()
+		if from > 0 {
+			parent = world[from-1]
+		}
+		for j := from; j < n; j++ {
+			parent = parent.Mul(chain[j])
+			world[j] = parent
+		}
+	}
+	fk(0)
+	for i := range world {
+		if !world[i].Pos.IsFinite() || !isQuatFinite(world[i].Rot) {
 			return rotations
 		}
 	}
-	for i := range len(local) - 1 {
-		curDir := positions[i+1].Sub(positions[i])
-		wantDir := solved[i+1].Sub(solved[i])
+	for i := range n - 1 {
+		curDir := world[i+1].Pos.Sub(world[i].Pos)
+		wantDir := solved[i+1].Sub(world[i].Pos)
 		if curDir.LenSq() < 1e-12 || wantDir.LenSq() < 1e-12 || !wantDir.IsFinite() {
 			continue
 		}
-		delta := quatFromTo(curDir, wantDir, arbitraryPerpendicular(curDir.Norm()))
-		worldRotations[i] = delta.Mul(worldRotations[i]).Norm()
 		parentRot := math3d.QuatIdentity()
 		if i > 0 {
-			parentRot = worldRotations[i-1]
+			parentRot = world[i-1].Rot
 		}
-		rotations[i] = parentRot.Inverse().Mul(worldRotations[i]).Norm()
-		for j := i + 1; j < len(local); j++ {
-			positions[j] = positions[i].Add(delta.RotateVec3(positions[j].Sub(positions[i])))
-			worldRotations[j] = delta.Mul(worldRotations[j]).Norm()
-		}
+		chain[i].Rot = aimJointLocal(parentRot, chain[i].Rot, curDir, wantDir, arbitraryPerpendicular(curDir.Norm()))
+		rotations[i] = chain[i].Rot
+		fk(i)
 	}
 	return rotations
+}
+
+// aimJointLocal returns the local rotation that turns a joint, whose parent has world rotation parentRot and whose local rotation is localRot, by the shortest arc from curDir to wantDir in world space (fallback is the half-turn axis when they are opposite). SolveChainRotations and ChainIK's FABRIK and CCD solves share it.
+func aimJointLocal(parentRot, localRot math3d.Quat, curDir, wantDir, fallback math3d.Vec3) math3d.Quat {
+	deltaWorld := quatFromTo(curDir, wantDir, fallback)
+	return parentRot.Inverse().Mul(deltaWorld).Mul(parentRot).Mul(localRot).Norm()
 }
 
 func orthogonalToward(v, unitAxis math3d.Vec3) math3d.Vec3 {
