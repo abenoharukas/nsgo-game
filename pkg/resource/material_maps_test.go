@@ -72,10 +72,23 @@ func TestMaterialMapsRejectUnknownAndBadPaths(t *testing.T) {
 	}
 }
 
+func TestMaterialAcceptsBoundaryTransmissionAndIOR(t *testing.T) {
+	for _, extra := range []string{"transmission: 0\nior: 1\n", "transmission: 1\nior: 1\n"} {
+		if _, err := resource.Parse([]byte("type: material\nversion: 1\n" + extra)); err != nil {
+			t.Fatalf("Parse(%q) = %v, want nil", extra, err)
+		}
+	}
+}
+
 func TestMaterialMapsRefuseNonFiniteControls(t *testing.T) {
 	for _, tc := range []struct{ name, extra, field string }{
 		{"transmission above 1", "transmission: 2\n", "transmission"},
 		{"invalid ior", "ior: 0.5\n", "ior"},
+		{"negative transmission", "transmission: -0.1\n", "transmission"},
+		{"NaN transmission", "transmission: .nan\n", "transmission"},
+		{"negative ior", "ior: -1\n", "ior"},
+		{"NaN ior", "ior: .nan\n", "ior"},
+		{"infinite ior", "ior: .inf\n", "ior"},
 		{"NaN normal scale", "normalMap:\n  texture: textures/n.png\n  scale: .nan\n", "normalMap.scale"},
 		{"negative emission strength", "emissiveMap:\n  texture: textures/e.png\n  strength: -1\n", "emissiveMap.strength"},
 		{"NaN toon bands", "toon:\n  bands: .nan\n", "toon.bands"},

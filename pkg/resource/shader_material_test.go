@@ -57,6 +57,8 @@ func TestShaderMaterialRefusesMixedAndInvalidParams(t *testing.T) {
 	for _, tc := range []struct{ name, extra, field string }{
 		{"normal map with shader", "normalMap:\n  texture: textures/n.png\n", "normalMap"},
 		{"orm map with shader", "ormMap: textures/orm.png\n", "ormMap"},
+		{"transmission with shader", "transmission: 0.5\n", "transmission"},
+		{"ior with shader", "ior: 1.5\n", "ior"},
 		{"emissive with shader", "emissive: '#ff0000'\n", "emissive"},
 		{"shading with shader", "shading: toon\n", "shading"},
 		{"toon with shader", "toon:\n  bands: 3\n", "toon"},
