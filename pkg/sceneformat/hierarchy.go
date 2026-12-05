@@ -329,11 +329,11 @@ func ObjectLocalTransform3D(o *ObjectDoc) math3d.Transform {
 		return math3d.TransformIdentity()
 	}
 	rot := math3d.QuatIdentity()
-	o.RotX, o.RotY, o.RotZ = rx, ry, rz
-	if o.RotX != 0 || o.RotY != 0 || o.RotZ != 0 {
-		rx := math3d.QuatFromAxisAngle(math3d.Vec3{X: 1}, o.RotX)
-		ry := math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, o.RotY)
-		rz := math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, o.RotZ)
+	rx, ry, rz = cl(rx, "rotX"), cl(ry, "rotY"), cl(rz, "rotZ")
+	if rx != 0 || ry != 0 || rz != 0 {
+		rx := math3d.QuatFromAxisAngle(math3d.Vec3{X: 1}, rx)
+		ry := math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, ry)
+		rz := math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, rz)
 		rot = rz.Mul(ry).Mul(rx)
 	}
 	x, y, z, rx, ry, rz := o.X, o.Y, o.PosZ, o.RotX, o.RotY, o.RotZ
