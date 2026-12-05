@@ -1,0 +1,1 @@
+- Add the built-in `joint3d` scene component schema for authoring rigid-body constraints.
