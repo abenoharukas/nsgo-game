@@ -621,6 +621,9 @@ func (ov *ObjectOverride) applyTo(o *ObjectDoc) {
 	setPointer(&o.ScaleZ, ov.ScaleZ)
 	setValue(&o.Depth, ov.Depth)
 	setValue(&o.Mesh, ov.Mesh)
+	if ov.Subdivide != nil {
+		o.Subdivide = ov.Subdivide
+	}
 	setValue(&o.Model, ov.Model)
 	setValue(&o.ModelNode, ov.ModelNode)
 	setValue(&o.ModelMesh, ov.ModelMesh)

@@ -976,6 +976,11 @@ type Path3DPoint struct {
 }
 
 // ObjectDoc is one entity or visual object placed on a layer.
+type SubdivideDoc struct {
+	Levels int `yaml:"levels" schema:"minimum=1,maximum=3"`
+}
+
+// ObjectDoc describes a scene object.
 type ObjectDoc struct {
 	// ID uniquely identifies the object across the entire scene.
 	ID string `yaml:"id" schema:"required,minLength=1"`
@@ -1007,6 +1012,8 @@ type ObjectDoc struct {
 	Depth float32 `yaml:"depth,omitempty" schema:"minimum=0"`
 	// Mesh optionally names the built-in primitive the object draws in 3D: "box", "sphere", "plane", "capsule" or "cylinder" (MeshPrimitives lists them, and package scenemodel builds them). It cannot be combined with Model; scale the object to size the primitive.
 	Mesh string `yaml:"mesh,omitempty" schema:"enum=box|sphere|plane|capsule|cylinder"`
+	// Subdivide optionally applies Loop subdivision to mesh or CSG geometry.
+	Subdivide *SubdivideDoc `yaml:"subdivide,omitempty"`
 	// Model optionally names the glTF 2.0 model the object draws in 3D, a .gltf or .glb file named by its slash-separated path from the project root, such as "models/crate.glb". Without ModelNode or ModelMesh the object draws every node of the model's default scene; package scenemodel loads it through a ModelResolver. Version 2.
 	Model string `yaml:"model,omitempty"`
 	// ModelNode optionally names one node of Model, the first with that name in the file, which the object draws with its descendants in place of the whole model; the object's own transform replaces the node's. It requires Model and cannot be combined with ModelMesh. Version 2.
@@ -1141,6 +1148,8 @@ type ObjectOverride struct {
 	Depth *float32 `yaml:"depth,omitempty" schema:"minimum=0"`
 	// Mesh replaces the built-in 3D primitive the object draws; "" removes it, as an override that gives the object a Model in place of a primitive must.
 	Mesh *string `yaml:"mesh,omitempty" schema:"enum=|box|sphere|plane|capsule|cylinder"`
+	// Subdivide replaces subdivision settings.
+	Subdivide *SubdivideDoc `yaml:"subdivide,omitempty"`
 	// Model replaces the glTF model the object draws, a slash-separated path from the project root.
 	Model *string `yaml:"model,omitempty"`
 	// ModelNode replaces the node of the model the object draws.
@@ -2670,6 +2679,17 @@ func IsTerrainPath(p string) bool {
 
 // validateModel checks the 3D look fields of o, found at path in the document; where names it in errors.
 func validateModel(p []string, where string, o *ObjectDoc) error {
+	if o.Subdivide != nil {
+		if o.Subdivide.Levels < 1 || o.Subdivide.Levels > 3 {
+			return fieldErr(at(p, "subdivide", "levels"), "sceneformat: %s subdivision levels must be in [1, 3]", where)
+		}
+		if o.Model != "" {
+			return fieldErr(at(p, "subdivide"), "sceneformat: %s subdivision cannot be used with model", where)
+		}
+		if o.Mesh == "" && o.CSG == nil {
+			return fieldErr(at(p, "subdivide"), "sceneformat: %s subdivision requires mesh or csg", where)
+		}
+	}
 	if o.Mesh != "" && !slices.Contains(meshPrimitives, o.Mesh) {
 		return fieldErr(at(p, "mesh"), "sceneformat: %s mesh %q is not a built-in primitive (want one of %s); name a glTF file in model instead", where, o.Mesh, strings.Join(meshPrimitives, ", "))
 	}
