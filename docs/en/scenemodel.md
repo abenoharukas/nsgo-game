@@ -243,3 +243,7 @@ A model's import sidecar can record clip slices and material remaps beside the g
 ### Pipeline warm-up
 
 `NewRenderer` compiles through the pipeline cache attached to the device, and attaches one with `render3d.AttachPipelineCache` when the device has none, so a second launch reads the compiled pipelines from `cx.CacheDir()/pipelines`. A cache the game attached first is kept and shared by every renderer on the device. Construct the renderer during loading so its built-in lit pipeline is compiled before the first frame. If a game switches to `ShadingUnlit`, set `RendererOptions.PrecompileUnlit` so `NewRenderer` creates that set too and `SetShading` compiles nothing during play. `PipelineCacheStats` reports the cache's hits, misses and compilations.
+
+### glTF animation export contract
+
+Future scene exporters can validate sampled animations with `gltf.Animation.ValidateForExport`. The contract requires a name, supported translation/rotation/scale/weights paths, strictly increasing finite keyframe times, and value arrays matching interpolation and stride. Sampling remains the caller's responsibility; this helper does not mutate or reorder channels.
