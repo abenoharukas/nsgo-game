@@ -468,7 +468,7 @@ func TestPostTargetDeterministicOnFullAndNoGPUComputeProfiles(t *testing.T) {
 }
 
 func TestPostTargetGlowNeedsRecordBloomAndSurvivesResize(t *testing.T) {
-	built := buildDoc(t, glowDoc(&sceneformat.GlowDoc{Threshold: 1.5, Intensity: 2, Radius: 3}), nil)
+	built := buildDoc(t, glowDoc(glowAt(1.5)), nil)
 	if !built.Environment.HasBloom {
 		t.Fatal("Built.Environment.HasBloom = false for a glow with positive intensity")
 	}

@@ -140,6 +140,17 @@ func glowDoc(glow *sceneformat.GlowDoc) *sceneformat.SceneDoc {
 	return doc
 }
 
+// glowAt is a full-resolution glow with a hard cutoff at threshold, intensity 2 and a 3-pixel radius.
+func glowAt(threshold float32) *sceneformat.GlowDoc {
+	return &sceneformat.GlowDoc{
+		Intensity: sceneformat.Float32(2),
+		Threshold: sceneformat.Float32(threshold),
+		SoftKnee:  sceneformat.Float32(0),
+		Radius:    sceneformat.Int(3),
+		HalfRes:   sceneformat.Bool(false),
+	}
+}
+
 func TestRenderImageAppliesEnvironmentGlow(t *testing.T) {
 	const w, h = 96, 64
 	for _, msaa := range []int{1, 4} {
@@ -150,7 +161,7 @@ func TestRenderImageAppliesEnvironmentGlow(t *testing.T) {
 				t.Fatalf("RenderImage without glow: %v", err)
 			}
 			// A threshold above 1 selects only HDR radiance, which an image tone-mapped to 8 bits no longer has.
-			glowing, err := scenemodel.RenderImage(glowDoc(&sceneformat.GlowDoc{Threshold: 1.5, Intensity: 2, Radius: 3}), nil, scenemodel.RenderImageOptions{Width: w, Height: h, MSAA: msaa})
+			glowing, err := scenemodel.RenderImage(glowDoc(glowAt(1.5)), nil, scenemodel.RenderImageOptions{Width: w, Height: h, MSAA: msaa})
 			if err != nil {
 				t.Fatalf("RenderImage with glow: %v", err)
 			}
@@ -181,7 +192,7 @@ func TestRenderImageGlowRespectsThreshold(t *testing.T) {
 		t.Fatalf("RenderImage without glow: %v", err)
 	}
 	// Nothing in the scene reaches this threshold, so the bloom pass adds nothing.
-	high, err := scenemodel.RenderImage(glowDoc(&sceneformat.GlowDoc{Threshold: 1000, Intensity: 2, Radius: 3}), nil, scenemodel.RenderImageOptions{Width: w, Height: h})
+	high, err := scenemodel.RenderImage(glowDoc(glowAt(1000)), nil, scenemodel.RenderImageOptions{Width: w, Height: h})
 	if err != nil {
 		t.Fatalf("RenderImage with a high threshold: %v", err)
 	}
@@ -203,7 +214,7 @@ func TestRenderImageGlowEdgeCases(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenderImage unlit: %v", err)
 	}
-	unlitGlow, err := scenemodel.RenderImage(glowDoc(&sceneformat.GlowDoc{Intensity: 2, Radius: 3}), nil, scenemodel.RenderImageOptions{Width: w, Height: h, Shading: scenemodel.ShadingUnlit})
+	unlitGlow, err := scenemodel.RenderImage(glowDoc(glowAt(0)), nil, scenemodel.RenderImageOptions{Width: w, Height: h, Shading: scenemodel.ShadingUnlit})
 	if err != nil {
 		t.Fatalf("RenderImage unlit with glow: %v", err)
 	}
