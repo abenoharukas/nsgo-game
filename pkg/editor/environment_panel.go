@@ -660,6 +660,36 @@ func environmentPanelBody(cx *core.Scope, ed *Editor, rev *core.Signal[uint64]) 
 	}
 }
 
+// setLightKind switches l to kind and resets the fields the new kind refuses, so the scene stays valid.
+func setLightKind(l *sceneformat.LightDoc, kind sceneformat.LightKind) {
+	l.Kind = kind
+	if kind != sceneformat.LightArea {
+		l.Size = nil
+	}
+	switch kind {
+	case sceneformat.LightDirectional:
+		l.Range = 0
+		l.InnerCone = 0
+		l.OuterCone = nil
+	case sceneformat.LightPoint:
+		l.InnerCone = 0
+		l.OuterCone = nil
+		if l.Range <= 0 {
+			l.Range = 10
+		}
+	case sceneformat.LightSpot:
+		if l.Range <= 0 {
+			l.Range = 12
+		}
+		if l.OuterCone == nil {
+			l.OuterCone = sceneformat.Float32(30)
+		}
+		if l.InnerCone > *l.OuterCone {
+			l.InnerCone = *l.OuterCone
+		}
+	}
+}
+
 // light3DInspectorFields returns the inspector rows for objID's 3D light component.
 func light3DInspectorFields(ed *Editor, rev *core.Signal[uint64], objID string, disabled func() bool, fieldRow func(string, core.Node) core.Node) []core.Node {
 	obj, _ := ed.FindResolvedObject(objID)
@@ -711,31 +741,7 @@ func light3DInspectorFields(ed *Editor, rev *core.Signal[uint64], objID string, 
 				return ""
 			},
 			OnChange: func(v string) {
-				mutate(func(l *sceneformat.LightDoc) {
-					l.Kind = sceneformat.LightKind(v)
-					switch l.Kind {
-					case sceneformat.LightDirectional:
-						l.Range = 0
-						l.InnerCone = 0
-						l.OuterCone = nil
-					case sceneformat.LightPoint:
-						l.InnerCone = 0
-						l.OuterCone = nil
-						if l.Range <= 0 {
-							l.Range = 10
-						}
-					case sceneformat.LightSpot:
-						if l.Range <= 0 {
-							l.Range = 12
-						}
-						if l.OuterCone == nil {
-							l.OuterCone = sceneformat.Float32(30)
-						}
-						if l.InnerCone > *l.OuterCone {
-							l.InnerCone = *l.OuterCone
-						}
-					}
-				})
+				mutate(func(l *sceneformat.LightDoc) { setLightKind(l, sceneformat.LightKind(v)) })
 			},
 		}),
 		fieldRow(ed.T("envPanel.light.color"), ui.Input{
