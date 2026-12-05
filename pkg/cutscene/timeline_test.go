@@ -222,6 +222,21 @@ func TestFloor1FixtureMovesActorsAndCameraDeterministically(t *testing.T) {
 	}
 }
 
+func TestDriverTrackEvaluatesSceneVariables(t *testing.T) {
+	doc := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion, VirtualWidth: 320, VirtualHeight: 180, Layers: []sceneformat.LayerDoc{{Name: "world", Objects: []sceneformat.ObjectDoc{{ID: "hero", X: 3, Y: 2}}}}}
+	c := cutscene.Cutscene{Kind: cutscene.KindTimeline, Length: cutscene.Duration(time.Second), Tracks: []cutscene.Track{{Kind: cutscene.TrackDriver, Target: "hero", Property: "speed", Expr: "x * 2 + y", Vars: map[string]string{"x": "hero.x", "y": "hero.y"}, Clips: []cutscene.Clip{{Start: 0, Duration: cutscene.Duration(time.Second)}}}}}
+	var got []float64
+	tl, err := cutscene.NewTimelinePlayer(c, cutscene.TimelineTarget{Doc: doc, OnDriver: func(target, property string, value, weight float64) { got = append(got, value, weight) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tl.Play()
+	tl.Update(500 * time.Millisecond)
+	if len(got) == 0 || got[0] != 8 || got[1] <= 0 {
+		t.Fatalf("driver callback = %v, want value 8 and positive weight", got)
+	}
+}
+
 func TestTimelinePlayerValidatesMissingSceneObject(t *testing.T) {
 	c := loadFloor1Fixture(t)
 	emptyDoc := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion}
