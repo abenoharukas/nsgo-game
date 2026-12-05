@@ -975,12 +975,29 @@ type Path3DPoint struct {
 	Tilt float32 `yaml:"tilt,omitempty"`
 }
 
-// ObjectDoc is one entity or visual object placed on a layer.
+// TransformLimit bounds one transform field of an object (ObjectDoc.Limits). Each bound is optional and uses the field's own units and space: world units in the parent's space for positions, radians for rotations, and the scale factor for scales.
 type TransformLimit struct {
+	// Min is the smallest value the field takes; nil leaves it unbounded below.
 	Min *float32 `yaml:"min,omitempty"`
+	// Max is the largest value the field takes; nil leaves it unbounded above.
 	Max *float32 `yaml:"max,omitempty"`
 }
 
+// Clamp returns v held inside l's bounds.
+func (l TransformLimit) Clamp(v float32) float32 {
+	if l.Min != nil && v < *l.Min {
+		v = *l.Min
+	}
+	if l.Max != nil && v > *l.Max {
+		v = *l.Max
+	}
+	return v
+}
+
+// TransformLimitKeys lists, sorted, the transform fields ObjectDoc.Limits can bound, named as in the scene file.
+var TransformLimitKeys = []string{"posZ", "rotX", "rotY", "rotZ", "rotation", "scaleX", "scaleY", "scaleZ", "x", "y"}
+
+// ObjectDoc is one entity or visual object placed on a layer.
 type ObjectDoc struct {
 	// ID uniquely identifies the object across the entire scene.
 	ID string `yaml:"id" schema:"required,minLength=1"`
@@ -1005,9 +1022,10 @@ type ObjectDoc struct {
 	RotY float32 `yaml:"rotY,omitempty"`
 	RotZ float32 `yaml:"rotZ,omitempty"`
 	// ScaleX, ScaleY, and ScaleZ scale the object about its origin; nil defaults to 1. Negative mirrors.
-	ScaleX *float32                  `yaml:"scaleX,omitempty"`
-	ScaleY *float32                  `yaml:"scaleY,omitempty"`
-	ScaleZ *float32                  `yaml:"scaleZ,omitempty"`
+	ScaleX *float32 `yaml:"scaleX,omitempty"`
+	ScaleY *float32 `yaml:"scaleY,omitempty"`
+	ScaleZ *float32 `yaml:"scaleZ,omitempty"`
+	// Limits optionally bounds the object's local transform, keyed by the field it bounds as written in the scene file: "x", "y", "posZ", "rotation", "rotX", "rotY", "rotZ", "scaleX", "scaleY" or "scaleZ" (TransformLimitKeys). The runtime transform (LocalTransform, ClampedTransform2D, ObjectLocalTransform3D, SpawnEntities and package scenemodel's Build) clamps each bounded field, and the authored field keeps the value written. A scale limit bounds the effective scale, so an unset scale counts as 1.
 	Limits map[string]TransformLimit `yaml:"limits,omitempty"`
 	// Depth is the optional 3D extent along the Z axis in world units; 0 uses a default extent.
 	Depth float32 `yaml:"depth,omitempty" schema:"minimum=0"`
@@ -1113,7 +1131,6 @@ type ObjectDoc struct {
 
 // ObjectOverride changes one object of an instanced or inherited scene (ObjectDoc.Overrides, SceneDoc.Overrides). Each field set replaces the ObjectDoc field of the same name; a field left unset keeps it. Components and Properties replace the object's entries key by key and keep its other keys. An override cannot change an object's ID or children, or what it instances.
 type ObjectOverride struct {
-	Limits *map[string]TransformLimit `yaml:"limits,omitempty"`
 	// Name replaces the object's name.
 	Name *string `yaml:"name,omitempty"`
 	// Prefab replaces the prefab the object names.
@@ -1144,6 +1161,8 @@ type ObjectOverride struct {
 	ScaleY *float32 `yaml:"scaleY,omitempty"`
 	// ScaleZ replaces the object's z scale in 3D.
 	ScaleZ *float32 `yaml:"scaleZ,omitempty"`
+	// Limits replaces the object's whole limits map rather than key by key; set to an empty map to clear inherited limits.
+	Limits *map[string]TransformLimit `yaml:"limits,omitempty"`
 	// Depth replaces the object's 3D extent along the Z axis.
 	Depth *float32 `yaml:"depth,omitempty" schema:"minimum=0"`
 	// Mesh replaces the built-in 3D primitive the object draws; "" removes it, as an override that gives the object a Model in place of a primitive must.
@@ -1265,24 +1284,20 @@ func (o *ObjectDoc) EffectiveScaleZ() float32 {
 	return *o.ScaleZ
 }
 
-// ClampedTransform2D returns the object's runtime 2D transform values after
-// applying any limits declared for x, y, rotation, scaleX, and scaleY.
+// ClampLimit returns v held inside the object's limit for key (a TransformLimitKeys name), or v itself when Limits has no entry for key.
+func (o *ObjectDoc) ClampLimit(key string, v float32) float32 {
+	if l, ok := o.Limits[key]; ok {
+		return l.Clamp(v)
+	}
+	return v
+}
+
+// ClampedTransform2D returns the object's 2D transform fields (X, Y, Rotation and the effective ScaleX and ScaleY) held inside its Limits.
 func (o *ObjectDoc) ClampedTransform2D() (x, y, rotation, scaleX, scaleY float32) {
 	if o == nil {
 		return 0, 0, 0, 1, 1
 	}
-	clamp := func(v float32, key string) float32 {
-		if l, ok := o.Limits[key]; ok {
-			if l.Min != nil && v < *l.Min {
-				v = *l.Min
-			}
-			if l.Max != nil && v > *l.Max {
-				v = *l.Max
-			}
-		}
-		return v
-	}
-	return clamp(o.X, "x"), clamp(o.Y, "y"), clamp(o.Rotation, "rotation"), clamp(o.EffectiveScaleX(), "scaleX"), clamp(o.EffectiveScaleY(), "scaleY")
+	return o.ClampLimit("x", o.X), o.ClampLimit("y", o.Y), o.ClampLimit("rotation", o.Rotation), o.ClampLimit("scaleX", o.EffectiveScaleX()), o.ClampLimit("scaleY", o.EffectiveScaleY())
 }
 
 // LocalTransform returns the object's 2D transform relative to its parent (or to its layer for a top-level object): translate by (X, Y), rotate by Rotation, then scale by (ScaleX, ScaleY). OriginX, OriginY and the flips place a sprite inside this space and are not part of it.
@@ -2268,16 +2283,19 @@ func validateLayeredTilemap(path []string, where string, tm *TilemapDoc) error {
 
 // validateObject checks o's own field values, found at path in the document; where names it in errors, such as `layer "a" object "b"`.
 func validateObject(version int, path []string, where string, o *ObjectDoc) error {
-	for k, lim := range o.Limits {
-		valid := map[string]bool{"x": true, "y": true, "posZ": true, "rotation": true, "rotX": true, "rotY": true, "rotZ": true, "scaleX": true, "scaleY": true, "scaleZ": true}
-		if !valid[k] {
-			return fieldErr(at(path, "limits", k), "sceneformat: %s unknown limit", where)
+	for _, k := range slices.Sorted(maps.Keys(o.Limits)) {
+		lim := o.Limits[k]
+		if _, ok := slices.BinarySearch(TransformLimitKeys, k); !ok {
+			return fieldErr(at(path, "limits", k), "sceneformat: %s limit %q names no transform field (want one of %s)", where, k, strings.Join(TransformLimitKeys, ", "))
 		}
-		if lim.Min != nil && (!isFinite(*lim.Min)) || lim.Max != nil && (!isFinite(*lim.Max)) {
-			return fieldErr(at(path, "limits", k), "sceneformat: %s limit must be finite", where)
+		if lim.Min != nil && !isFinite(*lim.Min) {
+			return fieldErr(at(path, "limits", k, "min"), "sceneformat: %s limit %q has a non-finite min", where, k)
+		}
+		if lim.Max != nil && !isFinite(*lim.Max) {
+			return fieldErr(at(path, "limits", k, "max"), "sceneformat: %s limit %q has a non-finite max", where, k)
 		}
 		if lim.Min != nil && lim.Max != nil && *lim.Min > *lim.Max {
-			return fieldErr(at(path, "limits", k), "sceneformat: %s min exceeds max", where)
+			return fieldErr(at(path, "limits", k), "sceneformat: %s limit %q has min %v above max %v", where, k, *lim.Min, *lim.Max)
 		}
 	}
 	for i, g := range o.Groups {

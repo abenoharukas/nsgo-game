@@ -324,25 +324,13 @@ func BuildNodes3D(doc *SceneDoc, parent *scene3d.Node) (*Nodes3D, error) {
 	return out, nil
 }
 
-// ObjectLocalTransform3D returns o's 3D transform relative to its parent (or to its layer for a top-level object): position (X, Y, PosZ), rotation RotX then RotY then RotZ about fixed axes (the quaternion Rz * Ry * Rx, matching the editor's 3D viewport), and scale (ScaleX, ScaleY, ScaleZ).
+// ObjectLocalTransform3D returns o's 3D transform relative to its parent (or to its layer for a top-level object): position (X, Y, PosZ), rotation RotX then RotY then RotZ about fixed axes (the quaternion Rz * Ry * Rx, matching the editor's 3D viewport), and scale (ScaleX, ScaleY, ScaleZ), each held inside o's Limits.
 func ObjectLocalTransform3D(o *ObjectDoc) math3d.Transform {
 	if o == nil {
 		return math3d.TransformIdentity()
 	}
 	rot := math3d.QuatIdentity()
-	x, y, z, rx, ry, rz := o.X, o.Y, o.PosZ, o.RotX, o.RotY, o.RotZ
-	cl := func(v float32, k string) float32 {
-		if l, ok := o.Limits[k]; ok {
-			if l.Min != nil && v < *l.Min {
-				v = *l.Min
-			}
-			if l.Max != nil && v > *l.Max {
-				v = *l.Max
-			}
-		}
-		return v
-	}
-	x, y, z, rx, ry, rz = cl(x, "x"), cl(y, "y"), cl(z, "posZ"), cl(rx, "rotX"), cl(ry, "rotY"), cl(rz, "rotZ")
+	rx, ry, rz := o.ClampLimit("rotX", o.RotX), o.ClampLimit("rotY", o.RotY), o.ClampLimit("rotZ", o.RotZ)
 	if rx != 0 || ry != 0 || rz != 0 {
 		qx := math3d.QuatFromAxisAngle(math3d.Vec3{X: 1}, rx)
 		qy := math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, ry)
@@ -350,8 +338,8 @@ func ObjectLocalTransform3D(o *ObjectDoc) math3d.Transform {
 		rot = qz.Mul(qy).Mul(qx)
 	}
 	return math3d.Transform{
-		Pos:   math3d.Vec3{X: x, Y: y, Z: z},
+		Pos:   math3d.Vec3{X: o.ClampLimit("x", o.X), Y: o.ClampLimit("y", o.Y), Z: o.ClampLimit("posZ", o.PosZ)},
 		Rot:   rot,
-		Scale: math3d.Vec3{X: o.EffectiveScaleX(), Y: o.EffectiveScaleY(), Z: o.EffectiveScaleZ()},
+		Scale: math3d.Vec3{X: o.ClampLimit("scaleX", o.EffectiveScaleX()), Y: o.ClampLimit("scaleY", o.EffectiveScaleY()), Z: o.ClampLimit("scaleZ", o.EffectiveScaleZ())},
 	}
 }
