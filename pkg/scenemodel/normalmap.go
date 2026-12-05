@@ -13,8 +13,8 @@ import (
 
 // Normal maps on Renderer's lit path (#3213). A part whose material has a NormalTexture and whose mesh has UVs gets one tangent per vertex at Build; Renderer uploads them as a second vertex buffer and draws the part with a pipeline variant that binds the normal map next to the base color and perturbs the shading normal with the interpolated tangent frame. The frame comes from vertex data only, never from dpdx/dpdy: on NSGo's software GPU derivatives are always zero. Parts without a normal map keep their meshes, pipelines and bind groups exactly as before.
 
-// normalMapPipelineBit is set in the render3d.DrawItem PipelineID of a part Renderer draws with its normal map; the bits below it are DrawPipeline's.
-const normalMapPipelineBit uint32 = 4
+// normalMapPipelineBit is set in the render3d.DrawItem PipelineID of a part Renderer draws with its normal map; the bits below it are DrawPipeline's and mirroredPipeline.
+const normalMapPipelineBit uint32 = 8
 
 // normalMapTangentLocation is the shader @location of the tangent attribute in the normal-mapped pipelines' second vertex buffer.
 const normalMapTangentLocation = 3
@@ -83,8 +83,17 @@ struct NormalMapParams {
 		"\t@location(2) uv: vec2<f32>,\n\t@location(3) world_tangent: vec4<f32>,\n}\n\n@vertex",
 	},
 	{
-		"\tout.uv = in.uv;\n",
-		"\tout.uv = in.uv;\n\tout.world_tangent = vec4<f32>((pbr_draw.model * vec4<f32>(in.tangent.xyz, 0.0)).xyz, in.tangent.w);\n",
+		"\tout.world_normal = (pbr_draw.normal_matrix * vec4<f32>(in.normal, 0.0)).xyz;\n",
+		`	out.world_normal = (pbr_draw.normal_matrix * vec4<f32>(in.normal, 0.0)).xyz;
+	// The tangent follows U and the bitangent V of the UVs the map is sampled at: a negative uv_transform scale on U reverses the tangent, and one on either axis flips the bitangent. A model matrix with a negative determinant (a mirrored part) flips cross(N, T) against the transformed bitangent, so it flips the handedness too.
+	let u_sign = select(1.0, -1.0, pbr_draw.uv_transform.x < 0.0);
+	let v_sign = select(1.0, -1.0, pbr_draw.uv_transform.y < 0.0);
+	let m0 = pbr_draw.model[0].xyz;
+	let m1 = pbr_draw.model[1].xyz;
+	let m2 = pbr_draw.model[2].xyz;
+	let det_sign = select(1.0, -1.0, dot(cross(m0, m1), m2) < 0.0);
+	out.world_tangent = vec4<f32>((pbr_draw.model * vec4<f32>(in.tangent.xyz * u_sign, 0.0)).xyz, in.tangent.w * u_sign * v_sign * det_sign);
+`,
 	},
 	{
 		"\tlet texel = textureSample(base_tex, base_samp, in.uv);\n",

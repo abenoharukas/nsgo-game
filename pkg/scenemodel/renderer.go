@@ -551,8 +551,8 @@ type Renderer struct {
 	lmDefaultSamp *render3d.GPUSampler
 	lmPipes       [2 * mirroredPipeline]*gpu.Pipeline
 
-	// normalPipes are the lit pipelines of each DrawPipeline ID for parts drawn with their normal map, and normalTexLayout their BaseColorGroup layout (#3213).
-	normalPipes     [4]*gpu.Pipeline
+	// normalPipes are the lit pipelines of each DrawPipeline ID, and of its mirroredPipeline variant, for parts drawn with their normal map, and normalTexLayout their BaseColorGroup layout (#3213).
+	normalPipes     [2 * mirroredPipeline]*gpu.Pipeline
 	normalTexLayout *gpu.BindGroupLayout
 
 	// fixedTextureBytes is the GPU memory of the sky, IBL and probe cubemaps, shadow maps and lightmap fallback, which residentTextureBytes does not track.
@@ -1637,6 +1637,10 @@ func (r *Renderer) ensureMirroredPipelines(s Shading) error {
 				if p := r.pipes[s][id]; p != nil {
 					_ = p.Close()
 					r.pipes[s][id] = nil
+				}
+				if p := r.normalPipes[id]; p != nil && s == ShadingLit {
+					_ = p.Close()
+					r.normalPipes[id] = nil
 				}
 			}
 			return err
