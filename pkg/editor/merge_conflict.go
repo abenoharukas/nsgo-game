@@ -2114,6 +2114,9 @@ func mergeCloneObjectOverride(oo sceneformat.ObjectOverride) sceneformat.ObjectO
 		Camera:           oo.Camera.Clone(),
 		Components:       cloneMap(oo.Components),
 		Properties:       cloneMap(oo.Properties),
+
+		ModelLights:         clonePtr(oo.ModelLights),
+		ModelLightIntensity: cloneFloat32Ptr(oo.ModelLightIntensity),
 	}
 }
 
@@ -2539,6 +2542,10 @@ func applyObjectOverrideFieldFrom(dst, src *sceneformat.ObjectOverride, field st
 		dst.ModelNode = clonePtr(src.ModelNode)
 	case "modelMesh":
 		dst.ModelMesh = clonePtr(src.ModelMesh)
+	case "modelLights":
+		dst.ModelLights = clonePtr(src.ModelLights)
+	case "modelLightIntensity":
+		dst.ModelLightIntensity = cloneFloat32Ptr(src.ModelLightIntensity)
 	case "gridMap":
 		dst.GridMap = clonePtr(src.GridMap)
 	case "occluder":
@@ -3441,6 +3448,10 @@ func applyConflictingFieldFrom(dst, src *sceneformat.ObjectDoc, field string) {
 		dst.ModelNode = src.ModelNode
 	case "modelMesh":
 		dst.ModelMesh = src.ModelMesh
+	case "modelLights":
+		dst.ModelLights = src.ModelLights
+	case "modelLightIntensity":
+		dst.ModelLightIntensity = cloneFloat32Ptr(src.ModelLightIntensity)
 	case "gridMap":
 		dst.GridMap = src.GridMap
 	case "occluder":
