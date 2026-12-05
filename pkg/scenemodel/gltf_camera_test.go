@@ -32,12 +32,14 @@ func TestGltfCameraDocDefaultsInvalidValues(t *testing.T) {
 }
 
 func TestGltfCameraDocRejectsNonFiniteValues(t *testing.T) {
-	d := gltfCameraDoc(&gltf.Camera{Type: gltf.CameraPerspective, YFOV: float32(math.Inf(1)), ZNear: float32(math.Inf(1)), ZFar: float32(math.Inf(1))})
-	if d.Near != nil || d.Far != nil || d.FOV != nil {
-		t.Fatalf("non-finite perspective values should use scene defaults: %+v", d)
-	}
-	d = gltfCameraDoc(&gltf.Camera{Type: gltf.CameraOrthographic, YMag: float32(math.Inf(1)), ZNear: float32(math.Inf(1)), ZFar: float32(math.Inf(1))})
-	if d.Near != nil || d.Far != nil || d.OrthoHeight != nil {
-		t.Fatalf("non-finite orthographic values should use scene defaults: %+v", d)
+	for _, bad := range []float32{float32(math.Inf(1)), float32(math.Inf(-1)), float32(math.NaN())} {
+		d := gltfCameraDoc(&gltf.Camera{Type: gltf.CameraPerspective, YFOV: bad, ZNear: bad, ZFar: bad})
+		if d.Near != nil || d.Far != nil || d.FOV != nil {
+			t.Fatalf("non-finite perspective value %v should use scene defaults: %+v", bad, d)
+		}
+		d = gltfCameraDoc(&gltf.Camera{Type: gltf.CameraOrthographic, YMag: bad, ZNear: bad, ZFar: bad})
+		if d.Near != nil || d.Far != nil || d.OrthoHeight != nil {
+			t.Fatalf("non-finite orthographic value %v should use scene defaults: %+v", bad, d)
+		}
 	}
 }
