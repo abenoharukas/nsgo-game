@@ -217,7 +217,7 @@ const (
 	EaseHold Easing = "hold"
 )
 
-// At evaluates e at normalized progress u in [0, 1].
+// At evaluates e at normalized progress u in [0, 1]. A name other than the five Ease constants evaluates as resource.Interp(e).Eval(u); back_* and elastic_* overshoot, returning values outside [0, 1] mid-clip, though At(0) is 0 and At(1) is 1 for every name.
 func (e Easing) At(u float64) float64 {
 	if u <= 0 {
 		return 0
@@ -273,7 +273,7 @@ type Clip struct {
 	Start Duration `yaml:"start" schema:"required"`
 	// Duration is how long the clip lasts, as a Go duration string such as "2.4s".
 	Duration Duration `yaml:"duration" schema:"required"`
-	// Easing is the interpolation curve for motion, camera pans and blend ramps.
+	// Easing is the interpolation curve for motion, camera pans and blend ramps: "linear" (default), "easeIn", "easeOut", "easeInOut", "hold", or a named resource interp that needs no key handles ("smooth", "step", and "sine", "quad", "cubic", "expo", "back", "bounce" or "elastic" with "_in", "_out" or "_in_out"). "bezier" is refused because a clip has no key handles.
 	Easing Easing `yaml:"easing,omitempty" schema:"enum=linear|easeIn|easeOut|easeInOut|hold|smooth|step|sine_in|sine_out|sine_in_out|quad_in|quad_out|quad_in_out|cubic_in|cubic_out|cubic_in_out|expo_in|expo_out|expo_in_out|back_in|back_out|back_in_out|bounce_in|bounce_out|bounce_in_out|elastic_in|elastic_out|elastic_in_out"`
 	// Action selects the operation on a camera track ("hold", "pan", "follow" in 2D; "shot", "move", "orbit", "dolly", "useCamera" in 3D) or actor track ("walk", "state", "drop", "patrol" in 2D; "move3d", "state" in 3D).
 	Action Action `yaml:"action,omitempty" schema:"enum=hold|pan|follow|shot|move|orbit|dolly|useCamera|walk|state|drop|patrol|move3d"`
@@ -891,8 +891,12 @@ func checkClip(ti, ci int, tr *Track, cl *Clip, length time.Duration, clipIDs ma
 	if start > length || dur > length-start {
 		return loaderr.Errorf(loaderr.Join(cPath, "duration"), "keep start + duration within the cutscene length, or increase length", "%s: clip [%v, %v] extends past cutscene length %v", prefix, start, start+dur, length)
 	}
-	if cl.Easing != "" && cl.Easing != EaseLinear && cl.Easing != EaseIn && cl.Easing != EaseOut && cl.Easing != EaseInOut && cl.Easing != EaseHold && !resource.Interp(cl.Easing).Eases() {
-		return loaderr.Errorf(loaderr.Join(cPath, "easing"), "set a recognized easing name", "%s: unknown easing %q", prefix, cl.Easing)
+	switch cl.Easing {
+	case "", EaseLinear, EaseIn, EaseOut, EaseInOut, EaseHold:
+	default:
+		if !resource.Interp(cl.Easing).Eases() {
+			return loaderr.Errorf(loaderr.Join(cPath, "easing"), "set easing to linear, easeIn, easeOut, easeInOut, hold, or a named key interp other than bezier such as back_out (see the curve interp list in the resource docs)", "%s: unknown easing %q (want linear, easeIn, easeOut, easeInOut, hold or a named key interp other than bezier)", prefix, cl.Easing)
+		}
 	}
 	for _, fp := range []struct {
 		name string
