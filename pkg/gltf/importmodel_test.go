@@ -43,3 +43,12 @@ func TestLoadModelFSKeepsGLTFLoader(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestLoadModelFSOBJGeneratesFlatNormals(t *testing.T) {
+	data := []byte("o x\nv 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 2 3\nf 1 4 2\n")
+	doc, err := LoadModelFS(fstest.MapFS{"x.obj": {Data: data}}, "x.obj")
+	if err != nil { t.Fatal(err) }
+	p := doc.Meshes[0].Primitives[0]
+	if len(p.Positions) != 6 || len(p.Normals) != 6 { t.Fatalf("expanded vertices = %d normals = %d", len(p.Positions), len(p.Normals)) }
+	if p.Normals[0] == p.Normals[3] { t.Fatalf("shared corner normals were not kept flat: %#v", p.Normals[0]) }
+}

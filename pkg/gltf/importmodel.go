@@ -68,7 +68,20 @@ func importOBJ(fsys fs.FS, path string, data []byte) (*Document, error) {
 		}
 	}
 	if !hasNormals {
-		generateNormals(positions, obj.Indices, normals)
+		// OBJ vertices may be shared by faces with different orientations. Expand
+		// corners so generated normals remain flat per face.
+		expPos := make([][3]float32, len(obj.Indices))
+		expUV := make([][2]float32, len(obj.Indices))
+		expNorm := make([][3]float32, len(obj.Indices))
+		for i, vi := range obj.Indices {
+			expPos[i] = positions[vi]
+			if obj.TextCoordFound { expUV[i] = uvs[vi] }
+		}
+		for i := 0; i+2 < len(expPos); i += 3 {
+			n := faceNormal(expPos[i], expPos[i+1], expPos[i+2])
+			expNorm[i], expNorm[i+1], expNorm[i+2] = n, n, n
+		}
+		positions, uvs, normals = expPos, expUV, expNorm
 	}
 	materials := gwob.NewMaterialLib()
 	if obj.Mtllib != "" {
@@ -97,7 +110,7 @@ func importOBJ(fsys fs.FS, path string, data []byte) (*Document, error) {
 			if v < 0 || v >= count {
 				return nil, fmt.Errorf("gltf: OBJ %s group %q references vertex %d", path, name, v)
 			}
-			idx[j] = uint32(v)
+			if !hasNormals { idx[j] = uint32(group.IndexBegin + j) } else { idx[j] = uint32(v) }
 		}
 		meshes = append(meshes, importedMesh{name: name, primitives: []importedPrimitive{{indices: idx, material: materials.Lib[group.Usemtl]}}})
 	}
