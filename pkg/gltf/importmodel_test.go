@@ -64,7 +64,7 @@ func TestLoadModelFSOBJMapKdEmbedsTexture(t *testing.T) {
 		t.Fatalf("images=%+v", doc.Images)
 	}
 	ref := doc.Materials[0].BaseColorTexture
-	if ref == nil || len(doc.Textures) != 1 || ref.Index != 0 {
+	if ref == nil || len(doc.Textures) != 1 || ref.TextureIndex != 0 {
 		t.Fatalf("texture ref=%+v textures=%+v", ref, doc.Textures)
 	}
 }
