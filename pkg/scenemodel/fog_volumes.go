@@ -168,7 +168,12 @@ func (r *Renderer) appendFogVolumeItems() {
 	if r.fogVols.pass == nil {
 		return
 	}
-	r.fogVols.volumes = r.built.ActiveFogVolumes(r.fogVols.volumes[:0])
+	r.fogVols.volumes = r.fogVols.volumes[:0]
+	// The auxiliary passes write exact depth, normal and ID values, which a fog volume composited over them would change; with no volume planned, uploadFogVolumes prepares none and RecordScene composites none.
+	if r.shading.auxiliary() {
+		return
+	}
+	r.fogVols.volumes = r.built.ActiveFogVolumes(r.fogVols.volumes)
 	for i := range r.fogVols.volumes {
 		r.items = append(r.items, r.fogVols.volumes[i].DrawItem(uint64(i), fogVolumePipelineID))
 	}
