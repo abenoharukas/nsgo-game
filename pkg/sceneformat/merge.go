@@ -1368,6 +1368,7 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 		Layers:           mergePtr(m, st, ctx, fn("layers"), b.Layers, o.Layers, t.Layers),
 		VisibilityRange:  m.mergeVisibilityRange(st, ctx, fn("visibilityRange"), b.VisibilityRange, o.VisibilityRange, t.VisibilityRange),
 		SkipOcclusion:    mergePtr(m, st, ctx, fn("skipOcclusion"), b.SkipOcclusion, o.SkipOcclusion, t.SkipOcclusion),
+		Deform:           mergeDeformSlice(m, st, ctx, fn("deform"), b.Deform, o.Deform, t.Deform),
 		ExtraCullMargin:  mergePtr(m, st, ctx, fn("extraCullMargin"), b.ExtraCullMargin, o.ExtraCullMargin, t.ExtraCullMargin),
 		FlipX:            mergePtr(m, st, ctx, fn("flipX"), b.FlipX, o.FlipX, t.FlipX),
 		FlipY:            mergePtr(m, st, ctx, fn("flipY"), b.FlipY, o.FlipY, t.FlipY),
@@ -2578,6 +2579,7 @@ func (m *sceneMerger) mergeObjectFields(st *sideTracker, ctx conflictCtx, b, o, 
 		Layers:           mergeScalar(m, st, ctx, "layers", b.Layers, o.Layers, t.Layers),
 		VisibilityRange:  m.mergeVisibilityRange(st, ctx, "visibilityRange", b.VisibilityRange, o.VisibilityRange, t.VisibilityRange),
 		SkipOcclusion:    mergeScalar(m, st, ctx, "skipOcclusion", b.SkipOcclusion, o.SkipOcclusion, t.SkipOcclusion),
+		Deform:           mergeDeformSlice(m, st, ctx, "deform", b.Deform, o.Deform, t.Deform),
 		ExtraCullMargin:  mergeScalar(m, st, ctx, "extraCullMargin", b.ExtraCullMargin, o.ExtraCullMargin, t.ExtraCullMargin),
 		FlipX:            mergeScalar(m, st, ctx, "flipX", b.FlipX, o.FlipX, t.FlipX),
 		FlipY:            mergeScalar(m, st, ctx, "flipY", b.FlipY, o.FlipY, t.FlipY),
@@ -3835,4 +3837,22 @@ func (m *sceneMerger) mergeStringSlice(st *sideTracker, ctx conflictCtx, field s
 		Message: fmt.Sprintf("both sides changed %s differently", field),
 	})
 	return slices.Clone(ours)
+}
+
+func cloneDeformSlicePtr(p *[]DeformDoc) *[]DeformDoc {
+	if p == nil {
+		return nil
+	}
+	v := append([]DeformDoc(nil), (*p)...)
+	return &v
+}
+func deformEqual(a, b []DeformDoc) bool { return reflect.DeepEqual(a, b) }
+func mergeDeformSlice(m *sceneMerger, st *sideTracker, ctx conflictCtx, field string, base, ours, theirs []DeformDoc) []DeformDoc {
+	if deformEqual(ours, theirs) {
+		return append([]DeformDoc(nil), ours...)
+	}
+	if deformEqual(ours, base) {
+		return append([]DeformDoc(nil), theirs...)
+	}
+	return append([]DeformDoc(nil), ours...)
 }
