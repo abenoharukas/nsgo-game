@@ -1706,19 +1706,20 @@ func (m *sceneMerger) mergeLight(st *sideTracker, ctx conflictCtx, prefix string
 		b = &LightDoc{Kind: ours.Kind}
 	}
 	return &LightDoc{
-		Kind:       ours.Kind,
-		Color:      mergeScalar(m, st, ctx, prefix+".color", b.Color, ours.Color, theirs.Color),
-		Intensity:  mergePtr(m, st, ctx, prefix+".intensity", b.Intensity, ours.Intensity, theirs.Intensity),
-		Range:      mergeScalar(m, st, ctx, prefix+".range", b.Range, ours.Range, theirs.Range),
-		InnerCone:  mergeScalar(m, st, ctx, prefix+".innerCone", b.InnerCone, ours.InnerCone, theirs.InnerCone),
-		OuterCone:  mergePtr(m, st, ctx, prefix+".outerCone", b.OuterCone, ours.OuterCone, theirs.OuterCone),
-		Shadows:    mergeScalar(m, st, ctx, prefix+".shadows", b.Shadows, ours.Shadows, theirs.Shadows),
-		LightMask:  mergeScalar(m, st, ctx, prefix+".lightMask", b.LightMask, ours.LightMask, theirs.LightMask),
-		ShadowMask: mergeScalar(m, st, ctx, prefix+".shadowMask", b.ShadowMask, ours.ShadowMask, theirs.ShadowMask),
-		Bake:       mergeScalar(m, st, ctx, prefix+".bake", b.Bake, ours.Bake, theirs.Bake),
-		Shadow:     mergeScalar(m, st, ctx, prefix+".shadow", b.Shadow, ours.Shadow, theirs.Shadow),
-		Fade:       mergeScalar(m, st, ctx, prefix+".fade", b.Fade, ours.Fade, theirs.Fade),
-		Projector:  mergeScalar(m, st, ctx, prefix+".projector", b.Projector, ours.Projector, theirs.Projector),
+		Kind:        ours.Kind,
+		Color:       mergeScalar(m, st, ctx, prefix+".color", b.Color, ours.Color, theirs.Color),
+		Temperature: mergePtr(m, st, ctx, prefix+".temperature", b.Temperature, ours.Temperature, theirs.Temperature),
+		Intensity:   mergePtr(m, st, ctx, prefix+".intensity", b.Intensity, ours.Intensity, theirs.Intensity),
+		Range:       mergeScalar(m, st, ctx, prefix+".range", b.Range, ours.Range, theirs.Range),
+		InnerCone:   mergeScalar(m, st, ctx, prefix+".innerCone", b.InnerCone, ours.InnerCone, theirs.InnerCone),
+		OuterCone:   mergePtr(m, st, ctx, prefix+".outerCone", b.OuterCone, ours.OuterCone, theirs.OuterCone),
+		Shadows:     mergeScalar(m, st, ctx, prefix+".shadows", b.Shadows, ours.Shadows, theirs.Shadows),
+		LightMask:   mergeScalar(m, st, ctx, prefix+".lightMask", b.LightMask, ours.LightMask, theirs.LightMask),
+		ShadowMask:  mergeScalar(m, st, ctx, prefix+".shadowMask", b.ShadowMask, ours.ShadowMask, theirs.ShadowMask),
+		Bake:        mergeScalar(m, st, ctx, prefix+".bake", b.Bake, ours.Bake, theirs.Bake),
+		Shadow:      mergeScalar(m, st, ctx, prefix+".shadow", b.Shadow, ours.Shadow, theirs.Shadow),
+		Fade:        mergeScalar(m, st, ctx, prefix+".fade", b.Fade, ours.Fade, theirs.Fade),
+		Projector:   mergeScalar(m, st, ctx, prefix+".projector", b.Projector, ours.Projector, theirs.Projector),
 	}
 }
 
@@ -3018,6 +3019,7 @@ func lightEqual(a, b *LightDoc) bool {
 	}
 	return a.Kind == b.Kind &&
 		a.Color == b.Color &&
+		ptrEqual(a.Temperature, b.Temperature) &&
 		ptrEqual(a.Intensity, b.Intensity) &&
 		a.Range == b.Range &&
 		a.InnerCone == b.InnerCone &&

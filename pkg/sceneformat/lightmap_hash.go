@@ -119,6 +119,11 @@ func hashObjectsForLightmap(h hash.Hash, objs []ObjectDoc) {
 			writeFloat32(h, l.EffectiveOuterCone())
 			writeBool(h, l.Shadows)
 			writeString(h, l.Bake)
+			// Written only when set, so scenes without a temperature keep the hash their baked outputs were stamped with; the tag keeps it distinct from what follows.
+			if l.Temperature != nil {
+				writeTag(h, "temperature")
+				writeFloat32(h, *l.Temperature)
+			}
 		}
 		if o.LightProbeGrid != nil {
 			g := o.LightProbeGrid

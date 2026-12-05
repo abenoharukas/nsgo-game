@@ -59,7 +59,8 @@ type LightDoc struct {
 	// Kind selects LightDirectional ("directional"), LightPoint ("point") or LightSpot ("spot").
 	Kind LightKind `yaml:"kind" schema:"required,enum=directional|point|spot"`
 	// Color is an optional CSS color string parsed with core.ParseColor (sRGB, converted to linear light when shaded); empty defaults to white.
-	Color       string   `yaml:"color,omitempty"`
+	Color string `yaml:"color,omitempty"`
+	// Temperature is an optional blackbody color temperature in Kelvin, from 1000 to 40000, whose linear tint (render3d.BlackbodyColor, largest channel 1) multiplies Color; nil leaves the light untinted. Must be finite.
 	Temperature *float32 `yaml:"temperature,omitempty" schema:"minimum=1000,maximum=40000"`
 	// Intensity scales the light's color; nil defaults to 1. Must be finite and non-negative.
 	Intensity *float32 `yaml:"intensity,omitempty" schema:"minimum=0"`
@@ -189,6 +190,7 @@ func (l *LightDoc) Clone() *LightDoc {
 		return nil
 	}
 	out := *l
+	out.Temperature = clonePtr(l.Temperature)
 	out.Intensity = clonePtr(l.Intensity)
 	out.OuterCone = clonePtr(l.OuterCone)
 	return &out

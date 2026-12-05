@@ -1846,6 +1846,12 @@
           "description": "Color is an optional CSS color string parsed with core.ParseColor (sRGB, converted to linear light when shaded); empty defaults to white.",
           "type": "string"
         },
+        "temperature": {
+          "description": "Temperature is an optional blackbody color temperature in Kelvin, from 1000 to 40000, whose linear tint (render3d.BlackbodyColor, largest channel 1) multiplies Color; nil leaves the light untinted. Must be finite.",
+          "type": "number",
+          "minimum": 1000,
+          "maximum": 40000
+        },
         "intensity": {
           "description": "Intensity scales the light's color; nil defaults to 1. Must be finite and non-negative.",
           "type": "number",
