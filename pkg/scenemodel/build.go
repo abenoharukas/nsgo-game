@@ -56,7 +56,7 @@ type Material struct {
 	DoubleSided bool
 	// UVTransform scales and offsets the texture coordinates every texture is sampled at (uv * Scale + Offset), as a material file's uv block sets it; Renderer applies it per draw, so parts that share a mesh keep sharing it. The zero value is the identity.
 	UVTransform render3d.UVTransform
-	// Triplanar projects textures along object-space axes instead of mesh UVs.
+	// Triplanar is a material file's uv.triplanar, a request to project textures along the object's axes instead of reading mesh UVs. Renderer does not draw it yet: every part still samples its textures at its mesh UVs.
 	Triplanar bool
 }
 
@@ -1358,7 +1358,7 @@ func (b *builder) fileMaterial(path string) (Material, uint32, materialKey, erro
 	return m, b.materialID(key), key, nil
 }
 
-// MaterialFromFile converts a material file into a Material without its texture: the base color and emissive CSS colors converted from sRGB to linear light, the base color's alpha times the opacity, render3d.AlphaBlend when that alpha is below 1, the metalness, roughness and double-sidedness as written, and uv.scale and uv.offset as the UVTransform, an unset scale being [1, 1]. uv.triplanar is enabled for the renderer. Its 2D blend mode does not apply in 3D, and a 3D surface is always lit, so Unlit is not used either.
+// MaterialFromFile converts a material file into a Material without its texture: the base color and emissive CSS colors converted from sRGB to linear light, the base color's alpha times the opacity, render3d.AlphaBlend when that alpha is below 1, the metalness, roughness and double-sidedness as written, and uv.scale and uv.offset as the UVTransform, an unset scale being [1, 1]. uv.triplanar as Triplanar, which Renderer does not draw yet. Its 2D blend mode does not apply in 3D, and a 3D surface is always lit, so Unlit is not used either.
 func MaterialFromFile(rm *resource.Material) Material {
 	r, g, bl, a := rm.Color().Components()
 	m := Material{
