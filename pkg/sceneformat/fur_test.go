@@ -20,6 +20,28 @@ func TestFurRoundTrip(t *testing.T) {
 	}
 }
 
+func TestFurOverrideAndMerge(t *testing.T) {
+	base := &SceneDoc{Version: 4, Inherits: "base.yaml", Layers: []LayerDoc{{Name: "l", Objects: []ObjectDoc{{ID: "ball", Scene: "base.yaml", Fur: &FurDoc{Version: 2, Count: 2, Length: .1, Segments: 2}}}}}, Overrides: map[string]ObjectOverride{"ball": {Fur: &FurDoc{Version: 2, Count: 2, Length: .1, Segments: 2}}}}
+	ours := base.Clone()
+	theirs := base.Clone()
+	ours.Overrides["ball"] = ObjectOverride{Fur: &FurDoc{Version: 2, Count: 4, Length: .2, Segments: 2}}
+	theirs.Overrides["ball"] = ObjectOverride{Fur: &FurDoc{Version: 2, Count: 2, Length: .1, Segments: 2}, X: Float32(3)}
+	res, err := Merge(base, ours, theirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.HasConflicts() {
+		t.Fatalf("unexpected conflicts: %+v", res.Conflicts)
+	}
+	got := res.Doc.Overrides["ball"].Fur
+	if got == nil || got.Count != 4 || got.Length != .2 {
+		t.Fatalf("merged fur = %+v", got)
+	}
+	if res.Doc.Overrides["ball"].X == nil || *res.Doc.Overrides["ball"].X != 3 {
+		t.Fatalf("merged x = %+v", res.Doc.Overrides["ball"].X)
+	}
+}
+
 func TestFurValidation(t *testing.T) {
 	base := func(f FurDoc) SceneDoc {
 		return SceneDoc{Version: 4, Layers: []LayerDoc{{Name: "l", Objects: []ObjectDoc{{ID: "fur", Fur: &f}}}}}
@@ -34,7 +56,8 @@ func TestFurValidation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if err := Validate(&base(tt.fur)); err == nil {
+			doc := base(tt.fur)
+			if err := Validate(&doc); err == nil {
 				t.Fatal("expected fur validation error")
 			}
 		})

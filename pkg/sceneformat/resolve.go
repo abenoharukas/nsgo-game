@@ -680,7 +680,9 @@ func (ov *ObjectOverride) applyTo(o *ObjectDoc) {
 	setPointer(&o.Lightmap, ov.Lightmap)
 	if ov.Decal != nil {
 		o.Decal = cloneScene3D(ov.Decal)
-	o.Fur = cloneScene3D(ov.Fur)
+	}
+	if ov.Fur != nil {
+		o.Fur = cloneScene3D(ov.Fur)
 	}
 	if ov.Particles3D != nil {
 		o.Particles3D = cloneScene3D(ov.Particles3D)
