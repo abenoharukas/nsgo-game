@@ -351,3 +351,41 @@ func TestBuiltSceneLightsAndLightRigNearestCamera(t *testing.T) {
 		t.Errorf("LightRigNear(0).Spot[1].Z = %v, want 0 (nearest spot to Z=0)", nearZero.Spot[1].Position.Z)
 	}
 }
+
+func TestBuiltAreaLightReachesClusteredAndRigPaths(t *testing.T) {
+	doc := &sceneformat.SceneDoc{
+		Version: sceneformat.CurrentVersion,
+		Layers: []sceneformat.LayerDoc{{Name: "world", Objects: []sceneformat.ObjectDoc{{
+			ID:    "softbox",
+			PosZ:  3,
+			Light: &sceneformat.LightDoc{Kind: sceneformat.LightArea, Size: &[2]float32{2, 1}, Intensity: sceneformat.Float32(4), Range: 8, LightMask: 0b10},
+		}}}},
+	}
+	built, err := scenemodel.Build(doc, scene3d.NewScene().Root(), nil)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+
+	_, local := built.SceneLights()
+	if len(local) != 1 {
+		t.Fatalf("SceneLights local = %d, want 1", len(local))
+	}
+	cl := local[0]
+	if cl.Kind != render3d.ClusterLightArea || cl.HalfSize != (math3d.Vec2{X: 1, Y: 0.5}) || cl.Range != 8 {
+		t.Fatalf("area ClusterLight = %+v", cl)
+	}
+	if cl.LightMask != 0b10 || cl.EffectiveLightMask() != 0b10 {
+		t.Fatalf("area ClusterLight mask = %b, want 10", cl.LightMask)
+	}
+
+	// The rig behind lightmapped parts lights the area light from its center.
+	for name, rig := range map[string]render3d.LightRig{"LightRig": built.LightRig(), "DynamicLightRig": built.DynamicLightRig()} {
+		if len(rig.Point) != 1 {
+			t.Fatalf("%s points = %d, want 1", name, len(rig.Point))
+		}
+		pl := rig.Point[0]
+		if pl.Position != (math3d.Vec3{Z: 3}) || pl.Intensity != 4 || pl.Range != 8 || pl.LightMask != 0b10 {
+			t.Fatalf("%s area point light = %+v", name, pl)
+		}
+	}
+}

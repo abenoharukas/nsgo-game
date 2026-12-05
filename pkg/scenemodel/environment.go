@@ -155,7 +155,7 @@ func (b *Built) ActiveCamera(aspect float32) (*scene3d.Camera, bool) {
 	return c.SceneCamera(aspect), true
 }
 
-// LightRig evaluates every visible, enabled light node in b at its current world transform and returns a render3d.LightRig combining b.Environment.Ambient with the scene's directional, point and spot lights. Within each category, shadow-casting lights come first so slot 0 matches render3d's shadow sampling slots. When point or spot lights exceed render3d.MaxPointLights or render3d.MaxSpotLights, slot 0 keeps the first shadow caster and the remaining slots pick the lights nearest the active 3D camera (or the world origin when the scene has no active 3D camera); use [Built.LightRigNear] to pass a specific camera position, or [Built.SceneLights] for clustered forward lighting.
+// LightRig evaluates every visible, enabled light node in b at its current world transform and returns a render3d.LightRig combining b.Environment.Ambient with the scene's directional, point and spot lights; an area light takes a point-light slot at its center, because the rig has no rectangle shading. Within each category, shadow-casting lights come first so slot 0 matches render3d's shadow sampling slots. When point or spot lights exceed render3d.MaxPointLights or render3d.MaxSpotLights, slot 0 keeps the first shadow caster and the remaining slots pick the lights nearest the active 3D camera (or the world origin when the scene has no active 3D camera); use [Built.LightRigNear] to pass a specific camera position, or [Built.SceneLights] for clustered forward lighting.
 func (b *Built) LightRig() render3d.LightRig {
 	if b == nil {
 		return render3d.LightRig{}
@@ -240,7 +240,8 @@ func (b *Built) lightRigNear(cameraPos math3d.Vec3, skipStatic bool) render3d.Li
 			} else {
 				dirOther = append(dirOther, dl)
 			}
-		case sceneformat.LightPoint:
+		case sceneformat.LightPoint, sceneformat.LightArea:
+			// An area light has no rectangle shading yet, so the rig lights it as a point light at its center, matching the clustered path.
 			pl := render3d.PointLight{
 				Position:   wt.Pos,
 				Color:      col,
@@ -349,7 +350,7 @@ type sceneLightScratch struct {
 	rigSpots  []render3d.SpotLight
 }
 
-// SceneLights evaluates every visible, enabled light node in b at its current world transform and splits them for clustered forward lighting (render3d.ClusteredLightSystem): rig keeps b.Environment.Ambient, up to render3d.MaxDirectionalLights directional lights (shadow casters first), and at most one shadow-casting point light and one shadow-casting spot light in slot 0 (matching ShadowLights); local holds every other visible point and spot light as a render3d.ClusterLight without truncating at 16 or 8.
+// SceneLights evaluates every visible, enabled light node in b at its current world transform and splits them for clustered forward lighting (render3d.ClusteredLightSystem): rig keeps b.Environment.Ambient, up to render3d.MaxDirectionalLights directional lights (shadow casters first), and at most one shadow-casting point light and one shadow-casting spot light in slot 0 (matching ShadowLights); local holds every other visible point, spot and area light as a render3d.ClusterLight without truncating at 16 or 8. An area light becomes a render3d.ClusterLightArea, which the clustered shader currently lights from its center like a point light.
 func (b *Built) SceneLights() (rig render3d.LightRig, local []render3d.ClusterLight) {
 	rig, local, _ = b.appendSceneLights(nil, nil)
 	return rig, local
@@ -435,6 +436,7 @@ func (b *Built) appendSceneLightsFiltered(dst []render3d.ClusterLight, sc *scene
 			dst = append(dst, cl)
 		case sceneformat.LightArea:
 			cl := render3d.NewAreaClusterLight(wt.Pos, dir, col, intensity, l.Doc.Range, math3d.Vec2{X: l.Doc.Size[0] * 0.5, Y: l.Doc.Size[1] * 0.5})
+			cl.LightMask = l.Doc.LightMask
 			if err := cl.Validate(); err != nil {
 				if firstErr == nil {
 					firstErr = fmt.Errorf("light %q: %w", l.Object, err)
