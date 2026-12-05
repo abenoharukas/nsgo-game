@@ -878,6 +878,7 @@ func parseCSSLinearRGB(css string) math3d.Vec3 {
 	}
 }
 
+// lightLinearColor returns a scene light's linear RGB tint: its CSS color converted to linear light, multiplied component-wise by render3d.BlackbodyColor of its temperature when one is set. Intensity stays separate.
 func lightLinearColor(doc *sceneformat.LightDoc) math3d.Vec3 {
 	c := parseCSSLinearRGB(doc.EffectiveColor())
 	if doc.Temperature != nil {
