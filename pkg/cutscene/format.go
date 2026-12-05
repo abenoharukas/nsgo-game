@@ -672,6 +672,15 @@ func checkTimeline(c Cutscene) error {
 	return nil
 }
 
+func validDriverProperty(property string) bool {
+	switch property {
+	case "x", "y", "posZ", "originX", "originY", "rotation", "rotX", "rotY", "rotZ", "scaleX", "scaleY", "scaleZ", "alpha", "flipX", "flipY":
+		return true
+	}
+	comp, field, ok := strings.Cut(property, ".")
+	return ok && strings.TrimSpace(comp) != "" && strings.TrimSpace(field) != ""
+}
+
 func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, actorTargets, activationTargets map[string]bool, seen2D, seen3D *bool) error {
 	tPath := loaderr.Path("tracks", ti)
 	if tr.ID != "" {
@@ -742,6 +751,9 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 		}
 		if strings.TrimSpace(tr.Property) == "" {
 			return loaderr.Errorf(loaderr.Join(tPath, "property"), "set a numeric channel", "cutscene: track %d: driver track requires property", ti)
+		}
+		if !validDriverProperty(tr.Property) {
+			return loaderr.Errorf(loaderr.Join(tPath, "property"), "use a supported numeric channel", "cutscene: track %d: unknown driver property %q", ti, tr.Property)
 		}
 		if strings.TrimSpace(tr.Expr) == "" {
 			return loaderr.Errorf(loaderr.Join(tPath, "expr"), "set a numeric expression", "cutscene: track %d: driver track requires expr", ti)

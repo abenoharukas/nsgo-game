@@ -224,7 +224,7 @@ func TestFloor1FixtureMovesActorsAndCameraDeterministically(t *testing.T) {
 
 func TestDriverTrackEvaluatesSceneVariables(t *testing.T) {
 	doc := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion, VirtualWidth: 320, VirtualHeight: 180, Layers: []sceneformat.LayerDoc{{Name: "world", Objects: []sceneformat.ObjectDoc{{ID: "hero", X: 3, Y: 2}}}}}
-	c := cutscene.Cutscene{Kind: cutscene.KindTimeline, Length: cutscene.Duration(time.Second), Tracks: []cutscene.Track{{Kind: cutscene.TrackDriver, Target: "hero", Property: "speed", Expr: "x * 2 + y", Vars: map[string]string{"x": "hero.x", "y": "hero.y"}, Clips: []cutscene.Clip{{Start: 0, Duration: cutscene.Duration(time.Second)}}}}}
+	c := cutscene.Cutscene{Kind: cutscene.KindTimeline, Length: cutscene.Duration(time.Second), Tracks: []cutscene.Track{{Kind: cutscene.TrackDriver, Target: "hero", Property: "x", Expr: "x * 2 + y", Vars: map[string]string{"x": "hero.x", "y": "hero.y"}, Clips: []cutscene.Clip{{Start: 0, Duration: cutscene.Duration(time.Second)}}}}}
 	var got []float64
 	tl, err := cutscene.NewTimelinePlayer(c, cutscene.TimelineTarget{Doc: doc, OnDriver: func(target, property string, value, weight float64) { got = append(got, value, weight) }})
 	if err != nil {
@@ -546,11 +546,12 @@ func TestTimelineEdgeCasesSeekPauseStopResetAndPatrol(t *testing.T) {
 
 func TestDriverTrackWritesSceneProperty(t *testing.T) {
 	doc := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion, Layers: []sceneformat.LayerDoc{{Name: "world", Objects: []sceneformat.ObjectDoc{{ID: "cart", X: 2}, {ID: "wheel"}}}}}
-	c := Cutscene{Kind: KindTimeline, Length: Duration(time.Second), Tracks: []Track{{Kind: TrackDriver, Target: "wheel", Property: "x", Expr: "cart.x * 2", Vars: map[string]string{"cart": "cart.x"}, Clips: []Clip{{Start: 0, Duration: Duration(time.Second)}}}}}
-	tl, err := NewTimelinePlayer(c, TimelineTarget{Doc: doc})
+	c := cutscene.Cutscene{Kind: cutscene.KindTimeline, Length: cutscene.Duration(time.Second), Tracks: []cutscene.Track{{Kind: cutscene.TrackDriver, Target: "wheel", Property: "x", Expr: "cart.x * 2", Vars: map[string]string{"cart": "cart.x"}, Clips: []cutscene.Clip{{Start: 0, Duration: cutscene.Duration(time.Second)}}}}}
+	tl, err := cutscene.NewTimelinePlayer(c, cutscene.TimelineTarget{Doc: doc})
 	if err != nil {
 		t.Fatal(err)
 	}
+	tl.Play()
 	tl.Seek(500 * time.Millisecond)
 	if got := doc.Layers[0].Objects[1].X; got != 4 {
 		t.Fatalf("wheel.x = %v, want 4", got)

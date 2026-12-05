@@ -37,3 +37,21 @@ tracks:
 		})
 	}
 }
+
+func TestDriverTrackRejectsUnknownProperty(t *testing.T) {
+	s := `version: 2
+kind: timeline
+length: 1s
+tracks:
+  - kind: driver
+    target: wheel
+    property: notAChannel
+    expr: "1"
+    clips:
+      - start: 0s
+        duration: 1s
+`
+	if _, err := Parse([]byte(s)); err == nil || !strings.Contains(err.Error(), "property") {
+		t.Fatalf("expected property validation error, got %v", err)
+	}
+}
