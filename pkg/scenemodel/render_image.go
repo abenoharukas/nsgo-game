@@ -42,6 +42,12 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 	if err != nil {
 		return nil, err
 	}
+	// SSR requires a single-sampled color/depth pair. RenderImage does not
+	// resolve MSAA attachments for post-processing, so fail clearly instead of
+	// silently producing an unreflected frame.
+	if built.Environment.HasSSR && opts.MSAA > 1 {
+		return nil, errors.New("scenemodel: SSR requires MSAA=1")
+	}
 	var cam *scene3d.Camera
 	var cameraDoc *Camera
 	if opts.CameraID != "" {

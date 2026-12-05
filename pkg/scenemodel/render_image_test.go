@@ -102,6 +102,14 @@ func TestRenderImageCameraSelection(t *testing.T) {
 	}
 }
 
+func TestRenderImageSSRRejectsMSAA(t *testing.T) {
+	doc := renderImageDoc(false)
+	doc.Environment.SSR = &sceneformat.SSRDoc{}
+	if _, err := scenemodel.RenderImage(doc, nil, scenemodel.RenderImageOptions{Width: 32, Height: 24, MSAA: 4}); err == nil || !strings.Contains(err.Error(), "SSR requires MSAA=1") {
+		t.Fatalf("RenderImage SSR MSAA error = %v", err)
+	}
+}
+
 func TestRenderImageMSAADrawsScene(t *testing.T) {
 	const w, h = 96, 64
 	single, err := scenemodel.RenderImage(renderImageDoc(true), nil, scenemodel.RenderImageOptions{Width: w, Height: h})
