@@ -72,7 +72,7 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 		return nil, errors.New("scenemodel: depth of field requires MSAA 1")
 	}
 	if opts.HDR || (built.Environment.RequiresToneMapPass() && opts.Shading == ShadingLit) {
-		return renderImageHDR(built, cam, opts)
+		return renderImageHDR(built, cam, dof, hasDOF, opts)
 	}
 	depthFormat := gpu.FormatDepth24Plus
 	if hasDOF {
@@ -142,8 +142,8 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 	return out, nil
 }
 
-// renderImageHDR is RenderImage through a PostTarget: the scene is recorded into a linear HDR target, then tone-mapped and graded into the RGBA8 software swapchain.
-func renderImageHDR(built *Built, cam *scene3d.Camera, opts RenderImageOptions) (*image.RGBA, error) {
+// renderImageHDR is RenderImage through a PostTarget: the scene is recorded into a linear HDR target, then tone-mapped and graded into the RGBA8 software swapchain. When hasDOF is set, the target stores Depth32Float and dof blurs the linear color into a second HDR texture before the tone map reads it.
+func renderImageHDR(built *Built, cam *scene3d.Camera, dof render3d.DepthOfFieldConfig, hasDOF bool, opts RenderImageOptions) (*image.RGBA, error) {
 	// Unlit shading writes display colors, which a second tone map would distort.
 	if opts.Shading != ShadingLit {
 		return nil, fmt.Errorf("scenemodel: HDR rendering needs lit shading, not %s", opts.Shading)
@@ -151,7 +151,11 @@ func renderImageHDR(built *Built, cam *scene3d.Camera, opts RenderImageOptions) 
 	sr := gpu.NewSoftwareRendererWithConfig(opts.Width, opts.Height, gpu.FormatRGBA8Unorm, gpu.FormatDepth24Plus, 1)
 	defer sr.Close()
 	dev := sr.Device()
-	post, err := NewPostTarget(nil, dev, built, PostTargetOptions{Width: opts.Width, Height: opts.Height, SampleCount: opts.MSAA, TargetFormat: gpu.FormatRGBA8Unorm})
+	depthFormat := gpu.FormatDepth24Plus
+	if hasDOF {
+		depthFormat = gpu.FormatDepth32Float
+	}
+	post, err := NewPostTarget(nil, dev, built, PostTargetOptions{Width: opts.Width, Height: opts.Height, SampleCount: opts.MSAA, TargetFormat: gpu.FormatRGBA8Unorm, DepthFormat: depthFormat})
 	if err != nil {
 		return nil, err
 	}
@@ -173,11 +177,29 @@ func renderImageHDR(built *Built, cam *scene3d.Camera, opts RenderImageOptions) 
 	}
 	enc := dev.BeginEncoder()
 	r.RecordScene(enc, post.RenderPassDesc(r.ClearColor(core.RGB(0x000000))))
+	color := post.HDRTarget().ColorTexture()
+	if hasDOF {
+		w, h := post.HDRTarget().Width(), post.HDRTarget().Height()
+		dofPass, err := render3d.NewDepthOfFieldPass(nil, dev, render3d.DepthOfFieldPassOptions{Label: "scenemodel.render_image.dof", Width: w, Height: h, ColorFormat: post.ColorFormat(), OutputFormat: post.ColorFormat(), Config: dof})
+		if err != nil {
+			return nil, err
+		}
+		defer dofPass.Close()
+		blurred, err := dev.CreateRenderTarget(nil, gpu.RenderTargetDesc{Label: "scenemodel.render_image.dof.out", Width: w, Height: h, ColorFormat: post.ColorFormat()})
+		if err != nil {
+			return nil, err
+		}
+		defer blurred.Close()
+		if err := dofPass.Apply(dev, enc, color, post.DepthTexture(), blurred.Color); err != nil {
+			return nil, err
+		}
+		color = blurred.Color
+	}
 	pass := enc.BeginRenderPass(gpu.RenderPassDesc{ColorAttachments: []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore}}})
 	if pass == nil {
 		return nil, errors.New("scenemodel: failed to begin render pass")
 	}
-	if err := post.Resolve(pass); err != nil {
+	if err := post.ResolveTexture(pass, color); err != nil {
 		pass.End()
 		return nil, err
 	}

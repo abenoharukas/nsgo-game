@@ -128,6 +128,11 @@ func (p *PostTarget) Resolve(pass *gpu.RenderPass) error {
 	return p.tonemap.DrawTarget(pass, p.dev, p.hdr, p.opts)
 }
 
+// ResolveTexture is Resolve for src instead of the HDR target's own color, for a pass such as depth of field that wrote the scene's linear color into another texture in ColorFormat and of the target's size.
+func (p *PostTarget) ResolveTexture(pass *gpu.RenderPass, src *gpu.Texture) error {
+	return p.tonemap.Draw(pass, p.dev, src, p.opts)
+}
+
 // Resize recreates the HDR target at width x height when the size changed.
 func (p *PostTarget) Resize(width, height int) error {
 	w, h, err := postTargetSize(width, height)
