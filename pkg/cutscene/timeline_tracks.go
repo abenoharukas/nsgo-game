@@ -1251,6 +1251,14 @@ func (p *TimelinePlayer) evalDriverTracks(at time.Duration) {
 				continue
 			}
 			w := clipBlendWeight(at-start, dur, time.Duration(cl.EaseIn), time.Duration(cl.EaseOut), cl.Easing)
+			if p.applyAnimNumeric(tr.Target, tr.Property, v, w) {
+				if bo := p.builtObjects[tr.Target]; bo != nil {
+					bo.Sync()
+				}
+				if p.target.Scene3D != nil {
+					p.writeAnimNode3D(tr.Target, animNodeChannel(tr.Property))
+				}
+			}
 			if p.target.OnDriver != nil {
 				p.target.OnDriver(tr.Target, tr.Property, v, w)
 			}

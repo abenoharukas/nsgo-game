@@ -543,3 +543,16 @@ func TestTimelineEdgeCasesSeekPauseStopResetAndPatrol(t *testing.T) {
 		}
 	}
 }
+
+func TestDriverTrackWritesSceneProperty(t *testing.T) {
+	doc := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion, Layers: []sceneformat.LayerDoc{{Name: "world", Objects: []sceneformat.ObjectDoc{{ID: "cart", X: 2}, {ID: "wheel"}}}}}
+	c := Cutscene{Kind: KindTimeline, Length: Duration(time.Second), Tracks: []Track{{Kind: TrackDriver, Target: "wheel", Property: "x", Expr: "cart.x * 2", Vars: map[string]string{"cart": "cart.x"}, Clips: []Clip{{Start: 0, Duration: Duration(time.Second)}}}}}
+	tl, err := NewTimelinePlayer(c, TimelineTarget{Doc: doc})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tl.Seek(500 * time.Millisecond)
+	if got := doc.Layers[0].Objects[1].X; got != 4 {
+		t.Fatalf("wheel.x = %v, want 4", got)
+	}
+}

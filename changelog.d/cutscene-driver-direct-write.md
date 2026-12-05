@@ -1,0 +1,1 @@
+- Cutscene driver tracks now write their evaluated numeric channels directly to scene objects, while retaining the driver callback.
