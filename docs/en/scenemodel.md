@@ -158,7 +158,7 @@ Under `LinearOutput`, `ClearColor` returns the linear `sky: color` color and `Dr
 
 `RenderImage` takes this path when the scene sets `environment.adjustments`, or always with `RenderImageOptions.HDR`; it refuses unlit shading and an MSAA count the HDR target cannot match rather than render ungraded. Auto exposure, bloom, SSAO, depth of field and SSR are not wired to scene files yet.
 
-`Environment.SSAO` and `HasSSAO` resolve `environment.ssao` using `render3d.DefaultSSAOConfig`; quality presets with effects disabled turn it off. The renderer depth prepass integration is still a follow-up.
+`Environment.SSAO` and `HasSSAO` resolve `environment.ssao`: an `ssao` block turns SSAO on, starting from `render3d.DefaultSSAOConfig`, and `radius`, `intensity` and `samples` override the defaults when non-zero (0 or an omitted field keeps the default; omit the block to keep SSAO off). Quality presets with effects disabled turn it off. The renderer depth prepass integration is still a follow-up.
 
 ### Shadow settings
 
