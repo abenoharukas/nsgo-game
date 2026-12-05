@@ -77,19 +77,25 @@ type ToonSettings struct {
 
 // RimSettings controls the PBR rim light.
 type RimSettings struct {
+	// Amount is the rim light amount from 0 to 1.
 	Amount float32 `yaml:"amount,omitempty"`
-	Tint   float32 `yaml:"tint,omitempty"`
+	// Tint mixes the rim color from white (0) to the base color (1).
+	Tint float32 `yaml:"tint,omitempty"`
 }
 
 // BacklightSettings controls thin-surface backlighting.
 type BacklightSettings struct {
-	Color    string   `yaml:"color,omitempty"`
+	// Color is the CSS color of light passing through the surface from behind.
+	Color string `yaml:"color,omitempty"`
+	// Strength scales Color, 0 or more; nil is 1.
 	Strength *float32 `yaml:"strength,omitempty"`
 }
 
 // AnisotropySettings controls anisotropic highlights.
 type AnisotropySettings struct {
+	// Strength stretches highlights along the tangent (positive) or bitangent (negative), from -1 to 1.
 	Strength float32 `yaml:"strength,omitempty"`
+	// Rotation turns the tangent direction in the surface plane, in radians.
 	Rotation float32 `yaml:"rotation,omitempty"`
 }
 
@@ -147,9 +153,12 @@ type Material struct {
 	// Shading selects pbr, unlit or toon shading.
 	Shading string `yaml:"shading,omitempty"`
 	// Toon holds the toon shading controls.
-	Toon       ToonSettings       `yaml:"toon,omitempty"`
-	Rim        RimSettings        `yaml:"rim,omitempty"`
-	Backlight  BacklightSettings  `yaml:"backlight,omitempty"`
+	Toon ToonSettings `yaml:"toon,omitempty"`
+	// Rim adds a PBR rim light; validated but not drawn yet.
+	Rim RimSettings `yaml:"rim,omitempty"`
+	// Backlight lights thin surfaces from behind; validated but not drawn yet.
+	Backlight BacklightSettings `yaml:"backlight,omitempty"`
+	// Anisotropy stretches specular highlights along a surface direction; validated but not drawn yet.
 	Anisotropy AnisotropySettings `yaml:"anisotropy,omitempty"`
 }
 
