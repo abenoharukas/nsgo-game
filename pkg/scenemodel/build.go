@@ -54,6 +54,8 @@ type Material struct {
 	AlphaCutoff float32
 	// DoubleSided draws the back faces too, lit from the side the viewer sees.
 	DoubleSided bool
+	// Unlit draws this material at its base color without scene lighting.
+	Unlit bool
 	// UVTransform scales and offsets the texture coordinates every texture is sampled at (uv * Scale + Offset), as a material file's uv block sets it; Renderer applies it per draw, so parts that share a mesh keep sharing it. The zero value is the identity.
 	UVTransform render3d.UVTransform
 }
@@ -1356,7 +1358,7 @@ func (b *builder) fileMaterial(path string) (Material, uint32, materialKey, erro
 	return m, b.materialID(key), key, nil
 }
 
-// MaterialFromFile converts a material file into a Material without its texture: the base color and emissive CSS colors converted from sRGB to linear light, the base color's alpha times the opacity, render3d.AlphaBlend when that alpha is below 1, the metalness, roughness and double-sidedness as written, and uv.scale and uv.offset as the UVTransform, an unset scale being [1, 1]. uv.triplanar is not drawn. Its 2D blend mode does not apply in 3D, and a 3D surface is always lit, so Unlit is not used either.
+// MaterialFromFile converts a material file into a Material without its texture: the base color and emissive CSS colors converted from sRGB to linear light, the base color's alpha times the opacity, render3d.AlphaBlend when that alpha is below 1, the metalness, roughness, double-sidedness and unlit flag as written, and uv.scale and uv.offset as the UVTransform, an unset scale being [1, 1]. uv.triplanar is not drawn. Its 2D blend mode does not apply in 3D, and a 3D surface is always lit, so Unlit is not used either.
 func MaterialFromFile(rm *resource.Material) Material {
 	r, g, bl, a := rm.Color().Components()
 	m := Material{
@@ -1366,6 +1368,7 @@ func MaterialFromFile(rm *resource.Material) Material {
 		AlphaMode:   render3d.AlphaOpaque,
 		AlphaCutoff: 0.5,
 		DoubleSided: rm.DoubleSided,
+		Unlit:       rm.Unlit,
 	}
 	if m.BaseColor.W < 1 {
 		m.AlphaMode = render3d.AlphaBlend

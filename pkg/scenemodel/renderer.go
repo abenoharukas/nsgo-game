@@ -690,7 +690,21 @@ func NewRenderer(cx *core.Scope, dev *gpu.Device, b *Built, opts RendererOptions
 		_ = r.Close()
 		return nil, err
 	}
-	if opts.PrecompileUnlit {
+	needUnlit := opts.PrecompileUnlit
+	if !needUnlit && b != nil {
+		for _, d := range b.Drawables {
+			for _, p := range d.Parts {
+				if p.Material.Unlit {
+					needUnlit = true
+					break
+				}
+			}
+			if needUnlit {
+				break
+			}
+		}
+	}
+	if needUnlit {
 		if err := r.createPipelines(ShadingUnlit, false); err != nil {
 			_ = r.Close()
 			return nil, fmt.Errorf("scenemodel: precompile unlit pipelines: %w", err)
@@ -2556,7 +2570,11 @@ func (r *Renderer) drawResolved(pass *gpu.RenderPass, st *drawState, rd render3d
 	if pr == nil {
 		return
 	}
-	if r.shading == ShadingLit && pr.draw.lm != nil && pr.lmMesh != nil && pr.lmMat != nil {
+	partShading := r.shading
+	if pr.part != nil && pr.part.Material.Unlit {
+		partShading = ShadingUnlit
+	}
+	if partShading == ShadingLit && pr.draw.lm != nil && pr.lmMesh != nil && pr.lmMat != nil {
 		st.setLightGroup(pass, r.lmLightBuf.BindGroup())
 		st.setPipeline(pass, r.lmPipes[rd.PipelineID])
 		pass.SetBindGroup(render3d.PBRLightmapMaterialGroup, pr.lmMat.BindGroup())
@@ -2573,7 +2591,7 @@ func (r *Renderer) drawResolved(pass *gpu.RenderPass, st *drawState, rd render3d
 		return
 	}
 	st.setLightGroup(pass, r.sceneGroup)
-	st.setPipeline(pass, r.pipes[r.shading][rd.PipelineID])
+	st.setPipeline(pass, r.pipes[partShading][rd.PipelineID])
 	pass.SetBindGroup(render3d.PBRDrawGroup, pr.draw.group)
 	pass.SetBindGroup(BaseColorGroup, mat.group)
 	mesh.gpu.Draw(pass)
