@@ -58,7 +58,7 @@ type TimelineTarget struct {
 	LoadCutscene func(path string) (Cutscene, error)
 	// LoadParticles, when non-nil, loads a particles.Config for a "control" track particle clip; when nil, FS is read and parsed with particles.UnmarshalConfigYAML.
 	LoadParticles func(path string) (particles.Config, error)
-	// LoadParticles3D, when non-nil, loads a particles.Emitter3DConfig for a 3D control track particle clip; when nil, FS is read and parsed with particles.UnmarshalConfig3DYAML.
+	// LoadParticles3D, when non-nil, loads a particles.Emitter3DConfig for a control track particles3d clip; when nil, FS is read and parsed with particles.UnmarshalConfig3DYAML. The emitter always simulates on the CPU so Seek replays it exactly.
 	LoadParticles3D func(path string) (particles.Emitter3DConfig, error)
 	// OnActorState is called whenever an actor track's active state changes (and with "" when leaving a state clip).
 	OnActorState func(actorID, state string)
@@ -76,7 +76,7 @@ type TimelineTarget struct {
 	OnActivation func(target string, active bool)
 	// OnControlParticles is called when a control track's particle emitter becomes active or inactive (allowing the game to bind an atlas/frames or observe lifecycle).
 	OnControlParticles func(clip Clip, emitter *particles.Emitter, active bool)
-	// OnControlParticles3D is called when a 3D control track emitter becomes active or inactive.
+	// OnControlParticles3D is called when a control track particles3d clip's emitter becomes active or inactive (allowing the game to attach a GPU renderer or observe lifecycle).
 	OnControlParticles3D func(clip Clip, emitter *particles.Emitter3D, active bool)
 	// OnDone is called once when the cutscene finishes, is skipped or is stopped.
 	OnDone func(Result)
