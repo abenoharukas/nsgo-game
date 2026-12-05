@@ -104,6 +104,8 @@ const (
 	TrackControl TrackKind = "control"
 	// TrackIK poses a two-bone chain of 3D scene objects (upper, lower, end) so the end reaches a goal object or world point, the middle joint bending towards a pole point. 3D scenes only.
 	TrackIK TrackKind = "ik"
+	// TrackCopy copies selected world transform channels from another object.
+	TrackCopy TrackKind = "copy"
 )
 
 // SkipBehavior controls whether an unfired signal marker still fires when the player skips the cutscene.
@@ -276,6 +278,13 @@ type Clip struct {
 	Action Action `yaml:"action,omitempty" schema:"enum=hold|pan|follow|shot|move|orbit|dolly|useCamera|walk|state|drop|patrol|move3d"`
 	// Target is the scene object ID a camera clip holds on, pans to, follows, looks at, orbits or activates ("useCamera"), the goal object whose world position an "ik" clip reaches for, or an optional target object ID for a particle control clip.
 	Target string `yaml:"target,omitempty"`
+	// Location, Rotation and Scale select axes for a copy clip.
+	Location string `yaml:"location,omitempty"`
+	Rotation string `yaml:"rotation,omitempty"`
+	Scale    string `yaml:"scale,omitempty"`
+	// Mix controls replacement or additive copy.
+	Mix       string   `yaml:"mix,omitempty"`
+	Influence *float32 `yaml:"influence,omitempty" schema:"exclusiveMinimum=0,maximum=1"`
 	// FromX is the optional starting X coordinate for a 2D camera pan or a 2D actor walk, drop or patrol clip.
 	FromX *float32 `yaml:"fromX,omitempty"`
 	// FromY is the optional starting Y coordinate for a 2D camera pan or a 2D actor walk, drop or patrol clip.
@@ -678,7 +687,7 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 	var customSpec TrackKindSpec
 	isCustom := false
 	switch tr.Kind {
-	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK:
+	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK, TrackCopy:
 	default:
 		if spec, ok := LookupTrackKind(tr.Kind); ok {
 			customSpec = spec
@@ -692,7 +701,7 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 		} else {
 			return loaderr.Errorf(
 				loaderr.Join(tPath, "kind"),
-				"set kind to camera, actor, dialogue, sound, music, signal, activation, animation, control, ik or a registered <namespace>.<name> kind",
+				"set kind to camera, actor, dialogue, sound, music, signal, activation, animation, control, ik, copy or a registered <namespace>.<name> kind",
 				"cutscene: track %d: unknown kind %q (want camera, actor, dialogue, sound, music, signal, activation, animation, control, ik or a registered <namespace>.<name> kind)", ti, tr.Kind,
 			)
 		}
@@ -718,6 +727,10 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 	case TrackAnimation:
 		if strings.TrimSpace(tr.Target) == "" {
 			return loaderr.Errorf(loaderr.Join(tPath, "target"), "set target to the scene object id this animation track drives", "cutscene: track %d: animation track requires target", ti)
+		}
+	case TrackCopy:
+		if strings.TrimSpace(tr.Target) == "" {
+			return loaderr.Errorf(loaderr.Join(tPath, "target"), "set target to the scene object id this copy track drives", "cutscene: track %d: copy track requires target", ti)
 		}
 	case TrackControl:
 		if tr.Target != "" && strings.TrimSpace(tr.Target) == "" {
@@ -956,6 +969,16 @@ func checkClip(ti, ci int, tr *Track, cl *Clip, length time.Duration, clipIDs ma
 		return checkControlClip(cPath, prefix, cl)
 	case TrackIK:
 		return checkIKClip(cPath, prefix, cl)
+	case TrackCopy:
+		if strings.TrimSpace(cl.Target) == "" {
+			return loaderr.Errorf(loaderr.Join(cPath, "target"), "set target to the source scene object id", "%s (copy): requires target", prefix)
+		}
+		if cl.Location == "" && cl.Rotation == "" && cl.Scale == "" {
+			return loaderr.Errorf(cPath, "set location, rotation or scale axes", "%s (copy): requires at least one channel", prefix)
+		}
+		if cl.Mix != "" && cl.Mix != "replace" && cl.Mix != "add" {
+			return loaderr.Errorf(loaderr.Join(cPath, "mix"), "set mix to replace or add", "%s (copy): unknown mix %q", prefix, cl.Mix)
+		}
 	}
 	return nil
 }
