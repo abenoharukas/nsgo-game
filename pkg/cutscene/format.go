@@ -310,7 +310,7 @@ type Clip struct {
 	FromEuler *[3]float32 `yaml:"fromEuler,omitempty,flow"`
 	// ToEuler is the destination 3D orientation [pitch, yaw, roll] in degrees for a 3D camera "move" clip.
 	ToEuler *[3]float32 `yaml:"toEuler,omitempty,flow"`
-	// Offset is an optional 3D world-space offset [x, y, z] added to a 3D camera clip's target object position.
+	// Offset is an optional 3D offset [x, y, z]: in world space, added to a 3D camera clip's target object position; in the target's local space (world space without a target), where a particles3d control clip places its emitter.
 	Offset *[3]float32 `yaml:"offset,omitempty,flow"`
 	// FOV is the optional vertical field of view in degrees, in (0, 180), for 3D camera clips ("shot", "move", "orbit", "dolly", "useCamera").
 	FOV *float32 `yaml:"fov,omitempty" schema:"exclusiveMinimum=0,exclusiveMaximum=180"`
@@ -789,6 +789,13 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 			if *seen2D {
 				cPath := loaderr.Path("tracks", ti, "clips", ci, "action")
 				return loaderr.Errorf(cPath, "use only 3D actions in a 3D cutscene, or only 2D actions in a 2D cutscene", "cutscene: track %d clip %d (%s): mixes 3D action %q with 2D actions in the same cutscene", ti, ci, clipLabelForErr(cl, ci), cl.Action)
+			}
+			*seen3D = true
+		}
+		if cl.Particles3D != "" {
+			if *seen2D {
+				cPath := loaderr.Path("tracks", ti, "clips", ci, "particles3d")
+				return loaderr.Errorf(cPath, "play 3D particle definitions only in a 3D cutscene, or use particles in a 2D cutscene", "cutscene: track %d clip %d (%s): mixes a particles3d clip with 2D actions in the same cutscene", ti, ci, clipLabelForErr(cl, ci))
 			}
 			*seen3D = true
 		}
@@ -1393,7 +1400,17 @@ func checkControlClip(cPath, prefix string, cl *Clip) error {
 		return loaderr.Errorf(cPath, "set only one of cutscene, particles or particles3d on a control clip", "%s (control): cannot set multiple content paths", prefix)
 	}
 	if hasCut && (cl.Target != "" || cl.OffsetX != 0 || cl.OffsetY != 0 || cl.Offset != nil) {
-		return loaderr.Errorf(cPath, "remove target, offsetX and offsetY from a nested cutscene control clip", "%s (control cutscene): target and offset are only valid on particle control clips", prefix)
+		return loaderr.Errorf(cPath, "remove target, offset, offsetX and offsetY from a nested cutscene control clip", "%s (control cutscene): target and offset are only valid on particle control clips", prefix)
+	}
+	if hasPart && cl.Offset != nil {
+		return loaderr.Errorf(loaderr.Join(cPath, "offset"), "use offsetX and offsetY on a 2D particles clip, or play a 3D definition with particles3d", "%s (control particles): offset is only valid on particles3d clips", prefix)
+	}
+	if hasPart3D && (cl.OffsetX != 0 || cl.OffsetY != 0) {
+		field := "offsetX"
+		if cl.OffsetX == 0 {
+			field = "offsetY"
+		}
+		return loaderr.Errorf(loaderr.Join(cPath, field), "use offset: [x, y, z] on a particles3d clip", "%s (control particles3d): offsetX and offsetY are only valid on 2D particles clips", prefix)
 	}
 	if cl.Target != "" && strings.TrimSpace(cl.Target) == "" {
 		return loaderr.Errorf(loaderr.Join(cPath, "target"), "set target to a non-blank scene object id or omit it", "%s (control): target cannot be blank", prefix)
