@@ -128,6 +128,7 @@ type TimelinePlayer struct {
 	customClips      []*customClipRuntime
 	ikTracks         []ikTrackRuntime
 	aimTracks        []aimTrackRuntime
+	springTracks     []springTrackRuntime
 	touchedOrder     []string
 
 	// Live playback state.

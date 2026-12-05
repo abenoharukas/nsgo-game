@@ -146,6 +146,7 @@ tracks:
 | `control` | `id`、`name`、`kind`，可选 `target`、`clips` | 在 `cutscene`（嵌套时间轴过场动画路径，防循环且上限为 `MaxNestingDepth`）与 `particles`（2D 粒子定义路径，可选片段 `target`、`offsetX`、`offsetY`）中二选一。 |
 | `ik`（3D，场景 v4+） | `id`、`name`、`kind`、`upper`、`lower`、`end`（场景对象 ID，每个都是前一个的子对象）、`clips` | 在 `target`（场景对象 ID）与 `targetPos`（`[x, y, z]` 世界坐标点）中二选一，`pole`（中间关节弯向的 `[x, y, z]` 世界坐标点），可选 `easeIn`、`easeOut`、`easing`。见下文“两段骨骼 IK 轨道（3D）”。 |
 | `aim`（3D，场景 v4+） | `id`、`name`、`kind`、`target`（场景对象 ID）、`clips` | 在 `target` 与 `targetPos` 中二选一，可选 `offset`、`axis: full|yaw`、`easeIn`、`easeOut`、`easing`。使对象的 -Z 轴朝向目标。 |
+| `spring`（3D，场景 v4+） | `id`、`name`、`kind`、`root`、`tip`、`spring`、`clips` | `spring` 包含非负的 `stiffness`、`radius`、`[0, 1]` 范围内的 `drag`，可选 `gravity`、`wind` 以及带 `object`、`radius`、`offset` 的球形 `colliders`；片段可选 `easeIn`、`easeOut`、`easing`。 |
 | `<namespace>.<name>` | `id`、`name`、`kind`，可选 `target`、`clips` | 通过 `cutscene.RegisterTrackKind(spec)` 注册；片段参数写在 `custom:` 下（确定性键序），可选 `easeIn`、`easeOut`、`easing` 与 `hold`。 |
 
 `kind: aim` 轨道在每次 `Update` 与 `Seek` 中让场景对象的本地 -Z 轴朝向移动目标或世界坐标点。`axis: yaw` 只绕 +Y 旋转，保留俯仰与滚转；对象与目标必须是 3D 场景对象，且不能把自身或子对象作为目标。
@@ -226,6 +227,10 @@ tracks:
       easeIn: 200ms             # 可选的混合，与 animation 片段相同
       easeOut: 200ms
 ```
+
+### 弹簧轨道（3D）
+
+`kind: spring` 轨道为普通场景对象链保留确定性的次级运动文本契约。使用 `root` 与 `tip` 指定链两端，并在 `spring` 中配置刚度、阻尼、重力、风力、半径和可选的球形碰撞体。运行时修改器会在角色、动画与 IK 姿态之后应用模拟。目前场景对象播放只接受引用同一链中节点的碰撞体，在支持世界空间碰撞体绑定前会拒绝链外节点。
 
 - 每个片段恰好指定一个目标：`target`（取该场景对象当前的世界坐标）或 `targetPos`（世界坐标点），以及 `pole`，即中间关节弯向的世界坐标点。`easeIn`、`easeOut` 与 `easing` 把求解出的旋转混合到关节原本的旋转上，与 animation 片段相同；不接受 `hold`。
 - 每次 `Update` 与 `Seek` 时，该轨道在 actor、animation 与 activation 轨道之后求解，因此它从这些轨道留下的姿态出发转动 `upper` 与 `lower`，并在同一帧内跟随这些轨道移动的目标或链条祖先。多条 `ik` 轨道按文件顺序求解，且都在相机轨道之前。

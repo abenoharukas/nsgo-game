@@ -146,6 +146,7 @@ tracks:
 | `control` | `id`, `name`, `kind`, optional `target`, `clips` | Exactly one of `cutscene` (nested timeline cutscene path, guarded against cycles and capped at `MaxNestingDepth`) or `particles` (2D particle definition path, optional clip `target`, `offsetX`, `offsetY`). |
 | `ik` (3D, scene v4+) | `id`, `name`, `kind`, `upper`, `lower`, `end` (scene object IDs, each the child of the one before), `clips` | Exactly one of `target` (scene object ID) or `targetPos` (`[x, y, z]` world point), `pole` (`[x, y, z]` world point the middle joint bends towards), optional `easeIn`, `easeOut`, `easing`. See Two-bone IK tracks (3D) below. |
 | `aim` (3D, scene v4+) | `id`, `name`, `kind`, `target` (scene object ID), `clips` | Exactly one of `target` and `targetPos`, optional `offset`, `axis: full|yaw`, `easeIn`, `easeOut`, `easing`; turns the object's local -Z axis toward the target. |
+| `spring` (3D, scene v4+) | `id`, `name`, `kind`, `root`, `tip`, `spring`, `clips` | `spring` contains non-negative `stiffness`, `radius`, `drag` in `[0, 1]`, optional `gravity`, `wind`, and spherical `colliders` with `object`, `radius`, and `offset`; clips use optional `easeIn`, `easeOut`, `easing`. |
 | `<namespace>.<name>` | `id`, `name`, `kind`, optional `target`, `clips` | Registered via `cutscene.RegisterTrackKind(spec)`; clip parameters live under `custom:` (deterministic key order) with optional `easeIn`, `easeOut`, `easing` and `hold`. |
 
 An `aim` track turns a scene object's local -Z axis toward a moving scene object or world point on every `Update` and `Seek`. `axis: yaw` turns only around +Y, preserving pitch and roll. Aim tracks require 3D scene objects and reject the object itself or a descendant as a target.
@@ -226,6 +227,10 @@ A `kind: ik` track poses a chain of three scene objects, each the direct child o
       easeIn: 200ms             # optional blend, as on animation clips
       easeOut: 200ms
 ```
+
+### Spring tracks (3D)
+
+A `kind: spring` track reserves the text contract for deterministic secondary motion on a chain of ordinary scene objects. Set `root` and `tip` to the chain endpoints and configure `spring` with stiffness, drag, gravity, wind, radius, and optional sphere colliders. The runtime evaluator applies the simulation after actor, animation, and IK poses. Current scene-object playback accepts collider references that name a node in the same chain and rejects external collider nodes until world-space collider bindings are available.
 
 - Each clip names exactly one goal, `target` (a scene object whose current world position is used) or `targetPos` (a world point), and a `pole`, the world point the middle joint bends towards. `easeIn`, `easeOut` and `easing` blend the solved rotations over the ones the joints would otherwise have, as on animation clips; `hold` is not accepted.
 - The track is solved after actor, animation and activation tracks on every `Update` and `Seek`, so it turns `upper` and `lower` from wherever those tracks left them and follows a target or a chain ancestor that they move in the same frame. Several `ik` tracks are solved in file order, before camera tracks.

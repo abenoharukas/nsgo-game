@@ -506,6 +506,77 @@
       ],
       "additionalProperties": false
     },
+    "SpringCollider": {
+      "description": "SpringCollider describes a spherical collider used by a spring track.",
+      "type": "object",
+      "properties": {
+        "object": {
+          "type": "string",
+          "minLength": 1
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3.4028234663852886e+38
+        },
+        "offset": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        }
+      },
+      "required": [
+        "object"
+      ],
+      "additionalProperties": false
+    },
+    "SpringSettings": {
+      "description": "SpringSettings configures deterministic secondary motion for a spring track.",
+      "type": "object",
+      "properties": {
+        "stiffness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3.4028234663852886e+38
+        },
+        "drag": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "gravity": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3.4028234663852886e+38
+        },
+        "wind": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "colliders": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SpringCollider"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "Track": {
       "description": "Track is one lane on a timeline cutscene (camera, actor, dialogue, sound, music, signal, activation, animation, control, ik or a registered custom kind) holding timed clips or signal markers.",
       "type": "object",
@@ -538,6 +609,22 @@
         "end": {
           "description": "End is the scene object ID of the end of an \"ik\" track's chain (the ankle or wrist), a direct child of Lower, which the track places on the goal; its own rotation is left alone (required on \"ik\" tracks, refused on others).",
           "type": "string"
+        },
+        "root": {
+          "description": "Root is the first joint of a spring track's scene-object chain.",
+          "type": "string"
+        },
+        "tip": {
+          "description": "Tip is the final descendant of a spring track's scene-object chain. Its own rotation is not simulated.",
+          "type": "string"
+        },
+        "spring": {
+          "description": "Spring contains the physical parameters and optional colliders for a spring track.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SpringSettings"
+            }
+          ]
         },
         "group": {
           "description": "Group is the default mixer group for audio clips on a \"sound\" or \"music\" track (defaults to \"sfx\" for sound and \"music\" for music).",

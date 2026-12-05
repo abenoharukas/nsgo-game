@@ -271,7 +271,7 @@ func lerpAngleRad(from, to float32, t float64) float32 {
 func cutsceneHasDimensions(c Cutscene) (has2D, has3D bool) {
 	for ti := range c.Tracks {
 		tr := &c.Tracks[ti]
-		if tr.Kind == TrackIK || tr.Kind == TrackAim {
+		if tr.Kind == TrackIK || tr.Kind == TrackAim || tr.Kind == TrackSpring {
 			has3D = true
 		}
 		for ci := range tr.Clips {
@@ -498,6 +498,10 @@ func (p *TimelinePlayer) init3D(has2D, has3D bool) error {
 			if err := p.initAimTrack(ti, tr, hasScene3D); err != nil {
 				return err
 			}
+		case TrackSpring:
+			if err := p.initSpringTrack(ti, tr, hasScene3D); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -508,6 +512,9 @@ func firstDimensionMismatchError(c Cutscene, sceneIs3D bool) error {
 		tr := &c.Tracks[ti]
 		if !sceneIs3D && tr.Kind == TrackIK {
 			return timelineFieldError(loaderr.Path("tracks", ti, "kind"), fmt.Sprintf("cutscene: track %d (ik): ik tracks are not valid in a 2D scene", ti))
+		}
+		if !sceneIs3D && tr.Kind == TrackSpring {
+			return timelineFieldError(loaderr.Path("tracks", ti, "kind"), fmt.Sprintf("cutscene: track %d (spring): spring tracks are not valid in a 2D scene", ti))
 		}
 		for ci := range tr.Clips {
 			cl := &tr.Clips[ci]
@@ -527,6 +534,9 @@ func first3DVersionError(c Cutscene, version int) error {
 		tr := &c.Tracks[ti]
 		if tr.Kind == TrackIK || tr.Kind == TrackAim {
 			return timelineFieldError(loaderr.Path("tracks", ti, "kind"), fmt.Sprintf("cutscene: track %d (%s): %s tracks require a version 4+ 3D scene, got scene version %d", ti, tr.Kind, tr.Kind, version))
+		}
+		if tr.Kind == TrackSpring {
+			return timelineFieldError(loaderr.Path("tracks", ti, "kind"), fmt.Sprintf("cutscene: track %d (spring): spring tracks require a version 4+ 3D scene, got scene version %d", ti, version))
 		}
 		for ci := range tr.Clips {
 			cl := &tr.Clips[ci]
@@ -720,6 +730,7 @@ func (p *TimelinePlayer) applyPose3D(at time.Duration, notify bool, gen uint64) 
 	// 2b. Aim tracks and solve ik tracks in file order over what actors, animations and activations left, so cameras see the posed objects.
 	p.evalAim(at)
 	p.evalIK(at)
+	p.evalSpring(at)
 
 	// 3. Evaluate 3D camera tracks and optional BlendOut.
 	if len(p.camTracks) > 0 || (p.c.BlendOut > 0 && p.hadCam3D) {
