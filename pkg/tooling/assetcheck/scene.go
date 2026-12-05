@@ -927,7 +927,7 @@ func (r *sceneFiles) Scene(p string) (*sceneformat.SceneDoc, error) {
 	return doc, err
 }
 
-// sceneLightSummary counts directional and unshadowed local (point/spot) lights in visible layers of a scene, matching scenemodel.Built.SceneLights (at most one shadow-casting point light and one shadow-casting spot light live in rig slot 0, and every other point and spot light goes through render3d.ClusteredLightSystem).
+// sceneLightSummary counts directional and unshadowed local (point, spot and area) lights in visible layers of a scene, matching scenemodel.Built.SceneLights (at most one shadow-casting point light and one shadow-casting spot light live in rig slot 0, and every other point, spot and area light goes through render3d.ClusteredLightSystem).
 type sceneLightSummary struct {
 	directional     int
 	firstExcessDir  []string
@@ -972,6 +972,12 @@ func countSceneLights(doc *sceneformat.SceneDoc) sceneLightSummary {
 							sum.firstExcessLoc = append(slices.Clip(op), "light")
 							sum.firstExcessLocO = o.ID
 						}
+					}
+				case sceneformat.LightArea:
+					sum.local++
+					if sum.local == render3d.DefaultFallbackMaxLights+1 {
+						sum.firstExcessLoc = append(slices.Clip(op), "light")
+						sum.firstExcessLocO = o.ID
 					}
 				}
 			}

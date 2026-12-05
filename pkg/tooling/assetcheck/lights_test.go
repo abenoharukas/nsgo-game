@@ -114,3 +114,18 @@ func TestCheckSceneDirectionalAndHiddenAndInstancedLightCaps(t *testing.T) {
 		t.Errorf("unexpected instanced scene light problem: %+v", p)
 	}
 }
+
+func TestCheckSceneAreaLightsCountTowardLocalCap(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("version: 4\nname: Softboxes\nlayers:\n  - name: world\n    objects:\n")
+	for i := range render3d.DefaultFallbackMaxLights + 1 {
+		fmt.Fprintf(&b, "      - id: box_%02d\n        posZ: %d\n        light:\n          kind: area\n          size: [1, 1]\n          range: 4\n", i, -i)
+	}
+	rep, err := assetcheck.Check(fstest.MapFS{"scenes/boxes.scene.yaml": {Data: []byte(b.String())}})
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if len(rep.Problems) != 1 || rep.Problems[0].Object != fmt.Sprintf("box_%02d", render3d.DefaultFallbackMaxLights) {
+		t.Fatalf("problems = %+v, want one cap warning at the 17th area light", rep.Problems)
+	}
+}
