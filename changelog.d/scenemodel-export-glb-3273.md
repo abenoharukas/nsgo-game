@@ -1,1 +1,0 @@
-- Add `scenemodel.ExportGLB` for deterministic export of built scene nodes to glTF binary. Geometry/material payloads and animation tracks remain follow-up work.
