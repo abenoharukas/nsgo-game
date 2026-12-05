@@ -26,10 +26,34 @@ func GenerateFurMesh(base render3d.Mesh, fur sceneformat.FurDoc) (render3d.Mesh,
 	out := render3d.Mesh{Positions: make([]math3d.Vec3, 0, fur.Count*(seg+1)*2), Normals: make([]math3d.Vec3, 0, fur.Count*(seg+1)*2), UVs: make([]math3d.Vec2, 0, fur.Count*(seg+1)*2), Indices: make([]uint32, 0, fur.Count*seg*6)}
 	rng := rand.New(rand.NewSource(int64(fur.Seed)))
 	for i := 0; i < fur.Count; i++ {
-		p := base.Positions[rng.Intn(len(base.Positions))]
+		// Sample triangle area and barycentric coordinates for uniform surface coverage.
+		triCount := len(base.Positions) / 3
+		if len(base.Indices) >= 3 {
+			triCount = len(base.Indices) / 3
+		}
+		tri := rng.Intn(maxInt(1, triCount))
+		var ia, ib, ic int
+		if len(base.Positions) < 3 {
+			ia = rng.Intn(len(base.Positions))
+			ib, ic = ia, ia
+		} else {
+			if len(base.Indices) >= 3 {
+				ia, ib, ic = int(base.Indices[tri*3]), int(base.Indices[tri*3+1]), int(base.Indices[tri*3+2])
+			} else {
+				ia, ib, ic = tri*3, tri*3+1, tri*3+2
+			}
+		}
+		u, v := rng.Float32(), rng.Float32()
+		if u+v > 1 {
+			u, v = 1-u, 1-v
+		}
+		w := 1 - u - v
+		p := base.Positions[ia].Scale(w).Add(base.Positions[ib].Scale(u)).Add(base.Positions[ic].Scale(v))
 		n := math3d.Vec3{X: 0, Y: 1, Z: 0}
 		if len(base.Normals) == len(base.Positions) {
-			n = base.Normals[rng.Intn(len(base.Normals))]
+			n = base.Normals[ia].Scale(w).Add(base.Normals[ib].Scale(u)).Add(base.Normals[ic].Scale(v))
+		} else {
+			n = base.Positions[ib].Sub(base.Positions[ia]).Cross(base.Positions[ic].Sub(base.Positions[ia]))
 		}
 		if n.Len() == 0 {
 			n = math3d.Vec3{Y: 1}
@@ -50,7 +74,7 @@ func GenerateFurMesh(base render3d.Mesh, fur sceneformat.FurDoc) (render3d.Mesh,
 			t := float32(s) / float32(seg)
 			center := p.Add(n.Scale(l * t))
 			center.Y -= fur.Droop * l * t * t
-			half := width * (1 - t)
+			half := (width*(1-t) + fur.TipWidth*t)
 			a := center.Sub(tangent.Scale(half))
 			b := center.Add(tangent.Scale(half))
 			out.Positions = append(out.Positions, a, b)
@@ -71,4 +95,11 @@ func unit(v math3d.Vec3) math3d.Vec3 {
 		return v
 	}
 	return v.Scale(1 / l)
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
 }
