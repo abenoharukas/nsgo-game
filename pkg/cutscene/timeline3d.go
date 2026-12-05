@@ -328,6 +328,7 @@ func (p *TimelinePlayer) init3D(has2D, has3D bool) error {
 	p.initAnimStates = make(map[string]string)
 	p.paths3D = make(map[string]*path3DCurve)
 	p.cameras3D = make(map[string]*scenemodel.Camera)
+	p.lights3D = make(map[string]*scenemodel.Light)
 	p.docParents = make(map[string]*sceneformat.ObjectDoc)
 
 	// Index SceneDoc objects (for Path3D, Camera3DDoc, and transforms when no Built node exists).
@@ -358,6 +359,11 @@ func (p *TimelinePlayer) init3D(has2D, has3D bool) error {
 		for _, cam := range s3.Built.Cameras {
 			if cam != nil && cam.Object != "" {
 				p.cameras3D[cam.Object] = cam
+			}
+		}
+		for _, light := range s3.Built.Lights {
+			if light != nil && light.Object != "" {
+				p.lights3D[light.Object] = light
 			}
 		}
 	}

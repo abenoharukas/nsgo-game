@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/game/pkg/animclip"
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/particles"
 	"github.com/nsgo-dev/game/pkg/resource"
@@ -47,6 +48,7 @@ type objectSnapshot struct {
 	components         map[string]map[string]any
 	touchedByAnimation bool
 	touchedByActivate  bool
+	light              *sceneformat.LightDoc
 }
 
 type animClipRuntime struct {
@@ -127,6 +129,9 @@ func snapshotObjectDoc(o *sceneformat.ObjectDoc) *objectSnapshot {
 		snap.hasSprite = true
 		snap.spriteFrame = o.Sprite.Frame
 	}
+	if o.Light != nil {
+		snap.light = o.Light.Clone()
+	}
 	return snap
 }
 
@@ -182,6 +187,12 @@ func (p *TimelinePlayer) restoreObjectSnapshot(id string) {
 	o.Alpha = cloneFloat32PtrCopy(snap.alpha)
 	if snap.hasSprite && o.Sprite != nil {
 		o.Sprite.Frame = snap.spriteFrame
+	}
+	if snap.light != nil {
+		o.Light = snap.light.Clone()
+		if light := p.lights3D[id]; light != nil {
+			light.Doc = *o.Light.Clone()
+		}
 	}
 	for comp, fields := range snap.components {
 		if cm, ok := o.Components[comp].(map[string]any); ok {
@@ -643,6 +654,15 @@ func (p *TimelinePlayer) evalAnimations(at time.Duration) map[string]bool {
 				}
 			}
 		})
+		ac.anim.SampleColors(tSec, func(target, property string, color core.Color) {
+			id := target
+			if id == "" {
+				id = ac.target
+			}
+			if p.applyAnimColor(id, property, color, weight) {
+				dirty[id] = true
+			}
+		})
 		if weight >= 0.5 {
 			ac.anim.SampleFrames(tSec, func(target, property, frame string) {
 				id := target
@@ -682,6 +702,32 @@ func (p *TimelinePlayer) applyAnimNumeric(id, property string, val, weight float
 		return false
 	}
 	switch property {
+	case "light.intensity", "light.range", "light.innerCone", "light.outerCone":
+		light := p.lights3D[id]
+		if o.Light == nil || light == nil {
+			return false
+		}
+		v := float32(val)
+		switch property {
+		case "light.intensity":
+			v = blendFloat32(o.Light.EffectiveIntensity(), val, weight)
+			o.Light.Intensity = &v
+		case "light.range":
+			o.Light.Range = blendFloat32(o.Light.Range, val, weight)
+		case "light.innerCone":
+			o.Light.InnerCone = blendFloat32(o.Light.InnerCone, val, weight)
+		case "light.outerCone":
+			v = blendFloat32(o.Light.EffectiveOuterCone(), val, weight)
+			o.Light.OuterCone = &v
+		}
+		if o.Light.InnerCone < 0 {
+			o.Light.InnerCone = 0
+		}
+		if o.Light.OuterCone != nil && *o.Light.OuterCone <= o.Light.InnerCone {
+			*o.Light.OuterCone = o.Light.InnerCone + 0.001
+		}
+		light.Doc = *o.Light.Clone()
+		return true
 	case "x":
 		o.X = blendFloat32(o.X, val, weight)
 	case "y":
@@ -757,6 +803,31 @@ func (p *TimelinePlayer) applyAnimNumeric(id, property string, val, weight float
 		}
 		return true
 	}
+	return true
+}
+
+func (p *TimelinePlayer) applyAnimColor(id, property string, color core.Color, weight float64) bool {
+	if property != "light.color" {
+		return false
+	}
+	o := p.docObjects[id]
+	light := p.lights3D[id]
+	if o == nil || o.Light == nil || light == nil {
+		return false
+	}
+	if weight < 1 {
+		base, err := core.ParseColor(o.Light.Color)
+		if err == nil {
+			blend := func(a, b uint8) uint8 { return uint8(float64(a) + (float64(b)-float64(a))*weight) }
+			r := blend(uint8(base>>24), uint8(color>>24))
+			g := blend(uint8(base>>16), uint8(color>>16))
+			b := blend(uint8(base>>8), uint8(color>>8))
+			a := blend(uint8(base), uint8(color))
+			color = core.RGBA(uint32(r)<<16|uint32(g)<<8|uint32(b), float32(a)/255)
+		}
+	}
+	o.Light.Color = animclip.FormatColor(color)
+	light.Doc = *o.Light.Clone()
 	return true
 }
 

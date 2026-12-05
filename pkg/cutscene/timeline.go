@@ -165,6 +165,7 @@ type TimelinePlayer struct {
 	initAnimStates map[string]string
 	paths3D        map[string]*path3DCurve
 	cameras3D      map[string]*scenemodel.Camera
+	lights3D       map[string]*scenemodel.Light
 	docParents     map[string]*sceneformat.ObjectDoc
 	initCam3D      scene3d.Camera
 	curCam3D       scene3d.Camera
