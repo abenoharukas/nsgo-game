@@ -333,6 +333,35 @@ func TestBuildAndRenderHDRSkyAndIBL(t *testing.T) {
 	}
 }
 
+func TestHDRSkyRadianceSize(t *testing.T) {
+	fsys := fstest.MapFS{"env/studio.hdr": {Data: makeTinyHDRBytes()}}
+	base := &sceneformat.SceneDoc{
+		Version:     sceneformat.CurrentVersion,
+		Environment: &sceneformat.EnvironmentDoc{Sky: &sceneformat.SkyDoc{Kind: sceneformat.SkyHDR, HDR: "env/studio.hdr"}},
+		Layers:      []sceneformat.LayerDoc{{Name: "world", Objects: []sceneformat.ObjectDoc{{ID: "cam", Camera: &sceneformat.Camera3DDoc{Current: true}}}}},
+	}
+	built, err := scenemodel.Build(base, scene3d.NewScene().Root(), scenemodel.NewAssets(fsys))
+	if err != nil {
+		t.Fatalf("Build default HDR: %v", err)
+	}
+	if got := built.Environment.SkyCubemap.Size; got != 16 {
+		t.Fatalf("default tiny HDR face size = %d, want 16", got)
+	}
+
+	doc := base.Clone()
+	doc.Environment.Sky.RadianceSize = 128
+	built, err = scenemodel.Build(doc, scene3d.NewScene().Root(), scenemodel.NewAssets(fsys))
+	if err != nil {
+		t.Fatalf("Build requested HDR: %v", err)
+	}
+	if got := built.Environment.SkyCubemap.Size; got != 128 {
+		t.Fatalf("requested HDR face size = %d, want 128", got)
+	}
+	if built.Environment.IBLPrefilter == nil || built.Environment.IBLPrefilter.Size != 16 {
+		t.Fatalf("HDR IBL prefilter size = %v, want 16", built.Environment.IBLPrefilter)
+	}
+}
+
 func TestActiveCameraObjectSkipsHiddenAndDisabled(t *testing.T) {
 	doc := &sceneformat.SceneDoc{
 		Version: sceneformat.CurrentVersion,

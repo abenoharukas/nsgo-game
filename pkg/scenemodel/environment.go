@@ -787,13 +787,21 @@ func buildEnvironment(doc *sceneformat.EnvironmentDoc, resolver ModelResolver) (
 			if img == nil {
 				return Environment{}, fmt.Errorf("scenemodel: environment sky hdr %q: HDRResolver returned nil", doc.Sky.HDR)
 			}
-			cube, err := render3d.CubemapFromHDREquirectangular(img, 32)
+			faceSize := hdrSkyFaceSize(img, doc.Sky.RadianceSize)
+			cube, err := render3d.CubemapFromHDREquirectangular(img, faceSize)
 			if err != nil {
 				return Environment{}, fmt.Errorf("scenemodel: environment sky hdr %q: %w", doc.Sky.HDR, err)
 			}
 			env.SkyCubemap = cube
 			if env.IBLIntensity > 0 {
-				if err := computeEnvIBL(&env, cube); err != nil {
+				iblCube := cube
+				if cube.Size != 32 {
+					iblCube, err = render3d.CubemapFromHDREquirectangular(img, 32)
+					if err != nil {
+						return Environment{}, fmt.Errorf("scenemodel: environment sky hdr IBL %q: %w", doc.Sky.HDR, err)
+					}
+				}
+				if err := computeEnvIBL(&env, iblCube); err != nil {
 					return Environment{}, err
 				}
 			}
@@ -801,6 +809,20 @@ func buildEnvironment(doc *sceneformat.EnvironmentDoc, resolver ModelResolver) (
 	}
 
 	return env, nil
+}
+
+func hdrSkyFaceSize(img *render3d.HDRImage, requested uint32) int {
+	if requested != 0 {
+		return int(requested)
+	}
+	face := img.Width / 4
+	if face < 16 {
+		return 16
+	}
+	if face > 1024 {
+		return 1024
+	}
+	return face
 }
 
 func resolveEnvironmentLUT(lutPath string, resolver ModelResolver) (*image.NRGBA, error) {

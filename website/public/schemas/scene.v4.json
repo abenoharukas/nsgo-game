@@ -4703,7 +4703,7 @@
           ]
         },
         "radianceSize": {
-          "description": "RadianceSize is the edge length in pixels of the sky's radiance cubemap, in [16, 2048]; 0 leaves it to the renderer.",
+          "description": "RadianceSize is the edge length in pixels of an HDR sky's visible radiance cubemap, in [16, 2048]. When zero, the renderer derives the size from one quarter of the panorama width and clamps it to [16, 1024].",
           "type": "integer",
           "minimum": 0,
           "maximum": 2048
