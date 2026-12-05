@@ -329,14 +329,28 @@ func ObjectLocalTransform3D(o *ObjectDoc) math3d.Transform {
 		return math3d.TransformIdentity()
 	}
 	rot := math3d.QuatIdentity()
+	o.RotX, o.RotY, o.RotZ = rx, ry, rz
 	if o.RotX != 0 || o.RotY != 0 || o.RotZ != 0 {
 		rx := math3d.QuatFromAxisAngle(math3d.Vec3{X: 1}, o.RotX)
 		ry := math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, o.RotY)
 		rz := math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, o.RotZ)
 		rot = rz.Mul(ry).Mul(rx)
 	}
+	x, y, z, rx, ry, rz := o.X, o.Y, o.PosZ, o.RotX, o.RotY, o.RotZ
+	cl := func(v float32, k string) float32 {
+		if l, ok := o.Limits[k]; ok {
+			if l.Min != nil && v < *l.Min {
+				v = *l.Min
+			}
+			if l.Max != nil && v > *l.Max {
+				v = *l.Max
+			}
+		}
+		return v
+	}
+	x, y, z, rx, ry, rz = cl(x, "x"), cl(y, "y"), cl(z, "posZ"), cl(rx, "rotX"), cl(ry, "rotY"), cl(rz, "rotZ")
 	return math3d.Transform{
-		Pos:   math3d.Vec3{X: o.X, Y: o.Y, Z: o.PosZ},
+		Pos:   math3d.Vec3{X: x, Y: y, Z: z},
 		Rot:   rot,
 		Scale: math3d.Vec3{X: o.EffectiveScaleX(), Y: o.EffectiveScaleY(), Z: o.EffectiveScaleZ()},
 	}

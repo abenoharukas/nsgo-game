@@ -976,6 +976,11 @@ type Path3DPoint struct {
 }
 
 // ObjectDoc is one entity or visual object placed on a layer.
+type TransformLimit struct {
+	Min *float32 `yaml:"min,omitempty"`
+	Max *float32 `yaml:"max,omitempty"`
+}
+
 type ObjectDoc struct {
 	// ID uniquely identifies the object across the entire scene.
 	ID string `yaml:"id" schema:"required,minLength=1"`
@@ -1000,9 +1005,10 @@ type ObjectDoc struct {
 	RotY float32 `yaml:"rotY,omitempty"`
 	RotZ float32 `yaml:"rotZ,omitempty"`
 	// ScaleX, ScaleY, and ScaleZ scale the object about its origin; nil defaults to 1. Negative mirrors.
-	ScaleX *float32 `yaml:"scaleX,omitempty"`
-	ScaleY *float32 `yaml:"scaleY,omitempty"`
-	ScaleZ *float32 `yaml:"scaleZ,omitempty"`
+	ScaleX *float32                  `yaml:"scaleX,omitempty"`
+	ScaleY *float32                  `yaml:"scaleY,omitempty"`
+	ScaleZ *float32                  `yaml:"scaleZ,omitempty"`
+	Limits map[string]TransformLimit `yaml:"limits,omitempty"`
 	// Depth is the optional 3D extent along the Z axis in world units; 0 uses a default extent.
 	Depth float32 `yaml:"depth,omitempty" schema:"minimum=0"`
 	// Mesh optionally names the built-in primitive the object draws in 3D: "box", "sphere", "plane", "capsule" or "cylinder" (MeshPrimitives lists them, and package scenemodel builds them). It cannot be combined with Model; scale the object to size the primitive.
@@ -1107,6 +1113,7 @@ type ObjectDoc struct {
 
 // ObjectOverride changes one object of an instanced or inherited scene (ObjectDoc.Overrides, SceneDoc.Overrides). Each field set replaces the ObjectDoc field of the same name; a field left unset keeps it. Components and Properties replace the object's entries key by key and keep its other keys. An override cannot change an object's ID or children, or what it instances.
 type ObjectOverride struct {
+	Limits *map[string]TransformLimit `yaml:"limits,omitempty"`
 	// Name replaces the object's name.
 	Name *string `yaml:"name,omitempty"`
 	// Prefab replaces the prefab the object names.
@@ -2240,6 +2247,18 @@ func validateLayeredTilemap(path []string, where string, tm *TilemapDoc) error {
 
 // validateObject checks o's own field values, found at path in the document; where names it in errors, such as `layer "a" object "b"`.
 func validateObject(version int, path []string, where string, o *ObjectDoc) error {
+	for k, lim := range o.Limits {
+		valid := map[string]bool{"x": true, "y": true, "posZ": true, "rotation": true, "rotX": true, "rotY": true, "rotZ": true, "scaleX": true, "scaleY": true, "scaleZ": true}
+		if !valid[k] {
+			return fieldErr(at(path, "limits", k), "sceneformat: %s unknown limit", where)
+		}
+		if lim.Min != nil && (!isFinite(*lim.Min)) || lim.Max != nil && (!isFinite(*lim.Max)) {
+			return fieldErr(at(path, "limits", k), "sceneformat: %s limit must be finite", where)
+		}
+		if lim.Min != nil && lim.Max != nil && *lim.Min > *lim.Max {
+			return fieldErr(at(path, "limits", k), "sceneformat: %s min exceeds max", where)
+		}
+	}
 	for i, g := range o.Groups {
 		if !ValidGroupName(g) {
 			return fieldErr(at(path, "groups", strconv.Itoa(i)), "sceneformat: %s group %q must start with an ASCII letter or underscore and contain only ASCII letters, digits, underscores, or hyphens", where, g)
