@@ -13,7 +13,7 @@ import (
 // GenerateFurMesh creates deterministic ribbon strands rooted on base. It is
 // intended for static fur authored in a scene's Fur component.
 func GenerateFurMesh(base render3d.Mesh, fur sceneformat.FurDoc) (render3d.Mesh, error) {
-	if fur.Version != 2 || fur.Count < 1 || fur.Length <= 0 || fur.Segments < 1 {
+	if fur.Version != 2 || fur.Count < 1 || fur.Count > 200000 || fur.Length <= 0 || fur.Segments < 1 {
 		return render3d.Mesh{}, fmt.Errorf("scenemodel: invalid fur settings")
 	}
 	// Reject non-finite values before they reach mesh vertices; NaNs would make
@@ -26,6 +26,14 @@ func GenerateFurMesh(base render3d.Mesh, fur sceneformat.FurDoc) (render3d.Mesh,
 	}
 	if len(base.Positions) == 0 {
 		return render3d.Mesh{}, fmt.Errorf("scenemodel: fur base mesh has no positions")
+	}
+	if len(base.Indices)%3 != 0 {
+		return render3d.Mesh{}, fmt.Errorf("scenemodel: fur base mesh indices are not triangles")
+	}
+	for _, idx := range base.Indices {
+		if uint64(idx) >= uint64(len(base.Positions)) {
+			return render3d.Mesh{}, fmt.Errorf("scenemodel: fur base mesh index %d out of range", idx)
+		}
 	}
 	seg := fur.Segments
 	if seg > 16 {
