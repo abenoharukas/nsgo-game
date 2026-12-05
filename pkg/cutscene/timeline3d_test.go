@@ -1221,3 +1221,57 @@ root:
 		t.Fatalf("graph after Reset = %q, want idle", graph.CurrentState())
 	}
 }
+
+func TestTimelineParentTrackFollowsActorAndSeekIsDeterministic(t *testing.T) {
+	doc := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion, Layers: []sceneformat.LayerDoc{{Name: "world", Objects: []sceneformat.ObjectDoc{
+		{ID: "hand", X: 1, Y: 1, PosZ: 0}, {ID: "cup", X: 2, Y: 1, PosZ: 0},
+	}}}}
+	root := scene3d.NewNode("root")
+	hand := scene3d.NewNode("hand")
+	cup := scene3d.NewNode("cup")
+	hand.Local.Pos = math3d.Vec3{X: 1, Y: 1}
+	cup.Local.Pos = math3d.Vec3{X: 2, Y: 1}
+	root.AddChild(hand)
+	root.AddChild(cup)
+	cut, err := cutscene.Parse([]byte(`version: 2
+kind: timeline
+length: 3s
+tracks:
+  - kind: actor
+    target: hand
+    clips:
+      - start: 0s
+        duration: 2s
+        action: move3d
+        fromPos: [0, 1, 0]
+        toPos: [4, 1, 0]
+  - kind: parent
+    target: cup
+    clips:
+      - start: 1s
+        duration: 1s
+        parent: hand
+        keepWorld: true
+        hold: true
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, err := scenemodel.Build(doc, root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	player, err := cutscene.NewTimelinePlayer(cut, cutscene.TimelineTarget{Scene3D: &cutscene.Scene3DTarget{Doc: doc, Built: built}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	player.Seek(1500 * time.Millisecond)
+	inside := cup.WorldTransform().Pos
+	assertVec3Near(t, "cup while attached", inside, math3d.Vec3{X: 2, Y: 1}, 1e-3)
+	player.Seek(500 * time.Millisecond)
+	assertVec3Near(t, "cup before attachment", cup.WorldTransform().Pos, math3d.Vec3{X: 2, Y: 1}, 1e-3)
+	player.Seek(1500 * time.Millisecond)
+	assertVec3Near(t, "cup after backward seek", cup.WorldTransform().Pos, inside, 1e-3)
+	player.Seek(2500 * time.Millisecond)
+	assertVec3Near(t, "cup held after release", cup.WorldTransform().Pos, math3d.Vec3{X: 2, Y: 1}, 1e-3)
+}
