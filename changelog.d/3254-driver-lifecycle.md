@@ -1,0 +1,1 @@
+- Test driver tracks restore undriven scene properties after non-hold clips and on reset.
