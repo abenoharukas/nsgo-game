@@ -329,7 +329,6 @@ func ObjectLocalTransform3D(o *ObjectDoc) math3d.Transform {
 		return math3d.TransformIdentity()
 	}
 	rot := math3d.QuatIdentity()
-	}
 	x, y, z, rx, ry, rz := o.X, o.Y, o.PosZ, o.RotX, o.RotY, o.RotZ
 	cl := func(v float32, k string) float32 {
 		if l, ok := o.Limits[k]; ok {
