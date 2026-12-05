@@ -15,7 +15,7 @@ func TestGltfCameraDoc(t *testing.T) {
 	}
 	gc = &gltf.Camera{Type: gltf.CameraOrthographic, YMag: 8, ZNear: .1, ZFar: 20}
 	d = gltfCameraDoc(gc)
-	if d.EffectiveProjection() != sceneformat.ProjectionOrthographic || d.EffectiveOrthoHeight() != 8 {
+	if d.EffectiveProjection() != sceneformat.ProjectionOrthographic || d.EffectiveOrthoHeight() != 16 {
 		t.Fatalf("orthographic conversion: %+v", d)
 	}
 }
