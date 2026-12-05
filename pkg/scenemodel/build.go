@@ -142,7 +142,7 @@ type Built struct {
 	Occluders []Occluder
 	// LODHysteresis is the largest non-zero lodHysteresis declared by any model import sidecar in the built scene, or 0 when none sets one.
 	LODHysteresis float32
-	// Lights are the scene's 3D light objects in depth-first document order, linked to their scene3d nodes.
+	// Lights are the scene's 3D light objects in depth-first document order, linked to their scene3d nodes, together with the lights imported from models whose object sets ModelLights.
 	Lights []*Light
 	// Cameras are the scene's 3D camera objects in depth-first document order, linked to their scene3d nodes.
 	Cameras []*Camera
@@ -166,7 +166,7 @@ type Built struct {
 //   - ObjectDoc.Model, a glTF model loaded through models: with ModelMesh, that mesh drawn on the object's node; with ModelNode, that node's mesh drawn on the object's node and each of its descendants as a child node with its own transform; and with neither, a child node for each root node of the model's default scene (or of its first scene, or every parentless node when it has none) and their descendants. The model's materials are used unless the object names a material file, which replaces them all.
 //   - ObjectDoc.GridMap, a 3D grid map loaded through a GridMapResolver and its glTF mesh library through models, instanced with world3d.GridMap.BuildInstances as child nodes of the object's node sharing the tile meshes and materials, with the built *world3d.GridMap recorded in Built.GridMaps.
 //
-// A node Build makes for a glTF node is named after it, and is added after the object's child objects. Every node that draws gets its geometry's bounds as its LocalBounds and its *Drawable as the attachment AttachmentKey. Build attaches no collider, so scene3d picking hits a drawing node's LocalBounds box; BuildWith with BuildOptions.PickColliders, or Built.AttachMeshColliders, makes picks hit its triangles. A model draws in its bind pose with its meshes' default morph weights applied; skins, cameras, lights, animations and vertex colors are not used, nor are points and lines. A primitive without normals draws flat-shaded, and the base color texture's UV set and KHR_texture_transform are applied to the UVs.
+// A node Build makes for a glTF node is named after it, and is added after the object's child objects. Every node that draws gets its geometry's bounds as its LocalBounds and its *Drawable as the attachment AttachmentKey. Build attaches no collider, so scene3d picking hits a drawing node's LocalBounds box; BuildWith with BuildOptions.PickColliders, or Built.AttachMeshColliders, makes picks hit its triangles. A model draws in its bind pose with its meshes' default morph weights applied; skins, cameras, animations and vertex colors are not used, nor are points and lines. A model's KHR_lights_punctual lights are used only when the object sets ModelLights: each lit glTF node Build makes adds a Light to Built.Lights on that node, with its intensity multiplied by ModelLightIntensity, its cone angles in degrees and shadows off; with ModelNode only that node's subtree adds lights, and with ModelMesh none does. A primitive without normals draws flat-shaded, and the base color texture's UV set and KHR_texture_transform are applied to the UVs.
 //
 // models may be nil when no object names a model or grid map. It must implement sceneformat.MaterialResolver when an object names a material file, ImageResolver when such a file names a texture, and GridMapResolver when an object names a grid map; Assets does all four. A material file is read when Build runs: build again to see it edited.
 //
@@ -963,7 +963,8 @@ type gltfObject struct {
 	// override is the material file that replaces the model's materials, or "".
 	override string
 	// sidecarLODs holds threshold-only LOD entries from the model's *.import.yaml sidecar, if any.
-	sidecarLODs         []importsettings.ModelLOD
+	sidecarLODs []importsettings.ModelLOD
+	// modelLights reports whether the object adds the KHR_lights_punctual lights of the nodes it builds (ObjectDoc.ModelLights), each with its intensity multiplied by modelLightIntensity.
 	modelLights         bool
 	modelLightIntensity float32
 }
@@ -984,15 +985,23 @@ func (g *gltfObject) nodeWithConsumed(ni int, n *scene3d.Node, child bool, consu
 	}
 	if g.modelLights && gn.Light >= 0 && gn.Light < len(g.doc.Lights) {
 		gl := g.doc.Lights[gn.Light]
-		ld := sceneformat.LightDoc{Kind: sceneformat.LightKind(gl.Type), Color: linearRGBHex(gl.Color), Range: gl.Range}
-		intensity := gl.Intensity * g.modelLightIntensity
+		// glTF light colors are linear and may exceed 1, while LightDoc.Color is an 8-bit sRGB CSS color, so the brightest channel above 1 moves into the intensity.
+		color, scale := gl.Color, float32(1)
+		if peak := max(color[0], color[1], color[2]); peak > 1 {
+			scale = peak
+			for i := range color {
+				color[i] /= peak
+			}
+		}
+		ld := sceneformat.LightDoc{Kind: sceneformat.LightKind(gl.Type), Color: linearRGBHex(color), Range: gl.Range}
+		intensity := gl.Intensity * scale * g.modelLightIntensity
 		ld.Intensity = &intensity
 		if gl.Type == gltf.LightSpot {
 			ld.InnerCone = math3d.RadToDeg(gl.InnerCone)
 			outer := math3d.RadToDeg(gl.OuterCone)
 			ld.OuterCone = &outer
 		}
-		g.built.Lights = append(g.built.Lights, &Light{Node: at, Object: g.object, Doc: ld})
+		g.built.Lights = append(g.built.Lights, &Light{Node: at, Object: g.object, ModelNode: gn.Name, Doc: ld})
 	}
 	if gn.Mesh >= 0 && gn.Mesh < len(g.doc.Meshes) {
 		parts, err := g.meshParts(gn.Mesh, gn.Weights)
@@ -1086,6 +1095,7 @@ func anyNonZero(weights []float32) bool {
 	return false
 }
 
+// linearRGBHex returns linear RGB c, clamped to [0, 1], as an sRGB "#rrggbb" color.
 func linearRGBHex(c [3]float32) string {
 	toSRGB := func(v float32) int {
 		if v < 0 {
