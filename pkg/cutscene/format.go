@@ -306,11 +306,11 @@ type Clip struct {
 	OffsetY float32 `yaml:"offsetY,omitempty"`
 	// Zoom is the optional target 2D camera zoom factor (positive) on a 2D camera clip.
 	Zoom *float32 `yaml:"zoom,omitempty" schema:"exclusiveMinimum=0"`
-	// Pos is the 3D world position [x, y, z] for a 3D camera "shot" clip.
+	// Pos is the 3D world position [x, y, z] for a 3D camera "shot" clip, or the target's position [x, y, z] in its parent's space on a "parent" clip with keepWorld: false.
 	Pos *[3]float32 `yaml:"pos,omitempty,flow"`
 	// LookAt is the 3D world look-at point [x, y, z] for a 3D camera "shot", "orbit" or "dolly" clip.
 	LookAt *[3]float32 `yaml:"lookAt,omitempty,flow"`
-	// Euler is the 3D camera orientation [pitch, yaw, roll] in degrees for a 3D camera "shot" clip.
+	// Euler is the 3D camera orientation [pitch, yaw, roll] in degrees for a 3D camera "shot" clip, or the target's rotation [x, y, z] in degrees relative to its parent, in the scene's rotX/rotY/rotZ convention, on a "parent" clip with keepWorld: false.
 	Euler *[3]float32 `yaml:"euler,omitempty,flow"`
 	// FromPos is the optional starting 3D position [x, y, z] for a 3D camera "move" or 3D actor "move3d" clip; defaults to the previous pose when omitted.
 	FromPos *[3]float32 `yaml:"fromPos,omitempty,flow"`
@@ -380,11 +380,11 @@ type Clip struct {
 	EaseIn Duration `yaml:"easeIn,omitempty"`
 	// EaseOut is the blend-out duration at the end of an "animation", "ik", "aim", "copy" or custom track clip, as a Go duration string such as "200ms".
 	EaseOut Duration `yaml:"easeOut,omitempty"`
-	// Hold keeps the clip's final pose after an "animation" or custom track clip ends instead of restoring the pre-clip values.
+	// Hold keeps the clip's final pose after an "animation" or custom track clip ends instead of restoring the pre-clip values; on a "parent" clip the target stays at the world pose it had when the clip ended until the track's next clip.
 	Hold bool `yaml:"hold,omitempty"`
 	// Parent is the scene object ID a "parent" clip's track target follows during the clip.
 	Parent string `yaml:"parent,omitempty"`
-	// KeepWorld, on a "parent" clip, keeps the target's world pose at the clip start and follows the parent with that offset; false snaps the target to the parent's origin plus pos and euler. Omitted means true.
+	// KeepWorld, on a "parent" clip, keeps the target's world pose at the clip start and follows the parent with the offset it had then; false places the target at pos and euler in the parent's space (its origin when both are omitted). Omitted means true.
 	KeepWorld *bool `yaml:"keepWorld,omitempty"`
 	// TargetPos is the world point [x, y, z] an "ik" or "aim" clip uses instead of a target object.
 	TargetPos *[3]float32 `yaml:"targetPos,omitempty,flow"`
@@ -998,7 +998,6 @@ func checkClip(ti, ci int, tr *Track, cl *Clip, length time.Duration, clipIDs ma
 		return checkAimClip(cPath, prefix, cl)
 	case TrackParent:
 		return checkParentClip(cPath, prefix, cl)
-
 	case TrackCopy:
 		return checkCopyClip(cPath, prefix, tr, cl)
 	}
@@ -1032,7 +1031,12 @@ func hasAny3DFields(cl *Clip) bool {
 }
 
 func hasExtendedClipFields(cl *Clip) bool {
-	return cl.Animation != "" || cl.EaseIn != 0 || cl.EaseOut != 0 || cl.Hold || cl.Cutscene != "" || cl.Particles != "" || len(cl.Custom) > 0 || hasIKClipFields(cl) || hasCopyClipFields(cl)
+	return cl.Animation != "" || cl.EaseIn != 0 || cl.EaseOut != 0 || cl.Hold || cl.Cutscene != "" || cl.Particles != "" || len(cl.Custom) > 0 || hasIKClipFields(cl) || hasCopyClipFields(cl) || hasParentClipFields(cl)
+}
+
+// hasParentClipFields reports whether cl sets a field only "parent" clips use.
+func hasParentClipFields(cl *Clip) bool {
+	return cl.Parent != "" || cl.KeepWorld != nil
 }
 
 func hasIKClipFields(cl *Clip) bool {
@@ -1064,7 +1068,7 @@ func hasAimOther3DFields(cl *Clip) bool {
 }
 
 func checkAimClip(cPath, prefix string, cl *Clip) error {
-	if cl.Action != "" || has2DCameraFields(cl) || hasAimOther3DFields(cl) || has3DActorFields(cl) || cl.State != "" || cl.Crossfade != 0 || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Hold || cl.Cutscene != "" || cl.Particles != "" || cl.Pole != nil || len(cl.Custom) > 0 || hasCopyClipFields(cl) {
+	if cl.Action != "" || has2DCameraFields(cl) || hasAimOther3DFields(cl) || has3DActorFields(cl) || cl.State != "" || cl.Crossfade != 0 || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Hold || cl.Cutscene != "" || cl.Particles != "" || cl.Pole != nil || len(cl.Custom) > 0 || hasCopyClipFields(cl) || hasParentClipFields(cl) {
 		return loaderr.Errorf(cPath, "keep only target or targetPos, offset, axis, easeIn, easeOut and easing on an aim clip", "%s (aim): uses fields belonging to another track kind", prefix)
 	}
 	hasTarget := strings.TrimSpace(cl.Target) != ""
@@ -1095,7 +1099,7 @@ func checkCopyClip(cPath, prefix string, tr *Track, cl *Clip) error {
 	if cl.Hold {
 		return loaderr.Errorf(loaderr.Join(cPath, "hold"), "remove hold from the copy clip; outside its clips the object keeps the pose the other tracks give", "%s (copy): hold is not valid on copy clips", prefix)
 	}
-	if cl.Action != "" || has2DCameraFields(cl) || hasAimOther3DFields(cl) || has3DActorFields(cl) || cl.State != "" || cl.Crossfade != 0 || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Cutscene != "" || cl.Particles != "" || hasIKClipFields(cl) || cl.Axis != "" || len(cl.Custom) > 0 {
+	if cl.Action != "" || has2DCameraFields(cl) || hasAimOther3DFields(cl) || has3DActorFields(cl) || cl.State != "" || cl.Crossfade != 0 || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Cutscene != "" || cl.Particles != "" || hasIKClipFields(cl) || cl.Axis != "" || len(cl.Custom) > 0 || hasParentClipFields(cl) {
 		return loaderr.Errorf(cPath, "keep only target, location, rotation, scale, mix, offset, influence, easeIn, easeOut and easing on a copy clip", "%s (copy): uses fields belonging to another track kind", prefix)
 	}
 	if strings.TrimSpace(cl.Target) == "" {
@@ -1461,7 +1465,7 @@ func checkEaseBlend(cPath, prefix, kindLabel string, cl *Clip) error {
 }
 
 func checkAnimationClip(cPath, prefix string, cl *Clip) error {
-	if cl.Action != "" || cl.Target != "" || has2DCameraFields(cl) || hasAny3DFields(cl) || cl.State != "" || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Cutscene != "" || cl.Particles != "" || len(cl.Custom) > 0 || hasIKClipFields(cl) || hasCopyClipFields(cl) {
+	if cl.Action != "" || cl.Target != "" || has2DCameraFields(cl) || hasAny3DFields(cl) || cl.State != "" || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Cutscene != "" || cl.Particles != "" || len(cl.Custom) > 0 || hasIKClipFields(cl) || hasCopyClipFields(cl) || hasParentClipFields(cl) {
 		return loaderr.Errorf(cPath, "remove fields that do not belong on an animation clip", "%s (animation): uses fields belonging to another track kind", prefix)
 	}
 	if strings.TrimSpace(cl.Animation) == "" {
@@ -1471,7 +1475,7 @@ func checkAnimationClip(cPath, prefix string, cl *Clip) error {
 }
 
 func checkControlClip(cPath, prefix string, cl *Clip) error {
-	if cl.Easing != "" || cl.Action != "" || cl.FromX != nil || cl.FromY != nil || cl.ToX != nil || cl.ToY != nil || cl.Zoom != nil || hasAny3DFields(cl) || cl.State != "" || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.EaseIn != 0 || cl.EaseOut != 0 || cl.Hold || len(cl.Custom) > 0 || hasIKClipFields(cl) || hasCopyClipFields(cl) {
+	if cl.Easing != "" || cl.Action != "" || cl.FromX != nil || cl.FromY != nil || cl.ToX != nil || cl.ToY != nil || cl.Zoom != nil || hasAny3DFields(cl) || cl.State != "" || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.EaseIn != 0 || cl.EaseOut != 0 || cl.Hold || len(cl.Custom) > 0 || hasIKClipFields(cl) || hasCopyClipFields(cl) || hasParentClipFields(cl) {
 		return loaderr.Errorf(cPath, "remove fields that do not belong on a control clip", "%s (control): uses fields belonging to another track kind", prefix)
 	}
 	hasCut := strings.TrimSpace(cl.Cutscene) != ""
@@ -1523,7 +1527,7 @@ func checkIKTrack(ti int, tr *Track, seen2D, seen3D *bool) error {
 
 // checkIKClip checks an ik clip: exactly one of target or targetPos, a pole, optional easeIn and easeOut, and no field of another track kind.
 func checkIKClip(cPath, prefix string, cl *Clip) error {
-	if cl.Action != "" || has2DCameraFields(cl) || hasAny3DFields(cl) || cl.State != "" || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Hold || cl.Cutscene != "" || cl.Particles != "" || len(cl.Custom) > 0 || hasCopyClipFields(cl) {
+	if cl.Action != "" || has2DCameraFields(cl) || hasAny3DFields(cl) || cl.State != "" || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Hold || cl.Cutscene != "" || cl.Particles != "" || len(cl.Custom) > 0 || hasCopyClipFields(cl) || hasParentClipFields(cl) {
 		return loaderr.Errorf(cPath, "keep only target or targetPos, pole, easeIn, easeOut and easing on an ik clip", "%s (ik): uses fields belonging to another track kind", prefix)
 	}
 	hasTarget := strings.TrimSpace(cl.Target) != ""
@@ -1536,21 +1540,30 @@ func checkIKClip(cPath, prefix string, cl *Clip) error {
 	return checkEaseBlend(cPath, prefix, "ik", cl)
 }
 
+// checkParentClip checks a parent clip: a parent object, pos and euler only with keepWorld: false, an optional hold, and no field of another track kind. Whether the parent exists and is neither the target nor below it depends on the scene, which NewTimelinePlayer and game check check.
 func checkParentClip(cPath, prefix string, cl *Clip) error {
+	if cl.Action != "" || cl.Target != "" || has2DCameraFields(cl) || cl.LookAt != nil || cl.FromPos != nil || cl.ToPos != nil || cl.FromLookAt != nil || cl.ToLookAt != nil || cl.FromEuler != nil || cl.ToEuler != nil || cl.Offset != nil || cl.FOV != nil || cl.FromFOV != nil || cl.Path != "" || cl.Radius != nil || cl.Height != nil || cl.StartAngle != nil || cl.EndAngle != nil || cl.FromYaw != nil || cl.ToYaw != nil || has3DActorTransformFields(cl) || cl.State != "" || cl.Crossfade != 0 || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Cutscene != "" || cl.Particles != "" || len(cl.Custom) > 0 || hasIKClipFields(cl) || hasCopyClipFields(cl) || cl.Axis != "" {
+		return loaderr.Errorf(cPath, "keep only parent, keepWorld, pos, euler and hold on a parent clip", "%s (parent): uses fields belonging to another track kind", prefix)
+	}
+	if cl.EaseIn != 0 || cl.EaseOut != 0 || cl.Easing != "" {
+		return loaderr.Errorf(cPath, "remove easeIn, easeOut and easing from the parent clip; it attaches the object for its whole span", "%s (parent): easeIn, easeOut and easing are not valid on parent clips", prefix)
+	}
 	if strings.TrimSpace(cl.Parent) == "" {
-		return loaderr.Errorf(loaderr.Join(cPath, "parent"), "set parent to the scene object id followed by the target", "%s (parent): requires parent", prefix)
+		return loaderr.Errorf(loaderr.Join(cPath, "parent"), "set parent to the scene object id the target follows", "%s (parent): requires parent", prefix)
 	}
-	if *cl.KeepWorld && (cl.Pos != nil || cl.Euler != nil) {
-		return loaderr.Errorf(cPath, "remove pos and euler when keepWorld is true, or set keepWorld: false", "%s (parent): pos and euler require keepWorld: false", prefix)
-	}
-	if cl.Action != "" || cl.Target != "" || cl.LookAt != nil || cl.FromPos != nil || cl.ToPos != nil || cl.FromLookAt != nil || cl.ToLookAt != nil || cl.FromEuler != nil || cl.ToEuler != nil || cl.Offset != nil || cl.FOV != nil || cl.FromFOV != nil || cl.Path != "" || cl.Radius != nil || cl.Height != nil || cl.StartAngle != nil || cl.EndAngle != nil || cl.FromYaw != nil || cl.ToYaw != nil || cl.FromRot != nil || cl.ToRot != nil || cl.FromScale != nil || cl.ToScale != nil || cl.State != "" || cl.Crossfade != 0 || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Cutscene != "" || cl.Particles != "" || len(cl.Custom) > 0 || cl.TargetPos != nil || cl.Pole != nil {
-		return loaderr.Errorf(cPath, "keep only parent, keepWorld, pos, euler, hold, easeIn, easeOut and easing on a parent clip", "%s (parent): uses fields belonging to another track kind", prefix)
+	keepWorld := cl.KeepWorld == nil || *cl.KeepWorld
+	if keepWorld && (cl.Pos != nil || cl.Euler != nil) {
+		field := "pos"
+		if cl.Pos == nil {
+			field = "euler"
+		}
+		return loaderr.Errorf(loaderr.Join(cPath, field), "remove pos and euler, or set keepWorld: false to place the object at them", "%s (parent): pos and euler require keepWorld: false", prefix)
 	}
 	return nil
 }
 
 func checkCustomClip(cPath, prefix string, tr *Track, cl *Clip, spec TrackKindSpec) error {
-	if cl.Action != "" || cl.Target != "" || has2DCameraFields(cl) || hasAny3DFields(cl) || cl.State != "" || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Cutscene != "" || cl.Particles != "" || hasIKClipFields(cl) || hasCopyClipFields(cl) {
+	if cl.Action != "" || cl.Target != "" || has2DCameraFields(cl) || hasAny3DFields(cl) || cl.State != "" || cl.Speed != nil || cl.Line != "" || cl.Speaker != "" || cl.Source != "" || cl.Group != "" || cl.Volume != nil || cl.FadeIn != 0 || cl.FadeOut != 0 || cl.Loop || cl.Animation != "" || cl.Cutscene != "" || cl.Particles != "" || hasIKClipFields(cl) || hasCopyClipFields(cl) || hasParentClipFields(cl) {
 		return loaderr.Errorf(cPath, fmt.Sprintf("put custom track parameters under custom: and remove built-in fields on %s clips", tr.Kind), "%s (%s): uses fields belonging to a built-in track kind", prefix, tr.Kind)
 	}
 	if err := checkEaseBlend(cPath, prefix, string(tr.Kind), cl); err != nil {
