@@ -42,8 +42,8 @@ layers:
 | `model` | 版本 2。对象绘制的 glTF 2.0 模型：`.gltf` 文件（它的单独缓冲区和图片从同一目录读取）或 `.glb` 文件，用从项目根目录起、以斜杠分隔的路径指定。没有 `modelNode` 或 `modelMesh` 时，对象绘制模型默认场景（没有默认场景时取第一个场景，没有场景时取所有没有父节点的节点）的每个节点，每个都作为对象的子节点，带有它的 glTF 变换。不能与 `mesh` 同时使用。 |
 | `modelNode` | 版本 2，需要 `model`。模型中第一个叫这个名字的节点，画在对象的节点上，它的后代作为子节点；对象自己的变换取代该节点的变换。 |
 | `modelMesh` | 版本 2，需要 `model`，不能与 `modelNode` 同时使用。模型中第一个叫这个名字的网格，画在对象原点。 |
-| `modelLights` | 版本 4，需要 `model`。为 `true` 时导入模型节点中的 `KHR_lights_punctual` 光源，并附加到对应节点。 |
-| `modelLightIntensity` | 版本 4，需要 `model`。嵌入模型光源强度的可选非负乘数。 |
+| `modelLights` | 版本 4，需要 `model`。为 `true` 时，模型的 `KHR_lights_punctual` 光源会成为挂在其 glTF 节点所建节点上的 3D 光源，因此会跟随对象：使用 `modelNode` 时只取该节点子树中的光源，使用 `modelMesh` 时没有光源。默认关闭，因此带光源的模型不会改变已有场景。 |
+| `modelLightIntensity` | 版本 4，需要 `model`。模型光源强度的有限非负乘数，未设置时为 1。glTF 光源强度是光度学单位（点光和聚光为坎德拉，方向光为勒克斯），而场景光源的 `intensity` 是无单位的缩放，各导出器也不同（Blender 提供 Standard、Unitless 和 Raw 三种光照模式），因此用它让模型光源适配场景。 |
 | `gridMap` | 版本 2。模块化 3D [`*.gridmap.yaml` 文件](world3d.md#模块化-3d-gridmap)，用从项目根目录起、以斜杠分隔的路径指定。`Build` 加载网格地图及其 glTF `meshLibrary`，调用 `world3d.GridMap.BuildInstances`，为每个瓦片实例创建共用 `MeshID` 和 `MaterialID` 的子节点，并按 `GridMap.Bounds()` 设置对象节点的 `LocalBounds`。不能与 `mesh` 或 `model` 同时使用。 |
 | `material` | 一个[材质文件](resources.md)。用在基本形体上时它就是表面，没有时为白色、非金属、完全粗糙；用在模型或网格地图上时它替换模型或瓦片库的所有材质。它的基础色和自发光颜色是 sRGB，会转换为线性光；不透明度乘到基础色的 alpha 上，小于 1 时表面按混合绘制；`metallic`、`roughness`、`doubleSided`、`filter`、`repeat` 与贴图（`texture`、`normalMap`、`ormMap`、`emissiveMap`，支持 PNG、JPEG 或 `.ktx2`）按原样使用。`uv.scale` 与 `uv.offset` 会平铺和平移它采样的每张纹理（`uv * scale + offset`，未设置的 scale 视为 `[1, 1]`），按每次绘制叠加在网格自身的 UV 上，因此 `scale: [10, 10]` 的 10 米平面或 CSG 地面会在两个方向上各重复十次纹理；`uv.triplanar` 目前还不会被绘制。它的 2D 混合模式和 `unlit` 在 3D 中不适用。 |
 | `occluder` | 版本 2。将对象标记为 `render3d.OcclusionBuffer` 的 3D 遮挡体：`{ mode: model }` 使用对象自身的 `mesh` 或 `model` 几何体（存在多级 LOD 时取最粗糙的一级）；`{ mode: box, center: [x, y, z], size: [w, h, d] }` 使用对象局部空间中的显式包围盒（默认居中 `[1, 1, 1]`）。可选的 `doubleSided: true` 表示正反两面均光栅化。 |
@@ -93,7 +93,7 @@ if err != nil {
 
 构建出的节点没有 `Collider`，因此 `scene3d` 拾取（`Scene.Raycast`、`RaycastFirst`、`Pick`、`PickAll` 以及 `game3d_raycast` 智能体工具）命中的是绘制节点的 `LocalBounds` 包围盒：圆形或凹形几何体四角的空白处也算命中，法线总是与坐标轴对齐，`TriangleIndex` 为 -1。要拾取实际绘制的三角形，可在 `BuildWith` 中设置 `BuildOptions.PickColliders`，或对 `Build`、`BuildObject`、`BuildPrefab` 的结果调用 `Built.AttachMeshColliders()`。两者都会为每个绘制节点挂载一个 `*scene3d.MeshCollider`，其中是节点空间中各部件的三角形；只有一个部件的 drawable 按 `MeshID` 共用同一个三角形切片。该功能默认关闭，因为三角形是从网格中复制出来的，内存开销与场景中不同几何体的总量成正比。
 
-模型以绑定姿势绘制，并应用网格的默认变形权重。三角形带和三角形扇会展开成三角形列表，没有法线的图元按 glTF 的规定做平直着色，基础色纹理的 UV 集和 `KHR_texture_transform` 会应用到 UV 上。蒙皮、相机、灯光、动画、顶点颜色、点和线不会被使用。
+模型以绑定姿势绘制，并应用网格的默认变形权重。三角形带和三角形扇会展开成三角形列表，没有法线的图元按 glTF 的规定做平直着色，基础色纹理的 UV 集和 `KHR_texture_transform` 会应用到 UV 上。蒙皮、相机、动画、顶点颜色、点和线不会被使用。模型的 `KHR_lights_punctual` 光源只在对象设置 `modelLights` 时使用：`Build` 为每个带光源的 glTF 节点创建的节点都会向 `Built.Lights` 添加一个挂在该节点上的光源，因此它随对象移动和旋转，`Light.ModelNode` 记录对应的 glTF 节点名。锥角转换为度数，强度乘以 `modelLightIntensity`，阴影保持关闭。由于场景光源的 `color` 是 8 位 sRGB 颜色，线性颜色中超过 1 的通道会折算进强度。使用 `modelNode` 时只有该节点子树中的光源会被添加，使用 `modelMesh` 时不添加任何光源。
 
 glTF 材质的所有贴图都保留在部件的 `Material` 中：`BaseColorTexture`、`MetallicRoughnessTexture`、带 `NormalScale` 的 `NormalTexture`、带 `OcclusionStrength` 的 `OcclusionTexture` 以及 `EmissiveTexture`，每个都是共享的 `*Texture`（基础色和自发光为 sRGB，其余为线性数据）。`Renderer` 目前只采样基础色贴图；游戏自己的渲染器可以直接上传其余贴图，无需重新解析模型。网格 UV 只应用基础色贴图的 UV 集和变换。
 
