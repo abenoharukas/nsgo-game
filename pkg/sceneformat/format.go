@@ -976,6 +976,16 @@ type Path3DPoint struct {
 }
 
 // ObjectDoc is one entity or visual object placed on a layer.
+// DeformDoc describes a build-time mesh deformation.
+type DeformDoc struct {
+	Kind   string      `yaml:"kind" schema:"required,enum=twist|bend|taper"`
+	Axis   string      `yaml:"axis,omitempty" schema:"enum=|x|y|z"`
+	Angle  float32     `yaml:"angle,omitempty"`
+	Factor float32     `yaml:"factor,omitempty"`
+	Limits *[2]float32 `yaml:"limits,omitempty"`
+	Slices int         `yaml:"slices,omitempty" schema:"minimum=0,maximum=256"`
+}
+
 type ObjectDoc struct {
 	// ID uniquely identifies the object across the entire scene.
 	ID string `yaml:"id" schema:"required,minLength=1"`
@@ -1013,6 +1023,8 @@ type ObjectDoc struct {
 	ModelNode string `yaml:"modelNode,omitempty"`
 	// ModelMesh optionally names one mesh of Model, the first with that name in the file, which the object draws at its origin in place of the whole model. It requires Model and cannot be combined with ModelNode. Version 2.
 	ModelMesh string `yaml:"modelMesh,omitempty"`
+	// Deform applies ordered build-time mesh deformations.
+	Deform []DeformDoc `yaml:"deform,omitempty"`
 	// GridMap optionally names a 3D grid map file (*.gridmap.yaml or *.gridmap.yml) by its slash-separated path from the project root, such as "levels/dungeon.gridmap.yaml". Package scenemodel loads it and instances its tiles with world3d.GridMap.BuildInstances. It cannot be combined with Mesh or Model. Version 2.
 	GridMap string `yaml:"gridMap,omitempty"`
 	// Terrain optionally names a terrain height and material file (*.terrain.yaml or *.terrain.yml). It cannot be combined with Mesh, Model or GridMap. Version 4.
@@ -2666,6 +2678,40 @@ func IsGridMapPath(p string) bool {
 func IsTerrainPath(p string) bool {
 	p = strings.ToLower(p)
 	return strings.HasSuffix(p, ".terrain.yaml") || strings.HasSuffix(p, ".terrain.yml")
+}
+
+func validateDeforms(p []string, where string, o *ObjectDoc) error {
+	if len(o.Deform) == 0 {
+		return nil
+	}
+	if o.Mesh == "" && o.CSG == nil && !(o.Model != "" && o.ModelMesh != "") {
+		return fieldErr(at(p, "deform"), "sceneformat: %s deform requires mesh, a CSG root, or modelMesh", where)
+	}
+	for i, d := range o.Deform {
+		dp := at(p, "deform", strconv.Itoa(i))
+		switch d.Kind {
+		case "twist", "bend":
+			if !isFinite(d.Angle) {
+				return fieldErr(at(dp, "angle"), "sceneformat: %s deform angle must be finite", where)
+			}
+		case "taper":
+			if !isFinite(d.Factor) || d.Factor < -1 {
+				return fieldErr(at(dp, "factor"), "sceneformat: %s deform factor must be finite and at least -1", where)
+			}
+		default:
+			return fieldErr(at(dp, "kind"), "sceneformat: %s deform kind %q must be twist, bend or taper", where, d.Kind)
+		}
+		if d.Axis != "" && d.Axis != "x" && d.Axis != "y" && d.Axis != "z" {
+			return fieldErr(at(dp, "axis"), "sceneformat: %s deform axis %q must be x, y or z", where, d.Axis)
+		}
+		if d.Slices < 0 || d.Slices > 256 {
+			return fieldErr(at(dp, "slices"), "sceneformat: %s deform slices must be in [0, 256]", where)
+		}
+		if d.Limits != nil && (!isFinite(d.Limits[0]) || !isFinite(d.Limits[1]) || d.Limits[0] < 0 || d.Limits[1] > 1 || d.Limits[0] >= d.Limits[1]) {
+			return fieldErr(at(dp, "limits"), "sceneformat: %s deform limits must satisfy 0 <= lo < hi <= 1", where)
+		}
+	}
+	return nil
 }
 
 // validateModel checks the 3D look fields of o, found at path in the document; where names it in errors.
