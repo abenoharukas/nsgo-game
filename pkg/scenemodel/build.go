@@ -1075,7 +1075,12 @@ func (g *gltfObject) meshParts(mi int, weights []float32) ([]Part, error) {
 		if err != nil {
 			return nil, fmt.Errorf("mesh %d (%q) primitive %d: %w", mi, gm.Name, pi, err)
 		}
-		if mesh, key.tangents, err = withNormalMapTangents(mesh, &mat, prim.Tangents); err != nil {
+		// A written TANGENT follows TEXCOORD_0; once the base color's UV set or transform replaced the UVs, generate tangents that follow the UVs the map is sampled at.
+		written := prim.Tangents
+		if uvFrom != -1 {
+			written = nil
+		}
+		if mesh, key.tangents, err = withNormalMapTangents(mesh, &mat, written); err != nil {
 			return nil, fmt.Errorf("mesh %d (%q) primitive %d tangents: %w", mi, gm.Name, pi, err)
 		}
 		parts = append(parts, Part{Mesh: mesh, MeshID: g.meshID(key), Material: mat, MaterialID: matID, Lightmap: plm, meshKey: key, materialKey: matKey})
