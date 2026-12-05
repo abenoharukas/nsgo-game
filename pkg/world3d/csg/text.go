@@ -48,11 +48,11 @@ func (t Text) Build() (*Solid, error) {
 	for li, line := range lines {
 		var width float32
 		for _, r := range line {
-			gi := t.Font.GlyphIndex(r)
+			gi := func() sfnt.GlyphIndex { g, _ := t.Font.GlyphIndex(nil, r); return g }()
 			if gi == 0 {
 				return nil, fmt.Errorf("%w: font cannot draw %q", ErrInvalidInput, r)
 			}
-			a, _ := t.Font.GlyphAdvance(nil, gi, fixed.I(t.Size))
+			a, _ := t.Font.GlyphAdvance(nil, gi, fixed.I(int(t.Size)), 0)
 			width += float32(a) / 64
 		}
 		x := float32(0)
@@ -63,8 +63,8 @@ func (t Text) Build() (*Solid, error) {
 			x = -width
 		}
 		for _, r := range line {
-			gi := t.Font.GlyphIndex(r)
-			a, _ := t.Font.GlyphAdvance(nil, gi, fixed.I(t.Size))
+			gi := func() sfnt.GlyphIndex { g, _ := t.Font.GlyphIndex(nil, r); return g }()
+			a, _ := t.Font.GlyphAdvance(nil, gi, fixed.I(int(t.Size)), 0)
 			adv := float32(a) / 64
 			w := adv * 0.8
 			if w <= 0 {
