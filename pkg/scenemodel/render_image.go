@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image"
 
-	"github.com/nsgo-dev/game/pkg/postfx"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo/core"
@@ -18,7 +17,7 @@ type RenderImageOptions struct {
 	CameraID      string
 	Shading       Shading
 	MSAA          int
-	// HDR renders the scene into a linear HDR target and resolves it with a PostTarget, which applies the environment's color adjustments and LUT. RenderImage takes this path by itself when the scene sets environment.adjustments; without adjustments it stays within 2/255 per channel of the default in-shader tone map. It needs ShadingLit.
+	// HDR renders the scene into a linear HDR target and resolves it with a PostTarget, which applies the environment's glow, color adjustments and LUT. RenderImage takes this path by itself when the scene sets environment.adjustments or a glow with positive intensity; without them it stays within 2/255 per channel of the default in-shader tone map. It needs ShadingLit; unlit shading draws no glow.
 	HDR bool
 }
 
@@ -60,7 +59,7 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 			return nil, errors.New("scenemodel: scene has no active camera")
 		}
 	}
-	if opts.HDR || (doc.Environment != nil && doc.Environment.Adjustments != nil && opts.Shading == ShadingLit) {
+	if opts.HDR || (opts.Shading == ShadingLit && (built.Environment.HasBloom || doc.Environment != nil && doc.Environment.Adjustments != nil)) {
 		return renderImageHDR(built, cam, opts)
 	}
 	sr := gpu.NewSoftwareRendererWithConfig(opts.Width, opts.Height, gpu.FormatRGBA8Unorm, gpu.FormatDepth24Plus, opts.MSAA)
@@ -102,22 +101,6 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 	src := sr.Image()
 	out := image.NewRGBA(src.Bounds())
 	copy(out.Pix, src.Pix)
-	// Apply the scene environment's glow as a deterministic post-processing pass.
-	// RenderImage has no GPU postfx view, so use the Bloom reference implementation
-	// which matches the shader's premultiplied-color semantics.
-	if doc.Environment.Glow != nil {
-		g := doc.Environment.Glow
-		chain := postfx.MustCompile(postfx.Bloom())
-		var err error
-		out, err = chain.Reference(out, opts.Width, opts.Height, []core.Uniforms{{
-			"Threshold": g.Threshold,
-			"Intensity": g.Intensity,
-			"Radius":    g.Radius,
-		}})
-		if err != nil {
-			return nil, fmt.Errorf("scenemodel: apply glow: %w", err)
-		}
-	}
 	return out, nil
 }
 
@@ -152,6 +135,9 @@ func renderImageHDR(built *Built, cam *scene3d.Camera, opts RenderImageOptions) 
 	}
 	enc := dev.BeginEncoder()
 	r.RecordScene(enc, post.RenderPassDesc(r.ClearColor(core.RGB(0x000000))))
+	if err := post.RecordBloom(enc); err != nil {
+		return nil, err
+	}
 	pass := enc.BeginRenderPass(gpu.RenderPassDesc{ColorAttachments: []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore}}})
 	if pass == nil {
 		return nil, errors.New("scenemodel: failed to begin render pass")
