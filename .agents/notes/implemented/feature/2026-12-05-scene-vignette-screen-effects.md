@@ -8,7 +8,7 @@ Scene-authored renders had no way to apply the existing CPU postfx reference eff
 
 ## Decision
 
-`EnvironmentDoc.ScreenEffects` stores an ordered, validated list of named effects. The first supported effect is `vignette` with lower-camel-case numeric and CSS color uniforms. `scenemodel.buildEnvironment` compiles the effect chain, and `Built.ApplyScreenEffects` runs its CPU reference after readback. `RenderImage` invokes that helper so headless renders and direct renderer callers share the same path.
+`EnvironmentDoc.ScreenEffects` stores an ordered, validated list of named effects. The first supported effect is `vignette` with lower-camel-case numeric and CSS color uniforms. `scenemodel.buildEnvironment` compiles the effect chain, and `Built.ApplyScreenEffects` runs its CPU reference after readback. `RenderImage` invokes that helper at the end of both its LDR path and its HDR path (`renderImageHDR`, where `PostTarget.Resolve` has already written tone-mapped sRGB), and `Renderer.ApplyScreenEffects` exposes it to custom render loops, so headless renders and direct renderer callers share the same path. The chain only runs on display-referred frames; the linear color a `LinearOutput` renderer writes is not one.
 
 ## Alternatives considered
 

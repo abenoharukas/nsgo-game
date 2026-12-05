@@ -3061,8 +3061,7 @@ func (r *Renderer) Close() error {
 	return err
 }
 
-// ApplyScreenEffects applies the prepared scene's screen-effect chain to a frame read back from a renderer.
-// Effects run after tone mapping and sRGB encoding. A nil or empty chain returns frame unchanged.
+// ApplyScreenEffects applies the scene's screen-effect chain to a display-referred frame the caller read back: a frame this renderer drew into an sRGB target, or the target a PostTarget resolved into. It does not apply to the linear HDR color a LinearOutput renderer writes. A nil or closed renderer, or a scene without screen effects, returns frame unchanged.
 func (r *Renderer) ApplyScreenEffects(frame *image.RGBA) (*image.RGBA, error) {
 	if r == nil {
 		return frame, nil

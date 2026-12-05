@@ -246,4 +246,4 @@ world.Root().RemoveChild(projNode)
 
 ### 场景屏幕效果
 
-版本 4 场景可以在 `environment.screenEffects` 中列出屏幕效果。目前支持 `vignette`，它在 `RenderImage` 复制经过色调映射和 sRGB 编码的帧后运行。`uniforms` 使用 `strength`、`radius`、`softness` 和 CSS `color`。直接驱动 `Renderer` 时调用 `Built.ApplyScreenEffects`。
+版本 4 场景可以在 `environment.screenEffects` 中列出屏幕效果。目前支持 `vignette`，它在 `RenderImage` 复制经过色调映射和 sRGB 编码的帧后运行，LDR 路径和设置了 `environment.adjustments` 或 `RenderImageOptions.HDR` 时走的 HDR 路径都是如此。`uniforms` 使用 `strength`、`radius`、`softness` 和 CSS `color`。自己驱动 `Renderer` 的游戏对读回的帧调用 `Renderer.ApplyScreenEffects`（或 `Built.ApplyScreenEffects`）。这一帧必须是显示参考的：渲染器绘制的 sRGB 目标，或 `PostTarget.Resolve` 写入的目标；`LinearOutput` 渲染器输出的线性颜色不行。

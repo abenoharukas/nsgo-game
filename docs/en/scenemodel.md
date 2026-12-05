@@ -246,4 +246,4 @@ A model's import sidecar can record clip slices and material remaps beside the g
 
 ### Scene screen effects
 
-A version 4 scene may list `environment.screenEffects`. The first supported effect is `vignette`, which runs after tone mapping and sRGB encoding when `RenderImage` copies the frame. Its `uniforms` use `strength`, `radius`, `softness` and CSS `color`. Call `Built.ApplyScreenEffects` when driving `Renderer` directly.
+A version 4 scene may list `environment.screenEffects`. The first supported effect is `vignette`, which runs after tone mapping and sRGB encoding when `RenderImage` copies the frame, on both the LDR path and the HDR path a scene with `environment.adjustments` or `RenderImageOptions.HDR` takes. Its `uniforms` use `strength`, `radius`, `softness` and CSS `color`. A game that drives `Renderer` itself calls `Renderer.ApplyScreenEffects` (or `Built.ApplyScreenEffects`) on the frame it reads back. That frame must be display-referred: the sRGB target the renderer drew into, or the target `PostTarget.Resolve` wrote; the linear color of a `LinearOutput` renderer is not.
