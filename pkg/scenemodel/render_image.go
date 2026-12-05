@@ -59,7 +59,7 @@ func RenderImage(doc *sceneformat.SceneDoc, assets ModelResolver, opts RenderIma
 			return nil, errors.New("scenemodel: scene has no active camera")
 		}
 	}
-	if opts.HDR || (doc.Environment != nil && doc.Environment.Adjustments != nil && opts.Shading == ShadingLit) {
+	if opts.HDR || (built.Environment.RequiresToneMapPass() && opts.Shading == ShadingLit) {
 		return renderImageHDR(built, cam, opts)
 	}
 	sr := gpu.NewSoftwareRendererWithConfig(opts.Width, opts.Height, gpu.FormatRGBA8Unorm, gpu.FormatDepth24Plus, opts.MSAA)

@@ -106,7 +106,7 @@ type Environment struct {
 	Antialiasing render3d.AAMode
 }
 
-// RequiresToneMapPass reports whether this environment carries color adjustments or a LUT that must be applied by a render3d.ToneMapPass after an HDR scene render.
+// RequiresToneMapPass reports whether this environment carries color adjustments or a LUT, which only a PostTarget applies: the in-shader tone map of a Renderer drawing straight to the screen leaves them out. RenderImage uses it to choose its HDR path, and a render loop can use it the same way to decide whether to draw through a PostTarget.
 func (e Environment) RequiresToneMapPass() bool {
 	return e.ColorAdjust.Enabled || e.LUTImage != nil
 }
