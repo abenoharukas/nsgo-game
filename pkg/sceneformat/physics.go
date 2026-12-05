@@ -37,6 +37,8 @@ const (
 	Collider3DComponentName = "collider3d"
 	// Trigger3DComponentName is the built-in 3D non-solid trigger sensor component (box, sphere, capsule, cylinder, or convex).
 	Trigger3DComponentName = "trigger3d"
+	// Cloth3DComponentName is the built-in 3D XPBD cloth component.
+	Cloth3DComponentName = "cloth3d"
 )
 
 // PhysicsMaterialResolver may optionally be implemented by an AssetResolver (such as *resource.Library)
@@ -60,6 +62,7 @@ func PhysicsComponentNames() []string {
 		Body3DComponentName,
 		Collider3DComponentName,
 		Trigger3DComponentName,
+		Cloth3DComponentName,
 	}
 }
 
@@ -67,7 +70,7 @@ func PhysicsComponentNames() []string {
 func IsPhysicsComponent(name string) bool {
 	switch name {
 	case Body2DComponentName, Collider2DComponentName, Trigger2DComponentName,
-		Body3DComponentName, Collider3DComponentName, Trigger3DComponentName:
+		Body3DComponentName, Collider3DComponentName, Trigger3DComponentName, Cloth3DComponentName:
 		return true
 	default:
 		return false
@@ -255,6 +258,22 @@ func Trigger3DComponent() ComponentType {
 	}
 }
 
+// Cloth3DComponent returns the schema for a deterministic XPBD cloth grid.
+func Cloth3DComponent() ComponentType {
+	return ComponentType{Name: Cloth3DComponentName, Doc: "3D XPBD cloth grid with optional corner pins.", Fields: []Field{
+		{Name: "version", Kind: FieldInt, Default: PhysicsComponentVersion, Min: Float64(PhysicsComponentVersion), Max: Float64(PhysicsComponentVersion), Step: 1},
+		{Name: "originX", Kind: FieldFloat}, {Name: "originY", Kind: FieldFloat}, {Name: "originZ", Kind: FieldFloat},
+		{Name: "axisUX", Kind: FieldFloat, Default: 1.0}, {Name: "axisUY", Kind: FieldFloat}, {Name: "axisUZ", Kind: FieldFloat},
+		{Name: "axisVX", Kind: FieldFloat}, {Name: "axisVY", Kind: FieldFloat}, {Name: "axisVZ", Kind: FieldFloat, Default: 1.0},
+		{Name: "width", Kind: FieldFloat, Default: 1.0, Min: Float64(0)}, {Name: "height", Kind: FieldFloat, Default: 1.0, Min: Float64(0)},
+		{Name: "cols", Kind: FieldInt, Default: 1, Min: Float64(1)}, {Name: "rows", Kind: FieldInt, Default: 1, Min: Float64(1)},
+		{Name: "totalMass", Kind: FieldFloat, Default: 1.0, Min: Float64(0)}, {Name: "particleRadius", Kind: FieldFloat, Default: 0.04, Min: Float64(0)},
+		{Name: "stretchCompliance", Kind: FieldFloat, Min: Float64(0)}, {Name: "bendCompliance", Kind: FieldFloat, Min: Float64(0)}, {Name: "disableBending", Kind: FieldBool},
+		{Name: "pinTopLeft", Kind: FieldBool}, {Name: "pinTopRight", Kind: FieldBool}, {Name: "pinBottomLeft", Kind: FieldBool}, {Name: "pinBottomRight", Kind: FieldBool},
+		{Name: "friction", Kind: FieldFloat, Min: Float64(0)}, {Name: "layer", Kind: FieldString}, {Name: "mask", Kind: FieldStringList},
+	}}
+}
+
 // RegisterPhysicsComponents registers all six built-in 2D and 3D physics component types on reg.
 func RegisterPhysicsComponents(reg *ComponentRegistry) error {
 	for _, ct := range []ComponentType{
@@ -263,7 +282,7 @@ func RegisterPhysicsComponents(reg *ComponentRegistry) error {
 		Trigger2DComponent(),
 		Body3DComponent(),
 		Collider3DComponent(),
-		Trigger3DComponent(),
+		Trigger3DComponent(), Cloth3DComponent(),
 	} {
 		if err := reg.Register(ct); err != nil {
 			return err
