@@ -125,6 +125,11 @@ func builtSignature(built *scenemodel.Built) uint64 {
 			continue
 		}
 		writeString(l.Doc.Color)
+		if l.Doc.Temperature != nil {
+			write(*l.Doc.Temperature)
+		} else {
+			write(float32(0))
+		}
 		write(l.Doc.EffectiveIntensity())
 		write(l.Doc.Range)
 	}
