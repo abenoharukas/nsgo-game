@@ -80,7 +80,7 @@ func IsPhysicsComponent(name string) bool {
 func isLayeredPhysicsComponent(name string) bool {
 	switch name {
 	case Collider2DComponentName, Trigger2DComponentName,
-		Body3DComponentName, Collider3DComponentName, Trigger3DComponentName:
+		Body3DComponentName, Collider3DComponentName, Trigger3DComponentName, Cloth3DComponentName:
 		return true
 	default:
 		return false
