@@ -622,7 +622,7 @@ func (ov *ObjectOverride) applyTo(o *ObjectDoc) {
 	setValue(&o.Depth, ov.Depth)
 	setValue(&o.Mesh, ov.Mesh)
 	if ov.Subdivide != nil {
-		o.Subdivide = ov.Subdivide
+		o.Subdivide = clonePtr(ov.Subdivide)
 	}
 	setValue(&o.Model, ov.Model)
 	setValue(&o.ModelNode, ov.ModelNode)

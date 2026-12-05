@@ -1358,6 +1358,7 @@ func (m *sceneMerger) mergeObjectOverrideFields(st *sideTracker, ctx conflictCtx
 		ScaleZ:           mergePtr(m, st, ctx, fn("scaleZ"), b.ScaleZ, o.ScaleZ, t.ScaleZ),
 		Depth:            mergePtr(m, st, ctx, fn("depth"), b.Depth, o.Depth, t.Depth),
 		Mesh:             mergePtr(m, st, ctx, fn("mesh"), b.Mesh, o.Mesh, t.Mesh),
+		Subdivide:        mergeSubdivide(m, st, ctx, fn("subdivide"), b.Subdivide, o.Subdivide, t.Subdivide),
 		Model:            mergePtr(m, st, ctx, fn("model"), b.Model, o.Model, t.Model),
 		ModelNode:        mergePtr(m, st, ctx, fn("modelNode"), b.ModelNode, o.ModelNode, t.ModelNode),
 		ModelMesh:        mergePtr(m, st, ctx, fn("modelMesh"), b.ModelMesh, o.ModelMesh, t.ModelMesh),
@@ -3424,6 +3425,20 @@ func cloneLayerOverride(o LayerOverride) LayerOverride {
 	}
 }
 
+func mergeSubdivide(m *sceneMerger, st *sideTracker, ctx conflictCtx, path string, b, o, t *SubdivideDoc) *SubdivideDoc {
+	if reflect.DeepEqual(o, b) {
+		return clonePtr(t)
+	}
+	if reflect.DeepEqual(t, b) {
+		return clonePtr(o)
+	}
+	if reflect.DeepEqual(o, t) {
+		return clonePtr(o)
+	}
+	m.conflict(path)
+	return clonePtr(o)
+}
+
 func cloneObjectOverride(o ObjectOverride) ObjectOverride {
 	return ObjectOverride{
 		Name:             clonePtr(o.Name),
@@ -3443,6 +3458,7 @@ func cloneObjectOverride(o ObjectOverride) ObjectOverride {
 		ScaleZ:           clonePtr(o.ScaleZ),
 		Depth:            clonePtr(o.Depth),
 		Mesh:             clonePtr(o.Mesh),
+		Subdivide:        clonePtr(o.Subdivide),
 		Model:            clonePtr(o.Model),
 		ModelNode:        clonePtr(o.ModelNode),
 		ModelMesh:        clonePtr(o.ModelMesh),
