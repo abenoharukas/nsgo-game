@@ -104,6 +104,8 @@ const (
 	TrackControl TrackKind = "control"
 	// TrackIK poses a two-bone chain of 3D scene objects (upper, lower, end) so the end reaches a goal object or world point, the middle joint bending towards a pole point. 3D scenes only.
 	TrackIK TrackKind = "ik"
+	// TrackDriver computes a numeric property from an expression.
+	TrackDriver TrackKind = "driver"
 )
 
 // SkipBehavior controls whether an unfired signal marker still fires when the player skips the cutscene.
@@ -242,8 +244,14 @@ type Track struct {
 	ID string `yaml:"id,omitempty"`
 	// Name is an optional human-readable display label for the track.
 	Name string `yaml:"name,omitempty"`
-	// Kind selects what the track drives: "camera", "actor", "dialogue", "sound", "music", "signal", "activation", "animation", "control", "ik" or a registered "<namespace>.<name>" track kind.
+	// Kind selects what the track drives: "camera", "actor", "dialogue", "sound", "music", "signal", "activation", "animation", "control", "ik", "driver" or a registered "<namespace>.<name>" track kind.
 	Kind TrackKind `yaml:"kind" schema:"required,minLength=1"`
+	// Property is the numeric channel written by a driver track.
+	Property string `yaml:"property,omitempty"`
+	// Expr is the expression evaluated by a driver track.
+	Expr string `yaml:"expr,omitempty"`
+	// Vars maps expression aliases to scene channels.
+	Vars map[string]string `yaml:"vars,omitempty"`
 	// Target is the scene object ID driven by an "actor", "activation" or "animation" track (required for those kinds), or an optional target object ID on a "control" or custom track.
 	Target string `yaml:"target,omitempty"`
 	// Upper is the scene object ID of the first joint of an "ik" track's chain (the hip or shoulder), whose local rotation the track turns (required on "ik" tracks, refused on others).
@@ -678,7 +686,7 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 	var customSpec TrackKindSpec
 	isCustom := false
 	switch tr.Kind {
-	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK:
+	case TrackCamera, TrackActor, TrackDialogue, TrackSound, TrackMusic, TrackSignal, TrackActivation, TrackAnimation, TrackControl, TrackIK, TrackDriver:
 	default:
 		if spec, ok := LookupTrackKind(tr.Kind); ok {
 			customSpec = spec
@@ -722,6 +730,16 @@ func checkTrack(ti int, tr *Track, length time.Duration, trackIDs, clipIDs, acto
 	case TrackControl:
 		if tr.Target != "" && strings.TrimSpace(tr.Target) == "" {
 			return loaderr.Errorf(loaderr.Join(tPath, "target"), "set target to a non-blank scene object id or omit it", "cutscene: track %d (control): target cannot be blank", ti)
+		}
+	case TrackDriver:
+		if strings.TrimSpace(tr.Target) == "" {
+			return loaderr.Errorf(loaderr.Join(tPath, "target"), "set target to the scene object id this driver track drives", "cutscene: track %d: driver track requires target", ti)
+		}
+		if strings.TrimSpace(tr.Property) == "" {
+			return loaderr.Errorf(loaderr.Join(tPath, "property"), "set property to a numeric channel", "cutscene: track %d: driver track requires property", ti)
+		}
+		if strings.TrimSpace(tr.Expr) == "" {
+			return loaderr.Errorf(loaderr.Join(tPath, "expr"), "set expr to a numeric expression", "cutscene: track %d: driver track requires expr", ti)
 		}
 	case TrackIK:
 		if err := checkIKTrack(ti, tr, seen2D, seen3D); err != nil {
