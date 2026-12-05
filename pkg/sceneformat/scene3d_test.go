@@ -178,9 +178,41 @@ func TestProceduralSkyAcceptsHorizonAndGround(t *testing.T) {
 	if doc.Environment.Sky.Horizon != "#a0b0c0" || doc.Environment.Sky.Ground != "#101820" {
 		t.Fatalf("colors not preserved: %#v", doc.Environment.Sky)
 	}
-	_, err = sceneformat.Parse([]byte("version: 4\nenvironment:\n  sky:\n    kind: color\n    horizon: '#fff'\n"))
-	if err == nil || !strings.Contains(err.Error(), "horizon") {
-		t.Fatalf("color sky accepted horizon: %v", err)
+	first, err := sceneformat.Encode(doc)
+	if err != nil {
+		t.Fatalf("Encode procedural sky: %v", err)
+	}
+	again, err := sceneformat.Parse(first)
+	if err != nil {
+		t.Fatalf("Parse encoded procedural sky: %v\n%s", err, first)
+	}
+	second, err := sceneformat.Encode(again)
+	if err != nil {
+		t.Fatalf("Encode procedural sky again: %v", err)
+	}
+	if !bytes.Equal(first, second) {
+		t.Fatalf("procedural sky round trip changed the file:\n%s\n---\n%s", first, second)
+	}
+}
+
+func TestSkyColorBandsRefusedOnOtherKinds(t *testing.T) {
+	for _, tc := range []struct {
+		kind, field, want string
+	}{
+		{"color", "horizon", `environment sky horizon is only valid for kinds "gradient" and "procedural", not "color"`},
+		{"color", "ground", `environment sky ground is only valid for kinds "gradient" and "procedural", not "color"`},
+		{"hdr\n    hdr: env/sky.hdr", "horizon", `environment sky horizon is only valid for kinds "gradient" and "procedural", not "hdr"`},
+		{"hdr\n    hdr: env/sky.hdr", "ground", `environment sky ground is only valid for kinds "gradient" and "procedural", not "hdr"`},
+		{"physical", "horizon", `environment sky horizon is only valid for kinds "gradient" and "procedural", not "physical"`},
+		{"physical", "ground", `environment sky ground is only valid for kinds "gradient" and "procedural", not "physical"`},
+		{"procedural", "zenith", `environment sky zenith is only valid for kind "gradient", not "procedural"`},
+		{"physical", "zenith", `environment sky zenith is only valid for kind "gradient", not "physical"`},
+	} {
+		src := fmt.Sprintf("version: 4\nenvironment:\n  sky:\n    kind: %s\n    %s: '#fff'\n", tc.kind, tc.field)
+		_, err := sceneformat.Parse([]byte(src))
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("sky %q with %s: err = %v, want %q", tc.kind, tc.field, err, tc.want)
+		}
 	}
 }
 
