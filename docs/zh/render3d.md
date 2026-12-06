@@ -1363,7 +1363,7 @@ mp.End()
 - **单张 2D 深度图集**：各级级联是同一张 `FormatDepth32Float` 纹理中的图块（1 级为 1x1、2 级为 2x1、3 或 4 级为 2x2），因此不需要深度纹理数组。如果某帧拟合时使用的级联数、分辨率或滤波方式与图集不同，`Update` 会以 `ErrInvalidCSM` 拒绝它，因为其图块、texel 大小与滤波方式无法与图集及其采样器对应。`Update` 之后的第一次 `BeginCascadePass` 无论绘制哪一级都会清空整张图集；每次 `Update` 之后请渲染全部级联，顺序不限。
 - **投射体**：`DrawCaster` 每帧把每个不同的模型矩阵写入各自的 256 字节动态偏移槽位，并在其他级联中复用，因此 `MaxCasters`（默认 256）统计的是两次 `Update` 之间不同模型矩阵的数量，而不是绘制次数。槽位用尽时它不绘制并返回 false。`DrawCasterGroup` 则使用调用方自有的变换。
 - **滤波与混合**：`ShadowFilterHard`（一次最近点比较采样）或 `ShadowFilterPCF3x3`（九次线性采样，限制在该级图块内），与单张方向光阴影贴图使用同一个 `ShadowFilter`。`CascadeBlendRange` 在每级级联的这一比例范围内向下一级交叉淡入，并让最后一级朝 `MaxShadowDistance` 淡出；`DebugCascades` 按级联给表面着色（红、绿、蓝、黄）。
-- **绑定组 3**：`CSMGroup` 就是 `ShadowGroup`（3），因此受光 PBR 管线只能在级联阴影贴图与方向光、聚光灯或点光源阴影、雾、IBL、蒙皮中取其一（`LitPBRPipelineOptions.CSMLayout`）。自定义着色器在前面拼接 `CameraWGSL` 与 `CSMWGSL`（绑定组 3 已有他用时用 `CSMWGSLForGroup(n)`，或用 `CSMWGSLAt(group, baseBinding)` 将 CSM 与材质纹理、大气 uniform 打包进同一绑定组以满足 WebGPU 的 4 绑定组上限），并把 `sample_csm_shadow(world_pos, world_normal)` 传给 `LightWGSL` 中的 `shade_pbr_shadowed`。
+- **绑定组 3**：`CSMGroup` 就是 `ShadowGroup`（3），因此受光 PBR 管线只能在级联阴影贴图与方向光、聚光灯或点光源阴影、雾、IBL、蒙皮中取其一（`LitPBRPipelineOptions.CSMLayout`）。自定义着色器在前面拼接 `CameraWGSL` 与 `CSMWGSL`（绑定组 3 已有他用时用 `CSMWGSLForGroup(n)`，或用 `CSMWGSLAt(group, baseBinding)` 将 CSM 与材质纹理打包进同一绑定组以满足 WebGPU 的 4 绑定组上限），并把 `sample_csm_shadow(world_pos, world_normal)` 传给 `LightWGSL` 中的 `shade_pbr_shadowed`。
 - **设备丢失与 CPU 参考实现**：设置 `Retained: true` 时，图集、采样器、缓冲区、绑定组与深度管线会在设备丢失后恢复。`EvaluateCSMShadow` 在通过 `ReadCSMDepthAtlas` / `ReadCSMDepthAtlasAsync` 读回的图集上复现 WGSL，`ShadePointShadowed` 以该可见度计算、再乘以 `CSMFrame.DebugTint`，即可复现受光像素；测试在两种配置下把它们与 GPU 结果以及黄金渲染图 `render3d/testdata/golden/csm_large_scene.png` 比较（`UPDATE_GOLDEN=1` 会重写它）。
 
 ## 3D 后处理（`PostStack3D`、`BloomPass`、`SSAOPass`、`DepthOfFieldPass`）
@@ -1627,7 +1627,8 @@ if _, err := fvPass.Prepare(dev, cam, float32(w), float32(h), lights, dirShadow,
 - **带迟滞与屏幕门抖动淡出的可见范围**：`VisibilityRange{Begin, End, BeginMargin, EndMargin, Fade}` 在 `Queue.BuildWithOcclusion` 中按相机距离执行剔除（零值表示无限制；`Validate` 拒绝负数、非有限值或 `End < Begin`，`Evaluate` 对非有限距离安全剔除）。当 `Fade` 为 `VisibilityFadeDisabled` 时，`BeginMargin` 与 `EndMargin` 为非零 `ID` 条目提供迟滞死区；为 `VisibilityFadeSelf` 或 `VisibilityFadeDependencies` 时，`ResolvedDraw.Fade` 平滑过渡，片元着色器应用 4x4 Bayer 屏幕门抖动（`VisibilityDitherThreshold`、`VisibilityDitherKeep`），同时保持不透明排序与深度写入不变。
 - **在屏可见性追踪**：`Queue.Visible(id)` 查询条目是否在最近一次构建中存活，`VisibilityTracker` 跨帧比对可见 ID（`UpdatePlan`、`UpdateIDs`、`Entered`、`Exited`、`Visible` 以及防重入的 `Dispatch`），稳态下零堆分配。
 
-## 24 小时程序化大气（`SkyDome`、`SampleAtmosphere`）与大场景空间合批（`SplitMeshSpatialXZ`、`StaticShadowGrid`）
+## 大场景空间合批（`SplitMeshSpatialXZ`、`StaticShadowGrid`、`VisibleByScreenRatio`）
 
-- **24 小时程序化天空与大气**：`SampleAtmosphere(hour)` 按 24 小时周期插值太阳弧线、天顶/地平线/地面配色、半球 IBL 参数、米氏太阳光晕、空气透视雾、曝光与 `NightGlow`，并提供 5 个预设（`DefaultAtmospherePresets`：朝霞、白天、晚霞、蓝调、深夜）。`NewSkyDome(cx, dev, SkyDomeOptions{...})` 管理 192 字节的 `AtmosphereUniformSize` GPU 缓冲和全屏 3D 天空穹顶管线（`SampleCount` 支持 MSAA 渲染目标）。每帧调用 `SkyDome.Update`、用 `SkyDome.Draw(pass)` 绘制天空，并可通过 `AtmosphereWGSLAt(group, binding)` 在自定义场景着色器中共享 `SkyDome.Buffer()`（提供 `aces_tonemap`、`sample_sky_dir`、`eval_hemisphere_ibl` 与 `apply_aerial_fog`）。
-- **大型静态场景空间合批**：`SplitMeshSpatialXZ(mesh, localMin, localMax, cellSize, minTris)` 将大跨度的合并城市/地形网格按 XZ 单元格拆分为紧凑 AABB 的 `SpatialChunk`，使视锥裁剪能剔除屏幕外几何体且保持小网格不变。`BuildStaticShadowGrid(cx, dev, sources, cellSize, retained)` 将静态阴影投射体预合并到世界空间 XZ 仅深度单元格（`StaticShadowGrid`），`DrawCascade` 执行视锥裁剪并以单位矩阵提交（每帧零 uniform 写入）。`VisibleByScreenRatio(center, radius, eye, minRatio, minDist)` 为小道具与植被提供轻量的屏幕占比距离剔除。
+- **空间网格分块**：`SplitMeshSpatialXZ(mesh, localMin, localMax, cellSize, minTris)` 将大跨度的合并城市/地形网格按 XZ 单元格拆分为紧凑 AABB 的 `SpatialChunk`，使视锥裁剪能剔除屏幕外几何体且保持小网格不变。
+- **预合并静态阴影单元格**：`BuildStaticShadowGrid(cx, dev, sources, cellSize, retained)` 将静态阴影投射体预合并到世界空间 XZ 仅深度单元格（`StaticShadowGrid`），`DrawCascade` 执行视锥裁剪并以单位矩阵提交（每帧零 uniform 写入）。
+- **屏幕占比距离剔除**：`VisibleByScreenRatio(center, radius, eye, minRatio, minDist)` 为小道具与植被提供轻量的屏幕占比距离剔除。
