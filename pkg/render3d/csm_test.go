@@ -1437,3 +1437,34 @@ func csmTestDiffPixels(a, b *image.RGBA) int {
 	}
 	return n
 }
+
+func TestCSMWGSLAtCompile(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		group uint32
+		base  uint32
+	}{
+		{"group3_base4", 3, 4},
+		{"group2_base2", 2, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := render3d.CameraWGSL + render3d.LightWGSL + render3d.CSMWGSLAt(tc.group, tc.base) + `
+@vertex
+fn vs_main(@builtin(vertex_index) vid: u32) -> @builtin(position) vec4<f32> {
+	return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+}
+@fragment
+fn fs_main() -> @location(0) vec4<f32> {
+	let n = vec3<f32>(0.0, 1.0, 0.0);
+	let v = vec3<f32>(0.0, 0.0, 1.0);
+	let vis = sample_csm_shadow(vec3<f32>(0.0, 0.0, 0.0), n);
+	let lit = shade_pbr_shadowed(vec3<f32>(0.0, 0.0, 0.0), n, v, vec3<f32>(0.8, 0.8, 0.8), 0.0, 0.5, vis);
+	return vec4<f32>(lit, 1.0);
+}
+`
+			if _, err := gpu.CompileWGSL(src); err != nil {
+				t.Fatalf("CSMWGSLAt(%d, %d) failed to compile: %v", tc.group, tc.base, err)
+			}
+		})
+	}
+}
