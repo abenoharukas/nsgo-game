@@ -640,26 +640,37 @@ func NewFlyController(pos, target math3d.Vec3) *FPSController {
 }
 
 // LookAt sets Yaw and Pitch so the controller faces target from Pos, clamping
-// Pitch to [MinPitch, MaxPitch]. Degenerate targets equal to Pos are ignored.
+// Pitch to [MinPitch, MaxPitch]. Degenerate or non-finite targets are ignored.
 func (c *FPSController) LookAt(target math3d.Vec3) {
 	if c == nil {
 		return
 	}
 	d := target.Sub(c.Pos)
-	if d.LenSq() <= 1e-12 {
+	lenSq := float64(d.LenSq())
+	if math.IsNaN(lenSq) || math.IsInf(lenSq, 0) || lenSq <= 1e-12 {
 		return
 	}
 	dir := d.Norm()
 	minP, maxP := pitchBounds(c.MinPitch, c.MaxPitch)
-	c.Yaw = float32(math.Atan2(float64(-dir.X), float64(-dir.Z)))
+	if float64(dir.X)*float64(dir.X)+float64(dir.Z)*float64(dir.Z) > 1e-12 {
+		c.Yaw = float32(math.Atan2(float64(-dir.X), float64(-dir.Z)))
+	}
 	c.Pitch = math3d.Clamp(float32(math.Asin(float64(math3d.Clamp(dir.Y, -1, 1)))), minP, maxP)
 }
 
 // Look adjusts Yaw and Pitch by (deltaYaw, deltaPitch) radians, clamping Pitch
-// to [MinPitch, MaxPitch]. When [FPSController.MaxLookDelta] > 0, calls whose
-// |deltaYaw| or |deltaPitch| exceed MaxLookDelta are ignored.
+// to [MinPitch, MaxPitch]. Non-finite deltas are ignored, and when
+// [FPSController.MaxLookDelta] > 0, calls whose |deltaYaw| or |deltaPitch|
+// exceed MaxLookDelta are ignored.
 func (c *FPSController) Look(deltaYaw, deltaPitch float32) {
-	if c.MaxLookDelta > 0 && (float32(math.Abs(float64(deltaYaw))) > c.MaxLookDelta || float32(math.Abs(float64(deltaPitch))) > c.MaxLookDelta) {
+	if c == nil {
+		return
+	}
+	dy, dp := float64(deltaYaw), float64(deltaPitch)
+	if math.IsNaN(dy) || math.IsInf(dy, 0) || math.IsNaN(dp) || math.IsInf(dp, 0) {
+		return
+	}
+	if c.MaxLookDelta > 0 && (math.Abs(dy) > float64(c.MaxLookDelta) || math.Abs(dp) > float64(c.MaxLookDelta)) {
 		return
 	}
 	minP, maxP := pitchBounds(c.MinPitch, c.MaxPitch)
