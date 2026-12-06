@@ -1629,6 +1629,6 @@ Attach a `*render3d.FrameCapture` to `ViewportRenderer.SetFrameCapture`, `PostSt
 
 ## Large-scene spatial batching (`SplitMeshSpatialXZ`, `StaticShadowGrid`, `VisibleByScreenRatio`)
 
-- **Spatial mesh chunking**: `SplitMeshSpatialXZ(mesh, localMin, localMax, cellSize, minTris)` partitions large merged city/terrain meshes into per-cell `SpatialChunk` meshes with tight AABBs so frustum culling skips off-screen geometry without mutating small meshes.
-- **Merged static shadow cells**: `BuildStaticShadowGrid(cx, dev, sources, cellSize, retained)` pre-merges static shadow casters into world-space XZ depth-only cells (`StaticShadowGrid`) that `DrawCascade` frustum-culls and submits with identity transforms (zero per-frame uniform writes).
+- **Spatial mesh chunking**: `SplitMeshSpatialXZ(mesh, localMin, localMax, cellSize, minTris)` partitions large merged city/terrain meshes into deterministic per-cell `SpatialMeshChunk` meshes with tight AABBs and preserved optional vertex attributes (`Normals`, `UVs`, `Colors`, `Tangents`, `UV2s`) so frustum culling skips off-screen geometry without mutating small meshes.
+- **Merged static shadow cells**: `BuildStaticShadowGrid(cx, dev, sources, cellSize, retained)` pre-merges static shadow casters into deterministic world-space XZ depth-only cells (`StaticShadowGrid`) that `DrawCascade` frustum-culls and submits with identity transforms (zero per-frame uniform writes); call `Close` to release the cell GPU buffers.
 - **Projected-size distance culling**: `VisibleByScreenRatio(center, radius, eye, minRatio, minDist)` provides lightweight screen-size distance culling for small props and foliage.

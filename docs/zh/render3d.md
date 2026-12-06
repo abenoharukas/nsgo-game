@@ -1629,6 +1629,6 @@ if _, err := fvPass.Prepare(dev, cam, float32(w), float32(h), lights, dirShadow,
 
 ## 大场景空间合批（`SplitMeshSpatialXZ`、`StaticShadowGrid`、`VisibleByScreenRatio`）
 
-- **空间网格分块**：`SplitMeshSpatialXZ(mesh, localMin, localMax, cellSize, minTris)` 将大跨度的合并城市/地形网格按 XZ 单元格拆分为紧凑 AABB 的 `SpatialChunk`，使视锥裁剪能剔除屏幕外几何体且保持小网格不变。
-- **预合并静态阴影单元格**：`BuildStaticShadowGrid(cx, dev, sources, cellSize, retained)` 将静态阴影投射体预合并到世界空间 XZ 仅深度单元格（`StaticShadowGrid`），`DrawCascade` 执行视锥裁剪并以单位矩阵提交（每帧零 uniform 写入）。
+- **空间网格分块**：`SplitMeshSpatialXZ(mesh, localMin, localMax, cellSize, minTris)` 将大跨度的合并城市/地形网格按 XZ 单元格确定性地拆分为紧凑 AABB 的 `SpatialMeshChunk`（保留 `Normals`、`UVs`、`Colors`、`Tangents`、`UV2s` 等可选顶点属性），使视锥裁剪能剔除屏幕外几何体且保持小网格不变。
+- **预合并静态阴影单元格**：`BuildStaticShadowGrid(cx, dev, sources, cellSize, retained)` 将静态阴影投射体按确定性顺序预合并到世界空间 XZ 仅深度单元格（`StaticShadowGrid`），`DrawCascade` 执行视锥裁剪并以单位矩阵提交（每帧零 uniform 写入），不再使用时调用 `Close` 释放单元格 GPU 缓冲。
 - **屏幕占比距离剔除**：`VisibleByScreenRatio(center, radius, eye, minRatio, minDist)` 为小道具与植被提供轻量的屏幕占比距离剔除。
