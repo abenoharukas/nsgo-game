@@ -498,6 +498,103 @@ func TestPost3DSSAOMatchesReference(t *testing.T) {
 	}
 }
 
+func TestPost3DSSAOHalfResAndResize(t *testing.T) {
+	sr := gpu.NewSoftwareRenderer(post3dWidth, post3dHeight, gpu.FormatDepth32Float)
+	defer sr.Close()
+	dev := sr.Device()
+
+	sceneRT, err := dev.CreateRenderTarget(nil, gpu.RenderTargetDesc{
+		Label:       "ssao.halfres.scene",
+		Width:       post3dWidth,
+		Height:      post3dHeight,
+		ColorFormat: gpu.FormatRGBA16Float,
+		DepthFormat: gpu.FormatDepth32Float,
+	})
+	if err != nil {
+		t.Fatalf("CreateRenderTarget: %v", err)
+	}
+	defer func() { _ = sceneRT.Close() }()
+
+	sp := newPost3dScenePipeline(t, nil, dev, gpu.FormatRGBA16Float, gpu.FormatDepth32Float)
+	defer func() { _ = sp.cam.Close() }()
+
+	gray := [3]float32{0.82, 0.82, 0.82}
+	var verts []float32
+	verts = post3dAppendQuad(verts,
+		math3d.Vec3{X: -6, Y: 0, Z: 6},
+		math3d.Vec3{X: 6, Y: 0, Z: 6},
+		math3d.Vec3{X: 6, Y: 0, Z: -3},
+		math3d.Vec3{X: -6, Y: 0, Z: -3},
+		math3d.Vec3Up(), gray, 1.0)
+	verts = post3dAppendBox(verts, math3d.Vec3{X: 0, Y: 0.6, Z: 0.0}, math3d.Vec3{X: 0.65, Y: 0.6, Z: 0.65}, gray, 1.0)
+	vb, err := dev.CreateBuffer(nil, gpu.BufferDesc{Label: "ssao.halfres.verts", Usage: gpu.UsageVertex, Data: post3dPackFloats(verts)})
+	if err != nil {
+		t.Fatalf("CreateBuffer: %v", err)
+	}
+	defer func() { _ = vb.Close() }()
+
+	cam := scene3d.NewPerspectiveCamera(math3d.Vec3{X: 2.2, Y: 2.4, Z: 3.6}, math3d.DegToRad(48), float32(post3dWidth)/float32(post3dHeight), 0.2, 30)
+	cam.LookAt(math3d.Vec3{X: 0, Y: 0.4, Z: -0.3}, math3d.Vec3Up())
+
+	cfg := render3d.SSAOConfigFromCamera(cam)
+	cfg.Radius = 0.85
+	cfg.Bias = 0.03
+	cfg.Intensity = 1.8
+	cfg.Power = 1.6
+	cfg.SampleCount = 8
+	cfg.BlurRadius = 2
+	cfg.HalfRes = true
+
+	ssao, err := render3d.NewSSAOPass(nil, dev, render3d.SSAOPassOptions{
+		Width:        post3dWidth,
+		Height:       post3dHeight,
+		ColorFormat:  gpu.FormatRGBA16Float,
+		OutputFormat: gpu.FormatRGBA8Unorm,
+		Config:       cfg,
+	})
+	if err != nil {
+		t.Fatalf("NewSSAOPass(HalfRes): %v", err)
+	}
+	defer func() { _ = ssao.Close() }()
+
+	sp.cam.WriteCamera(cam)
+	enc := dev.BeginEncoder()
+	pass := enc.BeginRenderPass(gpu.RenderPassDesc{
+		ColorAttachments: []gpu.ColorAttachment{{
+			Texture:    sceneRT.Color,
+			LoadOp:     gpu.LoadClear,
+			StoreOp:    gpu.StoreStore,
+			ClearColor: core.RGB(0x284060),
+		}},
+		DepthStencil: &gpu.DepthStencilAttachment{
+			Texture:      sceneRT.Depth,
+			DepthLoadOp:  gpu.LoadClear,
+			DepthStoreOp: gpu.StoreStore,
+			ClearDepth:   1.0,
+		},
+	})
+	sp.draw(pass, vb, uint32(len(verts)/10))
+	pass.End()
+	if err := ssao.Apply(dev, enc, sceneRT.Color, sceneRT.Depth, nil); err != nil {
+		t.Fatalf("SSAOPass.Apply(HalfRes): %v", err)
+	}
+	dev.Submit(enc.Finish())
+	if err := sr.LastError(); err != nil {
+		t.Fatalf("software renderer: %v", err)
+	}
+	if ssao.AOTexture() == nil || !ssao.AOTexture().Valid() {
+		t.Fatalf("expected valid half-res AOTexture")
+	}
+
+	// Verify Resize rebuilds half-res targets cleanly.
+	if err := ssao.Resize(dev, post3dWidth/2, post3dHeight/2); err != nil {
+		t.Fatalf("SSAOPass.Resize(HalfRes): %v", err)
+	}
+	if ssao.AOTexture() == nil || !ssao.AOTexture().Valid() {
+		t.Fatalf("expected valid half-res AOTexture after Resize")
+	}
+}
+
 func TestPost3DDepthOfFieldMatchesReference(t *testing.T) {
 	sr := gpu.NewSoftwareRenderer(post3dWidth, post3dHeight, gpu.FormatDepth32Float)
 	defer sr.Close()
