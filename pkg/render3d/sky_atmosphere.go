@@ -430,6 +430,7 @@ type SkyDomeOptions struct {
 	Label       string
 	ColorFormat gpu.TextureFormat
 	DepthFormat gpu.TextureFormat
+	SampleCount int
 	Retained    bool
 }
 
@@ -494,11 +495,16 @@ func NewSkyDome(cx *core.Scope, dev *gpu.Device, opts SkyDomeOptions) (*SkyDome,
 	if err != nil {
 		return nil, fmt.Errorf("render3d: compile sky dome wgsl: %w", err)
 	}
+	samples := opts.SampleCount
+	if samples <= 0 {
+		samples = 1
+	}
 	pipe, err := dev.CreatePipeline(cx, gpu.PipelineDesc{
-		Label:    label + ".pipe",
-		Layouts:  []*gpu.BindGroupLayout{layout},
-		Vertex:   gpu.ShaderStage{Module: mod, EntryPoint: "vs_sky"},
-		Fragment: gpu.ShaderStage{Module: mod, EntryPoint: "fs_sky"},
+		Label:       label + ".pipe",
+		Layouts:     []*gpu.BindGroupLayout{layout},
+		Vertex:      gpu.ShaderStage{Module: mod, EntryPoint: "vs_sky"},
+		Fragment:    gpu.ShaderStage{Module: mod, EntryPoint: "fs_sky"},
+		SampleCount: samples,
 		Primitive: gpu.PrimitiveState{
 			Topology: gpu.TopologyTriangleList,
 			CullMode: gpu.CullNone,
