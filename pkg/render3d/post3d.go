@@ -1277,6 +1277,8 @@ type SSAOConfig struct {
 	BlurRadius int
 	// DepthThreshold is the view-space depth tolerance for bilateral blur edge preservation (> 0). Default: 0.2.
 	DepthThreshold float32
+	// HalfRes evaluates raw SSAO and bilateral blur at half width/height (1/4 pixel count) and bilinearly upsamples during compositing. Default: false.
+	HalfRes bool
 	// Near and Far are fallback perspective clip planes used only when ProjMatrix is zero; the fallback projection also assumes a 60-degree vertical field of view and the pass's aspect ratio, so set ProjMatrix whenever the camera differs from that.
 	Near float32
 	Far  float32
@@ -1669,11 +1671,27 @@ func (p *SSAOPass) buildPipelines(dev *gpu.Device, shaders *postShaderCache) err
 	return nil
 }
 
+func (p *SSAOPass) aoSize() (uint32, uint32) {
+	if p.cfg.HalfRes {
+		w := p.width / 2
+		if w < 1 {
+			w = 1
+		}
+		h := p.height / 2
+		if h < 1 {
+			h = 1
+		}
+		return w, h
+	}
+	return p.width, p.height
+}
+
 func (p *SSAOPass) allocTargets(dev *gpu.Device) error {
+	aoW, aoH := p.aoSize()
 	rawRT, err := dev.CreateRenderTarget(p.cx, gpu.RenderTargetDesc{
 		Label:       p.label + ".raw",
-		Width:       p.width,
-		Height:      p.height,
+		Width:       aoW,
+		Height:      aoH,
 		ColorFormat: gpu.FormatRGBA8Unorm,
 		Retained:    p.retained,
 	})
@@ -1682,8 +1700,8 @@ func (p *SSAOPass) allocTargets(dev *gpu.Device) error {
 	}
 	blurRT, err := dev.CreateRenderTarget(p.cx, gpu.RenderTargetDesc{
 		Label:       p.label + ".blur",
-		Width:       p.width,
-		Height:      p.height,
+		Width:       aoW,
+		Height:      aoH,
 		ColorFormat: gpu.FormatRGBA8Unorm,
 		Retained:    p.retained,
 	})
@@ -1693,8 +1711,8 @@ func (p *SSAOPass) allocTargets(dev *gpu.Device) error {
 	}
 	_ = postCloseAll(p.cachedBlurBG, p.cachedCompBG, p.aoRawRT, p.aoBlurRT)
 	p.trackedTargets.release()
-	p.trackedTargets.addRenderTarget(p.cx, p.label+".raw", "post_target", p.width, p.height, gpu.FormatRGBA8Unorm, gpu.FormatUndefined, 1)
-	p.trackedTargets.addRenderTarget(p.cx, p.label+".blur", "post_target", p.width, p.height, gpu.FormatRGBA8Unorm, gpu.FormatUndefined, 1)
+	p.trackedTargets.addRenderTarget(p.cx, p.label+".raw", "post_target", aoW, aoH, gpu.FormatRGBA8Unorm, gpu.FormatUndefined, 1)
+	p.trackedTargets.addRenderTarget(p.cx, p.label+".blur", "post_target", aoW, aoH, gpu.FormatRGBA8Unorm, gpu.FormatUndefined, 1)
 	p.aoRawRT = rawRT
 	p.aoBlurRT = blurRT
 	p.cachedBlurDepth = nil
@@ -1856,10 +1874,11 @@ func (p *SSAOPass) ComputeAO(dev *gpu.Device, rec RenderPassRecorder, depthTex *
 	aoTex := p.aoRawRT.Color
 
 	if p.cfg.BlurRadius > 0 && p.cfg.Intensity > 0 {
+		aoW, aoH := p.aoSize()
 		var bData [postSSAOBlurUniformSize]byte
 		postPutMat4(bData[:], 0, invProj)
-		postPutFloat32(bData[:], 64, 1.0/float32(p.width))
-		postPutFloat32(bData[:], 68, 1.0/float32(p.height))
+		postPutFloat32(bData[:], 64, 1.0/float32(aoW))
+		postPutFloat32(bData[:], 68, 1.0/float32(aoH))
 		postPutFloat32(bData[:], 72, float32(p.cfg.BlurRadius))
 		postPutFloat32(bData[:], 76, p.cfg.DepthThreshold)
 		dev.WriteBuffer(p.blurBuf, 0, bData[:])
