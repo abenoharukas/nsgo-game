@@ -66,7 +66,7 @@ Create perspective or orthographic cameras with `NewPerspectiveCamera` / `NewOrt
 | Controller | Constructor | Key methods |
 | --- | --- | --- |
 | `OrbitController` | `NewOrbitController(target, dist)` | `Orbit`, `Zoom`, `Pan`, `SetTarget`, `SetAngles`, `Snap`, `Update(cam, dt)` |
-| `FPSController` | `NewFPSController(pos)` | `Look(dYaw, dPitch)`, `Move(fwd, right, up, dt)`, `Apply(cam)` (`Grounded` locks horizontal motion to XZ) |
+| `FPSController` | `NewFPSController(pos)`, `NewFlyController(pos, target)` | `Look(dYaw, dPitch)` (with `MaxLookDelta` spike guard), `LookAt(target)`, `Move(fwd, right, up, dt)`, `Apply(cam)` (`Grounded` locks horizontal motion to XZ) |
 | `ThirdPersonController` | `NewThirdPersonController()` | `Snap`, `Update(cam, targetPos, targetForward, dt)` with `ObstructionCheck` |
 
 ```go

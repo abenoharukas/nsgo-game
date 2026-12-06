@@ -196,8 +196,6 @@ const (
 	// element bytes during a single Load (128 MiB). Callers loading larger
 	// trusted scenes may override it via [LoadOptions.MaxDecodedBytes].
 	DefaultMaxDecodedBytes uint64 = 128 << 20 // 128 MiB
-	// Safety cap for cumulative decoded element bytes during a single Load.
-	maxLoadDecodedBytes uint64 = DefaultMaxDecodedBytes
 )
 
 // LoadOptions configures optional resource limits for [LoadWithOptions] and
@@ -359,17 +357,22 @@ func load(data []byte, resolver BufferResolver, opts LoadOptions) (*Document, []
 }
 
 // readBoundedFS reads path from fsys, refusing files larger than limit bytes so untrusted external URIs cannot trigger unbounded allocations.
-func readBoundedFS(fsys fs.FS, path string, limit int64) ([]byte, error) {
+func readBoundedFS(fsys fs.FS, path string, limit uint64) ([]byte, error) {
 	f, err := fsys.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	const maxReadLimit uint64 = math.MaxInt64 - 1
+	readLimit := int64(maxReadLimit)
+	if limit < maxReadLimit {
+		readLimit = int64(limit)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, readLimit+1))
 	if err != nil {
 		return nil, err
 	}
-	if int64(len(data)) > limit {
+	if uint64(len(data)) > limit {
 		return nil, fmt.Errorf("gltf: external file %q exceeds %d byte limit", path, limit)
 	}
 	return data, nil
@@ -406,7 +409,7 @@ func LoadFSWithOptions(fsys fs.FS, path string, opts LoadOptions) (*Document, er
 		if joined == ".." || strings.HasPrefix(joined, "../") || joined == "." || !fs.ValidPath(joined) {
 			return nil, fmt.Errorf("gltf: URI %q escapes filesystem root", uri)
 		}
-		return readBoundedFS(fsys, joined, int64(limit))
+		return readBoundedFS(fsys, joined, limit)
 	}
 	doc, err := LoadWithOptions(data, resolver, opts)
 	return doc, loaderr.WithFile(err, path)

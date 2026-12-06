@@ -216,7 +216,7 @@ blender --background --python tools/convert_to_glb.py -- art/character.fbx resou
 - **Draco** 对密集的静态网格压缩率最高，但解码较慢，且可能改变顶点的顺序和数量，因此与未压缩文件对比的工具必须按数值而非索引匹配。量化有损：Blender 默认 14 位的位置精度足以应付道具，大型网格请检查近景效果。
 - **meshopt** 解码快得多，保持顶点顺序，还能压缩动画数据，适合蒙皮角色和由大量小网格组成的场景。它的滤波器（octahedral、quaternion、exponential、color）有损；不加滤波器的属性流、三角形流和索引流无损。
 
-两种解码器在分配之前，就把输出和工作内存与未压缩数据计入同一份单次加载预算，因此声明了巨大数量或大量宽属性的小数据流会立即失败；格式错误的数据流返回错误而不会 panic。`EXT_meshopt_compression` 文件只能使用该扩展定义的内容：属性编码第 0 版，且不能用 `COLOR` 过滤器。不受支持的必需扩展（如 `EXT_texture_webp`）在加载时会被拒绝。
+两种解码器在分配之前，就把输出和工作内存与未压缩数据计入同一份单次加载预算（默认 `gltf.DefaultMaxDecodedBytes`，即 128 MiB），因此声明了巨大数量或大量宽属性的小数据流会立即失败；格式错误的数据流返回错误而不会 panic。加载大型受信任资产时，可通过 `gltf.LoadWithOptions` 或 `gltf.LoadFSWithOptions` 传入 `gltf.LoadOptions{MaxDecodedBytes: ...}` 调高上限。`EXT_meshopt_compression` 文件只能使用该扩展定义的内容：属性编码第 0 版，且不能用 `COLOR` 过滤器。不受支持的必需扩展（如 `EXT_texture_webp`）在加载时会被拒绝。
 
 ## 纹理变换与材质变体
 

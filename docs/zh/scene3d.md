@@ -66,7 +66,7 @@ _, _, _, _ = nearby, inBox, hit, ok
 | 控制器 | 构造函数 | 核心方法 |
 | --- | --- | --- |
 | `OrbitController` | `NewOrbitController(target, dist)` | `Orbit`、`Zoom`、`Pan`、`SetTarget`、`SetAngles`、`Snap`、`Update(cam, dt)` |
-| `FPSController` | `NewFPSController(pos)` | `Look(dYaw, dPitch)`、`Move(fwd, right, up, dt)`、`Apply(cam)`（`Grounded` 锁定在 XZ 平面移动） |
+| `FPSController` | `NewFPSController(pos)`、`NewFlyController(pos, target)` | `Look(dYaw, dPitch)`（支持 `MaxLookDelta` 尖峰保护）、`LookAt(target)`、`Move(fwd, right, up, dt)`、`Apply(cam)`（`Grounded` 锁定在 XZ 平面移动） |
 | `ThirdPersonController` | `NewThirdPersonController()` | `Snap`、`Update(cam, targetPos, targetForward, dt)`，支持防穿墙回调 `ObstructionCheck` |
 
 ```go
