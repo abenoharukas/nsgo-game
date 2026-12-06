@@ -437,10 +437,10 @@ type SkyDomeOptions struct {
 // SkyDome owns the GPU uniform buffer and fullscreen pipeline for a 3D procedural atmosphere sky dome.
 // Its [Buffer] can also be bound into scene shaders via [AtmosphereWGSLAt].
 type SkyDome struct {
-	buf    *gpu.Buffer
-	layout *gpu.BindGroupLayout
-	bg     *gpu.BindGroup
-	pipe   *gpu.Pipeline
+	buf     *gpu.Buffer
+	layout  *gpu.BindGroupLayout
+	bg      *gpu.BindGroup
+	pipe    *gpu.Pipeline
 	scratch [AtmosphereUniformSize]byte
 }
 
