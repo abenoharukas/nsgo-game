@@ -2509,7 +2509,11 @@ func (r *Renderer) prepareScene(cam *scene3d.Camera, writeGPU bool) (render3d.Re
 		return render3d.RenderStats{}, errors.New("scenemodel: PrepareScene on a nil renderer")
 	}
 	skipStaticForDynamic := r.built.HasLightmaps() && r.built.HasBakedLightProbeGrid() && !r.opts.DisableProbes
-	rig, local, err := r.built.appendSceneLightsFiltered(r.clusterLights[:0], &r.lightScratch, skipStaticForDynamic)
+	var cameraPos math3d.Vec3
+	if cam != nil {
+		cameraPos = cam.Pos
+	}
+	rig, local, err := r.built.appendSceneLightsFilteredNear(r.clusterLights[:0], &r.lightScratch, skipStaticForDynamic, cameraPos)
 	r.clusterLights = local
 	if err != nil {
 		return render3d.RenderStats{}, fmt.Errorf("scenemodel: lights: %w", err)
@@ -2561,7 +2565,7 @@ func (r *Renderer) prepare(cam *scene3d.Camera, lights render3d.LightRig, localL
 	r.dirShadowExtent = 0
 	r.dirShadowMask, r.ptShadowMask, r.spotShadowMask = 0, 0, 0
 	if useSceneShadows && r.shading == ShadingLit {
-		dirL, ptL, spotL, shadowSettings := r.built.shadowLights()
+		dirL, ptL, spotL, shadowSettings := r.built.shadowLights(cam.Pos)
 		if dirL != nil && r.dirShadow != nil {
 			if bounds, padding, ok := r.dirShadowRegion(cam.Pos, shadowSettings.dir.MaxDistance); ok {
 				cfg := render3d.DefaultDirectionalShadowConfig()
@@ -2593,6 +2597,10 @@ func (r *Renderer) prepare(cam *scene3d.Camera, lights render3d.LightRig, localL
 			if err := r.spotShadow.Update(writeDev, sl); err == nil {
 				u := r.spotShadow.Uniforms()
 				u.DepthBias, u.NormalBias = localShadowBias(u.DepthBias, u.NormalBias, shadowSettings.spot)
+				u.Strength = shadowSettings.spotFade
+				if shadowSettings.spot.Opacity > 0 {
+					u.Strength *= shadowSettings.spot.Opacity
+				}
 				encoded := u.Encode(r.spotShadowScratch[:])
 				if writeGPU {
 					r.dev.WriteBuffer(r.spotShadowBuf, 0, encoded)
@@ -2605,6 +2613,10 @@ func (r *Renderer) prepare(cam *scene3d.Camera, lights render3d.LightRig, localL
 			if err := r.pointShadow.Update(writeDev, *ptL); err == nil {
 				u := r.pointShadow.Uniforms()
 				u.DepthBias, u.NormalBias = localShadowBias(u.DepthBias, u.NormalBias, shadowSettings.point)
+				u.Strength = shadowSettings.pointFade
+				if shadowSettings.point.Opacity > 0 {
+					u.Strength *= shadowSettings.point.Opacity
+				}
 				encoded := u.Encode(r.ptShadowScratch[:])
 				if writeGPU {
 					r.dev.WriteBuffer(r.ptShadowBuf, 0, encoded)
