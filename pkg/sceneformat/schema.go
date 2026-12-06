@@ -92,6 +92,9 @@ func SceneSchema(reg *ComponentRegistry) (*jsonschema.Schema, error) {
 			if comps := def.Property("components"); comps != nil {
 				*comps = jsonschema.Schema{Ref: "#/definitions/Components"}
 			}
+			if lims := def.Property("limits"); lims != nil {
+				*lims = *TransformLimitsSchema(lims.Description, "#/definitions/TransformLimit")
+			}
 		}
 	}
 	return s, nil
