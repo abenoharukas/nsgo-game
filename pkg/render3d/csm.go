@@ -844,11 +844,19 @@ const CSMWGSL = csmStructWGSL + `
 
 // CSMWGSLForGroup returns [CSMWGSL] with its bindings placed at @group(group) instead of [CSMGroup], for custom shaders whose group 3 already holds something else.
 func CSMWGSLForGroup(group uint32) string {
+	return CSMWGSLAt(group, 0)
+}
+
+// CSMWGSLAt returns [CSMWGSL] with its three bindings (uniform buffer, depth atlas, comparison sampler)
+// placed at @group(group) starting at @binding(baseBinding). This allows textured/atmosphere shaders
+// to pack material textures, environment uniforms, and CSM shadow bindings into a single bind group
+// within WebGPU's 4-bind-group limit.
+func CSMWGSLAt(group, baseBinding uint32) string {
 	return fmt.Sprintf(`%s
-@group(%[2]d) @binding(0) var<uniform> csm: CSMUniforms;
-@group(%[2]d) @binding(1) var csm_shadow_map: texture_depth_2d;
-@group(%[2]d) @binding(2) var csm_shadow_sampler: sampler_comparison;
-%[3]s`, csmStructWGSL, group, csmSampleFnWGSL)
+@group(%[2]d) @binding(%[3]d) var<uniform> csm: CSMUniforms;
+@group(%[2]d) @binding(%[4]d) var csm_shadow_map: texture_depth_2d;
+@group(%[2]d) @binding(%[5]d) var csm_shadow_sampler: sampler_comparison;
+%[6]s`, csmStructWGSL, group, baseBinding, baseBinding+1, baseBinding+2, csmSampleFnWGSL)
 }
 
 // LitPBRCSMWGSL is [LitPBRWGSL] with cascaded directional shadows: the same vertex stage, bind groups [CameraGroup], [LightGroup] and [PBRDrawGroup], and lighting, plus [CSMWGSL] at [CSMGroup]. The fragment stage multiplies the first directional light of the [LightRig] (lights.directional[0]) by sample_csm_shadow and the lit color by csm_debug_tint before encoding to sRGB; every other light, the ambient term and emission are unshadowed. [ShadePointShadowed] with [EvaluateCSMShadow] as the visibility, times [CSMFrame.DebugTint], is its CPU reference. Fit the cascades with that light's Direction. Use [NewLitPBRCSMPipeline] or [LitPBRPipelineOptions].CSMLayout to create a pipeline from it.
