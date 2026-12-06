@@ -117,8 +117,8 @@ func DefaultAtmosphereKeyframes() []AtmosphereKeyframe {
 		},
 		{
 			Hour: 18.75, Zenith: "071b56", MidSky: "1444a6", Horizon: "3c76cf",
-			GlowColor: "f27248", SunColor: "ff8252", HemiSky: "588cf0", HemiGround: "252c44",
-			HemiIntensity: 0.68, FogColor: "294d8f", Exposure: 1.12, EnvIntensity: 0.72, GlowStrength: 0.45,
+			GlowColor: "4a7cd6", SunColor: "7aa8f5", HemiSky: "588cf0", HemiGround: "252c44",
+			HemiIntensity: 0.68, FogColor: "294d8f", Exposure: 1.12, EnvIntensity: 0.72, GlowStrength: 0.08,
 		},
 		{
 			Hour: 20.1, Zenith: "0a1836", MidSky: "152b56", Horizon: "243f70",
@@ -192,7 +192,7 @@ func SampleAtmosphereKeyframes(hour float64, keys []AtmosphereKeyframe) Atmosphe
 		sunIntensity = float32(0.55 + 1.55*dayFade + 1.05*highBoost)
 		sunDisc = float32(atmoSmoothstep(-2.0, 2.0, elevDeg))
 	} else {
-		// Cool moonlight directional light at night so geometry retains shadows and form.
+		// Cool moonlight/twilight directional fill at night without a synthetic sky disc.
 		el := 34.0 * math.Pi / 180.0
 		az := 32.0 * math.Pi / 180.0
 		sunDir = math3d.Vec3{
@@ -201,7 +201,7 @@ func SampleAtmosphereKeyframes(hour float64, keys []AtmosphereKeyframe) Atmosphe
 			Z: float32(-math.Cos(el) * math.Cos(az)),
 		}.Norm()
 		sunIntensity = 0.48
-		sunDisc = 0.15
+		sunDisc = 0.0
 	}
 
 	var nightGlow float64
@@ -210,7 +210,8 @@ func SampleAtmosphereKeyframes(hour float64, keys []AtmosphereKeyframe) Atmosphe
 	} else {
 		nightGlow = atmoSmoothstep(16.5, 18.5, h)
 	}
-	scaledNightGlow := float32(0.14 + nightGlow*1.16)
+	// Completely turn off emissive building windows, lanterns, and streetlamps in bright daylight.
+	scaledNightGlow := float32(nightGlow * 1.25)
 
 	return AtmosphereState{
 		Zenith:        lerpHex(k0.Zenith, k1.Zenith),
