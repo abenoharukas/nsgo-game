@@ -1714,6 +1714,7 @@ if _, err := fvPass.Prepare(dev, cam, float32(w), float32(h), lights, dirShadow,
 - **光照与阴影剔除掩码**：`DirectionalLight`、`PointLight`、`SpotLight` 与 `ClusterLight` 携带 `LightMask`（灯光组光源还携带 `ShadowMask`），零值默认等同于 `scene3d.LayerAll` 以保持向后兼容。`LightUniforms`、`ClusterLightGPU`、`PBRDrawUniform` 与 `Material` 将掩码与绘制图层打包为 `u32` 位掩码，在 `LitPBRWGSL`、集群/阴影/扩展材质着色器以及 CPU 参考实现（`ShadePointLayered`、`ShadeClusteredPointLayered`）中一致求值。
 - **带迟滞与屏幕门抖动淡出的可见范围**：`VisibilityRange{Begin, End, BeginMargin, EndMargin, Fade}` 在 `Queue.BuildWithOcclusion` 中按相机距离执行剔除（零值表示无限制；`Validate` 拒绝负数、非有限值或 `End < Begin`，`Evaluate` 对非有限距离安全剔除）。当 `Fade` 为 `VisibilityFadeDisabled` 时，`BeginMargin` 与 `EndMargin` 为非零 `ID` 条目提供迟滞死区；为 `VisibilityFadeSelf` 或 `VisibilityFadeDependencies` 时，`ResolvedDraw.Fade` 平滑过渡，片元着色器应用 4x4 Bayer 屏幕门抖动（`VisibilityDitherThreshold`、`VisibilityDitherKeep`），同时保持不透明排序与深度写入不变。
 - **在屏可见性追踪**：`Queue.Visible(id)` 查询条目是否在最近一次构建中存活，`VisibilityTracker` 跨帧比对可见 ID（`UpdatePlan`、`UpdateIDs`、`Entered`、`Exited`、`Visible` 以及防重入的 `Dispatch`），稳态下零堆分配。
+
 ## 大场景空间合批（`SplitMeshSpatialXZ`、`StaticShadowGrid`、`VisibleByScreenRatio`）
 
 - **空间网格分块**：`SplitMeshSpatialXZ(mesh, localMin, localMax, cellSize, minTris)` 将大跨度的合并城市/地形网格按 XZ 单元格确定性地拆分为紧凑 AABB 的 `SpatialMeshChunk`（保留 `Normals`、`UVs`、`Colors`、`Tangents`、`UV2s` 等可选顶点属性），使视锥裁剪能剔除屏幕外几何体且保持小网格不变。
@@ -1726,3 +1727,11 @@ if _, err := fvPass.Prepare(dev, cam, float32(w), float32(h), lights, dirShadow,
 
 - **面积加权三维体素聚类**：`ExtractEmissiveClusterLights(sources, opts)` 按 Rec.709 线性亮度阈值 `MinLuminance` 过滤 `EmissiveMeshSource`，按 `(Category, gx, gy, gz)` 空间体素（`CellSize` 及可选 `CellSizeY`）确定性合并相邻发光三角面，对具有明确朝向的发光面沿面积加权法线向外偏移 `NormalOffset` 以避免墙面共面自遮挡（双面招牌与全向灯笼法线相消时保持几何中心不偏移），并自动推导点光源色度、面积加权强度（限制在 `[MinIntensity, MaxIntensity]`）、作用半径 `Range`（限制在 `[MinRange, MaxRange]`）与 `Pinned` 标记。
 - **逐帧重要性预算筛选**：`EmissiveLightSelector.Select(dst, clusters, params)`（或单次调用 `SelectBudgetedClusterLights`）支持 `GlobalScale` 与按类别动态调光的 `CategoryScale`（`<= 0` 自动关闭该类别回路，如白天熄灭的楼层灯光），对非 `Pinned` 光源执行 `MaxDistance` 裁剪，优先保留 `Pinned` 主体地标光源不被近景路灯挤占预算，叠加 `NearBoostDistance` 近景提权，在稳态零堆分配下筛选出得分最高的前 `MaxLights` 盏 `ClusterLight`。
+
+## 静态大世界 Mega-Buffer 合批、材质调色板与多级剔除
+
+针对包含数千个形状各异的静态网格与数百种 PBR 材质的大规模 3D 场景（常规硬件实例化无法合并不同形状或不同材质的物体），`BuildStaticMegaBatch` 与 `StaticMaterialPalette` 将逐网格的 VB/IB 切换与逐绘制调用的变换/材质 uniform 更新收敛为共享大页缓冲：
+
+- **36 字节世界空间顶点与 64 KiB 材质调色板**：`StaticBatchVertexLayout`（`StaticBatchVertexInWGSL`）紧凑存储预变换的世界坐标、世界单位法线、UV 以及 `float32` 类型的 `mat_slot` 槽位索引。`NewStaticMaterialPalette`（`StaticPaletteWGSLAt`）将最多 `MaxStaticPaletteSlots`（`1024`）个 64 字节 PBR 材质条目（`StaticPaletteSlot`，支持 `Update` 与单槽位 `UpdateSlot`）打包进单个 64 KiB uniform 缓冲，兼容所有渲染后端。
+- **空间 XZ 网格分桶与 64 MiB 大页打包**：`BuildStaticMegaBatch` 将顶点与法线预变换至世界空间，在 `det(World) < 0` 的镜像变换上自动翻转三角形绕序以保证 `CullBack` 管线背面剔除正确，并按 `(Pipeline, Textures, NoSplit, CellZ, CellX, Category, Flags)` 合并进默认 `DefaultStaticMegaPageBytes`（`64 MiB`）的共享页（`StaticMegaPage`）。在 `StaticBatchSource` 上设置 `NoSplit: true` 可让该物体保持单次绘制而不按网格切分，`StaticBatchDraw.Draw(pass, &lastVB, &lastIB)` 则会自动跳过同一大页上连续绘制的重复缓冲绑定。
+- **稳态零分配多级剔除**：`StaticMegaBatch.FilterVisible` 依次执行视锥剔除、按 `Category` 的点到 AABB 最近距离上限（`AABBDistanceSq` 对比 `CategoryMaxDist`）、屏幕像素占比剔除（`MinScreenRatio`、`MinScreenDist` 与可选 `MaxScreenCullRadius`），以及 `OcclusionBuffer.TestAABB` 软件 Hi-Z 遮挡剔除，并将存活绘制索引按 `StaticPipelineKind` 写入可复用的 `StaticVisibleSet`（`StaticFlagPinned` 可让主体地标免于距离、屏幕占比与遮挡剔除；`StaticFlagSkipOcclusion` 可为大面积地面接收体跳过 Hi-Z 检测）。

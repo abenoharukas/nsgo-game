@@ -142,3 +142,45 @@ func ExampleExtractEmissiveClusterLights() {
 	// Output:
 	// clusters=1 tris=4 pos=(2.00,2.00,0.25) color=(1.00,0.50,0.25) active=1
 }
+
+// ExampleBuildStaticMegaBatch merges two static meshes with different palette materials into a single spatial draw range and filters visible draws against a camera frustum.
+func ExampleBuildStaticMegaBatch() {
+	sr := gpu.NewSoftwareRenderer(16, 16, gpu.FormatUndefined)
+	defer sr.Close()
+	dev := sr.Device()
+
+	pal, _ := render3d.NewStaticMaterialPalette(nil, dev, []render3d.StaticPaletteSlot{
+		{Material: render3d.PBRMaterial{BaseColor: math3d.Vec3{X: 0.8, Y: 0.2, Z: 0.2}, Alpha: 1, Roughness: 0.6}},
+		{Material: render3d.PBRMaterial{BaseColor: math3d.Vec3{X: 0.2, Y: 0.6, Z: 0.9}, Alpha: 1, Roughness: 0.3}},
+	}, false)
+	defer func() { _ = pal.Close() }()
+
+	quad := render3d.Mesh{
+		Positions: []math3d.Vec3{
+			{X: -0.5, Y: -0.5, Z: 0},
+			{X: 0.5, Y: -0.5, Z: 0},
+			{X: 0.5, Y: 0.5, Z: 0},
+			{X: -0.5, Y: 0.5, Z: 0},
+		},
+		Indices: []uint32{0, 1, 2, 0, 2, 3},
+	}
+	place := func(x, z float32) math3d.Mat4 {
+		return math3d.TRS(math3d.Vec3{X: x, Y: 1, Z: z}, math3d.QuatIdentity(), math3d.Vec3{X: 1, Y: 1, Z: 1})
+	}
+	tex := render3d.UnboundStaticTextureKey()
+	batch, _ := render3d.BuildStaticMegaBatch(nil, dev, []render3d.StaticBatchSource{
+		{Mesh: quad, World: place(2, -5), MaterialSlot: 0, Textures: tex},
+		{Mesh: quad, World: place(6, -5), MaterialSlot: 1, Textures: tex},
+	}, render3d.StaticMegaBatchOptions{CellX: 32, CellZ: 32})
+	defer func() { _ = batch.Close() }()
+
+	eye := math3d.Vec3{X: 4, Y: 1, Z: 2}
+	vp := math3d.Perspective(math3d.DegToRad(60), 1.0, 0.5, 100).Mul(
+		math3d.LookAt(eye, math3d.Vec3{X: 4, Y: 1, Z: -5}, math3d.Vec3Up()),
+	)
+	vis := batch.FilterVisible(render3d.StaticCullParams{ViewProj: vp, Eye: eye}, nil)
+	fmt.Printf("slots=%d pages=%d draws=%d tris=%d visible=%d\n",
+		pal.SlotCount(), batch.PageCount(), batch.DrawCount(), batch.TotalTriangles(), vis.Stats.VisibleDraws)
+	// Output:
+	// slots=2 pages=1 draws=1 tris=4 visible=1
+}
