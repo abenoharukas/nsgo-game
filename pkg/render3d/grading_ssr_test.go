@@ -1639,3 +1639,372 @@ func TestGenerateGradingSSRScreenshots(t *testing.T) {
 		}
 	}
 }
+
+func TestSSRHalfResAndAnisotropicRoughnessBlur(t *testing.T) {
+	// Validate RoughnessBlur rejects negative and non-finite values.
+	badNeg := render3d.DefaultSSRConfig()
+	badNeg.RoughnessBlur = -0.1
+	if !errors.Is(badNeg.Validate(), render3d.ErrInvalidPostProcess) {
+		t.Fatalf("expected ErrInvalidPostProcess for negative RoughnessBlur, got %v", badNeg.Validate())
+	}
+	badNaN := render3d.DefaultSSRConfig()
+	badNaN.RoughnessBlur = float32(math.NaN())
+	if !errors.Is(badNaN.Validate(), render3d.ErrInvalidPostProcess) {
+		t.Fatalf("expected ErrInvalidPostProcess for NaN RoughnessBlur, got %v", badNaN.Validate())
+	}
+
+	// Odd viewport dimensions exercise floor(w/2) x floor(h/2) half-res target allocation and bilinear upsampling.
+	const w, h = 97, 73
+	sr := gpu.NewSoftwareRenderer(w, h, gpu.FormatDepth32Float)
+	t.Cleanup(sr.Close)
+	dev := sr.Device()
+
+	cam := scene3d.NewPerspectiveCamera(math3d.Vec3{X: 0, Y: 1.15, Z: 3.2}, math3d.DegToRad(50), float32(w)/float32(h), 0.2, 30)
+	cam.LookAt(math3d.Vec3{X: 0, Y: 0.35, Z: -1.5}, math3d.Vec3Up())
+
+	ssrCfg := render3d.SSRConfigFromCamera(cam)
+	ssrCfg.MaxSteps = 40
+	ssrCfg.Stride = 0.16
+	ssrCfg.MaxDistance = 10.0
+	ssrCfg.DepthTolerance = 0.2
+	ssrCfg.Intensity = 0.85
+	ssrCfg.HalfRes = true
+	ssrCfg.RoughnessBlur = 1.0
+
+	stack, err := render3d.NewPostStack3D(nil, dev, render3d.PostStack3DOptions{
+		Width:        w,
+		Height:       h,
+		ColorFormat:  gpu.FormatRGBA16Float,
+		DepthFormat:  gpu.FormatDepth32Float,
+		OutputFormat: gpu.FormatRGBA8Unorm,
+		EnableSSR:    true,
+		SSR:          ssrCfg,
+	})
+	if err != nil {
+		t.Fatalf("NewPostStack3D(HalfRes SSR): %v", err)
+	}
+	t.Cleanup(func() { _ = stack.Close() })
+
+	sp := newPost3dScenePipeline(t, nil, dev, stack.ColorFormat(), stack.DepthFormat())
+	t.Cleanup(func() { _ = sp.cam.Close() })
+	sp.cam.WriteCamera(cam)
+
+	verts := buildGlossyFloorSceneVerts()
+	vb, err := dev.CreateBuffer(nil, gpu.BufferDesc{Label: "ssr.half.verts", Usage: gpu.UsageVertex, Data: post3dPackFloats(verts)})
+	if err != nil {
+		t.Fatalf("CreateBuffer: %v", err)
+	}
+	t.Cleanup(func() { _ = vb.Close() })
+
+	renderFrame := func() *image.RGBA {
+		enc := dev.BeginEncoder()
+		pass := stack.BeginScenePass(enc, core.RGB(0x0a101d))
+		sp.draw(pass, vb, uint32(len(verts)/10))
+		pass.End()
+		if err := stack.ApplyScene(dev, enc, nil); err != nil {
+			t.Fatalf("ApplyScene: %v", err)
+		}
+		dev.Submit(enc.Finish())
+		sr.WaitIdle()
+		if err := sr.LastError(); err != nil {
+			t.Fatalf("software renderer: %v", err)
+		}
+		return cloneRGBA(sr.Image())
+	}
+
+	halfAnisoImg := renderFrame()
+
+	// Disable SSR for unreflected baseline and verify HalfRes + RoughnessBlur added strong floor reflections.
+	if err := stack.SetSSR(false, render3d.SSRConfig{}); err != nil {
+		t.Fatalf("SetSSR(false): %v", err)
+	}
+	baseImg := renderFrame()
+
+	floorDiff := 0
+	for y := h * 2 / 3; y < h-4; y++ {
+		for x := 8; x < w-8; x++ {
+			a, b := halfAnisoImg.RGBAAt(x, y), baseImg.RGBAAt(x, y)
+			floorDiff = max(floorDiff, max(int(absDiffU8(a.R, b.R)), max(int(absDiffU8(a.G, b.G)), int(absDiffU8(a.B, b.B)))))
+		}
+	}
+	if floorDiff < 40 {
+		t.Fatalf("HalfRes + RoughnessBlur floor max diff = %d, want >= 40", floorDiff)
+	}
+
+	// Verify runtime toggle back to FullRes and Resize recreate/release half-res target cleanly.
+	if !stack.SSR().Valid() {
+		t.Fatalf("expected SSRPass.Valid() == true in HalfRes mode")
+	}
+	fullCfg := ssrCfg
+	fullCfg.HalfRes = false
+	fullCfg.RoughnessBlur = 0
+	if err := stack.SetSSR(true, fullCfg); err != nil {
+		t.Fatalf("SetSSR(FullRes): %v", err)
+	}
+	if !stack.SSR().Valid() {
+		t.Fatalf("expected SSRPass.Valid() == true after switching to FullRes")
+	}
+	_ = renderFrame()
+
+	if err := stack.SetSSR(true, ssrCfg); err != nil {
+		t.Fatalf("SetSSR(HalfRes again): %v", err)
+	}
+	if err := stack.SSR().Resize(dev, w, h); err != nil {
+		t.Fatalf("SSRPass.Resize: %v", err)
+	}
+	if !stack.SSR().Valid() {
+		t.Fatalf("expected SSRPass.Valid() == true after HalfRes Resize")
+	}
+	_ = renderFrame()
+}
+
+const ssrScreenshotNormalRoughWGSL = render3d.CameraWGSL + `
+struct SSRNRIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) normal: vec3<f32>,
+	@location(2) color: vec4<f32>,
+}
+
+struct SSRNROut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) view_n: vec3<f32>,
+	@location(1) roughness: f32,
+}
+
+@vertex
+fn vs_nr(in: SSRNRIn) -> SSRNROut {
+	var out: SSRNROut;
+	out.clip = camera.view_proj * vec4<f32>(in.pos, 1.0);
+	out.view_n = (camera.view * vec4<f32>(in.normal, 0.0)).xyz;
+	out.roughness = in.color.a;
+	return out;
+}
+
+@fragment
+fn fs_nr(in: SSRNROut) -> @location(0) vec4<f32> {
+	let n = normalize(in.view_n);
+	return vec4<f32>(n * 0.5 + vec3<f32>(0.5, 0.5, 0.5), clamp(in.roughness, 0.0, 1.0));
+}
+`
+
+func buildWetStreetSSRSceneVerts() (sceneVerts, normRoughVerts []float32) {
+	addQuad := func(a, b, c, d, n math3d.Vec3, col [3]float32, rough float32) {
+		sceneVerts = post3dAppendQuad(sceneVerts, a, b, c, d, n, col, 1.0)
+		normRoughVerts = post3dAppendQuad(normRoughVerts, a, b, c, d, n, col, rough)
+	}
+	addBox := func(center, half math3d.Vec3, col [3]float32, mode, rough float32) {
+		sceneVerts = post3dAppendBox(sceneVerts, center, half, col, mode)
+		normRoughVerts = post3dAppendBox(normRoughVerts, center, half, col, rough)
+	}
+
+	// Dark wet-asphalt roadway at y = 0 (semi-glossy wet pavement roughness = 0.22).
+	addQuad(
+		math3d.Vec3{X: -6.5, Y: 0, Z: 6}, math3d.Vec3{X: 6.5, Y: 0, Z: 6},
+		math3d.Vec3{X: 6.5, Y: 0, Z: -10}, math3d.Vec3{X: -6.5, Y: 0, Z: -10},
+		math3d.Vec3Up(), [3]float32{0.032, 0.040, 0.060}, 0.22)
+	// Matte night building silhouettes behind the storefront signs (roughness = 0.90 >= RoughnessCutoff).
+	addBox(math3d.Vec3{X: -3.2, Y: 1.4, Z: -4.8}, math3d.Vec3{X: 1.2, Y: 1.4, Z: 0.4}, [3]float32{0.05, 0.065, 0.10}, 0.5, 0.90)
+	addBox(math3d.Vec3{X: 0.0, Y: 1.8, Z: -5.4}, math3d.Vec3{X: 1.5, Y: 1.8, Z: 0.4}, [3]float32{0.045, 0.06, 0.095}, 0.5, 0.90)
+	addBox(math3d.Vec3{X: 3.1, Y: 1.5, Z: -4.9}, math3d.Vec3{X: 1.2, Y: 1.5, Z: 0.4}, [3]float32{0.05, 0.065, 0.10}, 0.5, 0.90)
+
+	type signPillar struct {
+		x, z, halfW, halfH float32
+		frame              [3]float32
+		neon               [3]float32
+		accent             [3]float32
+	}
+	signs := []signPillar{
+		{x: -1.70, z: -1.75, halfW: 0.34, halfH: 1.05, frame: [3]float32{0.09, 0.06, 0.10}, neon: [3]float32{2.6, 0.28, 0.55}, accent: [3]float32{3.0, 1.9, 1.4}},
+		{x: -0.56, z: -2.15, halfW: 0.34, halfH: 1.25, frame: [3]float32{0.05, 0.09, 0.13}, neon: [3]float32{0.20, 2.05, 2.75}, accent: [3]float32{1.8, 2.9, 3.2}},
+		{x: 0.58, z: -1.95, halfW: 0.34, halfH: 1.12, frame: [3]float32{0.11, 0.08, 0.05}, neon: [3]float32{2.85, 1.65, 0.22}, accent: [3]float32{3.2, 2.8, 1.5}},
+		{x: 1.72, z: -1.65, halfW: 0.34, halfH: 0.98, frame: [3]float32{0.05, 0.10, 0.08}, neon: [3]float32{0.24, 2.35, 1.30}, accent: [3]float32{1.8, 3.1, 2.2}},
+	}
+	for _, s := range signs {
+		// Matte sign housing resting on the wet pavement (roughness = 0.88 skips self-SSR on vertical walls).
+		addBox(
+			math3d.Vec3{X: s.x, Y: s.halfH, Z: s.z},
+			math3d.Vec3{X: s.halfW, Y: s.halfH, Z: 0.28},
+			s.frame, 0.5, 0.88)
+		for band := 0; band < 4; band++ {
+			by := 0.30 + float32(band)*(s.halfH*0.44)
+			col := s.neon
+			if band%2 == 1 {
+				col = s.accent
+			}
+			addBox(
+				math3d.Vec3{X: s.x, Y: by, Z: s.z + 0.04},
+				math3d.Vec3{X: s.halfW * 0.84, Y: 0.10, Z: 0.27},
+				col, 1.0, 0.88)
+		}
+	}
+	return sceneVerts, normRoughVerts
+}
+
+// TestGenerateSSRHalfResAnisoScreenshots writes before.png (full-res 1-tap sharp mirror SSR) and after.png (HalfRes premultiplied SSR + 6-tap anisotropic GGX RoughnessBlur) into SCREENSHOT_OUT_DIR when set.
+func TestGenerateSSRHalfResAnisoScreenshots(t *testing.T) {
+	dir := os.Getenv("SCREENSHOT_OUT_DIR")
+	if dir == "" {
+		t.Skip("set SCREENSHOT_OUT_DIR to write before/after HalfRes + anisotropic SSR PNGs")
+	}
+	const w, h = 480, 270
+	sr := gpu.NewSoftwareRenderer(w, h, gpu.FormatDepth32Float)
+	t.Cleanup(sr.Close)
+	dev := sr.Device()
+
+	cam := scene3d.NewPerspectiveCamera(math3d.Vec3{X: 0, Y: 1.08, Z: 3.35}, math3d.DegToRad(48), float32(w)/float32(h), 0.2, 30)
+	cam.LookAt(math3d.Vec3{X: 0, Y: 0.32, Z: -1.8}, math3d.Vec3Up())
+
+	baseSSR := render3d.SSRConfigFromCamera(cam)
+	baseSSR.MaxSteps = 56
+	baseSSR.BinarySteps = 6
+	baseSSR.Stride = 0.12
+	baseSSR.MaxDistance = 12.0
+	baseSSR.DepthTolerance = 0.22
+	baseSSR.FadeIn = 0.02
+	baseSSR.FadeOut = 0.16
+	baseSSR.RoughnessCutoff = 0.65
+	baseSSR.Intensity = 0.92
+
+	stack, err := render3d.NewPostStack3D(nil, dev, render3d.PostStack3DOptions{
+		Width:        w,
+		Height:       h,
+		ColorFormat:  gpu.FormatRGBA16Float,
+		DepthFormat:  gpu.FormatDepth32Float,
+		OutputFormat: gpu.FormatRGBA16Float,
+		EnableSSR:    true,
+		SSR:          baseSSR,
+	})
+	if err != nil {
+		t.Fatalf("NewPostStack3D: %v", err)
+	}
+	t.Cleanup(func() { _ = stack.Close() })
+
+	normTarget, err := render3d.NewHDRTarget(nil, dev, render3d.HDRTargetDesc{
+		Width:       w,
+		Height:      h,
+		DepthFormat: gpu.FormatDepth32Float,
+	})
+	if err != nil {
+		t.Fatalf("NewHDRTarget(normTarget): %v", err)
+	}
+	t.Cleanup(func() { _ = normTarget.Close() })
+	stack.SetSSRNormalTexture(normTarget.ColorTexture())
+
+	hdrOut, err := render3d.NewHDRTarget(nil, dev, render3d.HDRTargetDesc{Width: w, Height: h})
+	if err != nil {
+		t.Fatalf("NewHDRTarget: %v", err)
+	}
+	t.Cleanup(func() { _ = hdrOut.Close() })
+
+	tonePass, err := render3d.NewToneMapPass(nil, dev, render3d.ToneMapPassDesc{TargetFormat: dev.SurfaceFormat()})
+	if err != nil {
+		t.Fatalf("NewToneMapPass: %v", err)
+	}
+	t.Cleanup(func() { _ = tonePass.Close() })
+
+	sp := newPost3dScenePipeline(t, nil, dev, stack.ColorFormat(), stack.DepthFormat())
+	t.Cleanup(func() { _ = sp.cam.Close() })
+	sp.cam.WriteCamera(cam)
+
+	nrMod, err := gpu.CompileWGSL(ssrScreenshotNormalRoughWGSL)
+	if err != nil {
+		t.Fatalf("CompileWGSL(nr): %v", err)
+	}
+	nrPipe, err := dev.CreatePipeline(nil, gpu.PipelineDesc{
+		Label:    "ssr.screenshot.nr.pipe",
+		Vertex:   gpu.ShaderStage{Module: nrMod, EntryPoint: "vs_nr"},
+		Fragment: gpu.ShaderStage{Module: nrMod, EntryPoint: "fs_nr"},
+		Layouts:  []*gpu.BindGroupLayout{render3d.CameraGroup: sp.cam.Layout()},
+		VertexBuffers: []gpu.VertexBufferLayout{{
+			Stride: 10 * 4,
+			Attributes: []gpu.VertexAttribute{
+				{Location: 0, Offset: 0, Format: gpu.VertexFloat32x3},
+				{Location: 1, Offset: 3 * 4, Format: gpu.VertexFloat32x3},
+				{Location: 2, Offset: 6 * 4, Format: gpu.VertexFloat32x4},
+			},
+		}},
+		Primitive: gpu.PrimitiveState{Topology: gpu.TopologyTriangleList, CullMode: gpu.CullNone},
+		DepthStencil: &gpu.DepthStencilState{
+			Format:       normTarget.DepthFormat(),
+			DepthWrite:   true,
+			DepthCompare: gpu.CompareLess,
+		},
+		Targets: []gpu.ColorTargetState{{Format: normTarget.Format(), WriteMask: gpu.ColorWriteAll}},
+	})
+	if err != nil {
+		t.Fatalf("CreatePipeline(nr): %v", err)
+	}
+	t.Cleanup(func() { _ = nrPipe.Close() })
+
+	verts, nrVerts := buildWetStreetSSRSceneVerts()
+	vb, err := dev.CreateBuffer(nil, gpu.BufferDesc{Usage: gpu.UsageVertex, Data: post3dPackFloats(verts)})
+	if err != nil {
+		t.Fatalf("CreateBuffer(vb): %v", err)
+	}
+	t.Cleanup(func() { _ = vb.Close() })
+	nrVB, err := dev.CreateBuffer(nil, gpu.BufferDesc{Usage: gpu.UsageVertex, Data: post3dPackFloats(nrVerts)})
+	if err != nil {
+		t.Fatalf("CreateBuffer(nrVB): %v", err)
+	}
+	t.Cleanup(func() { _ = nrVB.Close() })
+
+	// Pre-render view-space normal + roughness G-buffer once (sky clears to roughness 1.0).
+	{
+		enc := dev.BeginEncoder()
+		np := enc.BeginRenderPass(normTarget.RenderPassDesc(core.RGBA(0x8080ff, 1), 1))
+		np.SetPipeline(nrPipe)
+		np.SetBindGroup(render3d.CameraGroup, sp.cam.BindGroup())
+		np.SetVertexBuffer(0, nrVB, 0)
+		np.Draw(uint32(len(nrVerts)/10), 0)
+		np.End()
+		dev.Submit(enc.Finish())
+		sr.WaitIdle()
+	}
+
+	renderVariant := func(halfRes bool, roughnessBlur float32) *image.RGBA {
+		cfg := baseSSR
+		cfg.HalfRes = halfRes
+		cfg.RoughnessBlur = roughnessBlur
+		if err := stack.SetSSR(true, cfg); err != nil {
+			t.Fatalf("SetSSR(half=%v, blur=%.2f): %v", halfRes, roughnessBlur, err)
+		}
+		enc := dev.BeginEncoder()
+		pass := stack.BeginScenePass(enc, core.RGB(0x060913))
+		sp.draw(pass, vb, uint32(len(verts)/10))
+		pass.End()
+		if err := stack.ApplyScene(dev, enc, hdrOut.ColorTexture()); err != nil {
+			t.Fatalf("ApplyScene: %v", err)
+		}
+		resolve := enc.BeginRenderPass(gpu.RenderPassDesc{ColorAttachments: []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore}}})
+		if err := tonePass.DrawTarget(resolve, dev, hdrOut, render3d.ToneMapOptions{
+			Operator: render3d.ToneMapACES,
+			Exposure: 1.05,
+		}); err != nil {
+			t.Fatalf("ToneMapPass.DrawTarget: %v", err)
+		}
+		resolve.End()
+		dev.Submit(enc.Finish())
+		sr.WaitIdle()
+		if err := sr.LastError(); err != nil {
+			t.Fatalf("software renderer: %v", err)
+		}
+		return cloneRGBA(sr.Image())
+	}
+
+	beforeImg := renderVariant(false, 0)
+	afterImg := renderVariant(true, 0.95)
+
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	for name, img := range map[string]*image.RGBA{"before.png": beforeImg, "after.png": afterImg} {
+		var buf bytes.Buffer
+		enc := &png.Encoder{CompressionLevel: png.BestCompression}
+		if err := enc.Encode(&buf, img); err != nil {
+			t.Fatalf("Encode %s: %v", name, err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), buf.Bytes(), 0o644); err != nil {
+			t.Fatalf("WriteFile %s: %v", name, err)
+		}
+	}
+}

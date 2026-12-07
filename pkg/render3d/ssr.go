@@ -14,7 +14,7 @@ const (
 	postMinSSRSteps    = 4
 	postMaxSSRSteps    = 128
 	postMaxSSRBinSteps = 8
-	postSSRUniformSize = 64 + 64 + 16 + 16 + 16 // 176 bytes
+	postSSRUniformSize = 64 + 64 + 16 + 16 + 16 + 16 // 192 bytes
 )
 
 const postSSRWGSL = postFullscreenVertexWGSL + `
@@ -24,6 +24,7 @@ struct SSRUniform {
 	params0: vec4<f32>, // x=max_steps, y=binary_steps, z=stride, w=max_distance
 	params1: vec4<f32>, // x=depth_tolerance, y=fade_in, z=fade_out, w=roughness_cutoff
 	params2: vec4<f32>, // x=1/w, y=1/h, z=intensity, w=has_normal_tex
+	params3: vec4<f32>, // x=roughness_blur, y=half_res_premul, z=0, w=0
 }
 
 @group(0) @binding(0) var<uniform> u: SSRUniform;
@@ -43,35 +44,71 @@ fn ssr_view_pos(uv: vec2<f32>, d: f32) -> vec3<f32> {
 	return vh.xyz / w;
 }
 
+fn ssr_interleaved_noise(pix: vec2<f32>) -> f32 {
+	return fract(52.9829189 * fract(dot(pix, vec2<f32>(0.06711056, 0.00583715))));
+}
+
+// 6-tap screen-space anisotropic GGX glossy kernel (elongated vertically for grazing floor/road reflections).
+fn sample_ssr_aniso(uv: vec2<f32>, rough_scale: f32, hit_t: f32, max_dist: f32, jitter: f32) -> vec3<f32> {
+	if (rough_scale <= 0.0001) {
+		return textureSampleLevel(scene_tex, color_samp, uv, 0.0).rgb;
+	}
+	let dist_f = clamp(0.35 + hit_t / max(max_dist * 0.35, 0.5), 0.35, 1.65);
+	let rx = min(rough_scale * dist_f * 0.065, 0.018);
+	let ry = min(rough_scale * dist_f * 0.24, 0.065);
+	let lo = vec2<f32>(0.002, 0.002);
+	let hi = vec2<f32>(0.998, 0.998);
+	let base_ang = jitter * 1.0471975;
+
+	var acc = vec3<f32>(0.0, 0.0, 0.0);
+	var wsum: f32 = 0.0;
+	for (var k: i32 = 0; k < 6; k = k + 1) {
+		let fk = f32(k);
+		let ring = 0.32 + 0.68 * ((fk + 0.5) / 6.0);
+		let ang = base_ang + fk * 1.0471975;
+		let off = vec2<f32>(cos(ang) * rx * ring, sin(ang) * ry * ring);
+		let suv = clamp(uv + off, lo, hi);
+		let c = textureSampleLevel(scene_tex, color_samp, suv, 0.0).rgb;
+		let wt = 1.0 - 0.35 * ring;
+		acc = acc + c * wt;
+		wsum = wsum + wt;
+	}
+	return acc / max(wsum, 0.0001);
+}
+
 @fragment
 fn fs_ssr(in: PostVertexOut) -> @location(0) vec4<f32> {
+	let premul_mode = u.params3.y > 0.5;
 	let base = textureSampleLevel(scene_tex, color_samp, in.uv, 0.0);
+	let miss = select(base, vec4<f32>(0.0, 0.0, 0.0, 0.0), premul_mode);
 	let intensity = u.params2.z;
 	if (!(intensity > 0.0)) {
-		return base;
+		return miss;
 	}
 	let dC = textureSampleLevel(depth_tex, depth_samp, in.uv, 0);
 	if (!(dC < 0.9999)) {
-		return base;
+		return miss;
 	}
 
 	let pC = ssr_view_pos(in.uv, dC);
 	let v_len2 = dot(pC, pC);
 	if (!(v_len2 > 1e-12)) {
-		return base;
+		return miss;
 	}
 	let v_dir = normalize(pC);
 
 	let roughness_cutoff = u.params1.w;
 	var n = vec3<f32>(0.0, 0.0, 1.0);
 	var roughness_fade: f32 = 1.0;
+	var surf_roughness: f32 = 0.18;
 
 	if (u.params2.w > 0.5) {
 		let ns = textureSampleLevel(normal_tex, color_samp, in.uv, 0.0);
 		let roughness = clamp(ns.a, 0.0, 1.0);
 		if (roughness >= roughness_cutoff) {
-			return base;
+			return miss;
 		}
+		surf_roughness = roughness;
 		let raw_n = ns.rgb * 2.0 - vec3<f32>(1.0, 1.0, 1.0);
 		if (dot(raw_n, raw_n) > 1e-10) {
 			n = normalize(raw_n);
@@ -112,7 +149,7 @@ fn fs_ssr(in: PostVertexOut) -> @location(0) vec4<f32> {
 
 	let r_dir = normalize(reflect(v_dir, n));
 	if (r_dir.z >= 0.5) {
-		return base;
+		return miss;
 	}
 	let dir_fade = 1.0 - smoothstep(0.0, 0.5, r_dir.z);
 
@@ -122,9 +159,13 @@ fn fs_ssr(in: PostVertexOut) -> @location(0) vec4<f32> {
 	let depth_tol = u.params1.x;
 
 	let ray_origin = pC + n * max(depth_tol * 0.35, 0.025);
+	let jitter = ssr_interleaved_noise(in.pos.xy);
 	var step_len = max(u.params0.z, 0.02);
 	var prev_t: f32 = 0.0;
 	var t: f32 = step_len;
+	if (premul_mode || u.params3.x > 0.0) {
+		t = step_len * (0.5 + 0.5 * jitter);
+	}
 
 	var hit = false;
 	var hit_uv = vec2<f32>(0.0, 0.0);
@@ -202,7 +243,7 @@ fn fs_ssr(in: PostVertexOut) -> @location(0) vec4<f32> {
 	}
 
 	if (!hit) {
-		return base;
+		return miss;
 	}
 
 	let dist_norm = clamp(hit_t / max(max_dist, 0.0001), 0.0, 1.0);
@@ -227,20 +268,39 @@ fn fs_ssr(in: PostVertexOut) -> @location(0) vec4<f32> {
 	let refl_weight = 0.25 + 0.75 * fresnel;
 
 	let w = clamp(intensity * refl_weight * roughness_fade * in_fade * dist_fade * edge_fade * dir_fade, 0.0, 1.0);
-	let refl = textureSampleLevel(scene_tex, color_samp, hit_uv, 0.0).rgb;
+	let rough_scale = surf_roughness * max(u.params3.x, 0.0);
+	let refl = sample_ssr_aniso(hit_uv, rough_scale, hit_t, max_dist, jitter);
+	if (premul_mode) {
+		return vec4<f32>(refl * w, w);
+	}
 	return vec4<f32>(mix(base.rgb, refl, w), base.a);
 }
 `
 
+const postSSRCompositeWGSL = postFullscreenVertexWGSL + `
+@group(0) @binding(0) var comp_scene_tex: texture_2d<f32>;
+@group(0) @binding(1) var comp_ssr_tex: texture_2d<f32>;
+@group(0) @binding(2) var comp_samp: sampler;
+
+@fragment
+fn fs_ssr_comp(in: PostVertexOut) -> @location(0) vec4<f32> {
+	let base = textureSampleLevel(comp_scene_tex, comp_samp, in.uv, 0.0);
+	let ssr = textureSampleLevel(comp_ssr_tex, comp_samp, in.uv, 0.0);
+	let w = clamp(ssr.a, 0.0, 1.0);
+	return vec4<f32>(base.rgb * (1.0 - w) + ssr.rgb, base.a);
+}
+`
+
 type ssrShaderCache struct {
-	once sync.Once
-	err  error
-	mod  *gpu.ShaderModule
+	once    sync.Once
+	err     error
+	mod     *gpu.ShaderModule
+	compMod *gpu.ShaderModule
 }
 
 var ssrShaders ssrShaderCache
 
-func getSSRShader() (*gpu.ShaderModule, error) {
+func getSSRShaders() (*gpu.ShaderModule, *gpu.ShaderModule, error) {
 	ssrShaders.once.Do(func() {
 		m, err := gpu.CompileShader(gpu.ShaderDesc{
 			Label:  "render3d.post.ssr",
@@ -250,12 +310,21 @@ func getSSRShader() (*gpu.ShaderModule, error) {
 			ssrShaders.err = fmt.Errorf("render3d: compile render3d.post.ssr shader: %w", err)
 			return
 		}
+		cm, err := gpu.CompileShader(gpu.ShaderDesc{
+			Label:  "render3d.post.ssr.comp",
+			Source: postSSRCompositeWGSL,
+		})
+		if err != nil {
+			ssrShaders.err = fmt.Errorf("render3d: compile render3d.post.ssr.comp shader: %w", err)
+			return
+		}
 		ssrShaders.mod = m
+		ssrShaders.compMod = cm
 	})
 	if ssrShaders.err != nil {
-		return nil, ssrShaders.err
+		return nil, nil, ssrShaders.err
 	}
-	return ssrShaders.mod, nil
+	return ssrShaders.mod, ssrShaders.compMod, nil
 }
 
 // SSRConfig tunes view-space screen-space reflections (SSR) over a 3D scene's color and depth buffers (#1389).
@@ -276,6 +345,10 @@ type SSRConfig struct {
 	FadeOut float32
 	// RoughnessCutoff is the maximum roughness in [0, 1] that receives SSR when an optional normal+roughness target is supplied (0 defaults to 0.5).
 	RoughnessCutoff float32
+	// RoughnessBlur scales the 6-tap screen-space anisotropic GGX glossy reflection kernel (>= 0; 0 disables multi-tap filtering).
+	RoughnessBlur float32
+	// HalfRes evaluates ray marching at half width and height (1/4 pixel count) into a premultiplied reflection buffer and bilinearly composites over the full-resolution scene color.
+	HalfRes bool
 	// Intensity scales the blended reflection strength in [0, 1]. 0 disables reflection blending cleanly. Default: 0.65.
 	Intensity float32
 	// Near and Far are fallback perspective clip planes used only when ProjMatrix is zero (matching [SSAOConfig]).
@@ -341,6 +414,9 @@ func (c SSRConfig) Validate() error {
 	}
 	if !finite(c.RoughnessCutoff) || c.RoughnessCutoff < 0 || c.RoughnessCutoff > 1 {
 		return fmt.Errorf("%w: ssr RoughnessCutoff %v must be finite and in [0, 1]", ErrInvalidPostProcess, c.RoughnessCutoff)
+	}
+	if !finite(c.RoughnessBlur) || c.RoughnessBlur < 0 {
+		return fmt.Errorf("%w: ssr RoughnessBlur %v must be finite and >= 0", ErrInvalidPostProcess, c.RoughnessBlur)
 	}
 	if !finite(c.Intensity) || c.Intensity < 0 || c.Intensity > 1 {
 		return fmt.Errorf("%w: ssr Intensity %v must be finite and in [0, 1]", ErrInvalidPostProcess, c.Intensity)
@@ -442,21 +518,32 @@ type SSRPass struct {
 	uniBuf         *gpu.Buffer
 	fallbackNormal *gpu.Texture
 	layout         *gpu.BindGroupLayout
+	compLayout     *gpu.BindGroupLayout
 	pipe           *gpu.Pipeline
 	outPipe        *gpu.Pipeline // nil when outputFormat == colorFormat
+	compPipe       *gpu.Pipeline
+	compOutPipe    *gpu.Pipeline // nil when outputFormat == colorFormat
 
-	cachedSrc    *gpu.Texture
-	cachedDepth  *gpu.Texture
-	cachedNormal *gpu.Texture
-	cachedBG     *gpu.BindGroup
+	halfRT *gpu.RenderTarget
+
+	cachedSrc     *gpu.Texture
+	cachedDepth   *gpu.Texture
+	cachedNormal  *gpu.Texture
+	cachedBG      *gpu.BindGroup
+	cachedCompSrc *gpu.Texture
+	cachedCompSSR *gpu.Texture
+	cachedCompBG  *gpu.BindGroup
 
 	passLabel       string
+	compPassLabel   string
 	colorAtt        [1]gpu.ColorAttachment
+	compColorAtt    [1]gpu.ColorAttachment
 	scratch         [postSSRUniformSize]byte
 	lastUniform     [postSSRUniformSize]byte
 	lastDev         *gpu.Device
 	lastEpoch       uint32
 	uniformUploaded bool
+	trackedTargets  trackedResourceSet
 	closed          bool
 }
 
@@ -483,7 +570,7 @@ func NewSSRPass(cx *core.Scope, dev *gpu.Device, opts SSRPassOptions) (*SSRPass,
 	if dev == nil {
 		return nil, gpu.Error{Code: gpu.ErrDeviceLost, Message: "render3d: nil device"}
 	}
-	mod, err := getSSRShader()
+	mod, compMod, err := getSSRShaders()
 	if err != nil {
 		return nil, err
 	}
@@ -494,15 +581,16 @@ func NewSSRPass(cx *core.Scope, dev *gpu.Device, opts SSRPassOptions) (*SSRPass,
 	}
 
 	p := &SSRPass{
-		cx:           cx,
-		label:        label,
-		passLabel:    label + ".ssr",
-		width:        opts.Width,
-		height:       opts.Height,
-		colorFormat:  colorFmt,
-		outputFormat: outFmt,
-		retained:     opts.Retained,
-		cfg:          cfg.normalized(),
+		cx:            cx,
+		label:         label,
+		passLabel:     label + ".ssr",
+		compPassLabel: label + ".ssr.comp",
+		width:         opts.Width,
+		height:        opts.Height,
+		colorFormat:   colorFmt,
+		outputFormat:  outFmt,
+		retained:      opts.Retained,
+		cfg:           cfg.normalized(),
 	}
 
 	if p.vb, err = createPostFullscreenVB(cx, dev, opts.Retained); err != nil {
@@ -556,14 +644,54 @@ func NewSSRPass(cx *core.Scope, dev *gpu.Device, opts SSRPassOptions) (*SSRPass,
 	fallbackPix := [4]byte{128, 128, 255, 0}
 	dev.WriteTextureMip(p.fallbackNormal, 0, 0, fallbackPix[:], 4)
 
-	if err := p.buildPipelines(dev, mod); err != nil {
+	if err := p.buildPipelines(dev, mod, compMod); err != nil {
 		_ = p.Close()
 		return nil, err
+	}
+	if p.cfg.HalfRes {
+		if err := p.ensureHalfTarget(dev); err != nil {
+			_ = p.Close()
+			return nil, err
+		}
 	}
 	return p, nil
 }
 
-func (p *SSRPass) buildPipelines(dev *gpu.Device, mod *gpu.ShaderModule) error {
+func (p *SSRPass) halfSize() (uint32, uint32) {
+	hw := max(p.width/2, 1)
+	hh := max(p.height/2, 1)
+	return hw, hh
+}
+
+func (p *SSRPass) ensureHalfTarget(dev *gpu.Device) error {
+	hw, hh := p.halfSize()
+	if p.halfRT != nil && p.halfRT.Color != nil && p.halfRT.Color.Valid() {
+		d := p.halfRT.Color.Desc()
+		if d.Width == hw && d.Height == hh {
+			return nil
+		}
+	}
+	rt, err := dev.CreateRenderTarget(p.cx, gpu.RenderTargetDesc{
+		Label:       p.label + ".half",
+		Width:       hw,
+		Height:      hh,
+		ColorFormat: p.colorFormat,
+		Retained:    p.retained,
+	})
+	if err != nil {
+		return err
+	}
+	_ = postCloseAll(p.cachedCompBG, p.halfRT)
+	p.trackedTargets.release()
+	p.trackedTargets.addRenderTarget(p.cx, p.label+".half", "post_target", hw, hh, p.colorFormat, gpu.FormatUndefined, 1)
+	p.halfRT = rt
+	p.cachedCompSrc = nil
+	p.cachedCompSSR = nil
+	p.cachedCompBG = nil
+	return nil
+}
+
+func (p *SSRPass) buildPipelines(dev *gpu.Device, mod, compMod *gpu.ShaderModule) error {
 	layout, err := dev.CreateBindGroupLayoutDesc(p.cx, gpu.BindGroupLayoutDesc{
 		Label: p.label + ".layout",
 		Entries: []gpu.BindGroupLayoutEntry{
@@ -578,27 +706,59 @@ func (p *SSRPass) buildPipelines(dev *gpu.Device, mod *gpu.ShaderModule) error {
 	if err != nil {
 		return err
 	}
-	pipe, err := createPostPipeline(p.cx, dev, p.label+".pipe", mod, "fs_ssr", layout, p.colorFormat)
+	compLayout, err := dev.CreateBindGroupLayoutDesc(p.cx, gpu.BindGroupLayoutDesc{
+		Label: p.label + ".comp.layout",
+		Entries: []gpu.BindGroupLayoutEntry{
+			{Binding: 0, Visibility: gpu.StageFragment, Type: gpu.BindingTexture},
+			{Binding: 1, Visibility: gpu.StageFragment, Type: gpu.BindingTexture},
+			{Binding: 2, Visibility: gpu.StageFragment, Type: gpu.BindingSampler},
+		},
+	})
 	if err != nil {
 		_ = layout.Close()
 		return err
 	}
-	var outPipe *gpu.Pipeline
+	pipe, err := createPostPipeline(p.cx, dev, p.label+".pipe", mod, "fs_ssr", layout, p.colorFormat)
+	if err != nil {
+		_ = postCloseAll(layout, compLayout)
+		return err
+	}
+	compPipe, err := createPostPipeline(p.cx, dev, p.label+".comp.pipe", compMod, "fs_ssr_comp", compLayout, p.colorFormat)
+	if err != nil {
+		_ = postCloseAll(pipe, layout, compLayout)
+		return err
+	}
+	var outPipe, compOutPipe *gpu.Pipeline
 	if p.outputFormat != p.colorFormat {
 		outPipe, err = createPostPipeline(p.cx, dev, p.label+".pipe.out", mod, "fs_ssr", layout, p.outputFormat)
 		if err != nil {
-			_ = postCloseAll(pipe, layout)
+			_ = postCloseAll(pipe, compPipe, layout, compLayout)
+			return err
+		}
+		compOutPipe, err = createPostPipeline(p.cx, dev, p.label+".comp.out", compMod, "fs_ssr_comp", compLayout, p.outputFormat)
+		if err != nil {
+			_ = postCloseAll(pipe, outPipe, compPipe, layout, compLayout)
 			return err
 		}
 	}
-	_ = postCloseAll(p.cachedBG, p.pipe, p.outPipe, p.layout)
+	_ = postCloseAll(
+		p.cachedBG, p.cachedCompBG,
+		p.pipe, p.outPipe, p.compPipe, p.compOutPipe,
+		p.layout, p.compLayout,
+	)
 	p.layout = layout
+	p.compLayout = compLayout
 	p.pipe = pipe
 	p.outPipe = outPipe
+	p.compPipe = compPipe
+	p.compOutPipe = compOutPipe
 	p.cachedSrc = nil
 	p.cachedDepth = nil
 	p.cachedNormal = nil
 	p.cachedBG = nil
+	p.cachedCompSrc = nil
+	p.cachedCompSSR = nil
+	p.cachedCompBG = nil
 	return nil
 }
 
@@ -619,6 +779,14 @@ func (p *SSRPass) SetConfig(cfg SSRConfig) error {
 		return err
 	}
 	p.cfg = cfg.normalized()
+	if !p.cfg.HalfRes && p.halfRT != nil {
+		_ = postCloseAll(p.cachedCompBG, p.halfRT)
+		p.trackedTargets.release()
+		p.halfRT = nil
+		p.cachedCompSrc = nil
+		p.cachedCompSSR = nil
+		p.cachedCompBG = nil
+	}
 	return nil
 }
 
@@ -643,7 +811,10 @@ func (p *SSRPass) Valid() bool {
 	return p != nil && !p.closed &&
 		p.vb.Valid() && p.linearSamp.Valid() && p.nearestSamp.Valid() &&
 		p.uniBuf.Valid() && p.fallbackNormal.Valid() &&
-		p.pipe.Valid() && (p.outPipe == nil || p.outPipe.Valid())
+		p.pipe.Valid() && p.compPipe.Valid() &&
+		(p.outPipe == nil || p.outPipe.Valid()) &&
+		(p.compOutPipe == nil || p.compOutPipe.Valid()) &&
+		(!p.cfg.HalfRes || p.halfRT == nil || p.halfRT.Valid())
 }
 
 func (p *SSRPass) ensureLive(dev *gpu.Device) error {
@@ -656,17 +827,24 @@ func (p *SSRPass) ensureLive(dev *gpu.Device) error {
 	if !p.retained || !p.vb.Valid() || !p.linearSamp.Valid() || !p.nearestSamp.Valid() || !p.uniBuf.Valid() || !p.fallbackNormal.Valid() {
 		return fmt.Errorf("%w: ssr pass is not valid", ErrInvalidPostProcess)
 	}
-	mod, err := getSSRShader()
+	mod, compMod, err := getSSRShaders()
 	if err != nil {
 		return err
 	}
-	if !p.pipe.Valid() || (p.outPipe != nil && !p.outPipe.Valid()) {
-		return p.buildPipelines(dev, mod)
+	if !p.pipe.Valid() || !p.compPipe.Valid() || (p.outPipe != nil && !p.outPipe.Valid()) || (p.compOutPipe != nil && !p.compOutPipe.Valid()) {
+		if err := p.buildPipelines(dev, mod, compMod); err != nil {
+			return err
+		}
+	}
+	if p.cfg.HalfRes && p.halfRT != nil && !p.halfRT.Valid() {
+		if err := p.ensureHalfTarget(dev); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-// Resize updates the pass dimensions used for depth-derived normal reconstruction and input validation.
+// Resize updates the pass dimensions used for depth-derived normal reconstruction, half-res offscreen allocation, and input validation.
 func (p *SSRPass) Resize(dev *gpu.Device, width, height uint32) error {
 	if p == nil || p.closed {
 		return fmt.Errorf("%w: ssr pass is not valid", ErrInvalidPostProcess)
@@ -678,11 +856,22 @@ func (p *SSRPass) Resize(dev *gpu.Device, width, height uint32) error {
 		return gpu.Error{Code: gpu.ErrDeviceLost, Message: "render3d: nil device"}
 	}
 	p.width, p.height = width, height
-	_ = postCloseAll(p.cachedBG)
+	_ = postCloseAll(p.cachedBG, p.cachedCompBG)
 	p.cachedSrc = nil
 	p.cachedDepth = nil
 	p.cachedNormal = nil
 	p.cachedBG = nil
+	p.cachedCompSrc = nil
+	p.cachedCompSSR = nil
+	p.cachedCompBG = nil
+	if p.cfg.HalfRes {
+		return p.ensureHalfTarget(dev)
+	}
+	if p.halfRT != nil {
+		_ = postCloseAll(p.halfRT)
+		p.trackedTargets.release()
+		p.halfRT = nil
+	}
 	return nil
 }
 
@@ -733,12 +922,23 @@ func (p *SSRPass) ApplyWithNormals(dev *gpu.Device, rec RenderPassRecorder, srcC
 }
 
 func (p *SSRPass) applyTo(dev *gpu.Device, rec RenderPassRecorder, srcColor, depthTex, normalRoughnessTex, dstColor *gpu.Texture, dstFmt gpu.TextureFormat) error {
+	halfMode := p.cfg.HalfRes && p.cfg.Intensity > 0
+	if halfMode {
+		if err := p.ensureHalfTarget(dev); err != nil {
+			return err
+		}
+	}
+
 	proj, invProj := p.cfg.resolveMatrices(p.width, p.height)
 	bindNormal := p.fallbackNormal
 	var hasNormal float32
 	if normalRoughnessTex != nil && normalRoughnessTex.Valid() {
 		bindNormal = normalRoughnessTex
 		hasNormal = 1.0
+	}
+	var halfFlag float32
+	if halfMode {
+		halfFlag = 1.0
 	}
 
 	buf := p.scratch[:]
@@ -756,6 +956,10 @@ func (p *SSRPass) applyTo(dev *gpu.Device, rec RenderPassRecorder, srcColor, dep
 	postPutFloat32(buf, 164, 1.0/float32(p.height))
 	postPutFloat32(buf, 168, p.cfg.Intensity)
 	postPutFloat32(buf, 172, hasNormal)
+	postPutFloat32(buf, 176, p.cfg.RoughnessBlur)
+	postPutFloat32(buf, 180, halfFlag)
+	postPutFloat32(buf, 184, 0)
+	postPutFloat32(buf, 188, 0)
 	epoch := dev.Epoch()
 	if !p.uniformUploaded || p.lastDev != dev || p.lastEpoch != epoch || p.lastUniform != p.scratch {
 		dev.WriteBuffer(p.uniBuf, 0, buf)
@@ -788,8 +992,36 @@ func (p *SSRPass) applyTo(dev *gpu.Device, rec RenderPassRecorder, srcColor, dep
 		p.cachedBG = bg
 	}
 
-	pipe := postPickPipeline(dstFmt, p.colorFormat, p.pipe, p.outPipe)
-	drawPostFullscreenScratch(rec, p.passLabel, dstColor, pipe, p.cachedBG, p.vb, &p.colorAtt)
+	if !halfMode {
+		pipe := postPickPipeline(dstFmt, p.colorFormat, p.pipe, p.outPipe)
+		drawPostFullscreenScratch(rec, p.passLabel, dstColor, pipe, p.cachedBG, p.vb, &p.colorAtt)
+		return nil
+	}
+
+	drawPostFullscreenScratch(rec, p.passLabel, p.halfRT.Color, p.pipe, p.cachedBG, p.vb, &p.colorAtt)
+
+	ssrTex := p.halfRT.Color
+	if p.cachedCompSrc != srcColor || p.cachedCompSSR != ssrTex || !p.cachedCompBG.Valid() {
+		cbg, err := dev.CreateBindGroupDesc(p.cx, gpu.BindGroupDesc{
+			Label:  p.label + ".comp.bg",
+			Layout: p.compLayout,
+			Entries: []gpu.BindGroupEntry{
+				{Binding: 0, Texture: srcColor},
+				{Binding: 1, Texture: ssrTex},
+				{Binding: 2, Sampler: p.linearSamp},
+			},
+		})
+		if err != nil {
+			return err
+		}
+		_ = postCloseAll(p.cachedCompBG)
+		p.cachedCompSrc = srcColor
+		p.cachedCompSSR = ssrTex
+		p.cachedCompBG = cbg
+	}
+
+	compPipe := postPickPipeline(dstFmt, p.colorFormat, p.compPipe, p.compOutPipe)
+	drawPostFullscreenScratch(rec, p.compPassLabel, dstColor, compPipe, p.cachedCompBG, p.vb, &p.compColorAtt)
 	return nil
 }
 
@@ -802,10 +1034,15 @@ func (p *SSRPass) Close() error {
 	p.cachedSrc = nil
 	p.cachedDepth = nil
 	p.cachedNormal = nil
+	p.cachedCompSrc = nil
+	p.cachedCompSSR = nil
+	p.trackedTargets.release()
 	return postCloseAll(
-		p.cachedBG,
+		p.cachedBG, p.cachedCompBG,
+		p.halfRT,
 		p.fallbackNormal,
-		p.pipe, p.outPipe, p.layout,
+		p.pipe, p.outPipe, p.compPipe, p.compOutPipe,
+		p.layout, p.compLayout,
 		p.uniBuf, p.linearSamp, p.nearestSamp, p.vb,
 	)
 }
