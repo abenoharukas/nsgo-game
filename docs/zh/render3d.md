@@ -1708,9 +1708,15 @@ if _, err := fvPass.Prepare(dev, cam, float32(w), float32(h), lights, dirShadow,
 - **光照与阴影剔除掩码**：`DirectionalLight`、`PointLight`、`SpotLight` 与 `ClusterLight` 携带 `LightMask`（灯光组光源还携带 `ShadowMask`），零值默认等同于 `scene3d.LayerAll` 以保持向后兼容。`LightUniforms`、`ClusterLightGPU`、`PBRDrawUniform` 与 `Material` 将掩码与绘制图层打包为 `u32` 位掩码，在 `LitPBRWGSL`、集群/阴影/扩展材质着色器以及 CPU 参考实现（`ShadePointLayered`、`ShadeClusteredPointLayered`）中一致求值。
 - **带迟滞与屏幕门抖动淡出的可见范围**：`VisibilityRange{Begin, End, BeginMargin, EndMargin, Fade}` 在 `Queue.BuildWithOcclusion` 中按相机距离执行剔除（零值表示无限制；`Validate` 拒绝负数、非有限值或 `End < Begin`，`Evaluate` 对非有限距离安全剔除）。当 `Fade` 为 `VisibilityFadeDisabled` 时，`BeginMargin` 与 `EndMargin` 为非零 `ID` 条目提供迟滞死区；为 `VisibilityFadeSelf` 或 `VisibilityFadeDependencies` 时，`ResolvedDraw.Fade` 平滑过渡，片元着色器应用 4x4 Bayer 屏幕门抖动（`VisibilityDitherThreshold`、`VisibilityDitherKeep`），同时保持不透明排序与深度写入不变。
 - **在屏可见性追踪**：`Queue.Visible(id)` 查询条目是否在最近一次构建中存活，`VisibilityTracker` 跨帧比对可见 ID（`UpdatePlan`、`UpdateIDs`、`Entered`、`Exited`、`Visible` 以及防重入的 `Dispatch`），稳态下零堆分配。
-
 ## 大场景空间合批（`SplitMeshSpatialXZ`、`StaticShadowGrid`、`VisibleByScreenRatio`）
 
 - **空间网格分块**：`SplitMeshSpatialXZ(mesh, localMin, localMax, cellSize, minTris)` 将大跨度的合并城市/地形网格按 XZ 单元格确定性地拆分为紧凑 AABB 的 `SpatialMeshChunk`（保留 `Normals`、`UVs`、`Colors`、`Tangents`、`UV2s` 等可选顶点属性），使视锥裁剪能剔除屏幕外几何体且保持小网格不变。
 - **预合并静态阴影单元格**：`BuildStaticShadowGrid(cx, dev, sources, cellSize, retained)` 将静态阴影投射体按确定性顺序预合并到世界空间 XZ 仅深度单元格（`StaticShadowGrid`），`DrawCascade` 执行视锥裁剪并以单位矩阵提交（每帧零 uniform 写入），不再使用时调用 `Close` 释放单元格 GPU 缓冲。
 - **屏幕占比距离剔除**：`VisibleByScreenRatio(center, radius, eye, minRatio, minDist)` 为小道具与植被提供轻量的屏幕占比距离剔除。
+
+## 自发光网格空间聚类光源提取与预算筛选
+
+当夜景或室内场景以自发光静态网格（而非显式点光源节点）制作路灯、灯笼、招牌与亮灯窗户时，`ExtractEmissiveClusterLights` 与 `EmissiveLightSelector` 可将其直接转换为供 `ClusteredLightSystem` 使用的标准 `ClusterLight` 光源：
+
+- **面积加权三维体素聚类**：`ExtractEmissiveClusterLights(sources, opts)` 按 Rec.709 线性亮度阈值 `MinLuminance` 过滤 `EmissiveMeshSource`，按 `(Category, gx, gy, gz)` 空间体素（`CellSize` 及可选 `CellSizeY`）确定性合并相邻发光三角面，对具有明确朝向的发光面沿面积加权法线向外偏移 `NormalOffset` 以避免墙面共面自遮挡（双面招牌与全向灯笼法线相消时保持几何中心不偏移），并自动推导点光源色度、面积加权强度（限制在 `[MinIntensity, MaxIntensity]`）、作用半径 `Range`（限制在 `[MinRange, MaxRange]`）与 `Pinned` 标记。
+- **逐帧重要性预算筛选**：`EmissiveLightSelector.Select(dst, clusters, params)`（或单次调用 `SelectBudgetedClusterLights`）支持 `GlobalScale` 与按类别动态调光的 `CategoryScale`（`<= 0` 自动关闭该类别回路，如白天熄灭的楼层灯光），对非 `Pinned` 光源执行 `MaxDistance` 裁剪，优先保留 `Pinned` 主体地标光源不被近景路灯挤占预算，叠加 `NearBoostDistance` 近景提权，在稳态零堆分配下筛选出得分最高的前 `MaxLights` 盏 `ClusterLight`。

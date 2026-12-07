@@ -111,3 +111,34 @@ func ExampleApplyToneMap() {
 	// -1 EV: 0.962 0.807 0.363
 	// black: 0.000 0.000 0.000
 }
+
+// ExampleExtractEmissiveClusterLights merges co-located self-emissive sign panels into one outward-offset ClusterLight and selects active emitters within a frame budget.
+func ExampleExtractEmissiveClusterLights() {
+	panel := render3d.Mesh{
+		Positions: []math3d.Vec3{
+			{X: -0.5, Y: -0.5, Z: 0},
+			{X: 0.5, Y: -0.5, Z: 0},
+			{X: 0.5, Y: 0.5, Z: 0},
+			{X: -0.5, Y: 0.5, Z: 0},
+		},
+		Indices: []uint32{0, 1, 2, 0, 2, 3},
+	}
+	place := func(x float32) math3d.Mat4 {
+		return math3d.TRS(math3d.Vec3{X: x, Y: 2, Z: 0}, math3d.QuatIdentity(), math3d.Vec3{X: 1, Y: 1, Z: 1})
+	}
+	clusters, _ := render3d.ExtractEmissiveClusterLights([]render3d.EmissiveMeshSource{
+		{Mesh: panel, World: place(1), Radiance: math3d.Vec3{X: 4, Y: 2, Z: 1}},
+		{Mesh: panel, World: place(3), Radiance: math3d.Vec3{X: 4, Y: 2, Z: 1}},
+	}, render3d.EmissiveClusterOptions{CellSize: 8.0, NormalOffset: 0.25})
+
+	active := render3d.SelectBudgetedClusterLights(nil, clusters, render3d.EmissiveBudgetParams{
+		Eye:       math3d.Vec3{X: 2, Y: 2, Z: 3},
+		MaxLights: 4,
+	})
+	p := active[0].Position
+	col := active[0].Color
+	fmt.Printf("clusters=%d tris=%d pos=(%.2f,%.2f,%.2f) color=(%.2f,%.2f,%.2f) active=%d\n",
+		len(clusters), clusters[0].TriCount, p.X, p.Y, p.Z, col.X, col.Y, col.Z, len(active))
+	// Output:
+	// clusters=1 tris=4 pos=(2.00,2.00,0.25) color=(1.00,0.50,0.25) active=1
+}
