@@ -369,3 +369,68 @@ func TestStaticDepthGridAndFilter(t *testing.T) {
 		t.Fatalf("closed grid state: valid=%v cells=%d tris=%d", grid.Valid(), grid.CellCount(), grid.TriCount())
 	}
 }
+
+func BenchmarkStaticDepthGridForEachVisible(b *testing.B) {
+	sr := gpu.NewSoftwareRenderer(32, 32, gpu.FormatDepth32Float)
+	defer sr.Close()
+	dev := sr.Device()
+
+	// Simulate a large static street/city scene: 2,000 meshes spread across 320m x 320m,
+	// each with one structural quad (area 4.0) and one tiny bevel triangle (area 0.00125).
+	quad := render3d.Mesh{
+		Positions: []math3d.Vec3{
+			{X: 0, Y: 0, Z: 0},
+			{X: 2, Y: 0, Z: 0},
+			{X: 2, Y: 2, Z: 0},
+			{X: 0, Y: 2, Z: 0},
+		},
+		Indices: []uint32{0, 1, 2, 0, 2, 3},
+	}
+	tiny := render3d.Mesh{
+		Positions: []math3d.Vec3{
+			{X: 0, Y: 0, Z: 0},
+			{X: 0.05, Y: 0, Z: 0},
+			{X: 0, Y: 0.05, Z: 0},
+		},
+	}
+	sources := make([]render3d.StaticBatchSource, 0, 4000)
+	for i := range 2000 {
+		x := float32((i%40)-20) * 8.0
+		z := float32((i/40)-25) * 6.4
+		w := math3d.Translate(math3d.Vec3{X: x, Z: z})
+		sources = append(sources,
+			render3d.StaticBatchSource{Mesh: quad, World: w, Pipeline: render3d.StaticPipeOpaque, Flags: render3d.StaticFlagCastShadow},
+			render3d.StaticBatchSource{Mesh: tiny, World: w, Pipeline: render3d.StaticPipeOpaque, Flags: render3d.StaticFlagCastShadow},
+		)
+	}
+
+	depthSources := render3d.FilterStaticDepthSources(sources, render3d.StaticDepthFilter{
+		RequireFlags:     render3d.StaticFlagCastShadow,
+		ExcludePipelines: 1 << render3d.StaticPipeAlphaBlend,
+	})
+	grid, err := render3d.BuildStaticDepthGrid(nil, dev, depthSources, render3d.StaticDepthGridOptions{
+		CellSize:        48,
+		MinTriangleArea: 0.02,
+	})
+	if err != nil {
+		b.Fatalf("BuildStaticDepthGrid: %v", err)
+	}
+	defer func() { _ = grid.Close() }()
+
+	eye := math3d.Vec3{X: 0, Y: 2, Z: 10}
+	vp := math3d.Perspective(math3d.DegToRad(60), 1.6, 0.5, 250).Mul(
+		math3d.LookAt(eye, math3d.Vec3{X: 0, Y: 2, Z: -40}, math3d.Vec3Up()),
+	)
+
+	var lastDraws, lastTris int
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		lastDraws, lastTris = grid.ForEachVisible(vp, false, func(render3d.StaticDepthCell) bool {
+			return true
+		})
+	}
+	b.ReportMetric(float64(grid.CellCount()), "cells")
+	b.ReportMetric(float64(lastDraws), "visible_draws")
+	b.ReportMetric(float64(lastTris), "visible_tris")
+}
