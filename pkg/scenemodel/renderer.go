@@ -1222,6 +1222,12 @@ type Renderer struct {
 	particlesDirty     bool
 	particleSyncErr    error
 
+	// billboardPipes, billboardTexLayout and sdfAtlasLayout are the shared pipelines and layouts of the label3d and sprite3d draws; billboardDraws are the ones the last Prepare left to draw, back to front.
+	billboardPipes     map[billboardPipeKey]*gpu.Pipeline
+	billboardTexLayout *gpu.BindGroupLayout
+	sdfAtlasLayout     *gpu.BindGroupLayout
+	billboardDraws     []billboardDraw
+
 	visTracker        render3d.VisibilityTracker
 	objNames          []string
 	objByName         map[string]uint64
@@ -4525,6 +4531,9 @@ func (r *Renderer) prepare(cam *scene3d.Camera, lights render3d.LightRig, localL
 	if err := r.prepareParticles(cam, writeGPU); err != nil {
 		return render3d.RenderStats{}, errors.Join(particleSyncErr, err)
 	}
+	if err := r.prepareBillboards(cam, writeGPU); err != nil {
+		return render3d.RenderStats{}, errors.Join(particleSyncErr, err)
+	}
 	if r.gpuTimer != nil {
 		r.gpuTimer.BeginFrame()
 		if last := r.gpuTimer.Last(); len(last) > 0 {
@@ -5126,7 +5135,7 @@ func (r *Renderer) DrawTransparent(pass *gpu.RenderPass) {
 	}
 	pass.PushDebugGroup("render3d.transparent")
 	defer pass.PopDebugGroup()
-	r.drawList(pass, r.blended, false)
+	r.drawBlended(pass, r.blended, 0, true)
 	r.drawFoliage(pass, true)
 	r.drawParticles(pass)
 	r.drawList(pass, r.blended, true)
@@ -5146,7 +5155,7 @@ func (r *Renderer) Draw(pass *gpu.RenderPass) {
 	if len(r.transmissive) > 0 {
 		_ = r.DrawTransmissive(pass, nil)
 	}
-	if len(r.blended) > 0 || r.hasTransparentFoliage() || r.hasParticles() {
+	if len(r.blended) > 0 || r.hasTransparentFoliage() || r.hasParticles() || r.hasBillboards() {
 		r.DrawTransparent(pass)
 	}
 }
@@ -5358,7 +5367,7 @@ func (r *Renderer) recordScenePass(target render3d.ShadowPassTarget, desc gpu.Re
 	}
 
 	preserve := false
-	hasTransparent := len(r.plan.Transparent) > 0 || r.hasTransparentFoliage() || r.hasParticles()
+	hasTransparent := len(r.plan.Transparent) > 0 || r.hasTransparentFoliage() || r.hasParticles() || r.hasBillboards()
 	if r.HasSky() {
 		if pass := target.BeginRenderPass(makeDesc("sky", preserve, true)); pass != nil {
 			if capturing {
@@ -5532,7 +5541,7 @@ func (r *Renderer) CaptureFrame(desc gpu.RenderPassDesc, width, height int, opts
 	}
 
 	preserve := false
-	hasTransparent := len(r.plan.Transparent) > 0 || r.hasTransparentFoliage() || r.hasParticles()
+	hasTransparent := len(r.plan.Transparent) > 0 || r.hasTransparentFoliage() || r.hasParticles() || r.hasBillboards()
 	if r.HasSky() {
 		runPass("sky", "sky", preserve, true, r.DrawSky)
 		preserve = true
@@ -5635,6 +5644,7 @@ func (r *Renderer) Close() error {
 		r.decalRenderer = nil
 	}
 	err = errors.Join(err, r.closeParticles())
+	err = errors.Join(err, r.closeBillboards())
 	for _, sm := range r.materials {
 		if sm != nil {
 			if sm.group != nil {
