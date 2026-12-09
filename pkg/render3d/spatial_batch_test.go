@@ -248,3 +248,124 @@ func TestStaticShadowGridSoftwareCSM(t *testing.T) {
 		t.Fatalf("closed grid reported Valid=%v CellCount=%d, want false/0", grid.Valid(), grid.CellCount())
 	}
 }
+
+func TestStaticDepthGridAndFilter(t *testing.T) {
+	var nilGrid *render3d.StaticDepthGrid
+	if nilGrid.CellCount() != 0 || nilGrid.TriCount() != 0 || nilGrid.Valid() {
+		t.Fatalf("nil StaticDepthGrid reported non-empty/valid state")
+	}
+	if err := nilGrid.Close(); err != nil {
+		t.Fatalf("nil StaticDepthGrid Close = %v, want nil", err)
+	}
+	if d, tr := nilGrid.ForEachVisible(math3d.Mat4Identity(), false, func(render3d.StaticDepthCell) bool { return true }); d != 0 || tr != 0 {
+		t.Fatalf("nil ForEachVisible = (%d, %d), want (0, 0)", d, tr)
+	}
+
+	largeQuad := render3d.Mesh{
+		Positions: []math3d.Vec3{
+			{X: 0, Y: 0, Z: 0},
+			{X: 2, Y: 0, Z: 0},
+			{X: 2, Y: 2, Z: 0},
+			{X: 0, Y: 2, Z: 0},
+		},
+		Indices: []uint32{0, 1, 2, 0, 2, 3}, // 2 triangles, area 2.0 each
+	}
+	tinyTri := render3d.Mesh{
+		Positions: []math3d.Vec3{
+			{X: 0, Y: 0, Z: 0},
+			{X: 0.05, Y: 0, Z: 0},
+			{X: 0, Y: 0.05, Z: 0}, // area 0.00125
+		},
+	}
+
+	sources := []render3d.StaticBatchSource{
+		{
+			Mesh:     largeQuad,
+			World:    math3d.Translate(math3d.Vec3{Z: -5}),
+			Pipeline: render3d.StaticPipeOpaque,
+			Flags:    render3d.StaticFlagCastShadow | render3d.StaticFlagUser0,
+		},
+		{
+			Mesh:     tinyTri,
+			World:    math3d.Translate(math3d.Vec3{Z: -5}),
+			Pipeline: render3d.StaticPipeOpaque,
+			Flags:    render3d.StaticFlagCastShadow,
+		},
+		{
+			Mesh:     largeQuad,
+			World:    math3d.Translate(math3d.Vec3{Z: -5}),
+			Pipeline: render3d.StaticPipeAlphaBlend,
+			Flags:    render3d.StaticFlagCastShadow,
+		},
+		{
+			Mesh:     largeQuad,
+			World:    math3d.Translate(math3d.Vec3{X: 200, Z: 200}),
+			Pipeline: render3d.StaticPipeOpaque,
+			Flags:    render3d.StaticFlagCastShadow,
+		},
+	}
+
+	filtered := render3d.FilterStaticDepthSources(sources, render3d.StaticDepthFilter{
+		RequireFlags:     render3d.StaticFlagCastShadow,
+		ExcludePipelines: 1 << render3d.StaticPipeAlphaBlend,
+		MinBoundsDiag:    1.0,
+	})
+	if len(filtered) != 2 {
+		t.Fatalf("FilterStaticDepthSources returned %d entries, want 2 (alpha-blend and tiny tri excluded)", len(filtered))
+	}
+
+	sr := gpu.NewSoftwareRenderer(32, 32, gpu.FormatDepth32Float)
+	defer sr.Close()
+	dev := sr.Device()
+
+	grid, err := render3d.BuildStaticDepthGrid(nil, dev, []render3d.StaticDepthSource{
+		{Mesh: largeQuad, World: math3d.Translate(math3d.Vec3{Z: -5})},
+		{Mesh: tinyTri, World: math3d.Translate(math3d.Vec3{Z: -5})},
+		{Mesh: largeQuad, World: math3d.Translate(math3d.Vec3{X: 200, Z: 200})},
+	}, render3d.StaticDepthGridOptions{
+		Label:           "test.depth",
+		CellSize:        32,
+		MinTriangleArea: 0.5,
+		WorldBounds: math3d.AABB{
+			Min: math3d.Vec3{X: -50, Y: -10, Z: -50},
+			Max: math3d.Vec3{X: 50, Y: 50, Z: 50},
+		},
+	})
+	if err != nil {
+		t.Fatalf("BuildStaticDepthGrid: %v", err)
+	}
+	defer func() { _ = grid.Close() }()
+	if !grid.Valid() || grid.CellCount() != 1 || grid.TriCount() != 2 {
+		t.Fatalf("unexpected depth grid state: valid=%v cells=%d tris=%d, want true/1/2",
+			grid.Valid(), grid.CellCount(), grid.TriCount())
+	}
+
+	eye := math3d.Vec3{X: 1, Y: 1, Z: 2}
+	vp := math3d.Perspective(math3d.DegToRad(60), 1.0, 0.5, 100).Mul(
+		math3d.LookAt(eye, math3d.Vec3{X: 1, Y: 1, Z: -5}, math3d.Vec3Up()),
+	)
+	draws, tris := grid.ForEachVisible(vp, false, func(c render3d.StaticDepthCell) bool {
+		return c.Mesh.Valid()
+	})
+	if draws != 1 || tris != 2 {
+		t.Fatalf("ForEachVisible = (%d, %d), want (1, 2)", draws, tris)
+	}
+
+	// Looking in the opposite direction should frustum-cull the cell.
+	vpAway := math3d.Perspective(math3d.DegToRad(60), 1.0, 0.5, 100).Mul(
+		math3d.LookAt(eye, math3d.Vec3{X: 1, Y: 1, Z: 20}, math3d.Vec3Up()),
+	)
+	drawsAway, trisAway := grid.ForEachVisible(vpAway, false, func(c render3d.StaticDepthCell) bool {
+		return true
+	})
+	if drawsAway != 0 || trisAway != 0 {
+		t.Fatalf("ForEachVisible(away) = (%d, %d), want (0, 0)", drawsAway, trisAway)
+	}
+
+	if err := grid.Close(); err != nil {
+		t.Fatalf("grid.Close: %v", err)
+	}
+	if grid.Valid() || grid.CellCount() != 0 || grid.TriCount() != 0 {
+		t.Fatalf("closed grid state: valid=%v cells=%d tris=%d", grid.Valid(), grid.CellCount(), grid.TriCount())
+	}
+}

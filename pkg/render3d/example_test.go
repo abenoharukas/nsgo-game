@@ -184,3 +184,42 @@ func ExampleBuildStaticMegaBatch() {
 	// Output:
 	// slots=2 pages=1 draws=1 tris=4 visible=1
 }
+
+// ExampleBuildStaticDepthGrid filters static batch sources and merges depth-only geometry into spatially culled XZ cells.
+func ExampleBuildStaticDepthGrid() {
+	sr := gpu.NewSoftwareRenderer(16, 16, gpu.FormatDepth32Float)
+	defer sr.Close()
+	dev := sr.Device()
+
+	quad := render3d.Mesh{
+		Positions: []math3d.Vec3{
+			{X: 0, Y: 0, Z: 0},
+			{X: 2, Y: 0, Z: 0},
+			{X: 2, Y: 2, Z: 0},
+			{X: 0, Y: 2, Z: 0},
+		},
+		Indices: []uint32{0, 1, 2, 0, 2, 3},
+	}
+	sources := []render3d.StaticBatchSource{
+		{Mesh: quad, World: math3d.Translate(math3d.Vec3{Z: -5}), Pipeline: render3d.StaticPipeOpaque, Flags: render3d.StaticFlagCastShadow},
+		{Mesh: quad, World: math3d.Translate(math3d.Vec3{Z: -5}), Pipeline: render3d.StaticPipeAlphaBlend, Flags: render3d.StaticFlagCastShadow},
+	}
+	depthSources := render3d.FilterStaticDepthSources(sources, render3d.StaticDepthFilter{
+		RequireFlags:     render3d.StaticFlagCastShadow,
+		ExcludePipelines: 1 << render3d.StaticPipeAlphaBlend,
+	})
+	grid, _ := render3d.BuildStaticDepthGrid(nil, dev, depthSources, render3d.StaticDepthGridOptions{
+		CellSize:        32,
+		MinTriangleArea: 0.1,
+	})
+	defer func() { _ = grid.Close() }()
+
+	eye := math3d.Vec3{X: 1, Y: 1, Z: 2}
+	vp := math3d.Perspective(math3d.DegToRad(60), 1.0, 0.5, 100).Mul(
+		math3d.LookAt(eye, math3d.Vec3{X: 1, Y: 1, Z: -5}, math3d.Vec3Up()),
+	)
+	draws, tris := grid.ForEachVisible(vp, false, func(render3d.StaticDepthCell) bool { return true })
+	fmt.Printf("filtered=%d cells=%d draws=%d tris=%d\n", len(depthSources), grid.CellCount(), draws, tris)
+	// Output:
+	// filtered=1 cells=1 draws=1 tris=2
+}
