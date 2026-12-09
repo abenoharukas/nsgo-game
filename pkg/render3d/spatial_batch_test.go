@@ -303,15 +303,36 @@ func TestStaticDepthGridAndFilter(t *testing.T) {
 			Pipeline: render3d.StaticPipeOpaque,
 			Flags:    render3d.StaticFlagCastShadow,
 		},
+		{
+			// Not a shadow caster: RequireFlags rejects it.
+			Mesh:     largeQuad,
+			World:    math3d.Translate(math3d.Vec3{X: 10, Z: -5}),
+			Pipeline: render3d.StaticPipeOpaque,
+			Flags:    render3d.StaticFlagUser1,
+		},
+		{
+			// A shadow caster carrying an excluded flag: ExcludeFlags rejects it.
+			Mesh:     largeQuad,
+			World:    math3d.Translate(math3d.Vec3{X: 20, Z: -5}),
+			Pipeline: render3d.StaticPipeOpaque,
+			Flags:    render3d.StaticFlagCastShadow | render3d.StaticFlagUser2,
+		},
 	}
 
 	filtered := render3d.FilterStaticDepthSources(sources, render3d.StaticDepthFilter{
 		RequireFlags:     render3d.StaticFlagCastShadow,
+		ExcludeFlags:     render3d.StaticFlagUser2,
 		ExcludePipelines: 1 << render3d.StaticPipeAlphaBlend,
 		MinBoundsDiag:    1.0,
 	})
-	if len(filtered) != 2 {
-		t.Fatalf("FilterStaticDepthSources returned %d entries, want 2 (alpha-blend and tiny tri excluded)", len(filtered))
+	wantWorlds := []math3d.Mat4{sources[0].World, sources[3].World}
+	if len(filtered) != len(wantWorlds) {
+		t.Fatalf("FilterStaticDepthSources returned %d entries, want %d (sources 0 and 3)", len(filtered), len(wantWorlds))
+	}
+	for i, want := range wantWorlds {
+		if filtered[i].World != want || len(filtered[i].Mesh.Positions) != len(largeQuad.Positions) {
+			t.Fatalf("filtered[%d] = world %v with %d positions, want world %v with the large quad", i, filtered[i].World, len(filtered[i].Mesh.Positions), want)
+		}
 	}
 
 	sr := gpu.NewSoftwareRenderer(32, 32, gpu.FormatDepth32Float)
@@ -370,13 +391,58 @@ func TestStaticDepthGridAndFilter(t *testing.T) {
 	}
 }
 
+func TestStaticDepthGridForEachVisibleClipDepthAndRejection(t *testing.T) {
+	sr := gpu.NewSoftwareRenderer(32, 32, gpu.FormatDepth32Float)
+	defer sr.Close()
+	dev := sr.Device()
+
+	// A small quad 0.75 units in front of the camera, kept on one side of the X=0 cell edge so it bakes into one cell: inside the [-1, 1] clip-Z frustum of an OpenGL-style projection, but in front of the plane where that projection's clip Z is 0, so a [0, 1] extraction culls it.
+	quad := render3d.Mesh{
+		Positions: []math3d.Vec3{
+			{X: 0.01, Y: -0.1, Z: -0.75},
+			{X: 0.2, Y: -0.1, Z: -0.75},
+			{X: 0.2, Y: 0.1, Z: -0.75},
+			{X: 0.01, Y: 0.1, Z: -0.75},
+		},
+		Indices: []uint32{0, 1, 2, 0, 2, 3},
+	}
+	grid, err := render3d.BuildStaticDepthGrid(nil, dev, []render3d.StaticDepthSource{{Mesh: quad}}, render3d.StaticDepthGridOptions{CellSize: 32})
+	if err != nil {
+		t.Fatalf("BuildStaticDepthGrid: %v", err)
+	}
+	defer func() { _ = grid.Close() }()
+	if grid.CellCount() != 1 || grid.TriCount() != 2 {
+		t.Fatalf("grid cells=%d tris=%d, want 1/2 (a zero World is identity)", grid.CellCount(), grid.TriCount())
+	}
+
+	vpNO := math3d.PerspectiveNO(math3d.DegToRad(60), 1.0, 0.5, 100).Mul(
+		math3d.LookAt(math3d.Vec3{}, math3d.Vec3{Z: -1}, math3d.Vec3Up()),
+	)
+	accept := func(render3d.StaticDepthCell) bool { return true }
+	if d, tr := grid.ForEachVisible(vpNO, true, accept); d != 1 || tr != 2 {
+		t.Fatalf("ForEachVisible(NO matrix, frustumNO=true) = (%d, %d), want (1, 2)", d, tr)
+	}
+	if d, tr := grid.ForEachVisible(vpNO, false, accept); d != 0 || tr != 0 {
+		t.Fatalf("ForEachVisible(NO matrix, frustumNO=false) = (%d, %d), want (0, 0)", d, tr)
+	}
+
+	// A visible cell whose callback returns false is visited but not counted.
+	var calls int
+	d, tr := grid.ForEachVisible(vpNO, true, func(render3d.StaticDepthCell) bool {
+		calls++
+		return false
+	})
+	if calls != 1 || d != 0 || tr != 0 {
+		t.Fatalf("ForEachVisible(reject) calls=%d totals=(%d, %d), want 1 call and (0, 0)", calls, d, tr)
+	}
+}
+
 func BenchmarkStaticDepthGridForEachVisible(b *testing.B) {
 	sr := gpu.NewSoftwareRenderer(32, 32, gpu.FormatDepth32Float)
 	defer sr.Close()
 	dev := sr.Device()
 
-	// Simulate a large static street/city scene: 2,000 meshes spread across 320m x 320m,
-	// each with one structural quad (area 4.0) and one tiny bevel triangle (area 0.00125).
+	// Simulate a large static street/city scene: 2,000 meshes spread across 320m x 320m, each with one structural quad (area 4.0) and one tiny bevel triangle (area 0.00125).
 	quad := render3d.Mesh{
 		Positions: []math3d.Vec3{
 			{X: 0, Y: 0, Z: 0},

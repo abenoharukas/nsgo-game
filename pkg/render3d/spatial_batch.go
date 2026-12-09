@@ -286,8 +286,7 @@ type StaticDepthCell struct {
 }
 
 // StaticDepthGrid holds position-only static geometry pre-merged into world-space XZ cells.
-// Each cell is drawn with an identity transform and tight AABB frustum culling,
-// turning thousands of static depth or shadow draw calls into a handful of batched draws.
+// Each cell is drawn with an identity transform and tight AABB frustum culling, turning thousands of static depth or shadow draw calls into a handful of batched draws.
 type StaticDepthGrid struct {
 	cells    []StaticDepthCell
 	triCount int
@@ -531,8 +530,7 @@ type StaticShadowSource struct {
 }
 
 // StaticShadowGrid holds static shadow-casting geometry pre-merged into world-space XZ cells.
-// Each cell is drawn with an identity transform (zero per-frame uniform writes) and tight AABB culling,
-// turning thousands of static shadow draw calls into a handful of depth-only draws per cascade.
+// Each cell is drawn with an identity transform (zero per-frame uniform writes) and tight AABB culling, turning thousands of static shadow draw calls into a handful of depth-only draws per cascade.
 type StaticShadowGrid struct {
 	depth *StaticDepthGrid
 }
