@@ -223,3 +223,17 @@ func ExampleBuildStaticDepthGrid() {
 	// Output:
 	// filtered=1 cells=1 draws=1 tris=2
 }
+
+// ExampleApplyDepthLayer separates two coplanar materials sharing the exact same world-space plane in [0, 1] clip depth without shifting screen-space XY coordinates.
+func ExampleApplyDepthLayer() {
+	proj := math3d.Perspective(math3d.DegToRad(60), 16.0/9.0, 0.5, 500.0)
+	view := math3d.LookAt(math3d.Vec3{Z: 10}, math3d.Vec3{}, math3d.Vec3Up())
+	baseClip := proj.Mul(view).MulVec4(math3d.Vec4{X: 1.5, Y: -0.5, Z: 0, W: 1})
+	overlayClip := render3d.ApplyDepthLayer(baseClip, proj, 1)
+
+	sameScreenXY := overlayClip.X == baseClip.X && overlayClip.Y == baseClip.Y && overlayClip.W == baseClip.W
+	overlayCloser := overlayClip.Z < baseClip.Z
+	fmt.Printf("same_xy=%v overlay_closer=%v\n", sameScreenXY, overlayCloser)
+	// Output:
+	// same_xy=true overlay_closer=true
+}

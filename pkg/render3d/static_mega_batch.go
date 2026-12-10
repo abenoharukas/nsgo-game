@@ -188,22 +188,34 @@ type StaticPaletteSlot struct {
 	NormalScale    float32
 	RawNormalScale bool
 	CustomTag      float32
+	// DepthLayer shifts clip-space depth in [-MaxDepthLayer, MaxDepthLayer] without altering screen-space XY positions when evaluated with `static_palette_depth_layer` and [DepthLayerWGSL]. When zero, Material.DepthLayer is used.
+	DepthLayer float32
 }
 
-// Validate checks that every scalar in s is finite.
+// EffectiveDepthLayer returns s.DepthLayer when non-zero, or s.Material.DepthLayer otherwise, clamped to [-MaxDepthLayer, MaxDepthLayer].
+func (s StaticPaletteSlot) EffectiveDepthLayer() float32 {
+	if s.DepthLayer != 0 {
+		return ClampDepthLayer(s.DepthLayer)
+	}
+	return ClampDepthLayer(s.Material.DepthLayer)
+}
+
+// Validate checks that every scalar in s is finite and DepthLayer lies within [-MaxDepthLayer, MaxDepthLayer].
 func (s StaticPaletteSlot) Validate() error {
 	m := s.Material
 	if !finite3(m.BaseColor) || !finite(m.Alpha) || !finite(m.Metallic) || !finite(m.Roughness) ||
 		!finite3(m.Emissive) || !finite(m.Clearcoat) || !finite(m.ClearcoatRoughness) ||
-		!finite(m.Transmission) || !finite(m.IOR) || !finite(s.AlphaCutoff) ||
-		!finite(s.NormalScale) || !finite(s.CustomTag) {
+		!finite(m.Transmission) || !finite(m.IOR) || !finite(m.DepthLayer) || !finite(s.AlphaCutoff) ||
+		!finite(s.NormalScale) || !finite(s.CustomTag) || !finite(s.DepthLayer) {
 		return fmt.Errorf("%w: non-finite material palette value", ErrInvalidStaticBatch)
+	}
+	if s.DepthLayer < -MaxDepthLayer || s.DepthLayer > MaxDepthLayer || m.DepthLayer < -MaxDepthLayer || m.DepthLayer > MaxDepthLayer {
+		return fmt.Errorf("%w: DepthLayer must lie in [%v, %v]", ErrInvalidStaticBatch, -MaxDepthLayer, MaxDepthLayer)
 	}
 	return nil
 }
 
-// EncodeStaticPaletteSlot writes s into dst[:StaticPaletteSlotSize] in little-endian layout matching [StaticPaletteWGSLAt].
-// It panics if len(dst) < StaticPaletteSlotSize.
+// EncodeStaticPaletteSlot writes s into dst[:StaticPaletteSlotSize] in little-endian layout matching [StaticPaletteWGSLAt]. It panics if len(dst) < StaticPaletteSlotSize.
 func EncodeStaticPaletteSlot(dst []byte, s StaticPaletteSlot) []byte {
 	if len(dst) < StaticPaletteSlotSize {
 		panic("render3d: EncodeStaticPaletteSlot: dst shorter than StaticPaletteSlotSize")
@@ -226,6 +238,11 @@ func EncodeStaticPaletteSlot(dst []byte, s StaticPaletteSlot) []byte {
 	if ior < 1.0 {
 		ior = DefaultMaterialIOR
 	}
+	if ior > 15.0 {
+		ior = 15.0
+	}
+	qLayer := float32(math.Round(float64(s.EffectiveDepthLayer()) * 16.0))
+	packedIORLayer := ior + qLayer*32.0
 	put := func(off int, v float32) {
 		binary.LittleEndian.PutUint32(dst[off:off+4], math.Float32bits(v))
 	}
@@ -244,16 +261,15 @@ func EncodeStaticPaletteSlot(dst []byte, s StaticPaletteSlot) []byte {
 	put(36, rough)
 	put(40, normScale)
 	put(44, s.CustomTag)
-	// extra_params: x = clearcoat, y = clearcoat roughness, z = transmission, w = ior
+	// extra_params: x = clearcoat, y = clearcoat roughness, z = transmission, w = ior + round(depth_layer * 16) * 32 (equals ior when depth_layer == 0)
 	put(48, clamp01(m.Clearcoat))
 	put(52, ccRough)
 	put(56, clamp01(m.Transmission))
-	put(60, ior)
+	put(60, packedIORLayer)
 	return dst[:StaticPaletteSlotSize]
 }
 
-// StaticPaletteWGSLAt returns the WGSL uniform declaration and `static_palette_entry(slot: f32)` lookup helper
-// for a [StaticMaterialPalette] bound at (group, binding).
+// StaticPaletteWGSLAt returns the WGSL uniform declaration and `static_palette_entry`, `static_palette_depth_layer`, and `static_palette_ior` helpers for a [StaticMaterialPalette] bound at (group, binding).
 func StaticPaletteWGSLAt(group, binding uint32) string {
 	return fmt.Sprintf(`struct StaticPaletteEntry {
 	base_color: vec4<f32>,
@@ -271,6 +287,16 @@ struct StaticMaterialPaletteBlock {
 fn static_palette_entry(slot: f32) -> StaticPaletteEntry {
 	let idx = clamp(i32(slot + 0.5), 0, %d);
 	return u_static_palette.entries[idx];
+}
+
+fn static_palette_depth_layer(entry: StaticPaletteEntry) -> f32 {
+	let q = floor((entry.extra_params.w + 8.0) * 0.03125);
+	return clamp(q * 0.0625, -16.0, 16.0);
+}
+
+fn static_palette_ior(entry: StaticPaletteEntry) -> f32 {
+	let q = floor((entry.extra_params.w + 8.0) * 0.03125);
+	return entry.extra_params.w - q * 32.0;
 }
 `, MaxStaticPaletteSlots, group, binding, MaxStaticPaletteSlots-1)
 }

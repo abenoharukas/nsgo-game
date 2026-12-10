@@ -516,7 +516,7 @@ struct PBRVertexIn {
 fn vs_main(in: PBRVertexIn) -> PBRVertexOut {
 	var out: PBRVertexOut;
 	let world = pbr_draw.model * vec4<f32>(in.pos, 1.0);
-	out.clip = camera.view_proj * world;
+	out.clip = pbr_apply_depth_layer(camera.view_proj * world, camera.proj, bitcast<f32>(pbr_draw.visibility.w));
 	out.world_pos = world.xyz;
 	out.world_normal = (pbr_draw.normal_matrix * vec4<f32>(in.normal, 0.0)).xyz;
 	return out;
@@ -524,7 +524,7 @@ fn vs_main(in: PBRVertexIn) -> PBRVertexOut {
 `
 
 // litPBRColoredPreludeWGSL is [litPBRPreludeWGSL] extended with [ColoredVertexLayout]'s @location(3) linear RGBA color.
-const litPBRColoredPreludeWGSL = CameraWGSL + LightWGSL + `
+const litPBRColoredPreludeWGSL = CameraWGSL + LightWGSL + pbrDepthLayerHelperWGSL + `
 struct PBRDrawUniform {
 	model: mat4x4<f32>,
 	normal_matrix: mat4x4<f32>,
@@ -556,7 +556,7 @@ struct PBRVertexIn {
 fn vs_main(in: PBRVertexIn) -> PBRVertexOut {
 	var out: PBRVertexOut;
 	let world = pbr_draw.model * vec4<f32>(in.pos, 1.0);
-	out.clip = camera.view_proj * world;
+	out.clip = pbr_apply_depth_layer(camera.view_proj * world, camera.proj, bitcast<f32>(pbr_draw.visibility.w));
 	out.world_pos = world.xyz;
 	out.world_normal = (pbr_draw.normal_matrix * vec4<f32>(in.normal, 0.0)).xyz;
 	out.color = in.color;
@@ -564,8 +564,25 @@ fn vs_main(in: PBRVertexIn) -> PBRVertexOut {
 }
 `
 
+const pbrDepthLayerHelperWGSL = `
+fn pbr_apply_depth_layer(clip: vec4<f32>, proj: mat4x4<f32>, layer: f32) -> vec4<f32> {
+	if (layer == 0.0 || clip.w <= 0.0) {
+		return clip;
+	}
+	let clamped = clamp(layer, -16.0, 16.0);
+	var dz_dd = abs(proj[2][2]);
+	if (abs(proj[2][3]) > 0.5) {
+		dz_dd = abs(proj[3][2]) / max(clip.w * clip.w, 1e-6);
+	}
+	let step = min(4.0e-6, max(0.01 * dz_dd, 5.0e-7));
+	var out = clip;
+	out.z = clamp(clip.z - clamped * step * clip.w, 0.0, clip.w);
+	return out;
+}
+`
+
 // litPBRDeclarationsWGSL declares the camera, lights, per-draw uniform and vertex output that the plain and skinned lit PBR vertex stages share.
-const litPBRDeclarationsWGSL = CameraWGSL + LightWGSL + `
+const litPBRDeclarationsWGSL = CameraWGSL + LightWGSL + pbrDepthLayerHelperWGSL + `
 struct PBRDrawUniform {
 	model: mat4x4<f32>,
 	normal_matrix: mat4x4<f32>,
@@ -1318,6 +1335,8 @@ type PBRMaterial struct {
 	Anisotropy AnisotropyFeature
 	// Tangent optionally supplies the world-space surface tangent for Anisotropy; when zero, EvaluatePBR derives one via [FallbackTangent] and rotates it by Anisotropy.Rotation.
 	Tangent math3d.Vec3
+	// DepthLayer shifts clip-space depth in [-MaxDepthLayer, MaxDepthLayer] without altering screen-space XY positions to resolve coplanar multi-material Z-fighting (positive pulls toward the camera, negative pushes away, 0 disables).
+	DepthLayer float32
 }
 
 // WithVertexColor returns a copy of m with BaseColor multiplied by c.XYZ and Alpha multiplied by
@@ -1372,6 +1391,8 @@ type PBRDrawUniform struct {
 	IOR float32
 	// Triplanar projects material textures along the three object-space axes instead of reading mesh UVs, encoded in bit 17 (0x20000) of visibility.y.
 	Triplanar bool
+	// DepthLayer shifts clip-space depth in [-MaxDepthLayer, MaxDepthLayer] without altering screen-space XY positions to resolve coplanar multi-material Z-fighting, encoded as IEEE-754 float32 bits in visibility.w at byte offset 188 (0 when disabled).
+	DepthLayer float32
 }
 
 // NewPBRDrawUniform constructs a [PBRDrawUniform] from an object-to-world model matrix and a [PBRMaterial],
@@ -1402,6 +1423,7 @@ func NewPBRDrawUniform(model math3d.Mat4, mat PBRMaterial) PBRDrawUniform {
 		ClearcoatRoughness: clamp01(mat.ClearcoatRoughness),
 		Transmission:       clamp01(mat.Transmission),
 		IOR:                mat.IOR,
+		DepthLayer:         ClampDepthLayer(mat.DepthLayer),
 	}
 }
 
@@ -1432,7 +1454,7 @@ func (u *PBRDrawUniform) Encode(dst []byte) []byte {
 	}
 	binary.LittleEndian.PutUint32(dst[180:], visY)
 	binary.LittleEndian.PutUint32(dst[184:], u.ObjectID)
-	binary.LittleEndian.PutUint32(dst[188:], 0)
+	binary.LittleEndian.PutUint32(dst[188:], math.Float32bits(ClampDepthLayer(u.DepthLayer)))
 	uvt := u.UVTransform.Normalized()
 	putVec4(dst[192:], math3d.Vec4{X: uvt.Scale[0], Y: uvt.Scale[1], Z: uvt.Offset[0], W: uvt.Offset[1]})
 	ior := u.IOR

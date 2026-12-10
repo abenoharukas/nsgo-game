@@ -432,6 +432,8 @@ type UnlitMaterial struct {
 	DoubleSided bool
 	// UseVertexColor enables multiplying the material color by the mesh's @location(3) linear RGBA vertex color (glTF COLOR_0).
 	UseVertexColor bool
+	// DepthLayer shifts clip-space depth in [-MaxDepthLayer, MaxDepthLayer] without altering screen-space XY positions to resolve coplanar multi-material Z-fighting (positive pulls toward the camera, negative pushes away, 0 disables).
+	DepthLayer float32
 }
 
 // DefaultUnlitMaterial returns the glTF 2.0 KHR_materials_unlit defaults: opaque white BaseColorFactor [1, 1, 1, 1], AlphaMode [AlphaOpaque], AlphaCutoff 0.5, single-sided, and UseVertexColor enabled.
@@ -473,6 +475,9 @@ func (m UnlitMaterial) validateUniforms() error {
 	if !finite(m.AlphaCutoff) || m.AlphaCutoff < 0 {
 		return fmt.Errorf("%w: AlphaCutoff = %v must be finite and non-negative", ErrInvalidUnlitMaterial, m.AlphaCutoff)
 	}
+	if !finite(m.DepthLayer) || m.DepthLayer < -MaxDepthLayer || m.DepthLayer > MaxDepthLayer {
+		return fmt.Errorf("%w: DepthLayer = %v must be finite in [%v, %v]", ErrInvalidUnlitMaterial, m.DepthLayer, -MaxDepthLayer, MaxDepthLayer)
+	}
 	return nil
 }
 
@@ -492,7 +497,7 @@ func AppendUnlitUniforms(dst []byte, m UnlitMaterial) []byte {
 		useVC = 1
 	}
 	binary.LittleEndian.PutUint32(out[24:], math.Float32bits(useVC))
-	binary.LittleEndian.PutUint32(out[28:], 0)
+	binary.LittleEndian.PutUint32(out[28:], math.Float32bits(ClampDepthLayer(m.DepthLayer)))
 	return dst
 }
 
@@ -769,6 +774,7 @@ func (m *GPUUnlitMaterial) Update(dev *gpu.Device, mat UnlitMaterial) error {
 	m.mat.AlphaCutoff = mat.AlphaCutoff
 	m.mat.DoubleSided = mat.DoubleSided
 	m.mat.UseVertexColor = mat.UseVertexColor
+	m.mat.DepthLayer = mat.DepthLayer
 	return nil
 }
 
@@ -888,10 +894,25 @@ struct UnlitVertexOut {
 	@location(1) color: vec4<f32>,
 }
 
+fn unlit_apply_depth_layer(clip: vec4<f32>, proj: mat4x4<f32>, layer: f32) -> vec4<f32> {
+	if (layer == 0.0 || clip.w <= 0.0) {
+		return clip;
+	}
+	let clamped = clamp(layer, -16.0, 16.0);
+	var dz_dd = abs(proj[2][2]);
+	if (abs(proj[2][3]) > 0.5) {
+		dz_dd = abs(proj[3][2]) / max(clip.w * clip.w, 1e-6);
+	}
+	let step = min(4.0e-6, max(0.01 * dz_dd, 5.0e-7));
+	var out = clip;
+	out.z = clamp(clip.z - clamped * step * clip.w, 0.0, clip.w);
+	return out;
+}
+
 @vertex
 fn vs_main(in: UnlitVertexIn) -> UnlitVertexOut {
 	var out: UnlitVertexOut;
-	out.clip = camera.view_proj * vec4<f32>(in.pos, 1.0);
+	out.clip = unlit_apply_depth_layer(camera.view_proj * vec4<f32>(in.pos, 1.0), camera.proj, unlit_mat.params.w);
 	out.uv = in.uv;
 	out.color = in.color;
 	return out;

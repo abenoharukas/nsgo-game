@@ -119,7 +119,7 @@ func ExtendedMaterialBindGroupLayout(cx *core.Scope, dev *gpu.Device) (*gpu.Bind
 	return dev.CreateBindGroupLayoutDesc(cx, gpu.BindGroupLayoutDesc{
 		Label: "render3d.material.extended",
 		Entries: []gpu.BindGroupLayoutEntry{
-			{Binding: MaterialUniformBinding, Visibility: gpu.StageFragment, Type: gpu.BindingUniform},
+			{Binding: MaterialUniformBinding, Visibility: gpu.StageVertex | gpu.StageFragment, Type: gpu.BindingUniform},
 			{Binding: MaterialBaseColorTextureBinding, Visibility: gpu.StageFragment, Type: gpu.BindingTexture},
 			{Binding: MaterialBaseColorSamplerBinding, Visibility: gpu.StageFragment, Type: gpu.BindingSampler},
 			{Binding: MaterialMetallicRoughnessTextureBinding, Visibility: gpu.StageFragment, Type: gpu.BindingTexture},
@@ -920,6 +920,21 @@ const ExtendedMaterialBindingsWGSL = `struct ExtendedMaterialUniforms {
 @group(1) @binding(16) var clearcoat_normal_samp: sampler;
 @group(1) @binding(17) var transmission_tex: texture_2d<f32>;
 @group(1) @binding(18) var transmission_samp: sampler;
+
+fn mat_apply_depth_layer(clip: vec4<f32>, proj: mat4x4<f32>, layer: f32) -> vec4<f32> {
+	if (layer == 0.0 || clip.w <= 0.0) {
+		return clip;
+	}
+	let clamped = clamp(layer, -16.0, 16.0);
+	var dz_dd = abs(proj[2][2]);
+	if (abs(proj[2][3]) > 0.5) {
+		dz_dd = abs(proj[3][2]) / max(clip.w * clip.w, 1e-6);
+	}
+	let step = min(4.0e-6, max(0.01 * dz_dd, 5.0e-7));
+	var out = clip;
+	out.z = clamp(clip.z - clamped * step * clip.w, 0.0, clip.w);
+	return out;
+}
 
 fn ext_visibility_dither(frag_xy: vec2<f32>) -> f32 {
 	let p = vec2<u32>(u32(max(floor(frag_xy.x), 0.0)), u32(max(floor(frag_xy.y), 0.0)));

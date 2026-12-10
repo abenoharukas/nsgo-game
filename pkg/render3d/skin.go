@@ -151,7 +151,7 @@ fn vs_main(in: SkinnedVertexIn) -> PBRVertexOut {
 	var out: PBRVertexOut;
 	let skinned = skin_position(in.pos, in.joints, in.weights);
 	let world = pbr_draw.model * vec4<f32>(skinned, 1.0);
-	out.clip = camera.view_proj * world;
+	out.clip = pbr_apply_depth_layer(camera.view_proj * world, camera.proj, bitcast<f32>(pbr_draw.visibility.w));
 	out.world_pos = world.xyz;
 	out.world_normal = (pbr_draw.normal_matrix * vec4<f32>(skin_normal(in.normal, in.joints, in.weights), 0.0)).xyz;
 	return out;
@@ -174,7 +174,7 @@ const materialSkinnedHeadWGSL = CameraWGSL + MaterialBindingsWGSL + "\n" + skinP
 fn vs_main(in: SkinnedVertexIn) -> MaterialVertexOut {
 	var out: MaterialVertexOut;
 	let world_pos = skin_position(in.pos, in.joints, in.weights);
-	out.clip_pos = camera.view_proj * vec4<f32>(world_pos, 1.0);
+	out.clip_pos = mat_apply_depth_layer(camera.view_proj * vec4<f32>(world_pos, 1.0), camera.proj, bitcast<f32>(material.visibility.w));
 	out.world_pos = world_pos;
 	out.world_normal = skin_normal(in.normal, in.joints, in.weights);
 	out.uv = in.uv;

@@ -144,6 +144,8 @@ type Material struct {
 	// VisibilityFade is the optional screen-door dither fade factor in (0, 1]
 	// resolved from [VisibilityRange.Evaluate]. Zero (or 1) disables dithering (#1370).
 	VisibilityFade float32
+	// DepthLayer shifts clip-space depth in [-MaxDepthLayer, MaxDepthLayer] without altering screen-space XY positions to resolve coplanar multi-material Z-fighting (positive pulls toward the camera, negative pushes away, 0 disables).
+	DepthLayer float32
 	// Features contains optional advanced PBR effects.
 	Features MaterialFeatures
 }
@@ -225,6 +227,9 @@ func (m Material) Validate() error {
 	}
 	if !finite(m.VisibilityFade) || m.VisibilityFade < 0 || m.VisibilityFade > 1 {
 		return fmt.Errorf("%w: VisibilityFade = %v must be finite in [0, 1]", ErrInvalidMaterial, m.VisibilityFade)
+	}
+	if !finite(m.DepthLayer) || m.DepthLayer < -MaxDepthLayer || m.DepthLayer > MaxDepthLayer {
+		return fmt.Errorf("%w: DepthLayer = %v must be finite in [%v, %v]", ErrInvalidMaterial, m.DepthLayer, -MaxDepthLayer, MaxDepthLayer)
 	}
 	if m.BaseColorTexture != nil && !m.BaseColorTexture.Valid() {
 		return fmt.Errorf("%w: BaseColorTexture is not valid", ErrInvalidMaterial)
@@ -317,6 +322,7 @@ type MaterialUniforms struct {
 	Layer             uint32
 	VisibilityFade    float32
 	AlphaHash         bool
+	DepthLayer        float32
 }
 
 // Uniforms packs m's scalar parameters and texture-presence flags into [MaterialUniforms].
@@ -336,6 +342,7 @@ func (m Material) Uniforms() MaterialUniforms {
 		Layer:             m.Layer,
 		VisibilityFade:    m.VisibilityFade,
 		AlphaHash:         m.Features.AlphaHash != nil && m.AlphaMode != AlphaBlend,
+		DepthLayer:        ClampDepthLayer(m.DepthLayer),
 	}
 }
 
@@ -395,7 +402,7 @@ func (u *MaterialUniforms) Encode(dst []byte) []byte {
 		alphaHash = 1
 	}
 	binary.LittleEndian.PutUint32(dst[72:], alphaHash)
-	binary.LittleEndian.PutUint32(dst[76:], 0)
+	binary.LittleEndian.PutUint32(dst[76:], math.Float32bits(ClampDepthLayer(u.DepthLayer)))
 	return dst
 }
 
@@ -407,7 +414,7 @@ func MaterialBindGroupLayout(cx *core.Scope, dev *gpu.Device) (*gpu.BindGroupLay
 	return dev.CreateBindGroupLayoutDesc(cx, gpu.BindGroupLayoutDesc{
 		Label: "render3d.material",
 		Entries: []gpu.BindGroupLayoutEntry{
-			{Binding: MaterialUniformBinding, Visibility: gpu.StageFragment, Type: gpu.BindingUniform},
+			{Binding: MaterialUniformBinding, Visibility: gpu.StageVertex | gpu.StageFragment, Type: gpu.BindingUniform},
 			{Binding: MaterialBaseColorTextureBinding, Visibility: gpu.StageFragment, Type: gpu.BindingTexture},
 			{Binding: MaterialBaseColorSamplerBinding, Visibility: gpu.StageFragment, Type: gpu.BindingSampler},
 			{Binding: MaterialMetallicRoughnessTextureBinding, Visibility: gpu.StageFragment, Type: gpu.BindingTexture},
@@ -1001,6 +1008,21 @@ const MaterialBindingsWGSL = `struct MaterialUniforms {
 @group(1) @binding(9) var emissive_tex: texture_2d<f32>;
 @group(1) @binding(10) var emissive_samp: sampler;
 
+fn mat_apply_depth_layer(clip: vec4<f32>, proj: mat4x4<f32>, layer: f32) -> vec4<f32> {
+	if (layer == 0.0 || clip.w <= 0.0) {
+		return clip;
+	}
+	let clamped = clamp(layer, -16.0, 16.0);
+	var dz_dd = abs(proj[2][2]);
+	if (abs(proj[2][3]) > 0.5) {
+		dz_dd = abs(proj[3][2]) / max(clip.w * clip.w, 1e-6);
+	}
+	let step = min(4.0e-6, max(0.01 * dz_dd, 5.0e-7));
+	var out = clip;
+	out.z = clamp(clip.z - clamped * step * clip.w, 0.0, clip.w);
+	return out;
+}
+
 fn mat_visibility_dither(frag_xy: vec2<f32>) -> f32 {
 	let p = vec2<u32>(u32(max(floor(frag_xy.x), 0.0)), u32(max(floor(frag_xy.y), 0.0)));
 	let x = p.x & 3u;
@@ -1188,7 +1210,7 @@ struct MaterialVertexIn {
 @vertex
 fn vs_main(in: MaterialVertexIn) -> MaterialVertexOut {
 	var out: MaterialVertexOut;
-	out.clip_pos = camera.view_proj * vec4<f32>(in.pos, 1.0);
+	out.clip_pos = mat_apply_depth_layer(camera.view_proj * vec4<f32>(in.pos, 1.0), camera.proj, bitcast<f32>(material.visibility.w));
 	out.world_pos = in.pos;
 	out.world_normal = in.normal;
 	out.uv = in.uv;
@@ -1216,7 +1238,7 @@ struct MaterialColoredVertexIn {
 @vertex
 fn vs_main(in: MaterialColoredVertexIn) -> MaterialColoredVertexOut {
 	var out: MaterialColoredVertexOut;
-	out.clip_pos = camera.view_proj * vec4<f32>(in.pos, 1.0);
+	out.clip_pos = mat_apply_depth_layer(camera.view_proj * vec4<f32>(in.pos, 1.0), camera.proj, bitcast<f32>(material.visibility.w));
 	out.world_pos = in.pos;
 	out.world_normal = in.normal;
 	out.uv = in.uv;
