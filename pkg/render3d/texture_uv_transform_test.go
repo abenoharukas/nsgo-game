@@ -51,7 +51,7 @@ func TestPBRDrawUniformEncodesUVTransform(t *testing.T) {
 		t.Errorf("ObjectID in visibility.z = %#x, want %#x", got, u.ObjectID)
 	}
 	if got := binary.LittleEndian.Uint32(out[188:]); got != 0 {
-		t.Errorf("reserved visibility.w = %d, want 0", got)
+		t.Errorf("visibility.w (DepthLayer f32 bits) = %#x, want 0 when DepthLayer is unset", got)
 	}
 	if got := readVec4(t, out, 192); got != [4]float32{10, 4, 0.25, -0.5} {
 		t.Errorf("UVTransform with Triplanar=true encodes as %v, want [10 4 0.25 -0.5]", got)

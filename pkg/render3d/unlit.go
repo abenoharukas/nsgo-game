@@ -40,7 +40,7 @@ const (
 
 // UnlitUniformSize is the byte size of the unlit material uniform block written by [AppendUnlitUniforms] and declared by [UnlitWGSL]:
 //   - base_color_factor: vec4<f32> (16 bytes, offset 0)
-//   - params: vec4<f32> (16 bytes, offset 16) holding (alpha_cutoff, alpha_mode, use_vertex_color, 0)
+//   - params: vec4<f32> (16 bytes, offset 16) holding (alpha_cutoff, alpha_mode, use_vertex_color, depth_layer)
 const UnlitUniformSize = 32
 
 // ErrInvalidUnlitMaterial is wrapped by every error returned when validating, converting, creating, or updating an unlit material or unlit pipeline.
@@ -895,7 +895,7 @@ struct UnlitVertexOut {
 }
 
 fn unlit_apply_depth_layer(clip: vec4<f32>, proj: mat4x4<f32>, layer: f32) -> vec4<f32> {
-	if (layer == 0.0 || clip.w <= 0.0) {
+	if (layer == 0.0 || clip.w <= 0.0 || clip.z < 0.0 || clip.z > clip.w) {
 		return clip;
 	}
 	let clamped = clamp(layer, -16.0, 16.0);

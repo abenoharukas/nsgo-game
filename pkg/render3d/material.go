@@ -394,7 +394,7 @@ func (u *MaterialUniforms) Encode(dst []byte) []byte {
 	putF32(52, boolF32(u.DoubleSided))
 	putF32(56, boolF32(u.HasNormalMap))
 	putF32(60, boolF32(u.HasEmissiveMap))
-	// vec4<u32> visibility (offset 64..79): layer, dissolve_u16, alpha_hash, 0
+	// vec4<u32> visibility (offset 64..79): layer, dissolve_u16, alpha_hash, depth_layer (f32 bits)
 	binary.LittleEndian.PutUint32(dst[64:], EffectiveLayer(u.Layer))
 	binary.LittleEndian.PutUint32(dst[68:], encodeDissolveU16(u.VisibilityFade))
 	var alphaHash uint32
@@ -1009,7 +1009,7 @@ const MaterialBindingsWGSL = `struct MaterialUniforms {
 @group(1) @binding(10) var emissive_samp: sampler;
 
 fn mat_apply_depth_layer(clip: vec4<f32>, proj: mat4x4<f32>, layer: f32) -> vec4<f32> {
-	if (layer == 0.0 || clip.w <= 0.0) {
+	if (layer == 0.0 || clip.w <= 0.0 || clip.z < 0.0 || clip.z > clip.w) {
 		return clip;
 	}
 	let clamped = clamp(layer, -16.0, 16.0);
