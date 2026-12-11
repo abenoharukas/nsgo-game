@@ -188,7 +188,7 @@ struct PBRLightmapVertexOut {
 fn vs_main(in: PBRLightmapVertexIn) -> PBRLightmapVertexOut {
 	var out: PBRLightmapVertexOut;
 	let world = pbr_lm.model * vec4<f32>(in.pos, 1.0);
-	out.clip = camera.view_proj * world;
+	out.clip = mat_apply_depth_layer(camera.view_proj * world, camera.proj, bitcast<f32>(material.visibility.w));
 	out.world_pos = world.xyz;
 	out.world_normal = (pbr_lm.normal_matrix * vec4<f32>(in.normal, 0.0)).xyz;
 	out.uv0 = in.uv0 * pbr_lm.tex_uv_transform.xy + pbr_lm.tex_uv_transform.zw;
