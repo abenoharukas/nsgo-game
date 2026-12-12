@@ -359,7 +359,7 @@ func TestZshCompletionKeepsOwnNsgo(t *testing.T) {
 	checkCompletions(t, "zsh fpath after", out, cases)
 }
 
-// bashCapture sources the script and, for each line, sets COMP_WORDS and COMP_CWORD as bash does when Tab is pressed, splitting = into a word of its own, calls the function registered for the line's command and prints COMPREPLY under a "## line" header. A directory gets the / that bash adds only when the script marked the results as file names, either with compopt -o filenames (which works only inside real completion, so a function stands in for it and records the call) or, in bash 3.2 where there is no compopt, by registering the function with -o filenames.
+// bashCapture sources the script and, for each line, sets COMP_WORDS and COMP_CWORD as bash does when Tab is pressed, splitting = into a word of its own, calls the function registered for the line's command and prints COMPREPLY under a "## line" header. A directory gets the / that bash adds only when the script marked the results as file names, either with compopt -o filenames (which works only inside real completion, so a function stands in for it and records the call) or, in bash 3.2 where there is no compopt, by registering the function with -o filenames. The registration is read with $(complete -p) only when the command changes from the line before: command substitution forks, and a fork costs Cygwin's and MSYS2's bash on Windows up to hundreds of milliseconds on a busy machine.
 const bashCapture = `
 source "$1" || exit 3
 shift
@@ -378,7 +378,10 @@ for line in "$@"; do
 	esac
 	COMP_CWORD=$((${#COMP_WORDS[@]} - 1))
 	COMPREPLY=()
-	spec=$(complete -p "${COMP_WORDS[0]}")
+	if [ "${COMP_WORDS[0]}" != "${cmd-}" ]; then
+		cmd=${COMP_WORDS[0]}
+		spec=$(complete -p "$cmd")
+	fi
 	case $spec in
 	*'-o filenames'*) marked=1 ;;
 	*) marked= ;;
@@ -406,7 +409,11 @@ func TestBashCompletion(t *testing.T) {
 		t.Fatalf("bash -n: %s", out)
 	}
 	cases := completionCases("bash")
-	args := append([]string{"--norc", "--noprofile", "-c", bashCapture, "bash", script}, completionLines(cases)...)
+	// The script forks for each completion it makes (compgen runs in a process substitution), which on Windows takes from milliseconds to hundreds of them depending on the load of the tests running beside it, so the lines run in batches, each within runShell's minute, rather than all in one shell that has a minute for every one of them.
+	var batches [][]string
+	for batch := range slices.Chunk(completionLines(cases), 16) {
+		batches = append(batches, append([]string{"--norc", "--noprofile", "-c", bashCapture, "bash", script}, batch...))
+	}
 	// macOS ships bash 3.2 as /bin/bash, which has no compopt, while bash on $PATH may be a newer one, so both run where they differ.
 	shells := []string{"bash"}
 	if path, err := exec.LookPath("bash"); err == nil {
@@ -417,7 +424,11 @@ func TestBashCompletion(t *testing.T) {
 		}
 	}
 	for _, shell := range shells {
-		checkCompletions(t, shell, runShell(t, dir, shell, args...), cases)
+		var out strings.Builder
+		for _, args := range batches {
+			out.WriteString(runShell(t, dir, shell, args...))
+		}
+		checkCompletions(t, shell, out.String(), cases)
 	}
 }
 
