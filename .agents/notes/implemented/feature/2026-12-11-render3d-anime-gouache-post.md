@@ -29,6 +29,12 @@ Status: implemented
 - **Raw hardware depth Sobel/Roberts edge detection**: `[0, 1]` perspective depth has non-zero second derivatives across angled planes, painting dark contour bands across tilted streets and roofs unless thresholds are raised high enough to miss real silhouettes.
 - **Screen-space UV paper-warp refraction or per-frame film-gate jitter**: causes sub-pixel shimmering on thin architectural mullions, distant windows, and power lines during camera motion; all surface brushwork is anchored in triplanar world coordinates (`AnimeWorldUV`) with derivative Nyquist fade, and all post-process sampling lands on exact unwarped texel centers.
 
+## Consequences
+
+- `StaticPaletteSlotSize` remains `64` bytes and `AnimeSurfaceWGSL` adds zero `@group` bindings, so existing forward, clustered, and `StaticMegaBatch` shaders remain unaffected when anime styling is not used.
+- `PostStack3D` allocates `AnimePostPass` offscreen half-res targets lazily only when `EnableAnime` is enabled, adding no GPU memory overhead to standard PBR/toon scenes.
+- Callers that opt into full 5-class outline differentiation and luminous ink suppression provide a 1x `RGBA8Unorm` `AnimeGBufferTarget` (or fall back to depth-only `1/z` + normal-kink outlines).
+
 ## Verification
 
 `pkg/render3d/anime_test.go` and `ExampleEvaluateAnimeSurface` in `pkg/render3d/example_test.go` verify `CustomTag` round-trip packing across all five `AnimeMaterialKind` tracks, `AnimeGBufferClass` thresholds, CPU vs. GPU parity between `EvaluateAnimeSurface` and `AnimeSurfaceWGSL`, `AnimePostConfig` validation and camera projection extraction, planar-invariant `1/z` zero-false-contour behavior on tilted planes, depth-only vs. 5-class G-Buffer outline styling and luminous ink suppression + halation, `PostStack3D` integration (`SetAnime`, `SetAnimeGBuffer`, `Resize`, `Retained` lifecycle), and cross-target static analysis.
