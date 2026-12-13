@@ -9,7 +9,7 @@ The [playground](https://nsgo.games/playground/) runs the examples in your brows
 
 You can edit an example's YAML files on the page, press **Apply & Run** to try the change, and copy a link that carries it. A mistake is shown with its line and how to fix it, while the last good run keeps playing. On a phone, **Play fullscreen** turns on the touch controls.
 
-Use **Share link** to send an edited example. It copies the playground URL with the YAML changes in its `#` fragment. To check what a recipient sees, open the link in a [separate browser profile](https://cloudbrowser.tv/browser-in-browser#browser-profiles), confirm the edited values, and press **Run**. The running game's `?overlay=…` address refers to data kept in the original browser session.
+Use **Share link** to send an edited example. It copies the playground URL with the YAML changes in its `#` fragment. To check what a recipient sees, open the link in a separate browser profile, confirm the edited values, and press **Run**. The running game's `?overlay=…` address refers to data kept in the original browser session.
 
 ## Edit Go code on your machine
 
