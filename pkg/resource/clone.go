@@ -109,10 +109,19 @@ func cloneMaterial(m *Material) *Material {
 	out.Depth.Test = clonePtr(m.Depth.Test)
 	out.Repeat = clonePtr(m.Repeat)
 	out.Toon.Threshold = clonePtr(m.Toon.Threshold)
+	if f := m.Toon.FaceShadow; f != nil {
+		c := *f
+		c.Forward, c.Right = clonePtr(f.Forward), clonePtr(f.Right)
+		out.Toon.FaceShadow = &c
+	}
 	out.Outline = clonePtr(m.Outline)
 	out.Rim = clonePtr(m.Rim)
 	out.Backlight = cloneBacklightSettings(m.Backlight)
 	out.Anisotropy = clonePtr(m.Anisotropy)
+	if m.Sheen != nil {
+		out.Sheen = &SheenSettings{Color: m.Sheen.Color, Strength: clonePtr(m.Sheen.Strength), Roughness: clonePtr(m.Sheen.Roughness)}
+	}
+	out.Subsurface = clonePtr(m.Subsurface)
 	return &out
 }
 

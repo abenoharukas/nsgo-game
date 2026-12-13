@@ -5,12 +5,15 @@ import (
 	"sort"
 	"time"
 
+	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 )
 
-// Pose holds local TRS transforms for each joint in a skeleton.
+// Pose holds local joint transforms and sparse node morph weights.
 type Pose struct {
 	Joints []math3d.Transform
+	// Morphs is keyed by glTF node index. A missing entry leaves underlying layers untouched.
+	Morphs map[int]MorphPose
 }
 
 // NewPose returns a Pose with jointCount joints initialized to identity transforms.
@@ -33,7 +36,9 @@ func (p Pose) Clone() Pose {
 	}
 	out := make([]math3d.Transform, len(p.Joints))
 	copy(out, p.Joints)
-	return Pose{Joints: out}
+	result := Pose{Joints: out}
+	result.copyMorphs(p)
+	return result
 }
 
 // BlendPoses interpolates between poses a (t=0) and b (t=1), clamping t to [0, 1].
@@ -58,7 +63,7 @@ func BlendPoses(a, b Pose, t float32) Pose {
 		}
 		out[i] = ja.Lerp(jb, alpha)
 	}
-	return Pose{Joints: out}
+	return Pose{Joints: out, Morphs: blendMorphs([]Pose{a, b}, []float32{1 - alpha, alpha}, 1)}
 }
 
 // Vec3Keyframe is a timed 3D vector sample for a translation or scale channel.
@@ -91,6 +96,9 @@ type Clip struct {
 	JointCount int
 	Tracks     []JointTrack
 	Events     []ClipEvent
+	morphs     []morphTrack
+	curves     map[int][]gltf.AnimationChannel
+	rest       []math3d.Transform
 }
 
 // AddEvent appends ev to the clip's Events slice and keeps Events sorted by Time.
@@ -151,6 +159,7 @@ func (c *Clip) sampleClamped(t time.Duration) Pose {
 	}
 	n := c.jointCount()
 	pose := NewPose(n)
+	copy(pose.Joints, c.rest)
 	if n == 0 {
 		return pose
 	}
@@ -164,8 +173,9 @@ func (c *Clip) sampleClamped(t time.Duration) Pose {
 		if tr.JointIndex < 0 || tr.JointIndex >= n {
 			continue
 		}
-		pose.Joints[tr.JointIndex] = sampleTrack(tr, t)
+		pose.Joints[tr.JointIndex] = c.sampleTrack(tr, t)
 	}
+	c.sampleMorphs(&pose, float32(t.Seconds()))
 	return pose
 }
 
@@ -193,13 +203,13 @@ func (c *Clip) sampleJointClamped(jointIndex int, t time.Duration) math3d.Transf
 	}
 	for _, tr := range c.Tracks {
 		if tr.JointIndex == jointIndex {
-			return sampleTrack(tr, t)
+			return c.sampleTrack(tr, t)
 		}
 	}
 	return math3d.TransformIdentity()
 }
 
-func sampleTrack(tr JointTrack, t time.Duration) math3d.Transform {
+func (c *Clip) sampleTrack(tr JointTrack, t time.Duration) math3d.Transform {
 	out := math3d.TransformIdentity()
 	if len(tr.Translations) > 0 {
 		out.Pos = sampleVec3Track(tr.Translations, t)
@@ -209,6 +219,11 @@ func sampleTrack(tr JointTrack, t time.Duration) math3d.Transform {
 	}
 	if len(tr.Scales) > 0 {
 		out.Scale = sampleVec3Track(tr.Scales, t)
+	}
+	curves := c.curves[tr.JointIndex]
+	for i := range curves {
+		cursor := 0
+		applyChannelSample(&curves[i], t.Seconds(), &cursor, &out, nil, nil)
 	}
 	return out
 }

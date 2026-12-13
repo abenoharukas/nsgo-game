@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
 const (
-	outlineUniformSize         = 32
+	outlineUniformSize         = 48
 	outlineViewportUniformSize = 16
 	// mirroredPipelineGroupsMask has bit g set for every odd pipeline group (bit 3 / mirroredPipeline set in PipelineID).
 	mirroredPipelineGroupsMask uint16 = 0xAAAA
@@ -81,16 +82,19 @@ struct PBRDrawUniform {
 
 struct OutlineUniform {
 	color: vec4<f32>,
-	params: vec4<f32>, // x=width, y=is_screen (>0.5 means screen pixels, else world units)
+	params: vec4<f32>, // x=width, y=is_screen (>0.5 means screen pixels, else world units), z=vertex width weights (>0.5), w=width map (>0.5)
+	width_channel: vec4<f32>, // one-hot channel of width_tex that scales the width
 }
 
 @group(1) @binding(0) var<uniform> fog: Fog;
 @group(1) @binding(1) var<uniform> scene_env: SceneEnvUniform;
-@group(1) @binding(2) var<uniform> outline_viewport: vec4<f32>; // xy=viewport_width, viewport_height
+@group(1) @binding(2) var<uniform> outline_viewport: vec4<f32>; // xy=viewport_width, viewport_height, z=screen outline pixel scale
 @group(2) @binding(0) var<uniform> pbr_draw: PBRDrawUniform;
 @group(3) @binding(0) var<uniform> outline_mat: OutlineUniform;
 @group(3) @binding(1) var base_tex: texture_2d<f32>;
 @group(3) @binding(2) var base_samp: sampler;
+@group(3) @binding(3) var width_tex: texture_2d<f32>;
+@group(3) @binding(4) var width_samp: sampler;
 
 struct OutlineVertexIn {
 	@location(0) pos: vec3<f32>,
@@ -104,6 +108,7 @@ struct OutlineVertexOut {
 	@location(1) uv: vec2<f32>,
 	@location(2) local_pos: vec3<f32>,
 	@location(3) local_normal: vec3<f32>,
+	@location(4) width_scale: f32,
 }
 
 // outline_depth_push is how far the hull moves away from the camera, in outline widths: pixels at the vertex depth for a screen outline, world units for a world one.
@@ -122,7 +127,17 @@ fn vs_outline(in: OutlineVertexIn) -> OutlineVertexOut {
 	if (n_len > 0.00001) {
 		world_n = raw_n / n_len;
 	}
-	let width = outline_mat.params.x;
+	// Outline meshes of materials with vertex width weights carry each weight as the length of the vertex's normal (smoothOutlineMesh).
+	var width_scale = 1.0;
+	if (outline_mat.params.z > 0.5) {
+		width_scale = min(length(in.normal), 1.0);
+	}
+	let width_texel = textureSampleLevel(width_tex, width_samp, out.uv, 0.0);
+	if (outline_mat.params.w > 0.5) {
+		width_scale = width_scale * clamp(dot(width_texel, outline_mat.width_channel), 0.0, 1.0);
+	}
+	out.width_scale = width_scale;
+	let width = outline_mat.params.x * width_scale;
 	// The hull is pushed away from the camera along the view ray by outline_depth_push outline widths, so the back faces of small folds and bumps on a smooth surface, which the extrusion would otherwise slide out from behind the front faces as short dashes, stay hidden; a silhouette has the background or a farther surface behind it and keeps its line.
 	var away = camera.eye.xyz - world_pos;
 	if (camera.eye.w < 0.5) {
@@ -137,11 +152,12 @@ fn vs_outline(in: OutlineVertexIn) -> OutlineVertexOut {
 		let base_clip = camera.view_proj * vec4<f32>(world_pos, 1.0);
 		let vp_w = outline_viewport.x;
 		let vp_h = outline_viewport.y;
+		let px_width = width * outline_viewport.z;
 		var pushed = world_pos;
 		let proj_y = abs(camera.proj[1][1]);
 		if (vp_h > 0.0 && proj_y > 0.00001) {
 			// One pixel at the vertex's depth spans 2 * w / (viewport height * proj[1][1]) world units, for perspective and orthographic cameras alike.
-			pushed = world_pos + push_dir * (outline_depth_push * width * 2.0 * base_clip.w / (vp_h * proj_y));
+			pushed = world_pos + push_dir * (outline_depth_push * px_width * 2.0 * base_clip.w / (vp_h * proj_y));
 		}
 		let pushed_clip = camera.view_proj * vec4<f32>(pushed, 1.0);
 		let clip_n = (camera.view_proj * vec4<f32>(world_n, 0.0)).xy;
@@ -151,7 +167,7 @@ fn vs_outline(in: OutlineVertexIn) -> OutlineVertexOut {
 			let sn_len = length(screen_n);
 			if (sn_len > 0.00001) {
 				let dir = screen_n / sn_len;
-				offset = vec2<f32>(dir.x * (2.0 / vp_w), dir.y * (2.0 / vp_h)) * (width * pushed_clip.w);
+				offset = vec2<f32>(dir.x * (2.0 / vp_w), dir.y * (2.0 / vp_h)) * (px_width * pushed_clip.w);
 			}
 		}
 		out.clip = vec4<f32>(pushed_clip.xy + offset, pushed_clip.z, pushed_clip.w);
@@ -182,6 +198,10 @@ fn fs_outline(in: OutlineVertexOut) -> @location(0) vec4<f32> {
 			+ textureSample(base_tex, base_samp, uv_z) * tw.z;
 	} else {
 		texel = textureSample(base_tex, base_samp, in.uv);
+	}
+	// A triangle whose width is 0 at every corner lies on the surface it outlines: draw nothing there rather than depth-fight it.
+	if (in.width_scale <= 0.0) {
+		discard;
 	}
 	let alpha = pbr_draw.base_color.a * texel.a;
 	if (pbr_draw.pbr_params.z > 0.0 && alpha < pbr_draw.pbr_params.z) {
@@ -245,20 +265,94 @@ func encodeOutlineUniform(dst []byte, m *Material) []byte {
 	put(12, sanitizeOutlineAlpha(m.OutlineColor.W))
 	put(16, sanitizeOutlineChannel(m.OutlineWidth))
 	put(20, isScreen)
-	put(24, 0)
-	put(28, 0)
+	src := m.OutlineWidthSource
+	var vertexWeights, widthMap float32
+	if src.VertexChannel != ColorChannelNone {
+		vertexWeights = 1
+	}
+	if src.Texture != nil {
+		widthMap = 1
+	}
+	put(24, vertexWeights)
+	put(28, widthMap)
+	mask := outlineWidthMapChannel(src)
+	for i := range 4 {
+		var v float32
+		if i == int(mask)-1 {
+			v = 1
+		}
+		put(32+4*i, v)
+	}
 	return dst[:outlineUniformSize]
+}
+
+// outlineWidthMapChannel returns the channel of src.Texture that scales the width, red when src names none, or ColorChannelNone without a texture.
+func outlineWidthMapChannel(src OutlineWidthSource) ColorChannel {
+	if src.Texture == nil {
+		return ColorChannelNone
+	}
+	if src.TextureChannel < ColorChannelR || src.TextureChannel > ColorChannelA {
+		return ColorChannelR
+	}
+	return src.TextureChannel
+}
+
+// outlineVertexWeights returns the outline width weight of each of n vertices, ch of colors clamped to [0, 1], or nil when ch is ColorChannelNone or colors does not hold one color per vertex.
+func outlineVertexWeights(colors []math3d.Vec4, ch ColorChannel, n int) []float32 {
+	if ch < ColorChannelR || ch > ColorChannelA || n == 0 || len(colors) != n {
+		return nil
+	}
+	w := make([]float32, n)
+	for i, c := range colors {
+		v := [4]float32{c.X, c.Y, c.Z, c.W}[ch-1]
+		if !isFinite32(v) || v < 0 {
+			v = 0
+		} else if v > 1 {
+			v = 1
+		}
+		w[i] = v
+	}
+	return w
+}
+
+// smoothOutlineMesh returns m with render3d.SmoothOutlineNormals' welded normals, each scaled to the length of its vertex's weight when weights holds one per vertex; the outline vertex stage reads that length back as the width scale.
+func smoothOutlineMesh(m render3d.Mesh, weights []float32) (render3d.Mesh, error) {
+	out, err := render3d.SmoothOutlineNormals(m)
+	if err != nil {
+		return render3d.Mesh{}, err
+	}
+	if len(weights) == len(out.Normals) {
+		for i, n := range out.Normals {
+			if l := n.Len(); l > 0 {
+				out.Normals[i] = n.Scale(weights[i] / l)
+			}
+		}
+	}
+	return out, nil
+}
+
+// encodeOutlineViewport fills the outline viewport uniform scratch with the target size in pixels and the screen outline pixel scale.
+func (r *Renderer) encodeOutlineViewport() {
+	vpW, vpH := r.effectiveViewport()
+	binary.LittleEndian.PutUint32(r.outlineViewportScratch[0:], math.Float32bits(vpW))
+	binary.LittleEndian.PutUint32(r.outlineViewportScratch[4:], math.Float32bits(vpH))
+	binary.LittleEndian.PutUint32(r.outlineViewportScratch[8:], math.Float32bits(outlinePixelScale(r.opts.OutlinePixelScale)))
+	binary.LittleEndian.PutUint32(r.outlineViewportScratch[12:], 0)
+}
+
+// outlinePixelScale resolves RendererOptions.OutlinePixelScale: a non-positive or non-finite scale is 1.
+func outlinePixelScale(s float32) float32 {
+	if !isFinite32(s) || s <= 0 {
+		return 1
+	}
+	return s
 }
 
 func (r *Renderer) writeOutlineViewport() {
 	if r.outlineViewportBuf == nil {
 		return
 	}
-	vpW, vpH := r.effectiveViewport()
-	binary.LittleEndian.PutUint32(r.outlineViewportScratch[0:], math.Float32bits(vpW))
-	binary.LittleEndian.PutUint32(r.outlineViewportScratch[4:], math.Float32bits(vpH))
-	binary.LittleEndian.PutUint32(r.outlineViewportScratch[8:], 0)
-	binary.LittleEndian.PutUint32(r.outlineViewportScratch[12:], 0)
+	r.encodeOutlineViewport()
 	r.dev.WriteBuffer(r.outlineViewportBuf, 0, r.outlineViewportScratch[:])
 }
 
@@ -279,11 +373,7 @@ func (r *Renderer) ensureOutlineLayouts() error {
 		}
 	}
 	if r.outlineViewportBuf == nil {
-		vpW, vpH := r.effectiveViewport()
-		binary.LittleEndian.PutUint32(r.outlineViewportScratch[0:], math.Float32bits(vpW))
-		binary.LittleEndian.PutUint32(r.outlineViewportScratch[4:], math.Float32bits(vpH))
-		binary.LittleEndian.PutUint32(r.outlineViewportScratch[8:], 0)
-		binary.LittleEndian.PutUint32(r.outlineViewportScratch[12:], 0)
+		r.encodeOutlineViewport()
 		if r.outlineViewportBuf, err = dev.CreateBuffer(nil, gpu.BufferDesc{
 			Label:    label + ".outline.viewport",
 			Size:     outlineViewportUniformSize,
@@ -314,6 +404,8 @@ func (r *Renderer) ensureOutlineLayouts() error {
 				{Binding: 0, Visibility: gpu.StageVertex | gpu.StageFragment, Type: gpu.BindingUniform},
 				{Binding: 1, Visibility: gpu.StageFragment, Type: gpu.BindingTexture},
 				{Binding: 2, Visibility: gpu.StageFragment, Type: gpu.BindingSampler},
+				{Binding: 3, Visibility: gpu.StageVertex, Type: gpu.BindingTexture},
+				{Binding: 4, Visibility: gpu.StageVertex, Type: gpu.BindingSampler},
 			},
 		}); err != nil {
 			return fmt.Errorf("scenemodel: outline material layout: %w", err)

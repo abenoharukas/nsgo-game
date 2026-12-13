@@ -61,10 +61,20 @@ func syncLocalMaterial(local, src *resource.Material, base **resource.Material) 
 	mergeLocalScalar(&local.Toon.Smoothness, b.Toon.Smoothness, src.Toon.Smoothness)
 	mergeLocalPtr(&local.Toon.Threshold, b.Toon.Threshold, src.Toon.Threshold)
 	mergeLocalScalar(&local.Toon.ShadowColor, b.Toon.ShadowColor, src.Toon.ShadowColor)
+	mergeLocalScalar(&local.Toon.ShadowColorKeyOnly, b.Toon.ShadowColorKeyOnly, src.Toon.ShadowColorKeyOnly)
+	mergeLocalScalar(&local.Toon.Specular, b.Toon.Specular, src.Toon.Specular)
+	mergeLocalScalar(&local.Toon.SpecularSize, b.Toon.SpecularSize, src.Toon.SpecularSize)
+	mergeLocalScalar(&local.Toon.SpecularSmoothness, b.Toon.SpecularSmoothness, src.Toon.SpecularSmoothness)
+	mergeLocalScalar(&local.Toon.SpecularStrands, b.Toon.SpecularStrands, src.Toon.SpecularStrands)
+	if faceShadowsEqual(local.Toon.FaceShadow, b.Toon.FaceShadow) && !faceShadowsEqual(src.Toon.FaceShadow, b.Toon.FaceShadow) {
+		local.Toon.FaceShadow = cloneFaceShadow(src.Toon.FaceShadow)
+	}
 	mergeLocalOutline(&local.Outline, b.Outline, src.Outline)
 	mergeLocalRim(&local.Rim, b.Rim, src.Rim)
 	mergeLocalBacklight(&local.Backlight, b.Backlight, src.Backlight)
 	mergeLocalAnisotropy(&local.Anisotropy, b.Anisotropy, src.Anisotropy)
+	mergeLocalSheen(&local.Sheen, b.Sheen, src.Sheen)
+	mergeLocalSubsurface(&local.Subsurface, b.Subsurface, src.Subsurface)
 
 	*base = cloneMaterialCopy(src)
 }
@@ -92,10 +102,13 @@ func cloneMaterialCopy(m *resource.Material) *resource.Material {
 	out.Depth.Test = clonePtr(m.Depth.Test)
 	out.Repeat = clonePtr(m.Repeat)
 	out.Toon.Threshold = clonePtr(m.Toon.Threshold)
+	out.Toon.FaceShadow = cloneFaceShadow(m.Toon.FaceShadow)
 	out.Outline = clonePtr(m.Outline)
 	out.Rim = clonePtr(m.Rim)
 	out.Backlight = cloneBacklightCopy(m.Backlight)
 	out.Anisotropy = clonePtr(m.Anisotropy)
+	out.Sheen = cloneSheenCopy(m.Sheen)
+	out.Subsurface = clonePtr(m.Subsurface)
 	return &out
 }
 
@@ -137,6 +150,23 @@ func cloneTextureMapCopy(m *resource.TextureMap) *resource.TextureMap {
 		Scale:    clonePtr(m.Scale),
 		Strength: clonePtr(m.Strength),
 	}
+}
+
+// cloneFaceShadow copies f with its own axes; a face shadow merges as one value, since its map and axes only make sense together.
+func cloneFaceShadow(f *resource.ToonFaceShadowSettings) *resource.ToonFaceShadowSettings {
+	if f == nil {
+		return nil
+	}
+	out := *f
+	out.Forward, out.Right = clonePtr(f.Forward), clonePtr(f.Right)
+	return &out
+}
+
+func faceShadowsEqual(a, b *resource.ToonFaceShadowSettings) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return a.Texture == b.Texture && ptrEqual(a.Forward, b.Forward) && ptrEqual(a.Right, b.Right) && a.Node == b.Node && a.Smoothness == b.Smoothness
 }
 
 func textureMapsEqual(a, b *resource.TextureMap) bool {
@@ -218,6 +248,48 @@ func mergeLocalAnisotropy(local **resource.AnisotropySettings, base, src *resour
 	}
 }
 
+func cloneSheenCopy(s *resource.SheenSettings) *resource.SheenSettings {
+	if s == nil {
+		return nil
+	}
+	return &resource.SheenSettings{Color: s.Color, Strength: clonePtr(s.Strength), Roughness: clonePtr(s.Roughness)}
+}
+
+func sheenEqual(a, b *resource.SheenSettings) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return a.Color == b.Color && ptrEqual(a.Strength, b.Strength) && ptrEqual(a.Roughness, b.Roughness)
+}
+
+func mergeLocalSheen(local **resource.SheenSettings, base, src *resource.SheenSettings) {
+	if sheenEqual(*local, base) {
+		if !sheenEqual(src, base) {
+			*local = cloneSheenCopy(src)
+		}
+		return
+	}
+	if *local != nil && base != nil && src != nil {
+		mergeLocalScalar(&(*local).Color, base.Color, src.Color)
+		mergeLocalPtr(&(*local).Strength, base.Strength, src.Strength)
+		mergeLocalPtr(&(*local).Roughness, base.Roughness, src.Roughness)
+	}
+}
+
+func mergeLocalSubsurface(local **resource.SubsurfaceSettings, base, src *resource.SubsurfaceSettings) {
+	if ptrEqual(*local, base) {
+		if !ptrEqual(src, base) {
+			*local = clonePtr(src)
+		}
+		return
+	}
+	if *local != nil && base != nil && src != nil {
+		mergeLocalScalar(&(*local).Amount, base.Amount, src.Amount)
+		mergeLocalScalar(&(*local).Color, base.Color, src.Color)
+		mergeLocalScalar(&(*local).Radius, base.Radius, src.Radius)
+	}
+}
+
 func mergeLocalTextureMap(local **resource.TextureMap, base, src *resource.TextureMap) {
 	if textureMapsEqual(*local, base) {
 		if !textureMapsEqual(src, base) {
@@ -258,6 +330,9 @@ func mergeLocalOutline(local **resource.OutlineSettings, base, src *resource.Out
 		mergeLocalScalar(&(*local).Color, base.Color, src.Color)
 		mergeLocalScalar(&(*local).Width, base.Width, src.Width)
 		mergeLocalScalar(&(*local).Space, base.Space, src.Space)
+		mergeLocalScalar(&(*local).WidthVertexChannel, base.WidthVertexChannel, src.WidthVertexChannel)
+		mergeLocalScalar(&(*local).WidthMap.Texture, base.WidthMap.Texture, src.WidthMap.Texture)
+		mergeLocalScalar(&(*local).WidthMap.Channel, base.WidthMap.Channel, src.WidthMap.Channel)
 	}
 }
 
@@ -353,8 +428,16 @@ func materialsEqual(a, b *resource.Material) bool {
 		a.Toon.Smoothness == b.Toon.Smoothness &&
 		ptrEqual(a.Toon.Threshold, b.Toon.Threshold) &&
 		a.Toon.ShadowColor == b.Toon.ShadowColor &&
+		a.Toon.ShadowColorKeyOnly == b.Toon.ShadowColorKeyOnly &&
+		a.Toon.Specular == b.Toon.Specular &&
+		a.Toon.SpecularSize == b.Toon.SpecularSize &&
+		a.Toon.SpecularSmoothness == b.Toon.SpecularSmoothness &&
+		a.Toon.SpecularStrands == b.Toon.SpecularStrands &&
+		faceShadowsEqual(a.Toon.FaceShadow, b.Toon.FaceShadow) &&
 		ptrEqual(a.Outline, b.Outline) &&
 		ptrEqual(a.Rim, b.Rim) &&
 		backlightEqual(a.Backlight, b.Backlight) &&
-		ptrEqual(a.Anisotropy, b.Anisotropy)
+		ptrEqual(a.Anisotropy, b.Anisotropy) &&
+		sheenEqual(a.Sheen, b.Sheen) &&
+		ptrEqual(a.Subsurface, b.Subsurface)
 }

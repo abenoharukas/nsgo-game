@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
@@ -79,6 +80,8 @@ type meshResKey struct {
 	skinnedLOD int
 	// colored reports whether this GPU mesh slot holds a ColoredVertexLayout mesh (glTF COLOR_0).
 	colored bool
+	// outlineChannel is the vertex color channel the slot's outline mesh carries as outline width weights (OutlineWidthSource.VertexChannel), so parts weighting their outlines by different channels, or not at all, do not share one.
+	outlineChannel ColorChannel
 }
 
 type materialResKey struct {
@@ -96,12 +99,16 @@ type materialResKey struct {
 	outlineColor  [4]uint32
 	outlineWidth  uint32
 	outlineScreen bool
+	outlineSource [2]ColorChannel
+	outlineMap    textureResKey
 	// trans is the key of the transmission texture of a material Renderer draws as transmissive.
 	trans textureResKey
 	// shaderHash is customShaderKeyHash of a custom shader material, zero otherwise.
 	shaderHash [32]byte
 	// features keeps materials differing only in rim, backlight or anisotropy apart.
 	features materialFeatureKey
+	// lobeMaps are the keys of the sheen, subsurface and thickness textures Renderer samples (lobeTextures).
+	lobeMaps [lobeTexCount]textureResKey
 }
 
 type textureResKey struct {
@@ -121,9 +128,13 @@ const (
 // materialMapSRGB says which of the maps hold sRGB color rather than linear data.
 var materialMapSRGB = [materialMapCount]bool{materialMapEmissive: true}
 
-// materialMaps returns m's metallic-roughness, occlusion and emissive textures, each nil when m has none.
+// materialMaps returns m's metallic-roughness, occlusion and emissive textures, each nil when m has none. A toon part's face shadow map (toonFaceMap) takes the occlusion slot, which the toon shader reads it from and no other shader a toon part draws with samples.
 func materialMaps(m *Material) [materialMapCount]*Texture {
-	return [materialMapCount]*Texture{m.MetallicRoughnessTexture, m.OcclusionTexture, m.EmissiveTexture}
+	occlusion := m.OcclusionTexture
+	if face := toonFaceMap(m); face != nil {
+		occlusion = face
+	}
+	return [materialMapCount]*Texture{m.MetallicRoughnessTexture, occlusion, m.EmissiveTexture}
 }
 
 func makeMeshResKey(b *Built, mk meshKey, localID uint32, colored bool) meshResKey {
@@ -166,12 +177,21 @@ func makeMaterialResKey(b *Built, mk materialKey, localID uint32, mat *Material)
 		}
 		k.outlineWidth = math.Float32bits(sanitizeOutlineChannel(mat.OutlineWidth))
 		k.outlineScreen = mat.OutlineScreen
+		k.outlineSource = [2]ColorChannel{mat.OutlineWidthSource.VertexChannel, outlineWidthMapChannel(mat.OutlineWidthSource)}
+		if t := mat.OutlineWidthSource.Texture; t != nil {
+			k.outlineMap = makeTextureResKey(t, false)
+		}
 	}
 	if t := transmissionTexture(mat); t != nil {
 		k.trans = makeTextureResKey(t, false)
 	}
 	if drawsFeatures(mat) {
 		k.features = makeMaterialFeatureKey(*mat)
+	}
+	for i, t := range lobeTextures(mat) {
+		if t != nil {
+			k.lobeMaps[i] = makeTextureResKey(t, false)
+		}
 	}
 	return k
 }
@@ -208,6 +228,8 @@ type sharedMesh struct {
 	outlineErr     error
 	outlineUpload  *render3d.UploadHandle
 	outlineWaiters []handleRef
+	// outlineWeights is the outline width weight of each vertex outlineGPU carries in its normals' lengths, nil for none.
+	outlineWeights []float32
 
 	// tangents is the vertex buffer of the mesh's tangents, which the normal-mapped pipelines read at slot 1, or nil when it has none.
 	tangents *gpu.Buffer
@@ -242,10 +264,12 @@ type sharedMaterial struct {
 	featureBuf         *gpu.Buffer
 	featureGroup       *gpu.BindGroup
 	featureNormalGroup *gpu.BindGroup
-	outlineBuf         *gpu.Buffer
-	outlineGroup       *gpu.BindGroup
-	tex                *sharedTexture // nil when using r.white
-	sampler            *sharedSampler // nil when using r.defaultSampler
+	// lobeMaps is the sheen, subsurface and thickness map array of a material drawn with the lobe-mapped feature pipelines, nil otherwise; featureGroup and featureNormalGroup then bind it.
+	lobeMaps     *lobeMapArray
+	outlineBuf   *gpu.Buffer
+	outlineGroup *gpu.BindGroup
+	tex          *sharedTexture // nil when using r.white
+	sampler      *sharedSampler // nil when using r.defaultSampler
 	// maps are the metallic-roughness, occlusion and emissive textures and samplers, each nil when using r.white and r.defaultSampler.
 	maps         [materialMapCount]sharedMaterialMap
 	roughSrc     *Texture // source MetallicRoughnessTexture or RoughnessTexture, uploaded lazily when SSR runs
@@ -256,6 +280,8 @@ type sharedMaterial struct {
 	normal *materialNormalMap
 	// trans is the transmission texture and sampler of a material Renderer draws as transmissive, nil when using r.white and r.defaultSampler.
 	trans sharedMaterialMap
+	// outlineMap is the outline width map (OutlineWidthSource.Texture) and its sampler, nil when using r.white and r.defaultSampler.
+	outlineMap sharedMaterialMap
 	// custom is the render3d.CustomMaterial of a custom shader material, built for the lit shading target; customMirrored its front-face-flipped twin for mirrored transforms (created on first use); customTargets the variants for a shading whose color target differs from the lit one (ShadingUnlit on a bloom-enabled renderer, created on first use); customDesc the description all of them are built from, customTex the parameter textures they bind and customPending how many of those are still uploading. A custom material also has a group of default textures so that the auxiliary shadings can draw its parts with their built-in pipelines.
 	custom         *render3d.CustomMaterial
 	customMirrored *render3d.CustomMaterial
@@ -309,6 +335,9 @@ type partRecord struct {
 	clothRev uint64
 	// trans records whether the part was registered as transmissive (drawsTransmission), which sizes its draw buffer for the transmissive uniform and routes it through DrawTransmissive.
 	trans bool
+	// faceNode is the node whose axes the part's toon face shadow reads its head axes from (toonFaceNode), resolved for faceName, the face shadow's Node it was resolved for.
+	faceNode *scene3d.Node
+	faceName string
 }
 
 type handleEntry struct {
@@ -568,6 +597,7 @@ func (r *Renderer) registerBuilt(b *Built, isBase, allowAsync bool) (uint32, uin
 			}
 
 			hasOutline := p.Material.HasOutline() && !r.opts.DisableOutlines
+			outCh := outlineChannel(&p.Material, hasOutline)
 			matKey := makeMaterialResKey(b, p.materialKey, p.MaterialID, &p.Material)
 			matSlot, matPending, err := r.acquireMaterial(d.Object, matKey, &p.Material, ref, allowAsync)
 			if err != nil {
@@ -586,12 +616,13 @@ func (r *Renderer) registerBuilt(b *Built, isBase, allowAsync bool) (uint32, uin
 					r.releaseMaterial(matSlot)
 					return rollback(fmt.Errorf("scenemodel: object %q drawable %d part %d: %w", d.Object, di, pi, err))
 				}
-				meshSlot, meshPending, err = r.acquireMesh(d.Object, meshResKey{skinned: p}, p.Mesh, p.VertexColors, partColored, hasOutline, ref, allowAsync && p.cloth == nil)
+				meshSlot, meshPending, err = r.acquireMesh(d.Object, meshResKey{skinned: p, outlineChannel: outCh}, p.Mesh, p.VertexColors, partColored, hasOutline, ref, allowAsync && p.cloth == nil)
 			} else if p.morph != nil {
 				partMM = partMorph(p)
 				meshSlot, err = r.acquireMorphMesh(d.Object, *partMM, d.morphWeights, p.Mesh, p.VertexColors, partColored, hasOutline, &p.Material)
 			} else {
 				meshKeyVal := makeMeshResKey(b, p.meshKey, p.MeshID, partColored)
+				meshKeyVal.outlineChannel = outCh
 				meshSlot, meshPending, err = r.acquireMesh(d.Object, meshKeyVal, p.Mesh, p.VertexColors, partColored, hasOutline, ref, allowAsync && p.cloth == nil)
 			}
 			if err != nil {
@@ -624,7 +655,7 @@ func (r *Renderer) registerBuilt(b *Built, isBase, allowAsync bool) (uint32, uin
 					case lv.Skin == nil || len(lv.Skin.Joints) != len(lv.Mesh.Positions) || len(lv.Skin.Weights) != len(lv.Mesh.Positions):
 						lErr = fmt.Errorf("scenemodel: object %q drawable %d part %d LOD %d: skin does not have one joint and weight entry for each of its %d vertices", d.Object, di, pi, li, len(lv.Mesh.Positions))
 					default:
-						lSlot, lPending, lErr = r.acquireMesh(d.Object, meshResKey{skinned: p, skinnedLOD: li}, lv.Mesh, lv.VertexColors, partColored, hasOutline, ref, allowAsync)
+						lSlot, lPending, lErr = r.acquireMesh(d.Object, meshResKey{skinned: p, skinnedLOD: li, outlineChannel: outCh}, lv.Mesh, lv.VertexColors, partColored, hasOutline, ref, allowAsync)
 						lodSkins[li] = &partSkinState{}
 					}
 					if lErr != nil {
@@ -679,6 +710,7 @@ func (r *Renderer) registerBuilt(b *Built, isBase, allowAsync bool) (uint32, uin
 						}
 					} else {
 						lk := makeMeshResKey(b, lv.meshKey, lv.MeshID, partColored)
+						lk.outlineChannel = outCh
 						lSlot, lPending, lErr = r.acquireMesh(d.Object, lk, lv.Mesh, lv.VertexColors, partColored, hasOutline, ref, allowAsync)
 					}
 					if lErr != nil {
@@ -703,7 +735,8 @@ func (r *Renderer) registerBuilt(b *Built, isBase, allowAsync bool) (uint32, uin
 
 			u := drawUniform(d, p, d.Node.Layer, 1)
 			trans := drawsTransmission(&p.Material)
-			drawData := encodePartDrawUniform(&u, &p.Material, r.drawScratch[:])
+			faceNode := toonFaceNode(d.Node, p.Material.Toon.FaceShadow.Node)
+			drawData := encodePartDrawUniform(&u, &p.Material, faceNode, r.drawScratch[:])
 			if trans {
 				drawData = encodeTransDrawUniform(r.transDrawScratch[:], &u, &p.Material)
 			}
@@ -784,6 +817,8 @@ func (r *Renderer) registerBuilt(b *Built, isBase, allowAsync bool) (uint32, uin
 				cloth:      p.cloth,
 				clothRev:   clothRev,
 				trans:      trans,
+				faceNode:   faceNode,
+				faceName:   p.Material.Toon.FaceShadow.Node,
 			})
 		}
 	}
@@ -956,7 +991,7 @@ func (r *Renderer) acquireMorphMesh(obj string, mm render3d.MorphMesh, weights [
 		r.residentBufferBytes += gcm.ByteSize()
 	}
 	if needOutline {
-		if _, outErr := r.acquireMeshOutline(obj, sm, auxMesh, handleRef{}, false); outErr != nil {
+		if _, outErr := r.acquireMeshOutline(obj, sm, auxMesh, outlineVertexWeights(colors, outlineChannel(mat, needOutline), len(auxMesh.Positions)), handleRef{}, false); outErr != nil {
 			r.releaseMesh(slot, false)
 			return 0, outErr
 		}
@@ -976,7 +1011,7 @@ func (r *Renderer) acquireMesh(obj string, key meshResKey, mesh render3d.Mesh, c
 				pending++
 			}
 			if needOutline {
-				outPending, outErr := r.acquireMeshOutline(obj, sm, mesh, waiter, allowAsync)
+				outPending, outErr := r.acquireMeshOutline(obj, sm, mesh, outlineVertexWeights(colors, key.outlineChannel, len(mesh.Positions)), waiter, allowAsync)
 				if outErr != nil {
 					if addedWaiter && len(sm.waiters) > 0 {
 						sm.waiters = sm.waiters[:len(sm.waiters)-1]
@@ -1041,7 +1076,7 @@ func (r *Renderer) acquireMesh(obj string, key meshResKey, mesh render3d.Mesh, c
 			r.meshByKey[key] = slot
 			r.residentBufferBytes += gcm.ByteSize() + geomGPU.ByteSize()
 			if needOutline {
-				outPending, outErr := r.acquireMeshOutline(obj, sm, mesh, waiter, allowAsync)
+				outPending, outErr := r.acquireMeshOutline(obj, sm, mesh, outlineVertexWeights(colors, key.outlineChannel, len(mesh.Positions)), waiter, allowAsync)
 				if outErr != nil {
 					r.releaseMesh(slot, false)
 					return 0, 0, outErr
@@ -1090,7 +1125,7 @@ func (r *Renderer) acquireMesh(obj string, key meshResKey, mesh render3d.Mesh, c
 			pending++
 		}
 		if needOutline {
-			outPending, outErr := r.acquireMeshOutline(obj, sm, mesh, waiter, allowAsync)
+			outPending, outErr := r.acquireMeshOutline(obj, sm, mesh, outlineVertexWeights(colors, key.outlineChannel, len(mesh.Positions)), waiter, allowAsync)
 			if outErr != nil {
 				r.releaseMesh(slot, false)
 				return 0, 0, outErr
@@ -1118,7 +1153,7 @@ func (r *Renderer) acquireMesh(obj string, key meshResKey, mesh render3d.Mesh, c
 		r.meshByKey[key] = slot
 		r.residentBufferBytes += gm.ByteSize()
 		if needOutline {
-			outPending, outErr := r.acquireMeshOutline(obj, sm, mesh, waiter, allowAsync)
+			outPending, outErr := r.acquireMeshOutline(obj, sm, mesh, outlineVertexWeights(colors, key.outlineChannel, len(mesh.Positions)), waiter, allowAsync)
 			if outErr != nil {
 				r.releaseMesh(slot, false)
 				return 0, 0, outErr
@@ -1166,7 +1201,7 @@ func (r *Renderer) acquireMesh(obj string, key meshResKey, mesh render3d.Mesh, c
 		pending++
 	}
 	if needOutline {
-		outPending, outErr := r.acquireMeshOutline(obj, sm, mesh, waiter, allowAsync)
+		outPending, outErr := r.acquireMeshOutline(obj, sm, mesh, outlineVertexWeights(colors, key.outlineChannel, len(mesh.Positions)), waiter, allowAsync)
 		if outErr != nil {
 			r.releaseMesh(slot, false)
 			return 0, 0, outErr
@@ -1178,7 +1213,16 @@ func (r *Renderer) acquireMesh(obj string, key meshResKey, mesh render3d.Mesh, c
 	return slot, pending, nil
 }
 
-func (r *Renderer) acquireMeshOutline(obj string, sm *sharedMesh, mesh render3d.Mesh, waiter handleRef, allowAsync bool) (pending bool, err error) {
+// outlineChannel returns the vertex color channel mat weights its outline width by, or ColorChannelNone when the part draws no outline.
+func outlineChannel(mat *Material, hasOutline bool) ColorChannel {
+	if mat == nil || !hasOutline {
+		return ColorChannelNone
+	}
+	return mat.OutlineWidthSource.VertexChannel
+}
+
+// acquireMeshOutline takes a reference to sm's outline mesh, uploading mesh with smoothed normals scaled by weights (smoothOutlineMesh) the first time.
+func (r *Renderer) acquireMeshOutline(obj string, sm *sharedMesh, mesh render3d.Mesh, weights []float32, waiter handleRef, allowAsync bool) (pending bool, err error) {
 	if sm.outlineRefs > 0 && sm.outlineState != resFailed {
 		sm.outlineRefs++
 		if sm.outlineState == resPending {
@@ -1187,8 +1231,9 @@ func (r *Renderer) acquireMeshOutline(obj string, sm *sharedMesh, mesh render3d.
 		}
 		return false, nil
 	}
+	sm.outlineWeights = weights
 	if !allowAsync || r.uploader == nil {
-		smooth, err := render3d.SmoothOutlineNormals(mesh)
+		smooth, err := smoothOutlineMesh(mesh, weights)
 		if err != nil {
 			return false, fmt.Errorf("scenemodel: object %q outline mesh: %w", obj, err)
 		}
@@ -1217,7 +1262,7 @@ func (r *Renderer) acquireMeshOutline(obj string, sm *sharedMesh, mesh render3d.
 		context.Background(),
 		render3d.PriorityNormal,
 		func(ctx context.Context) (render3d.Mesh, error) {
-			return render3d.SmoothOutlineNormals(meshCopy)
+			return smoothOutlineMesh(meshCopy, weights)
 		},
 		func(gm *render3d.GPUMesh, uploadErr error) {
 			r.onOutlineMeshUploaded(sm, gm, uploadErr)
@@ -1264,6 +1309,7 @@ func (r *Renderer) releaseMeshOutline(sm *sharedMesh) {
 		_ = sm.outlineGPU.Close()
 		sm.outlineGPU = nil
 	}
+	sm.outlineWeights = nil
 }
 
 func (r *Renderer) onOutlineMeshUploaded(sm *sharedMesh, gm *render3d.GPUMesh, err error) {
@@ -1728,8 +1774,15 @@ func (r *Renderer) createOutlineMaterialGroup(sm *sharedMaterial) (*gpu.BindGrou
 	if sm.sampler != nil {
 		samp = sm.sampler.gpu
 	}
-	if tex == nil || samp == nil {
-		return nil, fmt.Errorf("scenemodel: outline material group: missing base texture or sampler")
+	widthTex, widthSamp := r.white, r.defaultSampler
+	if sm.outlineMap.tex != nil {
+		widthTex = sm.outlineMap.tex.gpu
+	}
+	if sm.outlineMap.sampler != nil {
+		widthSamp = sm.outlineMap.sampler.gpu
+	}
+	if tex == nil || samp == nil || widthTex == nil || widthSamp == nil {
+		return nil, fmt.Errorf("scenemodel: outline material group: missing base or width texture or sampler")
 	}
 	return r.dev.CreateBindGroupDesc(nil, gpu.BindGroupDesc{
 		Label:  r.label + ".outline.mat",
@@ -1738,6 +1791,8 @@ func (r *Renderer) createOutlineMaterialGroup(sm *sharedMaterial) (*gpu.BindGrou
 			{Binding: 0, Buffer: sm.outlineBuf, Size: outlineUniformSize},
 			{Binding: 1, Texture: tex.Texture()},
 			{Binding: 2, Sampler: samp.Sampler()},
+			{Binding: 3, Texture: widthTex.Texture()},
+			{Binding: 4, Sampler: widthSamp.Sampler()},
 		},
 	})
 }
@@ -1750,13 +1805,21 @@ func (r *Renderer) bindMaterialFeatures(sm *sharedMaterial) error {
 	if err := r.ensureFeatureTexLayout(); err != nil {
 		return err
 	}
+	layout := r.featureTexLayout
 	baseCount := uint32(2 * (1 + materialMapCount))
 	entries := append(r.materialBaseEntries(sm),
-		gpu.BindGroupEntry{Binding: baseCount, Buffer: sm.featureBuf, Size: render3d.MaterialFeatureUniformSize},
+		gpu.BindGroupEntry{Binding: baseCount, Buffer: sm.featureBuf, Size: featureUniformSize},
 	)
+	if sm.lobeMaps != nil {
+		var err error
+		if layout, err = r.ensureFeatureLobeTexLayout(false); err != nil {
+			return err
+		}
+		entries = append(entries, lobeMapEntries(sm.lobeMaps, false)...)
+	}
 	fbg, err := r.dev.CreateBindGroupDesc(nil, gpu.BindGroupDesc{
 		Label:   r.label + ".material.features",
-		Layout:  r.featureTexLayout,
+		Layout:  layout,
 		Entries: entries,
 	})
 	if err != nil {
@@ -1768,11 +1831,19 @@ func (r *Renderer) bindMaterialFeatures(sm *sharedMaterial) error {
 			return err
 		}
 		nEntries := append(append(r.materialBaseEntries(sm), r.normalMapEntries(sm.normal)...),
-			gpu.BindGroupEntry{Binding: baseCount + 5, Buffer: sm.featureBuf, Size: render3d.MaterialFeatureUniformSize},
+			gpu.BindGroupEntry{Binding: baseCount + 5, Buffer: sm.featureBuf, Size: featureUniformSize},
 		)
+		nLayout := r.featureNormalTexLayout
+		if sm.lobeMaps != nil {
+			if nLayout, err = r.ensureFeatureLobeTexLayout(true); err != nil {
+				_ = fbg.Close()
+				return err
+			}
+			nEntries = append(nEntries, lobeMapEntries(sm.lobeMaps, true)...)
+		}
 		fnbg, err := r.dev.CreateBindGroupDesc(nil, gpu.BindGroupDesc{
 			Label:   r.label + ".normalmap.features",
-			Layout:  r.featureNormalTexLayout,
+			Layout:  nLayout,
 			Entries: nEntries,
 		})
 		if err != nil {
@@ -1835,6 +1906,15 @@ func (r *Renderer) acquireMaterial(obj string, key materialResKey, mat *Material
 		roughSrc = mat.RoughnessTexture
 	}
 
+	if t := mat.OutlineWidthSource.Texture; t != nil && mat.HasOutline() && !r.opts.DisableOutlines {
+		if sm.outlineMap.tex, sm.outlineMap.sampler, err = r.acquireMaterialTexture(obj, t, false, allowAsync); err != nil {
+			r.releaseNormalMap(sm.normal)
+			sm.normal = nil
+			r.releaseMaterialTextures(sm)
+			return 0, false, err
+		}
+	}
+
 	if mat.HasOutline() && !r.opts.DisableOutlines {
 		if err := r.ensureOutlinePipelines(r.shading, false); err != nil {
 			r.releaseNormalMap(sm.normal)
@@ -1868,11 +1948,23 @@ func (r *Renderer) acquireMaterial(obj string, key materialResKey, mat *Material
 			r.releaseMaterialTextures(sm)
 			return 0, false, fmt.Errorf("scenemodel: object %q feature layout: %w", obj, err)
 		}
+		if sm.lobeMaps, err = r.createLobeMaps(obj, mat); err != nil {
+			if sm.outlineBuf != nil {
+				_ = sm.outlineBuf.Close()
+				sm.outlineBuf = nil
+			}
+			r.releaseNormalMap(sm.normal)
+			sm.normal = nil
+			r.releaseMaterialTextures(sm)
+			return 0, false, err
+		}
+		enc := encodeFeatureUniform(*mat, r.featureScratch[:])
+		encodeLobeMapLayers(enc, sm.lobeMaps)
 		sm.featureBuf, err = r.dev.CreateBuffer(nil, gpu.BufferDesc{
 			Label:    fmt.Sprintf("%s.mat.features.%s", r.label, obj),
-			Size:     render3d.MaterialFeatureUniformSize,
+			Size:     featureUniformSize,
 			Usage:    gpu.UsageUniform | gpu.UsageCopyDst,
-			Data:     mat.FeatureUniform().Encode(r.featureScratch[:]),
+			Data:     enc,
 			Retained: r.opts.Retained,
 		})
 		if err != nil {
@@ -1899,7 +1991,7 @@ func (r *Renderer) acquireMaterial(obj string, key materialResKey, mat *Material
 			r.residentBufferBytes += outlineUniformSize
 		}
 		if sm.featureBuf != nil {
-			r.residentBufferBytes += render3d.MaterialFeatureUniformSize
+			r.residentBufferBytes += featureUniformSize
 		}
 		ts := sm.textures()
 		for i, st := range ts {
@@ -1959,7 +2051,7 @@ func (r *Renderer) acquireMaterial(obj string, key materialResKey, mat *Material
 		r.residentBufferBytes += outlineUniformSize
 	}
 	if sm.featureBuf != nil {
-		r.residentBufferBytes += render3d.MaterialFeatureUniformSize
+		r.residentBufferBytes += featureUniformSize
 	}
 	return slot, false, nil
 }
@@ -1978,9 +2070,9 @@ func (r *Renderer) acquireMaterialTexture(obj string, t *Texture, srgb, allowAsy
 	return st, ss, nil
 }
 
-// textures returns the shared textures sm samples, base color first, then the PBR maps, the normal map, the transmission map and the height map, nil for those it leaves to r.white or omits.
-func (sm *sharedMaterial) textures() [4 + materialMapCount]*sharedTexture {
-	ts := [4 + materialMapCount]*sharedTexture{sm.tex}
+// textures returns the shared textures sm samples, base color first, then the PBR maps, the normal map, the transmission map, the height map and the outline width map, nil for those it leaves to r.white or omits.
+func (sm *sharedMaterial) textures() [5 + materialMapCount]*sharedTexture {
+	ts := [5 + materialMapCount]*sharedTexture{sm.tex}
 	for i := range sm.maps {
 		ts[1+i] = sm.maps[i].tex
 	}
@@ -1989,6 +2081,7 @@ func (sm *sharedMaterial) textures() [4 + materialMapCount]*sharedTexture {
 		ts[3+materialMapCount] = sm.normal.heightTex
 	}
 	ts[2+materialMapCount] = sm.trans.tex
+	ts[4+materialMapCount] = sm.outlineMap.tex
 	return ts
 }
 
@@ -2042,6 +2135,8 @@ func (r *Renderer) releaseMaterialTextures(sm *sharedMaterial) {
 		r.releaseMaterialMap(&sm.maps[i])
 	}
 	r.releaseMaterialMap(&sm.trans)
+	r.releaseMaterialMap(&sm.outlineMap)
+	r.releaseLobeMaps(sm)
 }
 
 // releaseMaterialMap releases mm's texture and sampler.
@@ -2297,8 +2392,8 @@ func (r *Renderer) releaseMaterial(slot uint32) {
 	if sm.featureBuf != nil {
 		_ = sm.featureBuf.Close()
 		sm.featureBuf = nil
-		if r.residentBufferBytes >= render3d.MaterialFeatureUniformSize {
-			r.residentBufferBytes -= render3d.MaterialFeatureUniformSize
+		if r.residentBufferBytes >= featureUniformSize {
+			r.residentBufferBytes -= featureUniformSize
 		} else {
 			r.residentBufferBytes = 0
 		}
@@ -2434,7 +2529,7 @@ func (r *Renderer) updateMorphAuxBuffers(sm *sharedMesh, mm *render3d.MorphMesh,
 	}
 	if sm.outlineGPU != nil && sm.outlineGPU.Valid() {
 		om := m
-		if smoothed, err := render3d.SmoothOutlineNormals(m); err == nil {
+		if smoothed, err := smoothOutlineMesh(m, sm.outlineWeights); err == nil {
 			om = smoothed
 		}
 		if data := om.AppendVertexData(nil); len(data) > 0 {

@@ -128,8 +128,32 @@ type ToonShading struct {
 	Smoothness float32
 	// Threshold, when not nil, is the N·L, in [-1, 1), at which the darkest band ends, the other edges spacing the rest of the range evenly; nil puts the edges at N·L = 1/Bands, 2/Bands and so on, as render3d.ToonQuantizeBand does. 0 puts the first edge on the terminator.
 	Threshold *float32
-	// ShadowColor is the linear share of each light that the darkest band and cast shadows still receive, each band blending from it to the full light; zero, black, leaves them only the ambient light.
+	// ShadowColor is the linear share of each light that the darkest band and cast shadows still receive, each band blending from it to the full light; zero, black, leaves them only the ambient light. Every light adds its share, a light behind the surface included, so several lights add several shares to the lit side, unless ShadowColorKeyOnly is set.
 	ShadowColor math3d.Vec3
+	// ShadowColorKeyOnly gives the ShadowColor share to the key light alone, the first directional light (the first one casting shadows, when any does), and lets every other light add only its band, so a back rim or fill light adds nothing to a surface it does not reach. A scene without a directional light then gives no light a ShadowColor share.
+	ShadowColorKeyOnly bool
+	// Specular is the linear RGB color of a stepped cel highlight, times each light's color, added where a light reaches the surface outside cast shadows; zero, the default, draws none. It moves with the view, as a Blinn-Phong highlight does.
+	Specular math3d.Vec3
+	// SpecularSize is the highlight's size, from 0 to 1: it lights where pow(x, 32) reaches 1 - SpecularSize, x being N·H, or with SpecularStrands the sine between the strand tangent and H. 0 or NaN draws 0.5.
+	SpecularSize float32
+	// SpecularSmoothness softens the highlight's edge as Smoothness softens the bands' edges: 0 draws a hard edge, 0.5 the widest blend; the renderer clamps it to [0, 0.5].
+	SpecularSmoothness float32
+	// SpecularStrands draws the highlight as a Kajiya-Kay band across hair strands instead of a spot: the strands run along the part's local Y axis, projected onto the surface, so on a head of hair the band rings the crown like an anime angel ring and slides along the strands as the view or the light moves.
+	SpecularStrands bool
+	// FaceShadow, when its Map is set, shades a face from an authored threshold map instead of its normals (#3946).
+	FaceShadow ToonFaceShadow
+}
+
+// ToonFaceShadow draws a toon face's diffuse shadow from a threshold map, as anime faces are, instead of from N·L, so a nose, lips and cheeks do not break the shadow into fragments as the light moves. Each light lights a texel when the light's angle around the head's up axis, 0 straight ahead (Forward) to 1 straight behind, is below the texel's threshold; a lit texel takes the brightest band and an unlit one the darkest, cast shadows still capping it. The specular and rim keep using the normal.
+type ToonFaceShadow struct {
+	// Map is the threshold map, read from its red channel as linear data, authored for a light on the head's Right side; a light on the other side reads it mirrored in U. Nil leaves the bands to N·L. Renderer binds it in place of the occlusion texture, which toon parts do not sample.
+	Map *Texture
+	// Forward and Right are the head's facing and right-hand directions in the space of the node Node names, or of the part's own node; a zero Forward is +Z and a zero Right -X, a glTF character's (+Y up). Renderer makes Right perpendicular to Forward, and falls back to both defaults when they are parallel.
+	Forward, Right math3d.Vec3
+	// Node names the node whose axes Forward and Right are given in, such as a skinned face's head bone: Renderer takes the first node of that name in the subtree of the part's node, then of each of its ancestors, nearest first, when it registers the part. Empty, or a name no such node has, uses the part's node.
+	Node string
+	// Smoothness softens the shadow's edge, in the map's units on each side of it: 0 draws a hard edge; the renderer clamps it to [0, 0.5].
+	Smoothness float32
 }
 
 // Material is the surface a Part draws with, in glTF 2.0's metallic-roughness terms.
@@ -198,13 +222,15 @@ type Material struct {
 	Triplanar bool
 	// OutlineColor is the linear RGBA color of the inverted-hull silhouette outline pass; an alpha of 0 disables the outline.
 	OutlineColor math3d.Vec4
-	// OutlineWidth is the extrusion thickness of the inverted-hull silhouette outline pass: in pixels at the render target's height when OutlineScreen is true, or in world units when OutlineScreen is false. Non-positive disables the outline.
+	// OutlineWidth is the extrusion thickness of the inverted-hull silhouette outline pass: in pixels at the render target's height (times RendererOptions.OutlinePixelScale) when OutlineScreen is true, or in world units when OutlineScreen is false. Non-positive disables the outline.
 	OutlineWidth float32
 	// OutlineScreen extrudes outline vertices along their projected normal in clip space (width in pixels at the render target's height) instead of in world space.
 	OutlineScreen bool
+	// OutlineWidthSource scales OutlineWidth per vertex, so lines thin out at eyes, fingertips and hair tips and vanish along seams; the zero value scales nothing.
+	OutlineWidthSource OutlineWidthSource
 	// Shading selects how the surface is lit when it is not Unlit, has no custom Shader, and Renderer's shading is ShadingLit; the zero value is MaterialPBR. Renderer draws a MaterialToon part with cel shading unless it is transmissive, has a baked lightmap, or is a terrain foliage part, which keep PBR shading; a toon part draws without its normal map.
 	Shading MaterialShading
-	// Toon holds the band count and rim highlight strength when Shading is MaterialToon.
+	// Toon holds the cel-shading controls when Shading is MaterialToon.
 	Toon ToonShading
 	// Rim adds optional view-edge rim lighting on lit surfaces; a zero Amount disables it. Lightmapped parts, transmissive parts, toon parts and terrain ignore it.
 	Rim render3d.RimFeature
@@ -212,6 +238,52 @@ type Material struct {
 	Backlight render3d.BacklightFeature
 	// Anisotropy selects optional anisotropic GGX highlights; a zero Strength disables it. FlowMap and FlowSampler are not used by Renderer. Lightmapped parts, transmissive parts, toon parts and terrain ignore it.
 	Anisotropy render3d.AnisotropyFeature
+	// Sheen adds an optional Charlie sheen layer (KHR_materials_sheen) in linear RGB; a zero Color disables it. Lightmapped parts, transmissive parts, toon parts and terrain ignore it.
+	Sheen render3d.SheenFeature
+	// Subsurface adds optional subsurface scattering (KHR_materials_diffuse_transmission, with KHR_materials_volume's attenuationDistance as its Radius); a zero Amount disables it. Lightmapped parts, transmissive parts, toon parts and terrain ignore it.
+	Subsurface render3d.SubsurfaceFeature
+	// SheenColorTexture is glTF's sheenColorTexture, an sRGB image whose RGB multiplies Sheen.Color, and SheenRoughnessTexture its sheenRoughnessTexture, a linear image whose alpha multiplies Sheen.Roughness; each is nil for none. Renderer and the path tracer sample them where they shade Sheen, at the UVs and UVTransform of the other maps.
+	SheenColorTexture, SheenRoughnessTexture *Texture
+	// SubsurfaceTexture is glTF's diffuseTransmissionTexture, a linear image whose alpha multiplies Subsurface.Amount, and SubsurfaceColorTexture its diffuseTransmissionColorTexture, an sRGB image whose RGB multiplies Subsurface.Color; each is nil for none. Renderer and the path tracer sample them where they shade Subsurface.
+	SubsurfaceTexture, SubsurfaceColorTexture *Texture
+	// ThicknessTexture is KHR_materials_volume's thicknessTexture, a linear image whose green channel scales the thickness of a solid Subsurface (Radius above 0), or nil for none: where it is 0 the surface shades as a thin one, as glTF reads a zero thickness.
+	ThicknessTexture *Texture
+}
+
+// ColorChannel names one channel of an RGBA color or texel.
+type ColorChannel uint8
+
+const (
+	// ColorChannelNone reads no channel.
+	ColorChannelNone ColorChannel = iota
+	ColorChannelR
+	ColorChannelG
+	ColorChannelB
+	ColorChannelA
+)
+
+// colorChannelFromName returns the channel a material file names "r", "g", "b" or "a", ColorChannelNone for anything else.
+func colorChannelFromName(s string) ColorChannel {
+	switch s {
+	case "r":
+		return ColorChannelR
+	case "g":
+		return ColorChannelG
+	case "b":
+		return ColorChannelB
+	case "a":
+		return ColorChannelA
+	}
+	return ColorChannelNone
+}
+
+// OutlineWidthSource says what scales a material's outline width at each vertex. Both factors multiply OutlineWidth in screen and world space alike, and a surface whose factor is 0 at all three corners of a triangle draws no outline there.
+type OutlineWidthSource struct {
+	// VertexChannel multiplies the width by that channel of the part's Part.VertexColors (a glTF model's COLOR_0), clamped to [0, 1]; a part without vertex colors keeps its full width.
+	VertexChannel ColorChannel
+	// Texture is a linear image whose TextureChannel multiplies the width, sampled in the outline's vertex stage at the UVs and UVTransform the base color texture uses, or nil for none. TextureChannel ColorChannelNone reads red.
+	Texture        *Texture
+	TextureChannel ColorChannel
 }
 
 // FeatureUniform returns the render3d.MaterialFeatureUniform carrying m's rim, backlight and anisotropy settings.
@@ -225,9 +297,14 @@ func (m Material) FeatureUniform() render3d.MaterialFeatureUniform {
 	}
 }
 
-// HasFeatures reports whether m enables any optional lit-pass shading feature (rim, backlight or anisotropy).
+// LobeUniform returns the render3d.MaterialLobeUniform carrying m's sheen and subsurface settings.
+func (m Material) LobeUniform() render3d.MaterialLobeUniform {
+	return render3d.MaterialLobeUniform{Sheen: m.Sheen, Subsurface: m.Subsurface}
+}
+
+// HasFeatures reports whether m enables any optional lit-pass shading feature (rim, backlight, anisotropy, sheen or subsurface).
 func (m Material) HasFeatures() bool {
-	return m.FeatureUniform().Enabled()
+	return m.FeatureUniform().Enabled() || m.LobeUniform().Enabled()
 }
 
 // HasOutline reports whether m draws an inverted-hull outline: no custom Shader, opaque, cutout or alpha-hashed mode (not AlphaBlend), finite positive OutlineWidth, and positive finite OutlineColor alpha.
@@ -960,19 +1037,27 @@ type meshKey struct {
 	valid bool
 }
 
-// materialFeatureKey identifies a material's optional lit-pass shading features using canonical IEEE-754 bits of the sanitized uniform so NaN, Inf and -0 never split or poison map keys, and parts differing only in rim, backlight or anisotropy never share a MaterialID.
+// materialFeatureKey identifies a material's optional lit-pass shading features using canonical IEEE-754 bits of the sanitized uniform so NaN, Inf and -0 never split or poison map keys, and parts differing only in rim, backlight, anisotropy, sheen or subsurface never share a MaterialID.
 type materialFeatureKey struct {
 	rimAmount uint32
 	rimTint   uint32
 	anisoStr  uint32
 	anisoRot  uint32
 	backlight [3]uint32
+	lobes     [render3d.MaterialLobeUniformSize / 4]uint32
 }
 
 func makeMaterialFeatureKey(m Material) materialFeatureKey {
 	var buf [render3d.MaterialFeatureUniformSize]byte
 	encoded := m.FeatureUniform().Encode(buf[:])
+	var lobeBuf [render3d.MaterialLobeUniformSize]byte
+	lobeEncoded := m.LobeUniform().Encode(lobeBuf[:])
+	var lobes [render3d.MaterialLobeUniformSize / 4]uint32
+	for i := range lobes {
+		lobes[i] = binary.LittleEndian.Uint32(lobeEncoded[4*i:])
+	}
 	return materialFeatureKey{
+		lobes:     lobes,
 		rimAmount: binary.LittleEndian.Uint32(encoded[0:]),
 		rimTint:   binary.LittleEndian.Uint32(encoded[4:]),
 		anisoStr:  binary.LittleEndian.Uint32(encoded[8:]),
@@ -2140,7 +2225,7 @@ func (g *gltfObject) overlayMaterial(m Material, key materialKey) (Material, uin
 func overlayShading(m, over Material) Material {
 	m.Unlit = m.Unlit || over.Unlit
 	m.Shading, m.Toon = over.Shading, over.Toon
-	m.OutlineColor, m.OutlineWidth, m.OutlineScreen = over.OutlineColor, over.OutlineWidth, over.OutlineScreen
+	m.OutlineColor, m.OutlineWidth, m.OutlineScreen, m.OutlineWidthSource = over.OutlineColor, over.OutlineWidth, over.OutlineScreen, over.OutlineWidthSource
 	m.Rim = over.Rim
 	return m
 }
@@ -2659,6 +2744,44 @@ func (g *gltfObject) gltfMaterial(mi int) (Material, uint32, materialKey, error)
 			m.Clearcoat = gm.Clearcoat.Factor
 			m.ClearcoatRoughness = gm.Clearcoat.RoughnessFactor
 		}
+		lobeTexture := func(ref *gltf.TextureRef, dst **Texture, slot string) error {
+			if ref == nil {
+				return nil
+			}
+			var err error
+			if *dst, err = g.gltfTexture(ref.TextureIndex); err != nil {
+				return fmt.Errorf("material %d (%q) %s: %w", mi, gm.Name, slot, err)
+			}
+			return nil
+		}
+		if sh := gm.Sheen; sh != nil {
+			m.Sheen = render3d.SheenFeature{Color: [3]float32{sh.ColorFactor.X, sh.ColorFactor.Y, sh.ColorFactor.Z}, Roughness: sh.RoughnessFactor}
+			if err := lobeTexture(sh.ColorTexture, &m.SheenColorTexture, "sheen color texture"); err != nil {
+				return Material{}, 0, materialKey{}, err
+			}
+			if err := lobeTexture(sh.RoughnessTexture, &m.SheenRoughnessTexture, "sheen roughness texture"); err != nil {
+				return Material{}, 0, materialKey{}, err
+			}
+		}
+		if dt := gm.DiffuseTransmission; dt != nil {
+			m.Subsurface = render3d.SubsurfaceFeature{Amount: dt.Factor, Color: [3]float32{dt.ColorFactor.X, dt.ColorFactor.Y, dt.ColorFactor.Z}}
+			if err := lobeTexture(dt.Texture, &m.SubsurfaceTexture, "diffuse transmission texture"); err != nil {
+				return Material{}, 0, materialKey{}, err
+			}
+			if err := lobeTexture(dt.ColorTexture, &m.SubsurfaceColorTexture, "diffuse transmission color texture"); err != nil {
+				return Material{}, 0, materialKey{}, err
+			}
+			// A volume with thickness is a solid whose light travels attenuationDistance, or its thickness when that is the spec's unbounded default; without one the surface is thin.
+			if v := gm.Volume; v != nil && v.ThicknessFactor > 0 {
+				m.Subsurface.Radius = v.ThicknessFactor
+				if !math.IsInf(float64(v.AttenuationDistance), 1) {
+					m.Subsurface.Radius = v.AttenuationDistance
+				}
+				if err := lobeTexture(v.ThicknessTexture, &m.ThicknessTexture, "thickness texture"); err != nil {
+					return Material{}, 0, materialKey{}, err
+				}
+			}
+		}
 		if gm.BaseColorTexture != nil {
 			tex, err := g.gltfTexture(gm.BaseColorTexture.TextureIndex)
 			if err != nil {
@@ -2820,7 +2943,7 @@ func (b *builder) fileMaterialLocal(path string) (Material, uint32, materialKey,
 	return m, b.materialID(key), key, nil
 }
 
-// MaterialFromFile converts a material file into a Material without its texture: the base color, emissive, backlight and outline CSS colors converted from sRGB to linear light, the base color's alpha times the opacity, the alpha mode from alpha.mode (when omitted, render3d.AlphaBlend when that alpha is below 1 and render3d.AlphaOpaque otherwise; opaque stays render3d.AlphaOpaque even below 1; cutout sets render3d.AlphaMask with alpha.cutoff defaulting to 0.5; hash sets AlphaHash on the opaque pipeline; blend sets render3d.AlphaBlend even at alpha 1; alpha.cutoff is ignored outside cutout), the metalness, roughness, clearcoat, clearcoat roughness, transmission, IOR, double-sidedness, rim, backlight and anisotropy as written, Unlit when unlit is true or shading is "unlit", Shading MaterialToon when shading is "toon" with toon.bands (0 becoming render3d.DefaultToonBands), toon.rim, toon.smoothness, toon.threshold and toon.shadowColor (sRGB converted to linear light) as Toon, cull ("back" clears DoubleSided, "front" sets CullFront and DoubleSided, "none" sets DoubleSided), depth.write ("auto", "on", "off") and depth.test (false sets NoDepthTest), uv.scale and uv.offset as the UVTransform, an unset scale being [1, 1], uv.triplanar as Triplanar, vertexColors as VertexColors, and outline.color, outline.width and outline.space as OutlineColor, OutlineWidth and OutlineScreen. blend sets Blend and render3d.AlphaBlend whatever alpha.mode says (lighter is MaterialBlendAdd, multiply MaterialBlendMultiply and screen MaterialBlendScreen; every other 2D blend mode leaves MaterialBlendNormal). It leaves Shader nil: Build resolves a custom shader through ShaderResolver and compile-checks it.
+// MaterialFromFile converts a material file into a Material without its texture: the base color, emissive, backlight and outline CSS colors converted from sRGB to linear light, the base color's alpha times the opacity, the alpha mode from alpha.mode (when omitted, render3d.AlphaBlend when that alpha is below 1 and render3d.AlphaOpaque otherwise; opaque stays render3d.AlphaOpaque even below 1; cutout sets render3d.AlphaMask with alpha.cutoff defaulting to 0.5; hash sets AlphaHash on the opaque pipeline; blend sets render3d.AlphaBlend even at alpha 1; alpha.cutoff is ignored outside cutout), the metalness, roughness, clearcoat, clearcoat roughness, transmission, IOR, double-sidedness, rim, backlight and anisotropy as written, sheen (its color, sRGB converted to linear light, times its strength, and its roughness, defaulting to white, 1 and resource.DefaultSheenRoughness) and subsurface (its amount, its color converted to linear light, defaulting to white, and its radius), Unlit when unlit is true or shading is "unlit", Shading MaterialToon when shading is "toon" with toon.bands (0 becoming render3d.DefaultToonBands), toon.rim, toon.smoothness, toon.threshold, toon.shadowColor and toon.specular (sRGB converted to linear light), toon.shadowColorKeyOnly, toon.specularSize, toon.specularSmoothness, toon.specularStrands and toon.faceShadow's axes, node and smoothness (Build loads its texture) as Toon, cull ("back" clears DoubleSided, "front" sets CullFront and DoubleSided, "none" sets DoubleSided), depth.write ("auto", "on", "off") and depth.test (false sets NoDepthTest), uv.scale and uv.offset as the UVTransform, an unset scale being [1, 1], uv.triplanar as Triplanar, vertexColors as VertexColors, outline.color, outline.width and outline.space as OutlineColor, OutlineWidth and OutlineScreen, and outline.widthVertexChannel and outline.widthMap.channel as OutlineWidthSource's channels. blend sets Blend and render3d.AlphaBlend whatever alpha.mode says (lighter is MaterialBlendAdd, multiply MaterialBlendMultiply and screen MaterialBlendScreen; every other 2D blend mode leaves MaterialBlendNormal). It leaves Shader nil: Build resolves a custom shader through ShaderResolver and compile-checks it.
 func MaterialFromFile(rm *resource.Material) Material {
 	r, g, bl, a := rm.Color().Components()
 	m := Material{
@@ -2895,10 +3018,14 @@ func MaterialFromFile(rm *resource.Material) Material {
 		m.OutlineColor = math3d.Vec4{X: srgbToLinear(or), Y: srgbToLinear(og), Z: srgbToLinear(ob), W: float32(oa)}
 		m.OutlineWidth = rm.Outline.Width
 		m.OutlineScreen = rm.Outline.EffectiveSpace() == "screen"
+		m.OutlineWidthSource.VertexChannel = colorChannelFromName(rm.Outline.WidthVertexChannel)
+		if rm.Outline.WidthMap.Texture != "" {
+			m.OutlineWidthSource.TextureChannel = colorChannelFromName(rm.Outline.WidthMap.EffectiveChannel())
+		}
 	}
 	if rm.Shading == "toon" {
 		m.Shading = MaterialToon
-		m.Toon = ToonShading{Bands: render3d.DefaultToonBands, Rim: rm.Toon.Rim, Smoothness: rm.Toon.Smoothness}
+		m.Toon = ToonShading{Bands: render3d.DefaultToonBands, Rim: rm.Toon.Rim, Smoothness: rm.Toon.Smoothness, ShadowColorKeyOnly: rm.Toon.ShadowColorKeyOnly}
 		if rm.Toon.Bands != 0 {
 			m.Toon.Bands = int(rm.Toon.Bands)
 		}
@@ -2910,6 +3037,22 @@ func MaterialFromFile(rm *resource.Material) Material {
 			if c, err := core.ParseColor(rm.Toon.ShadowColor); err == nil {
 				sr, sg, sb, _ := c.Components()
 				m.Toon.ShadowColor = math3d.Vec3{X: srgbToLinear(sr), Y: srgbToLinear(sg), Z: srgbToLinear(sb)}
+			}
+		}
+		if rm.Toon.Specular != "" {
+			if c, err := core.ParseColor(rm.Toon.Specular); err == nil {
+				sr, sg, sb, _ := c.Components()
+				m.Toon.Specular = math3d.Vec3{X: srgbToLinear(sr), Y: srgbToLinear(sg), Z: srgbToLinear(sb)}
+			}
+		}
+		m.Toon.SpecularSize, m.Toon.SpecularSmoothness, m.Toon.SpecularStrands = rm.Toon.SpecularSize, rm.Toon.SpecularSmoothness, rm.Toon.SpecularStrands
+		if f := rm.Toon.FaceShadow; f != nil {
+			m.Toon.FaceShadow = ToonFaceShadow{Node: f.Node, Smoothness: f.Smoothness}
+			if f.Forward != nil {
+				m.Toon.FaceShadow.Forward = math3d.Vec3{X: f.Forward[0], Y: f.Forward[1], Z: f.Forward[2]}
+			}
+			if f.Right != nil {
+				m.Toon.FaceShadow.Right = math3d.Vec3{X: f.Right[0], Y: f.Right[1], Z: f.Right[2]}
 			}
 		}
 	}
@@ -2927,6 +3070,22 @@ func MaterialFromFile(rm *resource.Material) Material {
 	}
 	if rm.Anisotropy != nil {
 		m.Anisotropy = render3d.AnisotropyFeature{Strength: rm.Anisotropy.Strength, Rotation: rm.Anisotropy.Rotation}
+	}
+	if rm.Sheen != nil {
+		sr, sg, sb, _ := rm.Sheen.ParsedColor().Components()
+		s := rm.Sheen.EffectiveStrength()
+		m.Sheen = render3d.SheenFeature{
+			Color:     [3]float32{srgbToLinear(sr) * s, srgbToLinear(sg) * s, srgbToLinear(sb) * s},
+			Roughness: rm.Sheen.EffectiveRoughness(),
+		}
+	}
+	if rm.Subsurface != nil {
+		sr, sg, sb, _ := rm.Subsurface.ParsedColor().Components()
+		m.Subsurface = render3d.SubsurfaceFeature{
+			Amount: rm.Subsurface.Amount,
+			Color:  [3]float32{srgbToLinear(sr), srgbToLinear(sg), srgbToLinear(sb)},
+			Radius: rm.Subsurface.Radius,
+		}
 	}
 	return m
 }
@@ -3053,6 +3212,20 @@ func (b *builder) materialFromFile(rm *resource.Material) (Material, error) {
 			return Material{}, fmt.Errorf("roughnessMap %q: %w", rm.RoughnessMap, err)
 		}
 		m.RoughnessTexture = tex
+	}
+	if rm.Outline != nil && rm.Outline.WidthMap.Texture != "" {
+		tex, err := b.fileTexture(rm.Outline.WidthMap.Texture, opts, mips, explicitFilter)
+		if err != nil {
+			return Material{}, fmt.Errorf("outline.widthMap %q: %w", rm.Outline.WidthMap.Texture, err)
+		}
+		m.OutlineWidthSource.Texture = tex
+	}
+	if f := rm.Toon.FaceShadow; f != nil && m.Shading == MaterialToon {
+		tex, err := b.fileTexture(f.Texture, opts, mips, explicitFilter)
+		if err != nil {
+			return Material{}, fmt.Errorf("toon.faceShadow %q: %w", f.Texture, err)
+		}
+		m.Toon.FaceShadow.Map = tex
 	}
 	if rm.EmissiveMap != nil {
 		tex, err := b.fileTexture(rm.EmissiveMap.Texture, opts, mips, explicitFilter)

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"time"
 
@@ -35,12 +36,16 @@ var (
 // so BoneMask and LayerStack overrides leave them untouched.
 //
 // CUBICSPLINE channels extract their keyframe values; use Player directly when
-// exact STEP or CUBICSPLINE interpolation, morph target weights, or per-node
+// exact TRS STEP or CUBICSPLINE interpolation or per-node
 // world and skin joint matrices are needed. Any timed events stored in the
 // animation's glTF extras (see LoadEventsFromGLTFExtras) are attached to the
 // returned Clip; malformed "events" or "nsgo_events" entries return a
 // *loaderr.Error instead of being dropped. Loop defaults to false.
 func ClipFromGLTF(doc *gltf.Document, animIndex int) (*Clip, error) {
+	return clipFromGLTF(doc, animIndex, false)
+}
+
+func clipFromGLTF(doc *gltf.Document, animIndex int, preserveCurves bool) (*Clip, error) {
 	if doc == nil {
 		return nil, ErrNilDocument
 	}
@@ -59,6 +64,8 @@ func ClipFromGLTF(doc *gltf.Document, animIndex int) (*Clip, error) {
 		return tr
 	}
 
+	var curves map[int][]gltf.AnimationChannel
+	var morphs []morphTrack
 	var maxSec float32 = anim.Duration
 	for ci := range anim.Channels {
 		ch := &anim.Channels[ci]
@@ -82,6 +89,20 @@ func ClipFromGLTF(doc *gltf.Document, animIndex int) (*Clip, error) {
 			continue
 		}
 
+		// Graph clips are private snapshots. Public clips keep editable keyframes as their only source of joint values.
+		if preserveCurves && (isCubic || ch.Interpolation == gltf.InterpolationStep) &&
+			((ch.Path == gltf.PathRotation && ch.Stride == 4) || ((ch.Path == gltf.PathTranslation || ch.Path == gltf.PathScale) && ch.Stride == 3)) {
+			if curves == nil {
+				curves = make(map[int][]gltf.AnimationChannel)
+			}
+			getTrack(ch.TargetNode)
+			curve := *ch
+			curve.Times = slices.Clone(ch.Times)
+			curve.Values = slices.Clone(ch.Values)
+			curves[ch.TargetNode] = append(curves[ch.TargetNode], curve)
+			continue
+		}
+
 		valOffset := func(k int) int {
 			if isCubic {
 				return (k*3 + 1) * ch.Stride
@@ -90,6 +111,11 @@ func ClipFromGLTF(doc *gltf.Document, animIndex int) (*Clip, error) {
 		}
 
 		switch ch.Path {
+		case gltf.PathWeights:
+			track := *ch
+			track.Times = slices.Clone(ch.Times)
+			track.Values = slices.Clone(ch.Values)
+			morphs = append(morphs, morphTrack{channel: track, rest: gltf.ResolveWeights(doc, ch.TargetNode)})
 		case gltf.PathTranslation:
 			if ch.Stride < 3 {
 				continue
@@ -162,6 +188,8 @@ func ClipFromGLTF(doc *gltf.Document, animIndex int) (*Clip, error) {
 		Duration:   durationFromSeconds(maxSec),
 		JointCount: len(doc.Nodes),
 		Tracks:     tracks,
+		morphs:     morphs,
+		curves:     curves,
 	}
 
 	if len(anim.Extras) > 0 {
@@ -606,14 +634,20 @@ func (p *Player) Update(dt time.Duration) Pose {
 	return p.Pose()
 }
 
-// Pose returns a snapshot of every node's current local TRS transform.
+// Pose returns a snapshot of local transforms and morph weights.
 func (p *Player) Pose() Pose {
 	if p == nil || len(p.local) == 0 {
 		return Pose{}
 	}
 	joints := make([]math3d.Transform, len(p.local))
 	copy(joints, p.local)
-	return Pose{Joints: joints}
+	pose := Pose{Joints: joints}
+	for node, w := range p.weights {
+		if len(w) > 0 {
+			pose.setMorph(node, slices.Clone(w), p.restWeights[node])
+		}
+	}
+	return pose
 }
 
 // SetLoop controls whether playback wraps at animation boundaries (true) or

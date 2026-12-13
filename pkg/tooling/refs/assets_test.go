@@ -267,6 +267,13 @@ emissiveMap:
 heightMap:
   texture: textures/height.ktx2
   scale: 0.08
+outline:
+  width: 2
+  widthMap:
+    texture: textures/outline_width.ktx2
+toon:
+  faceShadow:
+    texture: textures/face_sdf.ktx2
 `
 	fsys := fstest.MapFS{
 		"materials/pbr.material.yaml": {Data: []byte(matYAML)},
@@ -276,6 +283,8 @@ heightMap:
 		"textures/metallic.ktx2":      {Data: []byte("ktx2")},
 		"textures/roughness.ktx2":     {Data: []byte("ktx2")},
 		"textures/height.ktx2":        {Data: []byte("ktx2")},
+		"textures/outline_width.ktx2": {Data: []byte("ktx2")},
+		"textures/face_sdf.ktx2":      {Data: []byte("ktx2")},
 		// textures/emissive.ktx2 intentionally absent to verify MissingAssets.
 	}
 	proj, err := refs.Scan(fsys)
@@ -293,6 +302,8 @@ heightMap:
 		"textures/roughness.ktx2",
 		"textures/emissive.ktx2",
 		"textures/height.ktx2",
+		"textures/outline_width.ktx2",
+		"textures/face_sdf.ktx2",
 	} {
 		used := proj.UsedBy(target)
 		if len(used) != 1 || used[0].File != "materials/pbr.material.yaml" || used[0].Field != refs.FieldTexture {
@@ -325,5 +336,31 @@ heightMap:
 	}
 	if !strings.Contains(updated, "heightMap:\n  texture: textures/pbr/height.ktx2\n") {
 		t.Fatalf("PlanMove did not rewrite heightMap.texture:\n%s", updated)
+	}
+	plan, err = refs.PlanMove(fsys, "textures/outline_width.ktx2", "textures/pbr/outline_width.ktx2")
+	if err != nil {
+		t.Fatalf("PlanMove outline width: %v", err)
+	}
+	updated = ""
+	for _, w := range plan.Writes {
+		if w.Path == "materials/pbr.material.yaml" {
+			updated = string(w.Data)
+		}
+	}
+	if !strings.Contains(updated, "  widthMap:\n    texture: textures/pbr/outline_width.ktx2\n") {
+		t.Fatalf("PlanMove did not rewrite outline.widthMap.texture:\n%s", updated)
+	}
+	plan, err = refs.PlanMove(fsys, "textures/face_sdf.ktx2", "textures/pbr/face_sdf.ktx2")
+	if err != nil {
+		t.Fatalf("PlanMove face shadow: %v", err)
+	}
+	updated = ""
+	for _, w := range plan.Writes {
+		if w.Path == "materials/pbr.material.yaml" {
+			updated = string(w.Data)
+		}
+	}
+	if !strings.Contains(updated, "  faceShadow:\n    texture: textures/pbr/face_sdf.ktx2\n") {
+		t.Fatalf("PlanMove did not rewrite toon.faceShadow.texture:\n%s", updated)
 	}
 }

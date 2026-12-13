@@ -18,6 +18,7 @@ const (
 type Particle struct {
 	Pos         Vec3
 	PrevPos     Vec3
+	Wind        Vec3 // Extra acceleration for this particle in addition to SoftWorld.Wind.
 	Vel         Vec3
 	InvMass     float32
 	Radius      float32
@@ -257,6 +258,14 @@ type SoftWorld struct {
 	Damping    float32
 	Substeps   int
 	Iterations int
+
+	// SelfContact separates positive-radius particles unless they share a bilateral distance constraint. Disabled by default.
+	SelfContact bool
+	// SweptSelfContact enables particle self-contact along each substep trajectory, even when SelfContact is false.
+	SweptSelfContact bool
+
+	// ContactTriangles enables continuous vertex-face and edge-edge constraints for these particle index triples. AddCloth registers them when MeshSelfContact is enabled.
+	ContactTriangles [][3]int
 
 	bodyHistory []rigidBodyPose3D
 }
@@ -533,6 +542,7 @@ type ClothConfig struct {
 	StretchCompliance float32 // structural and shear compliance
 	BendCompliance    float32 // dihedral bending compliance (0 defaults to 0.01 unless DisableBending)
 	DisableBending    bool
+	MeshSelfContact   bool // register the render grid for continuous surface contact
 	PinTopLeft        bool // pin (col=0, row=0)
 	PinTopRight       bool // pin (col=Cols, row=0)
 	PinBottomLeft     bool // pin (col=0, row=Rows)
@@ -639,6 +649,14 @@ func (sw *SoftWorld) AddCloth(cfg ClothConfig) ClothGrid {
 	}
 
 	at := func(c, r int) int { return grid.Particles[r*nCols+c] }
+	if cfg.MeshSelfContact {
+		for r := range rows {
+			for c := range cols {
+				a, b, d, e := at(c, r), at(c+1, r), at(c, r+1), at(c+1, r+1)
+				sw.ContactTriangles = append(sw.ContactTriangles, [3]int{a, d, e}, [3]int{a, e, b})
+			}
+		}
+	}
 
 	// Structural constraints (horizontal & vertical).
 	for r := 0; r < nRows; r++ {
@@ -923,6 +941,11 @@ func (sw *SoftWorld) Step(dt time.Duration) {
 		dampFactor = 1.0 / (1.0 + float64(sw.Damping)*h)
 	}
 
+	surface := newSurfaceContacts(sw)
+	var contacts softContacts
+	if sw.SelfContact || sw.SweptSelfContact {
+		contacts.prepare(sw)
+	}
 	pos := make([]vec3d, len(sw.Particles))
 	prev := make([]vec3d, len(sw.Particles))
 	vel := make([]vec3d, len(sw.Particles))
@@ -969,6 +992,8 @@ func (sw *SoftWorld) Step(dt time.Duration) {
 			}
 		}
 
+		// Contact bias can modify prev during a solve. Preserve the true substep origin for mesh sweeps.
+		copy(surface.start, pos)
 		// Predict particle positions.
 		for i := range sw.Particles {
 			p := &sw.Particles[i]
@@ -986,7 +1011,7 @@ func (sw *SoftWorld) Step(dt time.Duration) {
 				continue
 			}
 			w := p.effectiveInvMass()
-			accel := extAccel.add(p.force.scale(w))
+			accel := extAccel.add(toVec3d(p.Wind)).add(p.force.scale(w))
 			vel[i] = vel[i].add(accel.scale(h)).scale(dampFactor)
 			preHitVel[i] = vel[i]
 			pos[i] = pos[i].add(vel[i].scale(h))
@@ -1039,6 +1064,13 @@ func (sw *SoftWorld) Step(dt time.Duration) {
 
 			syncRigidAttached()
 
+			if contacts.diameter > 0 {
+				contacts.solve(sw, pos, prev, rigidAttachForParticle)
+			}
+			if len(surface.features) != 0 {
+				surface.solve(sw, pos, rigidAttachForParticle)
+			}
+
 			// Resolve collisions against 3D world bodies, triangle meshes, and heightfields.
 			if sw.World != nil {
 				for i := range sw.Particles {
@@ -1050,8 +1082,16 @@ func (sw *SoftWorld) Step(dt time.Duration) {
 			}
 		}
 
+		// A projection can push a neighboring feature into a new crossing. Rebuild bounds and settle residual contacts before computing velocities.
+		if len(surface.features) > 0 {
+			for range 8 {
+				if !surface.solve(sw, pos, rigidAttachForParticle) {
+					break
+				}
+			}
+		}
 		// Derive XPBD velocities from constrained displacements.
-		restThresh := max(0.5, 2.0*extAccel.len()*h)
+
 		for i := range sw.Particles {
 			p := &sw.Particles[i]
 			if p.IsPinned() {
@@ -1061,6 +1101,7 @@ func (sw *SoftWorld) Step(dt time.Duration) {
 			vel[i] = pos[i].sub(prev[i]).scale(invH)
 
 			if hits[i].hit && hits[i].rest > 0 {
+				restThresh := max(0.5, 2.0*extAccel.add(toVec3d(p.Wind)).len()*h)
 				preVN := preHitVel[i].dot(hits[i].normal)
 				if -preVN > restThresh {
 					curVN := vel[i].dot(hits[i].normal)

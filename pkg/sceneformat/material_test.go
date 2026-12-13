@@ -622,10 +622,10 @@ func TestLocalMaterialHotReloadSyncsRimBacklightAndAnisotropy(t *testing.T) {
 	}
 }
 
-// TestLocalMaterialHotReloadMergesToonEdge checks that local copies do not share the toon threshold pointer with each other or the file, and that a reload updates toon.smoothness, toon.threshold and toon.shadowColor on each copy unless the object changed that field.
+// TestLocalMaterialHotReloadMergesToonEdge checks that local copies do not share the toon threshold pointer with each other or the file, and that a reload updates toon.smoothness, toon.threshold, toon.shadowColor and the toon specular on each copy unless the object changed that field.
 func TestLocalMaterialHotReloadMergesToonEdge(t *testing.T) {
-	v1 := "type: material\nversion: 1\nshading: toon\ntoon:\n  bands: 3\n  smoothness: 0.1\n  threshold: 0.2\n  shadowColor: '#112233'\n"
-	v2 := "type: material\nversion: 1\nshading: toon\ntoon:\n  bands: 3\n  smoothness: 0.3\n  threshold: -0.4\n  shadowColor: '#6a7fb0'\n"
+	v1 := "type: material\nversion: 1\nshading: toon\ntoon:\n  bands: 3\n  smoothness: 0.1\n  threshold: 0.2\n  shadowColor: '#112233'\n  specular: '#ffffff'\n  specularSize: 0.4\n  faceShadow:\n    texture: textures/face_a.png\n    forward: [0, 0, 1]\n"
+	v2 := "type: material\nversion: 1\nshading: toon\ntoon:\n  bands: 3\n  smoothness: 0.3\n  threshold: -0.4\n  shadowColor: '#6a7fb0'\n  specular: '#ffe0c0'\n  specularSize: 0.6\n  specularSmoothness: 0.2\n  specularStrands: true\n  faceShadow:\n    texture: textures/face_b.png\n    forward: [0, 0, -1]\n    node: Head\n"
 
 	lib := resource.NewLibrary(fstest.MapFS{
 		"materials/cel.material.yaml": &fstest.MapFile{Data: []byte(v1)},
@@ -653,6 +653,11 @@ func TestLocalMaterialHotReloadMergesToonEdge(t *testing.T) {
 	}
 	*edited.Toon.Threshold = 0.5
 	edited.Toon.ShadowColor = "#000000"
+	edited.Toon.SpecularSize = 0.9
+	edited.Toon.FaceShadow.Smoothness = 0.1
+	if untouched.Toon.FaceShadow == edited.Toon.FaceShadow || untouched.Toon.FaceShadow.Forward == edited.Toon.FaceShadow.Forward {
+		t.Fatal("local copies share their face shadow")
+	}
 	if !near(*untouched.Toon.Threshold, 0.2) {
 		t.Fatalf("untouched threshold = %v after editing another object, want 0.2 (shared pointer)", *untouched.Toon.Threshold)
 	}
@@ -673,5 +678,64 @@ func TestLocalMaterialHotReloadMergesToonEdge(t *testing.T) {
 	}
 	if edited.Toon.ShadowColor != "#000000" {
 		t.Errorf("edited shadowColor = %q, want #000000 (locally modified)", edited.Toon.ShadowColor)
+	}
+	want := resource.ToonSettings{Specular: "#ffe0c0", SpecularSize: 0.6, SpecularSmoothness: 0.2, SpecularStrands: true}
+	if got := untouched.Toon; got.Specular != want.Specular || !near(got.SpecularSize, 0.6) || !near(got.SpecularSmoothness, 0.2) || !got.SpecularStrands {
+		t.Errorf("untouched toon specular after reload = %+v, want %+v", got, want)
+	}
+	if got := edited.Toon; got.Specular != want.Specular || !near(got.SpecularSize, 0.9) || !near(got.SpecularSmoothness, 0.2) || !got.SpecularStrands {
+		t.Errorf("edited toon specular after reload = %+v, want the file's with specularSize 0.9 (locally modified)", got)
+	}
+	if f := untouched.Toon.FaceShadow; f == nil || f.Texture != "textures/face_b.png" || f.Forward == nil || *f.Forward != [3]float32{0, 0, -1} || f.Node != "Head" {
+		t.Errorf("untouched face shadow after reload = %+v, want the file's", f)
+	}
+	if f := edited.Toon.FaceShadow; f == nil || f.Texture != "textures/face_a.png" || f.Smoothness != 0.1 {
+		t.Errorf("edited face shadow after reload = %+v, want the local one, which merges as one value", f)
+	}
+}
+
+func TestLocalMaterialHotReloadSyncsSheenAndSubsurface(t *testing.T) {
+	matV1 := "type: material\nversion: 1\nsheen:\n  color: '#ffffff'\n  strength: 0.3\n  roughness: 0.4\nsubsurface:\n  amount: 0.1\n  color: '#ff8866'\n  radius: 0.02\n"
+	matV2 := "type: material\nversion: 1\nsheen:\n  color: '#e0e0ff'\n  strength: 0.6\n  roughness: 0.7\nsubsurface:\n  amount: 0.3\n  color: '#ffaa88'\n  radius: 0.05\n"
+
+	lib := resource.NewLibrary(fstest.MapFS{
+		"materials/lobes.material.yaml": &fstest.MapFile{Data: []byte(matV1)},
+	})
+	doc := &sceneformat.SceneDoc{
+		Version: sceneformat.CurrentVersion,
+		Name:    "LobeScene",
+		Layers: []sceneformat.LayerDoc{{
+			Name: "actors",
+			Objects: []sceneformat.ObjectDoc{
+				{ID: "untouched", Material: "materials/lobes.material.yaml", LocalMaterial: true},
+				{ID: "edited", Material: "materials/lobes.material.yaml", LocalMaterial: true},
+			},
+		}},
+	}
+	built, err := sceneformat.Build(doc, materialResolver{AtlasMap: caveResolver, Library: lib})
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	untouched := built.Object("untouched")
+	edited := built.Object("edited")
+	*edited.Material.Sheen.Strength = 0.9
+	edited.Material.Subsurface.Amount = 0.5
+
+	if loaded, err := lib.Reload("materials/lobes.material.yaml", []byte(matV2)); !loaded || err != nil {
+		t.Fatalf("Reload v2 = (%v, %v)", loaded, err)
+	}
+	built.SyncMaterials()
+
+	if s := untouched.Material.Sheen; s == nil || s.Color != "#e0e0ff" || !near(s.EffectiveStrength(), 0.6) || !near(s.EffectiveRoughness(), 0.7) || s.Strength == edited.Material.Sheen.Strength {
+		t.Fatalf("untouched Sheen = %#v, want {#e0e0ff 0.6 0.7} with its own pointers", s)
+	}
+	if s := untouched.Material.Subsurface; s == nil || !near(s.Amount, 0.3) || s.Color != "#ffaa88" || !near(s.Radius, 0.05) {
+		t.Fatalf("untouched Subsurface = %#v, want {0.3 #ffaa88 0.05}", s)
+	}
+	if s := edited.Material.Sheen; s.Color != "#e0e0ff" || !near(s.EffectiveStrength(), 0.9) || !near(s.EffectiveRoughness(), 0.7) {
+		t.Fatalf("edited Sheen = %#v, want {#e0e0ff 0.9 0.7}", s)
+	}
+	if s := edited.Material.Subsurface; !near(s.Amount, 0.5) || s.Color != "#ffaa88" || !near(s.Radius, 0.05) {
+		t.Fatalf("edited Subsurface = %#v, want {0.5 #ffaa88 0.05}", s)
 	}
 }

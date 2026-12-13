@@ -230,11 +230,37 @@ type ToonSettings struct {
 	Threshold *float32 `yaml:"threshold,omitempty"`
 	// ShadowColor is a CSS color: the share of each light the darkest band, and a cast shadow, still receives, so shadows take a hue instead of only the ambient light; empty is black, no light.
 	ShadowColor string `yaml:"shadowColor,omitempty"`
+	// ShadowColorKeyOnly gives the ShadowColor share to the key light alone, the first directional light, so other lights, such as a back rim light, add nothing to a surface they do not reach; false gives it to every light.
+	ShadowColorKeyOnly bool `yaml:"shadowColorKeyOnly,omitempty"`
+	// Specular is a CSS color: a stepped highlight that moves with the view, times each light's color; empty draws none.
+	Specular string `yaml:"specular,omitempty"`
+	// SpecularSize is the highlight's size from 0 to 1; 0 is unset, drawing 0.5.
+	SpecularSize float32 `yaml:"specularSize,omitempty"`
+	// SpecularSmoothness softens the highlight's edge, from 0 (hard) to 0.5.
+	SpecularSmoothness float32 `yaml:"specularSmoothness,omitempty"`
+	// SpecularStrands draws the highlight as a band across hair strands that run along the object's local Y axis, an anime angel ring, instead of a spot.
+	SpecularStrands bool `yaml:"specularStrands,omitempty"`
+	// FaceShadow shades a face from an authored shadow threshold map instead of its normals; nil leaves the bands to N·L.
+	FaceShadow *ToonFaceShadowSettings `yaml:"faceShadow,omitempty"`
+}
+
+// ToonFaceShadowSettings draws a toon face's shadow from a threshold map, as anime faces are, so the nose, lips and cheeks do not break the shadow into fragments as the light moves.
+type ToonFaceShadowSettings struct {
+	// Texture is the slash-separated path, relative to the project root, of the threshold map, read from its red channel as linear data: each texel holds the light's angle around the head's up axis, from 0 straight ahead to 1 straight behind, at which the point falls into shadow for a light on the head's right; a light on its left reads the map mirrored in U.
+	Texture string `yaml:"texture"`
+	// Forward is the direction the head faces, in the space of Node, or of the object's own node when Node is empty; unset, a glTF character's +Z.
+	Forward *[3]float32 `yaml:"forward,omitempty"`
+	// Right is the head's right-hand direction, in the same space as Forward and not parallel to it; unset, a glTF character's -X.
+	Right *[3]float32 `yaml:"right,omitempty"`
+	// Node names the node whose axes Forward and Right are given in, such as a skinned face's head bone: the nearest node of that name, searched below the node that draws the face, then below each of its ancestors.
+	Node string `yaml:"node,omitempty"`
+	// Smoothness softens the shadow's edge, in the map's units on each side of it, from 0 (hard) to 0.5.
+	Smoothness float32 `yaml:"smoothness,omitempty"`
 }
 
 // isZero reports whether t sets nothing.
 func (t ToonSettings) isZero() bool {
-	return t.Bands == 0 && t.Rim == 0 && t.Smoothness == 0 && t.Threshold == nil && t.ShadowColor == ""
+	return t.Threshold == nil && t.FaceShadow == nil && t == ToonSettings{}
 }
 
 // OutlineSettings controls the optional inverted-hull silhouette outline drawn around a 3D surface.
@@ -245,6 +271,26 @@ type OutlineSettings struct {
 	Width float32 `yaml:"width"`
 	// Space selects "screen" (width in pixels at the render target's height, default when empty) or "world" (width in world units).
 	Space string `yaml:"space,omitempty"`
+	// WidthVertexChannel scales Width at each vertex by one channel of the mesh's vertex colors (a glTF model's COLOR_0): "r", "g", "b" or "a"; empty is none. Where it is 0 the surface draws no outline, which hides lines along seams and creases.
+	WidthVertexChannel string `yaml:"widthVertexChannel,omitempty"`
+	// WidthMap scales Width at each vertex by one channel of an image sampled at the vertex's texture coordinates.
+	WidthMap OutlineWidthMap `yaml:"widthMap,omitempty"`
+}
+
+// OutlineWidthMap names the image an outline's width is scaled by, such as MToon's outlineWidthMultiplyTexture.
+type OutlineWidthMap struct {
+	// Texture is the slash-separated path to the image, relative to the project root, read as linear data; empty is none.
+	Texture string `yaml:"texture,omitempty"`
+	// Channel is the image channel read: "r" (the default when empty), "g", "b" or "a".
+	Channel string `yaml:"channel,omitempty"`
+}
+
+// EffectiveChannel returns Channel, or "r" when it is empty.
+func (w OutlineWidthMap) EffectiveChannel() string {
+	if w.Channel == "" {
+		return "r"
+	}
+	return w.Channel
 }
 
 // EffectiveColor returns the parsed outline color, opaque black when Color is empty or invalid.
@@ -311,6 +357,73 @@ type AnisotropySettings struct {
 	Rotation float32 `yaml:"rotation,omitempty"`
 }
 
+// DefaultSheenRoughness is the roughness of a sheen block that leaves it unset.
+const DefaultSheenRoughness float32 = 0.5
+
+// SheenSettings contains the optional sheen layer of a lit 3D material: the soft glow at grazing angles of velvet, felt, feathers and fur, shaded as glTF's KHR_materials_sheen.
+type SheenSettings struct {
+	// Color is a CSS color parsed with core.ParseColor (sRGB converted to linear light); empty is white.
+	Color string `yaml:"color,omitempty"`
+	// Strength scales the sheen color, from 0 to 1; nil is 1.
+	Strength *float32 `yaml:"strength,omitempty"`
+	// Roughness is the sheen roughness from 0 to 1, from a tight rim (0) to a broad haze (1); nil is DefaultSheenRoughness.
+	Roughness *float32 `yaml:"roughness,omitempty"`
+}
+
+// EffectiveStrength returns Strength, 1 when it is nil.
+func (s *SheenSettings) EffectiveStrength() float32 {
+	if s == nil || s.Strength == nil {
+		return 1
+	}
+	return *s.Strength
+}
+
+// EffectiveRoughness returns Roughness, DefaultSheenRoughness when it is nil.
+func (s *SheenSettings) EffectiveRoughness() float32 {
+	if s == nil || s.Roughness == nil {
+		return DefaultSheenRoughness
+	}
+	return *s.Roughness
+}
+
+// SubsurfaceSettings contains the optional subsurface scattering of a lit 3D material, for skin, wax, fruit and leaves: a fraction of the diffuse light enters the surface and comes back tinted and spread, imported and exported as glTF's KHR_materials_diffuse_transmission and KHR_materials_volume.
+type SubsurfaceSettings struct {
+	// Amount is the fraction of diffuse light that scatters, from 0 to 1.
+	Amount float32 `yaml:"amount,omitempty"`
+	// Color is a CSS color tinting the scattered light, parsed with core.ParseColor (sRGB converted to linear light); empty is white.
+	Color string `yaml:"color,omitempty"`
+	// Radius is how far light travels under the surface, in scene units, 0 or more, kept as glTF's KHR_materials_volume attenuationDistance: 0 is a thin surface such as a leaf or paper, which passes the scattered light to its other side, and above 0 a solid one, whose scattered light wraps past the edge of the lit side.
+	Radius float32 `yaml:"radius,omitempty"`
+}
+
+// parsedOrWhite returns the parsed CSS color c, opaque white when c is empty or invalid.
+func parsedOrWhite(c string) core.Color {
+	if c == "" {
+		return core.RGB(0xffffff)
+	}
+	parsed, err := core.ParseColor(c)
+	if err != nil {
+		return core.RGB(0xffffff)
+	}
+	return parsed
+}
+
+// ParsedColor returns the parsed sheen color, white when Color is empty.
+func (s *SheenSettings) ParsedColor() core.Color {
+	if s == nil {
+		return core.RGB(0xffffff)
+	}
+	return parsedOrWhite(s.Color)
+}
+
+// ParsedColor returns the parsed subsurface color, white when Color is empty.
+func (s *SubsurfaceSettings) ParsedColor() core.Color {
+	if s == nil {
+		return core.RGB(0xffffff)
+	}
+	return parsedOrWhite(s.Color)
+}
+
 // Material describes how a surface draws: its color and texture, how opaque it is and how it blends with what is beneath. 2D sprites use Opacity and Blend; 3D renderers also read the PBR fields.
 type Material struct {
 	Header `yaml:",inline"`
@@ -344,7 +457,7 @@ type Material struct {
 	DoubleSided bool `yaml:"doubleSided,omitempty"`
 	// Unlit draws a 3D surface in its base color without lighting.
 	Unlit bool `yaml:"unlit,omitempty"`
-	// Shader is an optional slash-separated path, relative to the project root, to a custom .wgsl or .kage shader; a material that sets it may not set the built-in PBR fields (texture, procedural, metallic, clearcoat, clearcoatRoughness, roughness, transmission, ior, emissive, unlit, the maps, heightMap, shading, toon, outline, rim, backlight, anisotropy and vertexColors).
+	// Shader is an optional slash-separated path, relative to the project root, to a custom .wgsl or .kage shader; a material that sets it may not set the built-in PBR fields (texture, procedural, metallic, clearcoat, clearcoatRoughness, roughness, transmission, ior, emissive, unlit, the maps, heightMap, shading, toon, outline, rim, backlight, anisotropy, sheen, subsurface and vertexColors).
 	Shader string `yaml:"shader,omitempty"`
 	// Params contains typed values for Shader uniforms; it requires Shader.
 	Params ShaderParams `yaml:"params,omitempty"`
@@ -386,6 +499,10 @@ type Material struct {
 	Backlight *BacklightSettings `yaml:"backlight,omitempty"`
 	// Anisotropy holds optional anisotropic specular highlight controls for lit 3D surfaces.
 	Anisotropy *AnisotropySettings `yaml:"anisotropy,omitempty"`
+	// Sheen holds an optional sheen layer for lit 3D surfaces.
+	Sheen *SheenSettings `yaml:"sheen,omitempty"`
+	// Subsurface holds optional subsurface scattering for lit 3D surfaces.
+	Subsurface *SubsurfaceSettings `yaml:"subsurface,omitempty"`
 }
 
 var blendModes = map[string]core.CompositeOp{
@@ -457,7 +574,7 @@ func (m *Material) Validate() error {
 			{"texture", m.Texture != ""}, {"procedural", m.Procedural != nil}, {"metallic", m.Metallic != 0}, {"clearcoat", m.Clearcoat != 0}, {"clearcoatRoughness", m.ClearcoatRoughness != 0}, {"roughness", m.Roughness != nil}, {"transmission", m.Transmission != 0}, {"ior", m.IOR != 0}, {"emissive", m.Emissive != ""}, {"unlit", m.Unlit},
 			{"normalMap", m.NormalMap != nil}, {"ormMap", m.ORMMap != ""}, {"metallicMap", m.MetallicMap != ""}, {"roughnessMap", m.RoughnessMap != ""}, {"emissiveMap", m.EmissiveMap != nil}, {"heightMap", m.HeightMap != nil},
 			{"vertexColors", m.VertexColors}, {"shading", m.Shading != ""}, {"toon", !m.Toon.isZero()}, {"outline", m.Outline != nil},
-			{"rim", m.Rim != nil}, {"backlight", m.Backlight != nil}, {"anisotropy", m.Anisotropy != nil},
+			{"rim", m.Rim != nil}, {"backlight", m.Backlight != nil}, {"anisotropy", m.Anisotropy != nil}, {"sheen", m.Sheen != nil}, {"subsurface", m.Subsurface != nil},
 		} {
 			if f.set {
 				return loaderr.Errorf(f.name, "remove "+f.name+" or shader: a shader material passes its values through params", "resource: material shader cannot be combined with the built-in field %s", f.name)
@@ -576,6 +693,22 @@ func (m *Material) Validate() error {
 			return loaderr.Errorf("toon.shadowColor", "set toon.shadowColor to a valid CSS color such as #6a7fb0", "resource: material toon shadowColor %q: %w", m.Toon.ShadowColor, err)
 		}
 	}
+	if m.Toon.Specular != "" {
+		if _, err := core.ParseColor(m.Toon.Specular); err != nil {
+			return loaderr.Errorf("toon.specular", "set toon.specular to a valid CSS color such as #ffffff", "resource: material toon specular %q: %w", m.Toon.Specular, err)
+		}
+	}
+	if err := checkUnit("toon.specularSize", "material toon specularSize", m.Toon.SpecularSize); err != nil {
+		return err
+	}
+	if !isFinite(m.Toon.SpecularSmoothness) || m.Toon.SpecularSmoothness < 0 || m.Toon.SpecularSmoothness > 0.5 {
+		return loaderr.Errorf("toon.specularSmoothness", "set toon.specularSmoothness to a finite number in [0, 0.5]", "resource: material toon specularSmoothness %v must be in [0, 0.5]", m.Toon.SpecularSmoothness)
+	}
+	if m.Toon.FaceShadow != nil {
+		if err := validateToonFaceShadow(m.Toon.FaceShadow); err != nil {
+			return err
+		}
+	}
 	if m.Outline != nil {
 		if err := validateOutline(m.Outline); err != nil {
 			return err
@@ -607,6 +740,36 @@ func (m *Material) Validate() error {
 		}
 		if !isFinite(m.Anisotropy.Rotation) {
 			return loaderr.Errorf("anisotropy.rotation", "set anisotropy.rotation to a finite angle in radians", "resource: material anisotropy rotation %v must be finite", m.Anisotropy.Rotation)
+		}
+	}
+	if m.Sheen != nil {
+		if m.Sheen.Color != "" {
+			if _, err := core.ParseColor(m.Sheen.Color); err != nil {
+				return loaderr.Errorf("sheen.color", "set sheen.color to a valid CSS color such as #ffffff", "resource: material sheen color %q: %w", m.Sheen.Color, err)
+			}
+		}
+		if m.Sheen.Strength != nil {
+			if err := checkUnit("sheen.strength", "material sheen strength", *m.Sheen.Strength); err != nil {
+				return err
+			}
+		}
+		if m.Sheen.Roughness != nil {
+			if err := checkUnit("sheen.roughness", "material sheen roughness", *m.Sheen.Roughness); err != nil {
+				return err
+			}
+		}
+	}
+	if m.Subsurface != nil {
+		if err := checkUnit("subsurface.amount", "material subsurface amount", m.Subsurface.Amount); err != nil {
+			return err
+		}
+		if m.Subsurface.Color != "" {
+			if _, err := core.ParseColor(m.Subsurface.Color); err != nil {
+				return loaderr.Errorf("subsurface.color", "set subsurface.color to a valid CSS color such as #ff8866", "resource: material subsurface color %q: %w", m.Subsurface.Color, err)
+			}
+		}
+		if err := checkNonNegative("subsurface.radius", "material subsurface radius", m.Subsurface.Radius); err != nil {
+			return err
 		}
 	}
 	for i, v := range append(m.UV.Scale[:], m.UV.Offset[:]...) {
@@ -733,6 +896,38 @@ func (m *Material) BlendOp() core.CompositeOp {
 
 func contains(values []string, value string) bool { return slices.Contains(values, value) }
 
+// validateToonFaceShadow checks toon.faceShadow: a texture path, finite non-zero axes that are not parallel, and a smoothness in [0, 0.5].
+func validateToonFaceShadow(f *ToonFaceShadowSettings) error {
+	if f.Texture == "" || !fs.ValidPath(f.Texture) || f.Texture == "." {
+		return loaderr.Errorf("toon.faceShadow.texture", "set a slash-separated texture path relative to the project root", "resource: material toon faceShadow texture %q is invalid", f.Texture)
+	}
+	axes := [2][3]float32{{0, 0, 1}, {-1, 0, 0}}
+	for i, a := range []struct {
+		field string
+		v     *[3]float32
+	}{{"toon.faceShadow.forward", f.Forward}, {"toon.faceShadow.right", f.Right}} {
+		if a.v == nil {
+			continue
+		}
+		v := *a.v
+		if !isFinite(v[0]) || !isFinite(v[1]) || !isFinite(v[2]) || v[0]*v[0]+v[1]*v[1]+v[2]*v[2] < 1e-12 {
+			return loaderr.Errorf(a.field, "set "+a.field+" to a finite, non-zero direction such as [0, 0, 1]", "resource: material %s %v must be a finite, non-zero direction", a.field, v)
+		}
+		axes[i] = v
+	}
+	fw, rt := axes[0], axes[1]
+	cx, cy, cz := fw[1]*rt[2]-fw[2]*rt[1], fw[2]*rt[0]-fw[0]*rt[2], fw[0]*rt[1]-fw[1]*rt[0]
+	fl := fw[0]*fw[0] + fw[1]*fw[1] + fw[2]*fw[2]
+	rl := rt[0]*rt[0] + rt[1]*rt[1] + rt[2]*rt[2]
+	if cx*cx+cy*cy+cz*cz <= 1e-6*fl*rl {
+		return loaderr.Errorf("toon.faceShadow.right", "set toon.faceShadow.right to a direction across toon.faceShadow.forward, such as [-1, 0, 0] for forward [0, 0, 1]", "resource: material toon faceShadow right %v is parallel to forward %v", rt, fw)
+	}
+	if !isFinite(f.Smoothness) || f.Smoothness < 0 || f.Smoothness > 0.5 {
+		return loaderr.Errorf("toon.faceShadow.smoothness", "set toon.faceShadow.smoothness to a finite number in [0, 0.5]", "resource: material toon faceShadow smoothness %v must be in [0, 0.5]", f.Smoothness)
+	}
+	return nil
+}
+
 func validateTextureMap(field string, m *TextureMap) error {
 	if m.Texture == "" || !fs.ValidPath(m.Texture) || m.Texture == "." {
 		return loaderr.Errorf(field+".texture", "set a slash-separated texture path relative to the project root", "resource: material %s texture %q is invalid", field, m.Texture)
@@ -779,6 +974,16 @@ func validateOutline(o *OutlineSettings) error {
 	}
 	if o.Space != "" && !contains([]string{"screen", "world"}, o.Space) {
 		return loaderr.Errorf("outline.space", "set outline.space to screen or world", "resource: material outline space %q is unknown", o.Space)
+	}
+	channels := []string{"r", "g", "b", "a"}
+	if o.WidthVertexChannel != "" && !contains(channels, o.WidthVertexChannel) {
+		return loaderr.Errorf("outline.widthVertexChannel", "set outline.widthVertexChannel to r, g, b or a", "resource: material outline widthVertexChannel %q is unknown", o.WidthVertexChannel)
+	}
+	if o.WidthMap.Channel != "" && !contains(channels, o.WidthMap.Channel) {
+		return loaderr.Errorf("outline.widthMap.channel", "set outline.widthMap.channel to r, g, b or a", "resource: material outline widthMap channel %q is unknown", o.WidthMap.Channel)
+	}
+	if o.WidthMap.Channel != "" && o.WidthMap.Texture == "" {
+		return loaderr.Errorf("outline.widthMap.texture", "set outline.widthMap.texture to the image whose channel scales the outline width", "resource: material outline widthMap sets a channel without a texture")
 	}
 	return nil
 }

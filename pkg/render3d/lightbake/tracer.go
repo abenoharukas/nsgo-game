@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// Material describes the surface reflectance and emission of a static mesh. Bakes use its diffuse albedo, (1 - Metallic) times the base color, its emission and its alpha, since a lightmap stores the irradiance a diffuse surface receives; RenderCamera shades the whole metallic-roughness BSDF, with clearcoat and transmission, as render3d.EvaluatePBR does, and also reads the fields documented as RenderCamera only.
+// Material describes the surface reflectance and emission of a static mesh. Bakes use its diffuse albedo, (1 - Metallic) times the base color, its emission and its alpha, since a lightmap stores the irradiance a diffuse surface receives; RenderCamera shades the whole metallic-roughness BSDF, with clearcoat, transmission, sheen and subsurface, as render3d.EvaluatePBR and render3d.ShadePoint do, and also reads the fields documented as RenderCamera only.
 type Material struct {
 	// BaseColor is the linear RGB base color multiplier.
 	BaseColor math3d.Vec3
@@ -25,6 +25,10 @@ type Material struct {
 	Transmission float32
 	// IOR is the dielectric index of refraction; 0 uses render3d.DefaultMaterialIOR (1.5).
 	IOR float32
+	// Sheen is the Charlie sheen layer render3d.EvaluatePBR adds over the base; a zero Color disables it. RenderCamera samples it with the diffuse lobe. RenderCamera only.
+	Sheen render3d.SheenFeature
+	// Subsurface is the share of the diffuse light that scatters under the surface and comes back tinted, a zero Amount disabling it. RenderCamera traces it as a lobe of its own with the rasterizer's per-light weight: a thin surface (Radius 0) transmits it diffusely to its other side, and a solid one spreads it around the terminator by the rasterizer's wrap, so light from just below the surface reaches it where shadow rays toward that light are not blocked, which the solid mesh itself usually blocks. RenderCamera only.
+	Subsurface render3d.SubsurfaceFeature
 	// Emissive is the linear RGB emitted radiance of the surface.
 	Emissive math3d.Vec3
 	// BaseColorTexture is an optional sRGB albedo image sampled at UV0.
@@ -56,6 +60,12 @@ type Material struct {
 	VertexColors bool
 	// TransmissionTexture is an optional linear image whose red channel multiplies Transmission, as glTF's transmissionTexture. RenderCamera only.
 	TransmissionTexture image.Image
+	// SheenColorTexture is an optional sRGB image whose RGB multiplies Sheen.Color, and SheenRoughnessTexture an optional linear image whose alpha multiplies Sheen.Roughness, as glTF's sheenColorTexture and sheenRoughnessTexture. RenderCamera only.
+	SheenColorTexture, SheenRoughnessTexture image.Image
+	// SubsurfaceTexture is an optional linear image whose alpha multiplies Subsurface.Amount, and SubsurfaceColorTexture an optional sRGB image whose RGB multiplies Subsurface.Color, as glTF's diffuseTransmissionTexture and diffuseTransmissionColorTexture. RenderCamera only.
+	SubsurfaceTexture, SubsurfaceColorTexture image.Image
+	// ThicknessTexture is an optional linear image whose green channel multiplies Subsurface.Radius, as KHR_materials_volume's thicknessTexture scales the thickness: a solid subsurface shades as a thin one where it is 0. RenderCamera only.
+	ThicknessTexture image.Image
 	// Blend is how a blended surface (AlphaMode render3d.AlphaBlend) mixes with what lies behind it, as the rasterizer draws a material's blend: scenemodel.MaterialBlendNormal (the zero value) by its alpha as above; MaterialBlendAdd adds the surface's color times its alpha, MaterialBlendMultiply multiplies what lies behind by its color, and MaterialBlendScreen lightens what lies behind by it. RenderCamera composites the three over what the ray reaches beyond the surface; like the rasterizer's blended parts they cast no shadow, and bakes see through them.
 	Blend scenemodel.MaterialBlend
 	// overlay marks a label or sprite: an unlit, double-sided quad that RenderCamera composites over what lies behind it by its alpha, as the rasterizer blends billboards, and that casts no shadow, as the rasterizer's shadow pass leaves billboards out.
@@ -71,6 +81,7 @@ type Material struct {
 // TextureSamplers are the samplers RenderCamera reads a Material's textures with: bilinear or nearest by MagFilter, and repeat, clamp-to-edge or mirrored repeat by AddressU and AddressV, as the rasterizer's sampler for that texture filters and wraps it (mip selection is not modeled, since many samples per pixel already average a minified footprint). A nil entry samples bilinearly with repeat.
 type TextureSamplers struct {
 	BaseColor, MetallicRoughness, Normal, Emissive, Occlusion, Transmission *render3d.SamplerOptions
+	SheenColor, SheenRoughness, Subsurface, SubsurfaceColor, Thickness      *render3d.SamplerOptions
 }
 
 var (

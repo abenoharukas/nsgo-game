@@ -643,7 +643,7 @@ func featuresShaderPreludeWGSL(fallback, colored bool) string {
 // ShaderWGSL is the clustered-lighting shader module Renderer draws with in ShadingLit on devices with storage buffers: render3d metallic-roughness PBR lighting with directional/point/spot lights, clustered local lights, optional directional/point/spot shadows, per-object reflection probes and light probe SH irradiance (falling back to scene sky IBL), distance and height fog, exposure, tone mapping, and a base color texture.
 var ShaderWGSL = shaderPreludeWGSL(false, false) + litFragmentBodyWGSL + litFragmentTailWGSL
 
-// featureUnusedWGSLFunctions are the remaining clearcoat helpers kept by buildShaderPreludeWGSL that the feature shader does not call; stripping them and the prelude's comment lines keeps every feature shader variant (including vertex-colored normal-mapped shaders) well under the 64 KiB WGSL compiler source limit. This works around https://github.com/nsgo-dev/nsgo/issues/3308 and can be removed once NSGo lifts that limit.
+// featureUnusedWGSLFunctions are the remaining clearcoat helpers kept by buildShaderPreludeWGSL that the feature shader does not call; stripping them keeps every feature shader variant (including vertex-colored normal-mapped shaders) well under the 64 KiB WGSL compiler source limit. This works around https://github.com/nsgo-dev/nsgo/issues/3308 and can be removed once NSGo lifts that limit.
 var featureUnusedWGSLFunctions = []string{
 	"pbr_brdf_clearcoat",
 	"shade_pbr_clearcoat_layered_spots",
@@ -656,11 +656,42 @@ var featureUnusedWGSLFunctions = []string{
 	"pbr_brdf",
 }
 
+// featureWrapperWGSLFunctions are render3d's feature shading functions that call their _lobes variants with sheen and subsurface off; the feature shader calls the _lobes variants directly, and dropping the wrappers keeps it under the same 64 KiB limit.
+var featureWrapperWGSLFunctions = []string{
+	"pbr_brdf_features",
+	"shade_pbr_features_layered_spots_ao",
+	"shade_pbr_features_layered",
+	"cluster_light_radiance_features_shadowed",
+	"cluster_light_radiance_features",
+	"shade_pbr_clustered_features_layered_spots_ao",
+	"shade_pbr_clustered_features_layered",
+}
+
+// featureUniformSize is the byte size of a feature-enabled part's material uniform: render3d.MaterialFeatureUniform followed by render3d.MaterialLobeUniform, as SceneMaterialFeatures declares them.
+const featureUniformSize = render3d.MaterialFeatureUniformSize + render3d.MaterialLobeUniformSize
+
+// encodeFeatureUniform writes m's feature and lobe uniforms into dst, which holds at least featureUniformSize bytes, and returns dst[:featureUniformSize].
+func encodeFeatureUniform(m Material, dst []byte) []byte {
+	m.FeatureUniform().Encode(dst[:render3d.MaterialFeatureUniformSize])
+	m.LobeUniform().Encode(dst[render3d.MaterialFeatureUniformSize:featureUniformSize])
+	return dst[:featureUniformSize]
+}
+
+const sceneMaterialFeaturesWGSL = `struct SceneMaterialFeatures {
+	rim_aniso: vec4<f32>,
+	backlight: vec4<f32>,
+	sheen: vec4<f32>,
+	subsurface: vec4<f32>,
+	subsurface_radius: vec4<f32>,
+}
+`
+
 func buildFeaturesShaderPreludeWGSL(fallback, colored bool) string {
-	return stripWGSLCommentLines(stripWGSLFunctions(shaderPreludeWGSL(fallback, colored), featureUnusedWGSLFunctions...)+
-		render3d.MaterialFeaturesWGSL+"\n"+
-		render3d.ClusteredFeaturesWGSL(fallback)+"\n") +
-		`@group(3) @binding(8) var<uniform> mat_features: MaterialFeatureUniform;
+	return stripWGSLFunctions(shaderPreludeWGSL(fallback, colored), featureUnusedWGSLFunctions...) +
+		stripWGSLFunctions(render3d.MaterialFeaturesWGSL+"\n"+render3d.ClusteredFeaturesWGSL(fallback)+"\n", featureWrapperWGSLFunctions...) +
+		render3d.ProbeIBLLobesWGSL +
+		sceneMaterialFeaturesWGSL +
+		`@group(3) @binding(8) var<uniform> mat_features: SceneMaterialFeatures;
 `
 }
 
@@ -676,6 +707,7 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
 	let dp2 = dpdy(in.world_pos);
 	let duv1 = dpdx(in.uv);
 	let duv2 = dpdy(in.uv);
+	let ss_wrap = material_subsurface_wrap(mat_features.subsurface_radius.x);
 	let base = pbr_draw.base_color * texel;
 	if (pbr_draw.pbr_params.z > 0.0 && base.a < pbr_draw.pbr_params.z) {
 		discard;
@@ -717,19 +749,19 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front_facing: bool) -> @locatio
 	// Occlusion (material occlusion map times SSAO) darkens ambient and image-based light, never direct light.
 	let ssao = textureSampleLevel(ssao_tex, ssao_samp, in.clip.xy * scene_env.viewport.xy, 0.0).r;
 	let ao = mat_ao * ssao;
-	var lit = shade_pbr_clustered_features_layered_spots_ao(in.world_pos, n, t_vec, view_dir, base.rgb, metallic, roughness, dir_vis, pt_vis, spot_vis, in.clip, pbr_draw.visibility.x, ao, mat_features.rim_aniso, mat_features.backlight.rgb) + emissive;
+	var lit = shade_pbr_clustered_features_lobes_layered_spots_ao(in.world_pos, n, t_vec, view_dir, base.rgb, metallic, roughness, dir_vis, pt_vis, spot_vis, in.clip, pbr_draw.visibility.x, ao, mat_features.rim_aniso, mat_features.backlight.rgb, mat_features.sheen, mat_features.subsurface, ss_wrap) + emissive;
 	if (probe_ibl.params.x > 0.0) {
-		lit = lit + evaluate_probe_ibl(in.world_pos, n, view_dir, base.rgb, metallic, roughness, ao);
+		lit = lit + evaluate_probe_ibl_lobes(in.world_pos, n, view_dir, base.rgb, metallic, roughness, ao, mat_features.sheen, mat_features.subsurface, ss_wrap);
 	}
 	let fogged = apply_fog(lit, fog_camera_pos(in.world_pos), in.world_pos, fog);
 `
 
-// Lit feature-enabled shaders (rim, backlight, anisotropy) are assembled lazily in featureLitShader only for parts whose materials enable at least one feature, keeping ShaderWGSL and startup memory unchanged.
+// Lit feature-enabled shaders (rim, backlight, anisotropy, sheen, subsurface) are assembled lazily in featureLitShader only for parts whose materials enable at least one feature, keeping ShaderWGSL and startup memory unchanged.
 
-// normalMappedFeaturesWGSL turns a lit feature-enabled shader into its normal-mapped variant, moving mat_features to @binding(13) after the normal and height map bindings (8-12) and deriving anisotropy's tangent from the vertex tangent when valid.
+// normalMappedFeaturesWGSL turns a lit feature-enabled shader into its normal-mapped variant, moving mat_features to @binding(13) after the normal and height map bindings (8-12), and deriving anisotropy's tangent from the vertex tangent when valid.
 func normalMappedFeaturesWGSL(src string, colored bool) (string, error) {
-	const oldBinding = "@group(3) @binding(8) var<uniform> mat_features: MaterialFeatureUniform;\n"
-	const newBinding = "@group(3) @binding(13) var<uniform> mat_features: MaterialFeatureUniform;\n"
+	const oldBinding = "@group(3) @binding(8) var<uniform> mat_features: SceneMaterialFeatures;\n"
+	const newBinding = "@group(3) @binding(13) var<uniform> mat_features: SceneMaterialFeatures;\n"
 	if !strings.Contains(src, oldBinding) {
 		return "", fmt.Errorf("scenemodel: normal-mapped feature shader: missing %q", oldBinding)
 	}
@@ -872,6 +904,8 @@ type RendererOptions struct {
 	LinearOutput bool
 	// DisableProbes excludes baked local reflection probes and light probe grids from shading (still keeping direct lights, shadows, sky and emissives), used when baking or rebaking probes.
 	DisableProbes bool
+	// OutlinePixelScale multiplies the width of every screen-space outline (Material.OutlineScreen), which is otherwise in pixels of the render target, for a render at OutlinePixelScale times the output resolution that is downsampled afterwards (supersampling), so outlines keep their width in the output, as Camera.DepthOfField's pixelScale does for blur. World-space outlines ignore it. A non-positive or non-finite value means 1.
+	OutlinePixelScale float32
 	// DisableOutlines skips the inverted-hull outline pass and avoids building smoothed outline meshes or pipelines, used when baking reflection and light probes.
 	DisableOutlines bool
 	// ClusterConfig configures the internal render3d.ClusteredLightSystem used for unshadowed point and spot lights; the zero value uses render3d.DefaultClusterConfig() (and falls back automatically to the uniform-buffer fallback path if the device's MaxStorageBufferBindingSize cannot fit the default storage buffers).
@@ -1051,10 +1085,13 @@ type Renderer struct {
 	drawLayout *gpu.BindGroupLayout
 	// texLayout is the material bind group at BaseColorGroup: the base color, metallic-roughness, occlusion and emissive textures, each followed by its sampler.
 	texLayout *gpu.BindGroupLayout
-	// featureTexLayout and featureNormalTexLayout extend texLayout / normalTexLayout lazily with MaterialFeatureUniform when a part enables rim, backlight or anisotropy.
+	// featureTexLayout and featureNormalTexLayout extend texLayout / normalTexLayout lazily with SceneMaterialFeatures when a part enables rim, backlight, anisotropy, sheen or subsurface.
 	featureTexLayout       *gpu.BindGroupLayout
 	featureNormalTexLayout *gpu.BindGroupLayout
-	terrainLayout          *gpu.BindGroupLayout
+	// featureLobeTexLayout and featureLobeNormalTexLayout add a lobe map array and its sampler to them lazily when a part's sheen or subsurface samples textures (lobemaps.go).
+	featureLobeTexLayout       *gpu.BindGroupLayout
+	featureLobeNormalTexLayout *gpu.BindGroupLayout
+	terrainLayout              *gpu.BindGroupLayout
 	// terrainIDLayout is the terrainObjectIDGroup layout of the ShadingObjectID terrain pipeline (ensureTerrainObjectIDGroups).
 	terrainIDLayout    *gpu.BindGroupLayout
 	outlineEnvLayout   *gpu.BindGroupLayout
@@ -1070,8 +1107,10 @@ type Renderer struct {
 	featureColoredPipes       [litPipelineIDs]*gpu.Pipeline
 	featureNormalPipes        [litPipelineIDs]*gpu.Pipeline
 	featureNormalColoredPipes [litPipelineIDs]*gpu.Pipeline
-	outlinePipes              [2][2]*gpu.Pipeline
-	terrainPipes              [shadingCount]*gpu.Pipeline
+	// featureLobePipes holds the lobe-mapped variants of the four, indexed by featurePipeVariant.
+	featureLobePipes [4][litPipelineIDs]*gpu.Pipeline
+	outlinePipes     [2][2]*gpu.Pipeline
+	terrainPipes     [shadingCount]*gpu.Pipeline
 	// foliagePipes holds the foliage pipeline of DrawPipeline IDs 0 to 7 and of every other ID a foliage part of the Built uses, for each Shading.
 	foliagePipes [shadingCount][pipelineIDs]*gpu.Pipeline
 	// pipeGroups has bit g set once an uncolored part drawn with pipeline group g was prepared, and coloredPipeGroups once a colored part in group g was prepared, so SetShading makes the matching groups for the new shading too.
@@ -1192,7 +1231,7 @@ type Renderer struct {
 	drawScratch            [render3d.PBRDrawUniformSize]byte
 	transDrawScratch       [sceneTransDrawUniformSize]byte
 	probeScratch           [render3d.ProbeIBLUniformSize]byte
-	featureScratch         [render3d.MaterialFeatureUniformSize]byte
+	featureScratch         [featureUniformSize]byte
 	outlineScratch         [outlineUniformSize]byte
 	outlineViewportScratch [outlineViewportUniformSize]byte
 	dirShadowScratch       []byte
@@ -2991,10 +3030,12 @@ func featureLitShader(fallback, linearOutput, colored bool) (src, suffix string)
 	return src, suffix
 }
 
-// ensureFeaturePipelineGroups lazily creates the lit feature-enabled pipeline variants (rim, backlight, anisotropy) for every pipeline group whose bit is set in groups, for the requested vertex-color and normal-map combination.
-func (r *Renderer) ensureFeaturePipelineGroups(groups uint16, colored, normalMapped bool) error {
+// ensureFeaturePipelineGroups lazily creates the lit feature-enabled pipeline variants (rim, backlight, anisotropy, sheen, subsurface) for every pipeline group whose bit is set in groups, for the requested vertex-color, normal-map and lobe-map combination.
+func (r *Renderer) ensureFeaturePipelineGroups(groups uint16, colored, normalMapped, lobeMapped bool) error {
 	var dst *[litPipelineIDs]*gpu.Pipeline
 	switch {
+	case lobeMapped:
+		dst = &r.featureLobePipes[featurePipeVariant(colored, normalMapped)]
 	case colored && normalMapped:
 		dst = &r.featureNormalColoredPipes
 	case colored:
@@ -3014,7 +3055,12 @@ func (r *Renderer) ensureFeaturePipelineGroups(groups uint16, colored, normalMap
 		return nil
 	}
 	var matLayout *gpu.BindGroupLayout
-	if normalMapped {
+	if lobeMapped {
+		var err error
+		if matLayout, err = r.ensureFeatureLobeTexLayout(normalMapped); err != nil {
+			return err
+		}
+	} else if normalMapped {
 		if err := r.ensureFeatureNormalTexLayout(); err != nil {
 			return err
 		}
@@ -3028,6 +3074,13 @@ func (r *Renderer) ensureFeaturePipelineGroups(groups uint16, colored, normalMap
 	label, opts := r.label, r.opts
 	fallback := r.clustered != nil && r.clustered.IsFallback()
 	src, suffix := featureLitShader(fallback, opts.LinearOutput, colored)
+	if lobeMapped {
+		var err error
+		if src, err = lobeMappedFeaturesWGSL(src, normalMapped); err != nil {
+			return err
+		}
+		suffix += ".lobemaps"
+	}
 	if normalMapped {
 		var err error
 		src, err = normalMappedFeaturesWGSL(src, colored)
@@ -4335,6 +4388,7 @@ func (r *Renderer) prepare(cam *scene3d.Camera, lights render3d.LightRig, localL
 	var groups, coloredGroups uint16
 	var unlitGroups, unlitColoredGroups, normalGroups, normalColoredGroups uint16
 	var featureGroups, featureColoredGroups, featureNormalGroups, featureNormalColoredGroups uint16
+	var featureLobeGroups [4]uint16
 	for _, hSlot := range r.activeHandles {
 		he := &r.handles[hSlot]
 		he.preparedSeq = r.planSeq
@@ -4411,6 +4465,8 @@ func (r *Renderer) prepare(cam *scene3d.Camera, lights render3d.LightRig, localL
 			if drawsFeatures(&p.Material) && !pr.trans && pr.draw.lm == nil {
 				pipeline |= featurePipelineBit
 				switch {
+				case drawsLobeMaps(&p.Material):
+					featureLobeGroups[featurePipeVariant(pipeline&coloredPipelineBit != 0, pipeline&normalMapPipelineBit != 0)] |= gBit
 				case pipeline&coloredPipelineBit != 0 && pipeline&normalMapPipelineBit != 0:
 					featureNormalColoredGroups |= gBit
 				case pipeline&coloredPipelineBit != 0:
@@ -4482,23 +4538,31 @@ func (r *Renderer) prepare(cam *scene3d.Camera, lights render3d.LightRig, localL
 	r.normalPipeGroups |= normalGroups
 	r.normalColoredPipeGroups |= normalColoredGroups
 	if featureGroups != 0 {
-		if err := r.ensureFeaturePipelineGroups(featureGroups, false, false); err != nil {
+		if err := r.ensureFeaturePipelineGroups(featureGroups, false, false, false); err != nil {
 			return render3d.RenderStats{}, fmt.Errorf("scenemodel: feature pipelines: %w", err)
 		}
 	}
 	if featureColoredGroups != 0 {
-		if err := r.ensureFeaturePipelineGroups(featureColoredGroups, true, false); err != nil {
+		if err := r.ensureFeaturePipelineGroups(featureColoredGroups, true, false, false); err != nil {
 			return render3d.RenderStats{}, fmt.Errorf("scenemodel: colored feature pipelines: %w", err)
 		}
 	}
 	if featureNormalGroups != 0 {
-		if err := r.ensureFeaturePipelineGroups(featureNormalGroups, false, true); err != nil {
+		if err := r.ensureFeaturePipelineGroups(featureNormalGroups, false, true, false); err != nil {
 			return render3d.RenderStats{}, fmt.Errorf("scenemodel: normal-mapped feature pipelines: %w", err)
 		}
 	}
 	if featureNormalColoredGroups != 0 {
-		if err := r.ensureFeaturePipelineGroups(featureNormalColoredGroups, true, true); err != nil {
+		if err := r.ensureFeaturePipelineGroups(featureNormalColoredGroups, true, true, false); err != nil {
 			return render3d.RenderStats{}, fmt.Errorf("scenemodel: colored normal-mapped feature pipelines: %w", err)
+		}
+	}
+	for v, g := range featureLobeGroups {
+		if g == 0 {
+			continue
+		}
+		if err := r.ensureFeaturePipelineGroups(g, v&1 != 0, v&2 != 0, true); err != nil {
+			return render3d.RenderStats{}, fmt.Errorf("scenemodel: lobe-mapped feature pipelines: %w", err)
 		}
 	}
 	if err := r.prepareTerrains(cam, probeSet, skyCube, skyTex, envIBL, writeGPU); err != nil {
@@ -4575,7 +4639,10 @@ func (r *Renderer) prepare(cam *scene3d.Camera, lights render3d.LightRig, localL
 		if pr.trans {
 			drawEncoded = encodeTransDrawUniform(r.transDrawScratch[:], &u, &p.Material)
 		} else {
-			drawEncoded = encodePartDrawUniform(&u, &p.Material, r.drawScratch[:])
+			if name := p.Material.Toon.FaceShadow.Node; name != pr.faceName || pr.faceNode == nil {
+				pr.faceNode, pr.faceName = toonFaceNode(d.Node, name), name
+			}
+			drawEncoded = encodePartDrawUniform(&u, &p.Material, pr.faceNode, r.drawScratch[:])
 		}
 		hSlot, _ := splitDrawItemID(rd.ID)
 		r.tagDecalOwner(drawEncoded, d.Object, r.handles[hSlot].isBase)
@@ -5195,7 +5262,7 @@ func (r *Renderer) drawResolved(pass *gpu.RenderPass, st *drawState, rd render3d
 		st.setLightGroup(pass, r.sceneGroup)
 		if isFeature && id&unlitPipeline == 0 && r.shading == ShadingLit {
 			if isNormal && mat.featureNormalGroup != nil && mesh.tangents != nil {
-				if pipe := r.featureNormalColoredPipes[litPipeIndex(id)]; pipe != nil {
+				if pipe := r.featurePipe(mat, true, true, litPipeIndex(id)); pipe != nil {
 					st.setPipeline(pass, r.blendPipeline(pipe, pr.part.Material.Blend))
 					pass.SetBindGroup(render3d.PBRDrawGroup, pr.draw.group)
 					pass.SetBindGroup(BaseColorGroup, mat.featureNormalGroup)
@@ -5205,7 +5272,7 @@ func (r *Renderer) drawResolved(pass *gpu.RenderPass, st *drawState, rd render3d
 				}
 			}
 			if mat.featureGroup != nil {
-				if pipe := r.featureColoredPipes[litPipeIndex(id)]; pipe != nil {
+				if pipe := r.featurePipe(mat, true, false, litPipeIndex(id)); pipe != nil {
 					st.setPipeline(pass, r.blendPipeline(pipe, pr.part.Material.Blend))
 					pass.SetBindGroup(render3d.PBRDrawGroup, pr.draw.group)
 					pass.SetBindGroup(BaseColorGroup, mat.featureGroup)
@@ -5240,7 +5307,7 @@ func (r *Renderer) drawResolved(pass *gpu.RenderPass, st *drawState, rd render3d
 	st.setLightGroup(pass, r.sceneGroup)
 	if isFeature && id&unlitPipeline == 0 && r.shading == ShadingLit {
 		if isNormal && mat.featureNormalGroup != nil && mesh.tangents != nil {
-			if pipe := r.featureNormalPipes[litPipeIndex(id)]; pipe != nil {
+			if pipe := r.featurePipe(mat, false, true, litPipeIndex(id)); pipe != nil {
 				st.setPipeline(pass, r.blendPipeline(pipe, pr.part.Material.Blend))
 				pass.SetBindGroup(render3d.PBRDrawGroup, pr.draw.group)
 				pass.SetBindGroup(BaseColorGroup, mat.featureNormalGroup)
@@ -5250,7 +5317,7 @@ func (r *Renderer) drawResolved(pass *gpu.RenderPass, st *drawState, rd render3d
 			}
 		}
 		if mat.featureGroup != nil {
-			if pipe := r.featurePipes[litPipeIndex(id)]; pipe != nil {
+			if pipe := r.featurePipe(mat, false, false, litPipeIndex(id)); pipe != nil {
 				st.setPipeline(pass, r.blendPipeline(pipe, pr.part.Material.Blend))
 				pass.SetBindGroup(render3d.PBRDrawGroup, pr.draw.group)
 				pass.SetBindGroup(BaseColorGroup, mat.featureGroup)
@@ -5869,6 +5936,10 @@ func (r *Renderer) Close() error {
 				err = errors.Join(err, sm.featureBuf.Close())
 				sm.featureBuf = nil
 			}
+			if lm := sm.lobeMaps; lm != nil {
+				err = errors.Join(err, lm.tex.Close())
+				sm.lobeMaps = nil
+			}
 			if sm.outlineGroup != nil {
 				err = errors.Join(err, sm.outlineGroup.Close())
 				sm.outlineGroup = nil
@@ -5946,7 +6017,7 @@ func (r *Renderer) Close() error {
 			}
 		}
 	}
-	for _, set := range [4]*[litPipelineIDs]*gpu.Pipeline{&r.featurePipes, &r.featureColoredPipes, &r.featureNormalPipes, &r.featureNormalColoredPipes} {
+	for _, set := range [8]*[litPipelineIDs]*gpu.Pipeline{&r.featurePipes, &r.featureColoredPipes, &r.featureNormalPipes, &r.featureNormalColoredPipes, &r.featureLobePipes[0], &r.featureLobePipes[1], &r.featureLobePipes[2], &r.featureLobePipes[3]} {
 		for _, p := range set {
 			if p != nil {
 				err = errors.Join(err, p.Close())
@@ -6048,7 +6119,7 @@ func (r *Renderer) Close() error {
 	if r.ssaoSampler != nil {
 		err = errors.Join(err, r.ssaoSampler.Close())
 	}
-	for _, l := range []*gpu.BindGroupLayout{r.drawLayout, r.transDrawLayout, r.transCopyLayout, r.texLayout, r.featureTexLayout, r.normalTexLayout, r.featureNormalTexLayout, r.sceneLayout, r.skyLayout, r.outlineEnvLayout, r.outlineMatLayout} {
+	for _, l := range []*gpu.BindGroupLayout{r.drawLayout, r.transDrawLayout, r.transCopyLayout, r.texLayout, r.featureTexLayout, r.normalTexLayout, r.featureNormalTexLayout, r.featureLobeTexLayout, r.featureLobeNormalTexLayout, r.sceneLayout, r.skyLayout, r.outlineEnvLayout, r.outlineMatLayout} {
 		if l != nil {
 			err = errors.Join(err, l.Close())
 		}

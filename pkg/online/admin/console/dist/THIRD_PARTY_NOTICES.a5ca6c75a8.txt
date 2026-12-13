@@ -448,8 +448,8 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 
 END OF TERMS AND CONDITIONS
 
-github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261209102352-81128a998b76
-------------------------------------------------------------------------------
+github.com/nsgo-dev/nsgo v0.6.0
+-------------------------------
 
 LICENSE
 
@@ -1219,7 +1219,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-golang.org/x/net v0.63.0
+golang.org/x/net v0.64.0
 ------------------------
 
 LICENSE

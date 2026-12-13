@@ -101,7 +101,7 @@
           "type": "boolean"
         },
         "shader": {
-          "description": "Shader is an optional slash-separated path, relative to the project root, to a custom .wgsl or .kage shader; a material that sets it may not set the built-in PBR fields (texture, procedural, metallic, clearcoat, clearcoatRoughness, roughness, transmission, ior, emissive, unlit, the maps, heightMap, shading, toon, outline, rim, backlight, anisotropy and vertexColors).",
+          "description": "Shader is an optional slash-separated path, relative to the project root, to a custom .wgsl or .kage shader; a material that sets it may not set the built-in PBR fields (texture, procedural, metallic, clearcoat, clearcoatRoughness, roughness, transmission, ior, emissive, unlit, the maps, heightMap, shading, toon, outline, rim, backlight, anisotropy, sheen, subsurface and vertexColors).",
           "type": "string"
         },
         "params": {
@@ -231,6 +231,22 @@
               "$ref": "#/definitions/AnisotropySettings"
             }
           ]
+        },
+        "sheen": {
+          "description": "Sheen holds an optional sheen layer for lit 3D surfaces.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SheenSettings"
+            }
+          ]
+        },
+        "subsurface": {
+          "description": "Subsurface holds optional subsurface scattering for lit 3D surfaces.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SubsurfaceSettings"
+            }
+          ]
         }
       },
       "required": [
@@ -352,6 +368,33 @@
             },
             "space": {
               "description": "Space selects \"screen\" (width in pixels at the render target's height, default when empty) or \"world\" (width in world units).",
+              "type": "string"
+            },
+            "widthVertexChannel": {
+              "description": "WidthVertexChannel scales Width at each vertex by one channel of the mesh's vertex colors (a glTF model's COLOR_0): \"r\", \"g\", \"b\" or \"a\"; empty is none. Where it is 0 the surface draws no outline, which hides lines along seams and creases.",
+              "type": "string"
+            },
+            "widthMap": {
+              "description": "WidthMap scales Width at each vertex by one channel of an image sampled at the vertex's texture coordinates.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/OutlineWidthMap"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "OutlineWidthMap": {
+          "description": "OutlineWidthMap names the image an outline's width is scaled by, such as MToon's outlineWidthMultiplyTexture.",
+          "type": "object",
+          "properties": {
+            "texture": {
+              "description": "Texture is the slash-separated path to the image, relative to the project root, read as linear data; empty is none.",
+              "type": "string"
+            },
+            "channel": {
+              "description": "Channel is the image channel read: \"r\" (the default when empty), \"g\", \"b\" or \"a\".",
               "type": "string"
             }
           },
@@ -486,6 +529,52 @@
           },
           "additionalProperties": false
         },
+        "SheenSettings": {
+          "description": "SheenSettings contains the optional sheen layer of a lit 3D material: the soft glow at grazing angles of velvet, felt, feathers and fur, shaded as glTF's KHR_materials_sheen.",
+          "type": "object",
+          "properties": {
+            "color": {
+              "description": "Color is a CSS color parsed with core.ParseColor (sRGB converted to linear light); empty is white.",
+              "type": "string"
+            },
+            "strength": {
+              "description": "Strength scales the sheen color, from 0 to 1; nil is 1.",
+              "type": "number",
+              "minimum": -3.4028234663852886e+38,
+              "maximum": 3.4028234663852886e+38
+            },
+            "roughness": {
+              "description": "Roughness is the sheen roughness from 0 to 1, from a tight rim (0) to a broad haze (1); nil is DefaultSheenRoughness.",
+              "type": "number",
+              "minimum": -3.4028234663852886e+38,
+              "maximum": 3.4028234663852886e+38
+            }
+          },
+          "additionalProperties": false
+        },
+        "SubsurfaceSettings": {
+          "description": "SubsurfaceSettings contains the optional subsurface scattering of a lit 3D material, for skin, wax, fruit and leaves: a fraction of the diffuse light enters the surface and comes back tinted and spread, imported and exported as glTF's KHR_materials_diffuse_transmission and KHR_materials_volume.",
+          "type": "object",
+          "properties": {
+            "amount": {
+              "description": "Amount is the fraction of diffuse light that scatters, from 0 to 1.",
+              "type": "number",
+              "minimum": -3.4028234663852886e+38,
+              "maximum": 3.4028234663852886e+38
+            },
+            "color": {
+              "description": "Color is a CSS color tinting the scattered light, parsed with core.ParseColor (sRGB converted to linear light); empty is white.",
+              "type": "string"
+            },
+            "radius": {
+              "description": "Radius is how far light travels under the surface, in scene units, 0 or more, kept as glTF's KHR_materials_volume attenuationDistance: 0 is a thin surface such as a leaf or paper, which passes the scattered light to its other side, and above 0 a solid one, whose scattered light wraps past the edge of the lit side.",
+              "type": "number",
+              "minimum": -3.4028234663852886e+38,
+              "maximum": 3.4028234663852886e+38
+            }
+          },
+          "additionalProperties": false
+        },
         "TextureMap": {
           "description": "TextureMap names an optional image map and its scalar control.",
           "type": "object",
@@ -502,6 +591,45 @@
             },
             "strength": {
               "description": "Strength scales an emission map's output, 0 or more; nil is 1.",
+              "type": "number",
+              "minimum": -3.4028234663852886e+38,
+              "maximum": 3.4028234663852886e+38
+            }
+          },
+          "additionalProperties": false
+        },
+        "ToonFaceShadowSettings": {
+          "description": "ToonFaceShadowSettings draws a toon face's shadow from a threshold map, as anime faces are, so the nose, lips and cheeks do not break the shadow into fragments as the light moves.",
+          "type": "object",
+          "properties": {
+            "texture": {
+              "description": "Texture is the slash-separated path, relative to the project root, of the threshold map, read from its red channel as linear data: each texel holds the light's angle around the head's up axis, from 0 straight ahead to 1 straight behind, at which the point falls into shadow for a light on the head's right; a light on its left reads the map mirrored in U.",
+              "type": "string"
+            },
+            "forward": {
+              "description": "Forward is the direction the head faces, in the space of Node, or of the object's own node when Node is empty; unset, a glTF character's +Z.",
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -3.4028234663852886e+38,
+                "maximum": 3.4028234663852886e+38
+              }
+            },
+            "right": {
+              "description": "Right is the head's right-hand direction, in the same space as Forward and not parallel to it; unset, a glTF character's -X.",
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -3.4028234663852886e+38,
+                "maximum": 3.4028234663852886e+38
+              }
+            },
+            "node": {
+              "description": "Node names the node whose axes Forward and Right are given in, such as a skinned face's head bone: the nearest node of that name, searched below the node that draws the face, then below each of its ancestors.",
+              "type": "string"
+            },
+            "smoothness": {
+              "description": "Smoothness softens the shadow's edge, in the map's units on each side of it, from 0 (hard) to 0.5.",
               "type": "number",
               "minimum": -3.4028234663852886e+38,
               "maximum": 3.4028234663852886e+38
@@ -540,6 +668,38 @@
             "shadowColor": {
               "description": "ShadowColor is a CSS color: the share of each light the darkest band, and a cast shadow, still receives, so shadows take a hue instead of only the ambient light; empty is black, no light.",
               "type": "string"
+            },
+            "shadowColorKeyOnly": {
+              "description": "ShadowColorKeyOnly gives the ShadowColor share to the key light alone, the first directional light, so other lights, such as a back rim light, add nothing to a surface they do not reach; false gives it to every light.",
+              "type": "boolean"
+            },
+            "specular": {
+              "description": "Specular is a CSS color: a stepped highlight that moves with the view, times each light's color; empty draws none.",
+              "type": "string"
+            },
+            "specularSize": {
+              "description": "SpecularSize is the highlight's size from 0 to 1; 0 is unset, drawing 0.5.",
+              "type": "number",
+              "minimum": -3.4028234663852886e+38,
+              "maximum": 3.4028234663852886e+38
+            },
+            "specularSmoothness": {
+              "description": "SpecularSmoothness softens the highlight's edge, from 0 (hard) to 0.5.",
+              "type": "number",
+              "minimum": -3.4028234663852886e+38,
+              "maximum": 3.4028234663852886e+38
+            },
+            "specularStrands": {
+              "description": "SpecularStrands draws the highlight as a band across hair strands that run along the object's local Y axis, an anime angel ring, instead of a spot.",
+              "type": "boolean"
+            },
+            "faceShadow": {
+              "description": "FaceShadow shades a face from an authored shadow threshold map instead of its normals; nil leaves the bands to N·L.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/ToonFaceShadowSettings"
+                }
+              ]
             }
           },
           "additionalProperties": false
@@ -4995,6 +5155,33 @@
         "space": {
           "description": "Space selects \"screen\" (width in pixels at the render target's height, default when empty) or \"world\" (width in world units).",
           "type": "string"
+        },
+        "widthVertexChannel": {
+          "description": "WidthVertexChannel scales Width at each vertex by one channel of the mesh's vertex colors (a glTF model's COLOR_0): \"r\", \"g\", \"b\" or \"a\"; empty is none. Where it is 0 the surface draws no outline, which hides lines along seams and creases.",
+          "type": "string"
+        },
+        "widthMap": {
+          "description": "WidthMap scales Width at each vertex by one channel of an image sampled at the vertex's texture coordinates.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/OutlineWidthMap"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "OutlineWidthMap": {
+      "description": "OutlineWidthMap names the image an outline's width is scaled by, such as MToon's outlineWidthMultiplyTexture.",
+      "type": "object",
+      "properties": {
+        "texture": {
+          "description": "Texture is the slash-separated path to the image, relative to the project root, read as linear data; empty is none.",
+          "type": "string"
+        },
+        "channel": {
+          "description": "Channel is the image channel read: \"r\" (the default when empty), \"g\", \"b\" or \"a\".",
+          "type": "string"
         }
       },
       "additionalProperties": false
@@ -5184,6 +5371,29 @@
           "additionalProperties": {
             "type": "string"
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "SheenSettings": {
+      "description": "SheenSettings contains the optional sheen layer of a lit 3D material: the soft glow at grazing angles of velvet, felt, feathers and fur, shaded as glTF's KHR_materials_sheen.",
+      "type": "object",
+      "properties": {
+        "color": {
+          "description": "Color is a CSS color parsed with core.ParseColor (sRGB converted to linear light); empty is white.",
+          "type": "string"
+        },
+        "strength": {
+          "description": "Strength scales the sheen color, from 0 to 1; nil is 1.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "roughness": {
+          "description": "Roughness is the sheen roughness from 0 to 1, from a tight rim (0) to a broad haze (1); nil is DefaultSheenRoughness.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
         }
       },
       "additionalProperties": false
@@ -5499,6 +5709,29 @@
       },
       "additionalProperties": false
     },
+    "SubsurfaceSettings": {
+      "description": "SubsurfaceSettings contains the optional subsurface scattering of a lit 3D material, for skin, wax, fruit and leaves: a fraction of the diffuse light enters the surface and comes back tinted and spread, imported and exported as glTF's KHR_materials_diffuse_transmission and KHR_materials_volume.",
+      "type": "object",
+      "properties": {
+        "amount": {
+          "description": "Amount is the fraction of diffuse light that scatters, from 0 to 1.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "color": {
+          "description": "Color is a CSS color tinting the scattered light, parsed with core.ParseColor (sRGB converted to linear light); empty is white.",
+          "type": "string"
+        },
+        "radius": {
+          "description": "Radius is how far light travels under the surface, in scene units, 0 or more, kept as glTF's KHR_materials_volume attenuationDistance: 0 is a thin surface such as a leaf or paper, which passes the scattered light to its other side, and above 0 a solid one, whose scattered light wraps past the edge of the lit side.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        }
+      },
+      "additionalProperties": false
+    },
     "TextOffset": {
       "description": "TextOffset is a 2D offset in points, such as a text drop shadow offset.",
       "type": "object",
@@ -5681,6 +5914,45 @@
       ],
       "additionalProperties": false
     },
+    "ToonFaceShadowSettings": {
+      "description": "ToonFaceShadowSettings draws a toon face's shadow from a threshold map, as anime faces are, so the nose, lips and cheeks do not break the shadow into fragments as the light moves.",
+      "type": "object",
+      "properties": {
+        "texture": {
+          "description": "Texture is the slash-separated path, relative to the project root, of the threshold map, read from its red channel as linear data: each texel holds the light's angle around the head's up axis, from 0 straight ahead to 1 straight behind, at which the point falls into shadow for a light on the head's right; a light on its left reads the map mirrored in U.",
+          "type": "string"
+        },
+        "forward": {
+          "description": "Forward is the direction the head faces, in the space of Node, or of the object's own node when Node is empty; unset, a glTF character's +Z.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "right": {
+          "description": "Right is the head's right-hand direction, in the same space as Forward and not parallel to it; unset, a glTF character's -X.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -3.4028234663852886e+38,
+            "maximum": 3.4028234663852886e+38
+          }
+        },
+        "node": {
+          "description": "Node names the node whose axes Forward and Right are given in, such as a skinned face's head bone: the nearest node of that name, searched below the node that draws the face, then below each of its ancestors.",
+          "type": "string"
+        },
+        "smoothness": {
+          "description": "Smoothness softens the shadow's edge, in the map's units on each side of it, from 0 (hard) to 0.5.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        }
+      },
+      "additionalProperties": false
+    },
     "ToonSettings": {
       "description": "ToonSettings contains the optional toon shading controls.",
       "type": "object",
@@ -5712,6 +5984,38 @@
         "shadowColor": {
           "description": "ShadowColor is a CSS color: the share of each light the darkest band, and a cast shadow, still receives, so shadows take a hue instead of only the ambient light; empty is black, no light.",
           "type": "string"
+        },
+        "shadowColorKeyOnly": {
+          "description": "ShadowColorKeyOnly gives the ShadowColor share to the key light alone, the first directional light, so other lights, such as a back rim light, add nothing to a surface they do not reach; false gives it to every light.",
+          "type": "boolean"
+        },
+        "specular": {
+          "description": "Specular is a CSS color: a stepped highlight that moves with the view, times each light's color; empty draws none.",
+          "type": "string"
+        },
+        "specularSize": {
+          "description": "SpecularSize is the highlight's size from 0 to 1; 0 is unset, drawing 0.5.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "specularSmoothness": {
+          "description": "SpecularSmoothness softens the highlight's edge, from 0 (hard) to 0.5.",
+          "type": "number",
+          "minimum": -3.4028234663852886e+38,
+          "maximum": 3.4028234663852886e+38
+        },
+        "specularStrands": {
+          "description": "SpecularStrands draws the highlight as a band across hair strands that run along the object's local Y axis, an anime angel ring, instead of a spot.",
+          "type": "boolean"
+        },
+        "faceShadow": {
+          "description": "FaceShadow shades a face from an authored shadow threshold map instead of its normals; nil leaves the bands to N·L.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ToonFaceShadowSettings"
+            }
+          ]
         }
       },
       "additionalProperties": false
