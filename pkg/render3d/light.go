@@ -1802,6 +1802,10 @@ type PBRMaterial struct {
 	Transmission float32
 	// IOR is the dielectric index of refraction (>= 1.0); zero defaults to 1.5 (F0 = 0.04).
 	IOR float32
+	// Retroreflection blends the base specular lobe toward retroreflection (KHR_materials_retroreflection) in [0, 1]; zero disables retroreflection.
+	Retroreflection float32
+	// EnergyCompensation enables Fdez-Agüera / Turquin / Filament multi-scattering GGX energy compensation on the specular lobe (zero value preserves legacy single-scattering evaluation).
+	EnergyCompensation bool
 	// Rim adds optional per-light Fresnel edge lighting on lit surfaces; a zero Amount disables it.
 	Rim RimFeature
 	// Backlight adds optional wrapped back-face diffuse lighting in linear RGB; a zero Color disables it.
@@ -1901,6 +1905,10 @@ type PBRDrawUniform struct {
 	FlatShading bool
 	// Dithering applies 8-bit output debanding, encoded in bit 22 ([DrawFlagDithering]) of visibility.y.
 	Dithering bool
+	// Retroreflection blends the base specular lobe toward retroreflection (KHR_materials_retroreflection) in [0, 1], encoded in PBRParams.Z (offset by +2 when EnergyCompensation is enabled).
+	Retroreflection float32
+	// EnergyCompensation enables Filament-style multi-scattering GGX energy compensation, encoded by offsetting PBRParams.Z by +2.
+	EnergyCompensation bool
 }
 
 // NewPBRDrawUniform constructs a [PBRDrawUniform] from an object-to-world model matrix and a [PBRMaterial],
@@ -1937,6 +1945,8 @@ func NewPBRDrawUniform(model math3d.Mat4, mat PBRMaterial) PBRDrawUniform {
 		NoToneMap:          mat.NoToneMap,
 		FlatShading:        mat.FlatShading,
 		Dithering:          mat.Dithering,
+		Retroreflection:    clamp01(finiteOrZero(mat.Retroreflection)),
+		EnergyCompensation: mat.EnergyCompensation,
 	}
 }
 
@@ -1954,10 +1964,17 @@ func (u *PBRDrawUniform) Encode(dst []byte) []byte {
 	binary.LittleEndian.PutUint32(dst[132:136], math.Float32bits(u.BaseColor.Y))
 	binary.LittleEndian.PutUint32(dst[136:140], math.Float32bits(u.BaseColor.Z))
 	binary.LittleEndian.PutUint32(dst[140:144], math.Float32bits(u.BaseColor.W))
-	binary.LittleEndian.PutUint32(dst[144:148], math.Float32bits(u.PBRParams.X))
-	binary.LittleEndian.PutUint32(dst[148:152], math.Float32bits(u.PBRParams.Y))
-	binary.LittleEndian.PutUint32(dst[152:156], math.Float32bits(u.PBRParams.Z))
-	binary.LittleEndian.PutUint32(dst[156:160], math.Float32bits(u.PBRParams.W))
+	pbrParams := u.PBRParams
+	retro := clamp01(finiteOrZero(u.Retroreflection))
+	if u.EnergyCompensation {
+		pbrParams.Z = 2 + retro
+	} else if retro > 0 {
+		pbrParams.Z = retro
+	}
+	binary.LittleEndian.PutUint32(dst[144:148], math.Float32bits(pbrParams.X))
+	binary.LittleEndian.PutUint32(dst[148:152], math.Float32bits(pbrParams.Y))
+	binary.LittleEndian.PutUint32(dst[152:156], math.Float32bits(pbrParams.Z))
+	binary.LittleEndian.PutUint32(dst[156:160], math.Float32bits(pbrParams.W))
 	emissiveW := u.Emissive.W
 	if u.UVRotation != 0 {
 		if rot := wrapUVRotation(u.UVRotation); rot != 0 {
@@ -2503,14 +2520,79 @@ func EvaluatePBR(n, v, l math3d.Vec3, mat PBRMaterial) math3d.Vec3 {
 	}
 
 	dv := d * vis
+	spec := math3d.Vec3{X: dv * f.X, Y: dv * f.Y, Z: dv * f.Z}
+
+	if retro := clamp01(finiteOrZero(mat.Retroreflection)); retro > 0 {
+		rView := n.Scale(2 * n.Dot(v)).Sub(v)
+		hRetroRaw := rView.Add(l)
+		var specRetro math3d.Vec3
+		if hrLen2 := hRetroRaw.LenSq(); hrLen2 > 1e-8 {
+			hRetro := hRetroRaw.Scale(float32(1.0 / math.Sqrt(float64(hrLen2))))
+			ndothR := max(n.Dot(hRetro), float32(0))
+			ldothR := max(l.Dot(hRetro), float32(0))
+			var dR, visR float32
+			if anisoS != 0 {
+				at, ab := anisotropyAlphas(mat.Roughness, anisoS)
+				tVec := AnisotropyTangent(n, mat.Tangent, mat.Anisotropy.Rotation)
+				bVec := n.Cross(tVec)
+				tdothR := tVec.Dot(hRetro)
+				bdothR := bVec.Dot(hRetro)
+				a2Aniso := at * ab
+				fx := ab * tdothR
+				fy := at * bdothR
+				fz := a2Aniso * ndothR
+				fDot := max(fx*fx+fy*fy+fz*fz, float32(1e-12))
+				w2 := a2Aniso / fDot
+				dR = a2Aniso * w2 * w2 / pi
+
+				tdotvR := tVec.Dot(rView)
+				bdotvR := bVec.Dot(rView)
+				tdotl := tVec.Dot(l)
+				bdotl := bVec.Dot(l)
+				gvR := ndotl * float32(math.Sqrt(float64(at*tdotvR*at*tdotvR+ab*bdotvR*ab*bdotvR+ndotv*ndotv)))
+				glR := ndotv * float32(math.Sqrt(float64(at*tdotl*at*tdotl+ab*bdotl*ab*bdotl+ndotl*ndotl)))
+				visR = float32(0.5) / max(gvR+glR, float32(1e-6))
+			} else {
+				denomR := ndothR*ndothR*(a2-1) + 1
+				dR = a2 / (pi * denomR * denomR)
+				gvR := ndotl * float32(math.Sqrt(float64(ndotv*ndotv*(1-a2)+a2)))
+				glR := ndotv * float32(math.Sqrt(float64(ndotl*ndotl*(1-a2)+a2)))
+				visR = float32(0.5) / max(gvR+glR, float32(1e-6))
+			}
+			tR := clamp01(1 - ldothR)
+			tR2 := tR * tR
+			tR5 := tR2 * tR2 * tR
+			dvR := dR * visR
+			specRetro = math3d.Vec3{
+				X: dvR * (f0.X + (1-f0.X)*tR5),
+				Y: dvR * (f0.Y + (1-f0.Y)*tR5),
+				Z: dvR * (f0.Z + (1-f0.Z)*tR5),
+			}
+		}
+		spec = math3d.Vec3{
+			X: spec.X + (specRetro.X-spec.X)*retro,
+			Y: spec.Y + (specRetro.Y-spec.Y)*retro,
+			Z: spec.Z + (specRetro.Z-spec.Z)*retro,
+		}
+	}
+	if mat.EnergyCompensation {
+		dfg := DFGMultiscatterApprox(r, ndotv)
+		comp := EnergyCompensation(f0, dfg[1])
+		spec = math3d.Vec3{
+			X: spec.X * comp.X,
+			Y: spec.Y * comp.Y,
+			Z: spec.Z * comp.Z,
+		}
+	}
+
 	invPi := (1 - m) * (1 - tr) / pi
 	if ssA := sanitizeUnit(mat.Subsurface.Amount); ssA > 0 {
 		invPi *= 1 - ssA
 	}
 	res := math3d.Vec3{
-		X: (1-f.X)*mat.BaseColor.X*invPi + dv*f.X,
-		Y: (1-f.Y)*mat.BaseColor.Y*invPi + dv*f.Y,
-		Z: (1-f.Z)*mat.BaseColor.Z*invPi + dv*f.Z,
+		X: (1-f.X)*mat.BaseColor.X*invPi + spec.X,
+		Y: (1-f.Y)*mat.BaseColor.Y*invPi + spec.Y,
+		Z: (1-f.Z)*mat.BaseColor.Z*invPi + spec.Z,
 	}
 	if sheenActive(mat.Sheen) {
 		sr := sanitizeUnit(mat.Sheen.Roughness)
