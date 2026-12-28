@@ -19,6 +19,7 @@ const (
 	extMaterialsIridescence         = "KHR_materials_iridescence"
 	extMaterialsDispersion          = "KHR_materials_dispersion"
 	extMaterialsDisplacement        = "KHR_materials_displacement"
+	extMaterialsRetroreflection     = "KHR_materials_retroreflection"
 )
 
 // Sheen represents the Khronos KHR_materials_sheen material extension, a sheen layer over the base material for cloth-like surfaces.
@@ -106,6 +107,14 @@ type Displacement struct {
 	// Offset is displacementGeometryOffset in mesh units (default 0).
 	Offset float32
 	// Texture is displacementGeometryTexture (optional, linear; red is the height).
+	Texture *TextureRef
+}
+
+// Retroreflection represents the KHR_materials_retroreflection material extension: specular light reflected back toward the incident light direction, as on road signs, safety tape, and cat's-eye reflectors.
+type Retroreflection struct {
+	// Factor is retroreflectionFactor in [0, 1] (default 0, standard specular reflection). Multiplied by Texture's red channel when present.
+	Factor float32
+	// Texture is retroreflectionTexture (optional, linear; red channel modulates Factor).
 	Texture *TextureRef
 }
 
@@ -228,6 +237,11 @@ type rawTransmissionExt struct {
 	TransmissionTexture json.RawMessage `json:"transmissionTexture"`
 }
 
+type rawRetroreflectionExt struct {
+	RetroreflectionFactor  json.RawMessage `json:"retroreflectionFactor"`
+	RetroreflectionTexture json.RawMessage `json:"retroreflectionTexture"`
+}
+
 func (d *Document) parseMaterialExtensions(mat *Material, matIdx int, exts map[string]json.RawMessage) error {
 	if len(exts) == 0 {
 		return nil
@@ -301,6 +315,13 @@ func (d *Document) parseMaterialExtensions(mat *Material, matIdx int, exts map[s
 			return fmt.Errorf("gltf: material %d %w", matIdx, err)
 		}
 		mat.Displacement = disp
+	}
+	if raw, ok := exts[extMaterialsRetroreflection]; ok {
+		rr, err := d.parseRetroreflectionExt(raw)
+		if err != nil {
+			return fmt.Errorf("gltf: material %d %w", matIdx, err)
+		}
+		mat.Retroreflection = rr
 	}
 	if raw, ok := exts[ExtVRMCMaterialsMToon]; ok {
 		mt, err := d.parseMToonExt(raw)
@@ -686,4 +707,23 @@ func (d *Document) parseTransmissionExt(extData json.RawMessage) (*Transmission,
 		return nil, err
 	}
 	return &tr, nil
+}
+
+func (d *Document) parseRetroreflectionExt(extData json.RawMessage) (*Retroreflection, error) {
+	if !isJSONObject(extData) {
+		return nil, fmt.Errorf("%s must be a JSON object", extMaterialsRetroreflection)
+	}
+	var raw rawRetroreflectionExt
+	if err := json.Unmarshal(extData, &raw); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", extMaterialsRetroreflection, err)
+	}
+	var rr Retroreflection
+	var err error
+	if rr.Factor, err = parseExtUnit(extMaterialsRetroreflection, "retroreflectionFactor", raw.RetroreflectionFactor, 0); err != nil {
+		return nil, err
+	}
+	if rr.Texture, err = d.parseExtTextureRef(extMaterialsRetroreflection, "retroreflectionTexture", raw.RetroreflectionTexture, false); err != nil {
+		return nil, err
+	}
+	return &rr, nil
 }
