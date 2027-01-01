@@ -37,11 +37,15 @@ concurrency:
 permissions:
   contents: read
 
+# On Blacksmith's Linux machines GOCACHEPROG serves Go's build cache from one every branch and pull request of the repository writes to, so a release, which signs and publishes what it builds, compiles everything itself.
+env:
+  GOCACHEPROG: ""
+
 jobs:
   meta:
     name: Resolve version and release notes
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 10
     outputs:
       mode: ${{ steps.resolve.outputs.mode }}
@@ -212,6 +216,7 @@ jobs:
         # Windows runs the suite several times more slowly than Linux, mostly in pkg/editor, so it splits: pkg/editor by test name, and the other packages dealt alternately into four shards.
         include:
           - os: ubuntu-24.04
+            runner: blacksmith-8vcpu-ubuntu-2404
             shard: ""
           - os: macos-15
             shard: ""
@@ -227,8 +232,8 @@ jobs:
             shard: packages 3/4
           - os: windows-2025
             shard: packages 4/4
-    # NSGO_WINDOWS_RUNNER (cirun-windows) moves the Windows shards to GCP Spot VMs, as in ci.yml; unset, they stay on the hosted windows-2025.
-    runs-on: ${{ matrix.os == 'windows-2025' && vars.NSGO_WINDOWS_RUNNER && format('{0}--{1}', vars.NSGO_WINDOWS_RUNNER, github.run_id) || matrix.os }}
+    # Linux runs on Blacksmith (matrix.runner); the job's name keeps the system's. NSGO_WINDOWS_RUNNER (cirun-windows) moves the Windows shards to GCP Spot VMs, as in ci.yml; unset, they stay on the hosted windows-2025.
+    runs-on: ${{ matrix.os == 'windows-2025' && vars.NSGO_WINDOWS_RUNNER && format('{0}--{1}', vars.NSGO_WINDOWS_RUNNER, github.run_id) || matrix.runner || matrix.os }}
     # Over the last 5 to 10 releases macOS took at most 88 minutes, Linux 60 and a Windows shard 34.
     timeout-minutes: ${{ matrix.os == 'macos-15' && 120 || matrix.os == 'ubuntu-24.04' && 75 || 50 }}
     steps:
@@ -293,7 +298,7 @@ jobs:
     name: Build and vet
     needs: meta
     if: needs.meta.outputs.mode != 'check'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-8vcpu-ubuntu-2404
     timeout-minutes: 120
     steps:
       - name: Check out
@@ -365,7 +370,7 @@ jobs:
     # so templates may intentionally pin the next game's pseudo-version. Enforce
     # published semver pins on release tags and existing-tag uploads only.
     if: needs.meta.outputs.mode != 'check'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
       - name: Check out
@@ -426,6 +431,7 @@ jobs:
   editor:
     name: Build Editor (${{ matrix.name }})
     needs: meta
+    # On GitHub's runners, as this job holds a signing key.
     runs-on: ${{ matrix.os }}
     # At most 22 (macOS), 20 (Linux) and 13 (Windows) minutes over the last 15 to 19 runs.
     timeout-minutes: ${{ matrix.name == 'macOS' && 45 || 40 }}
@@ -641,6 +647,7 @@ jobs:
   samples:
     name: Build Cave Run (${{ matrix.name }})
     needs: meta
+    # On GitHub's runners, as this job holds a signing key.
     runs-on: ${{ matrix.os }}
     # At most 11 (macOS) and 12 (cross-platform) minutes over the last 25 to 32 runs.
     timeout-minutes: 30
@@ -1137,7 +1144,7 @@ jobs:
     name: List release smoke templates
     needs: meta
     if: needs.meta.outputs.mode == 'release' || needs.meta.outputs.mode == 'upload'
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
@@ -1175,7 +1182,7 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.template-list.outputs.matrix).include }}
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     steps:
       - name: Set up Go
@@ -1231,7 +1238,7 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.template-list.outputs.matrix).include }}
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     steps:
       - name: Set up Go

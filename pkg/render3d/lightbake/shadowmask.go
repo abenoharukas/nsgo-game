@@ -402,12 +402,13 @@ func BakeShadowmask(scene *Scene, mixedLights []ShadowmaskLight, opts Options) (
 func integrateMixedTexel(rtDirect, rtIndirect *rayTracer, ts *texelSample, rng *texelRNG) (irr, domDir math3d.Vec3, coherence float32) {
 	p := ts.worldPos
 	n := ts.normal
-	fn := ts.faceNormal
+	fn, bias := ts.faceNormal, ts.bias
+	edge := ts.edge()
 	samples := rtDirect.opts.Samples
 	bounces := rtDirect.opts.Bounces
 
 	// Bounce 0: static direct analytical lights only (mixed lights are evaluated in real time).
-	directLight, dirSum, lumSum := rtDirect.evalDirectLights(p, n, fn)
+	directLight, dirSum, lumSum := rtDirect.evalDirectLights(p, n, fn, bias, &edge)
 
 	gridN := int(math.Round(math.Sqrt(float64(samples))))
 	useSquareGrid := gridN > 0 && gridN*gridN == samples
@@ -431,7 +432,7 @@ func integrateMixedTexel(rtDirect, rtIndirect *rayTracer, ts *texelSample, rng *
 
 	for s := range samples {
 		if len(rtDirect.emissives) > 0 {
-			ec, eDir := rtDirect.sampleDirectEmissive(p, n, fn, rng)
+			ec, eDir := rtDirect.sampleDirectEmissive(p, n, fn, bias, &edge, rng)
 			emissiveAccum = emissiveAccum.Add(ec)
 			if rtDirect.opts.Directional {
 				el := luminance(ec)
@@ -441,7 +442,7 @@ func integrateMixedTexel(rtDirect, rtIndirect *rayTracer, ts *texelSample, rng *
 		}
 
 		// Area and soft sun direct NEE for static lights only.
-		ac, aDir, aLum := rtDirect.sampleAreaLights(p, n, fn, rng)
+		ac, aDir, aLum := rtDirect.sampleAreaLights(p, n, fn, bias, &edge, rng)
 		emissiveAccum = emissiveAccum.Add(ac)
 		indDirSum = indDirSum.Add(aDir)
 		indLumSum += aLum
@@ -463,13 +464,15 @@ func integrateMixedTexel(rtDirect, rtIndirect *rayTracer, ts *texelSample, rng *
 			u2 = float32(f2 - math.Floor(f2))
 		}
 		firstDir := sampleCosineHemisphere(n, u1, u2)
-		if firstDir.Dot(fn) <= 0 {
+		if firstDir.Dot(fn) <= 0 && !edge.curved {
 			firstDir = sampleCosineHemisphere(fn, u1, u2)
 		}
 
 		// Indirect bounces >= 1 include both static and mixed lights for GI bounce.
-		pathRad := rtIndirect.traceIndirectPath(p.Add(fn.Scale(rayNormalBias)), firstDir, bounces, rng)
-		pathRad = clampRadianceMax(pathRad, maxIndirectClamp)
+		var pathRad math3d.Vec3
+		if ray, ok := edge.leave(rtIndirect.bvh, p, n, fn, firstDir, bias); ok {
+			pathRad = clampRadianceMax(rtIndirect.traceIndirectPath(ray, bounces, rng), maxIndirectClamp)
+		}
 		indirectAccum = indirectAccum.Add(pathRad)
 		if rtDirect.opts.Directional {
 			pl := luminance(pathRad)
@@ -483,7 +486,7 @@ func integrateMixedTexel(rtDirect, rtIndirect *rayTracer, ts *texelSample, rng *
 	indirectTotal := indirectAccum.Scale(invS)
 
 	if rtDirect.opts.AORadius > 0 && rtDirect.opts.AOStrength > 0 {
-		ao := rtDirect.evalAO(p, n, fn, rng)
+		ao := rtDirect.evalAO(p, n, fn, bias, rng)
 		aoFactor := 1 - rtDirect.opts.AOStrength*(1-ao)
 		indirectTotal = indirectTotal.Scale(aoFactor)
 	}
@@ -511,80 +514,83 @@ func integrateMixedTexel(rtDirect, rtIndirect *rayTracer, ts *texelSample, rng *
 // Unused channels remain 1.0.
 func traceShadowmaskTexel(bvh *BVH, ts *texelSample, lights []StaticLight, softSamples int, rng *texelRNG) [4]float32 {
 	out := [4]float32{1, 1, 1, 1}
-	origin := ts.worldPos.Add(ts.faceNormal.Scale(rayNormalBias))
 	for c := range lights {
 		if c >= MaxShadowmaskChannels {
 			break
 		}
 		l := &lights[c]
-		out[c] = traceMixedLightVisibility(bvh, origin, ts.worldPos, ts.faceNormal, l, softSamples, rng)
+		out[c] = traceMixedLightVisibility(bvh, ts, l, softSamples, rng)
 	}
 	return out
 }
 
-func traceMixedLightVisibility(bvh *BVH, origin, pos, fn math3d.Vec3, l *StaticLight, softSamples int, rng *texelRNG) float32 {
+func traceMixedLightVisibility(bvh *BVH, ts *texelSample, l *StaticLight, softSamples int, rng *texelRNG) float32 {
+	pos, n, fn, bias := ts.worldPos, ts.normal, ts.faceNormal, ts.bias
+	edge := ts.edge()
+	// hides reports whether the triangle itself faces away from a light, which the rounded surface it stands for may still see.
+	hides := func(toLight math3d.Vec3) bool { return fn.Dot(toLight) <= 0 && !edge.over(n, fn, toLight) }
 	if !(l.Intensity > 0) || !isFinite32(l.Intensity) {
 		return 1
 	}
 	switch l.Kind {
 	case LightDirectional:
 		if l.Angle > 0 {
-			n := max(softSamples, 1)
+			count := max(softSamples, 1)
 			vis := 0
-			for range n {
+			for range count {
 				toLight, ok := sampleSunLight(l, rng)
 				if !ok {
 					continue
 				}
-				if fn.Dot(toLight) <= 0 {
+				if hides(toLight) {
 					continue
 				}
-				if !bvh.Occluded(Ray{Origin: origin, Dir: toLight}, shadowTMin, float32(math.Inf(1))) {
+				if !edge.blocked(bvh, pos, n, fn, toLight, bias, float32(math.Inf(1))) {
 					vis++
 				}
 			}
-			return float32(vis) / float32(n)
+			return float32(vis) / float32(count)
 		}
-		toLight, _, maxT, ok := punctualLight(l, pos)
+		toLight, _, maxT, ok := punctualLight(l, pos, bias)
 		if !ok {
 			return 1
 		}
-		if fn.Dot(toLight) <= 0 {
+		if hides(toLight) {
 			return 0
 		}
-		if bvh.Occluded(Ray{Origin: origin, Dir: toLight}, shadowTMin, maxT) {
+		if edge.blocked(bvh, pos, n, fn, toLight, bias, maxT) {
 			return 0
 		}
 		return 1
 
 	case LightPoint, LightSpot:
-		toLight, _, maxT, ok := punctualLight(l, pos)
+		toLight, _, maxT, ok := punctualLight(l, pos, bias)
 		if !ok {
 			// Out of light range/cone: leave unoccluded so bilinear filtering at range boundaries never bleeds dark edges.
 			return 1
 		}
-		if fn.Dot(toLight) <= 0 {
+		if hides(toLight) {
 			return 0
 		}
-		if bvh.Occluded(Ray{Origin: origin, Dir: toLight}, shadowTMin, maxT) {
+		if edge.blocked(bvh, pos, n, fn, toLight, bias, maxT) {
 			return 0
 		}
 		return 1
 
 	case LightArea:
-		n := max(softSamples, 1)
+		count := max(softSamples, 1)
 		vis := 0
 		valid := 0
-		for range n {
+		for range count {
 			as, ok := sampleAreaLight(l, pos, rng)
 			if !ok {
 				continue
 			}
 			valid++
-			if fn.Dot(as.toLight) <= 0 {
+			if hides(as.toLight) {
 				continue
 			}
-			if !bvh.Occluded(Ray{Origin: origin, Dir: as.toLight}, shadowTMin, max(as.dist-rayNormalBias, shadowTMin)) {
+			if !edge.blocked(bvh, pos, n, fn, as.toLight, bias, shadowReach(as.dist, bias)) {
 				vis++
 			}
 		}

@@ -445,8 +445,16 @@ type texelSample struct {
 	worldPos   math3d.Vec3
 	normal     math3d.Vec3
 	faceNormal math3d.Vec3
+	bias       float32 // see rayBias
+	lift       math3d.Vec3
+	curved     bool // with lift, see terminator
 	chartID    int32
 	priority   uint8 // 0 = empty, 1 = conservative edge, 2 = exact center
+}
+
+// edge returns the terminator of the texel's point.
+func (ts *texelSample) edge() terminator {
+	return terminator{ng: ts.normal, lift: ts.lift, curved: ts.curved}
 }
 
 // Bake unwraps missing UV2s, packs all static meshes into lightmap atlas(es), builds a BVH over
@@ -815,7 +823,7 @@ func forEachWorldTriangle(m render3d.Mesh, world math3d.Mat4, mirrored bool, emi
 		e2 := p2.Sub(p0)
 		cross := e1.Cross(e2)
 		area2 := cross.Len()
-		if !(area2 > 1e-10) || math.IsInf(float64(area2), 0) {
+		if degenerate(e1, e2, area2) {
 			continue
 		}
 		fn := cross.Scale(1 / area2)
@@ -845,6 +853,7 @@ func forEachWorldTriangle(m render3d.Mesh, world math3d.Mat4, mirrored bool, emi
 			centroid:   p0.Add(p1).Add(p2).Scale(1.0 / 3.0),
 			bounds:     math3d.AABBEmpty().ExpandPoint(p0).ExpandPoint(p1).ExpandPoint(p2),
 			area:       0.5 * area2,
+			minDet:     leastDet(e1, e2),
 		})
 	}
 }
@@ -949,10 +958,14 @@ func rasterizeTriangleTexels(gbuf []texelSample, w, h int, t *bvhTriangle, uv0, 
 		} else {
 			n = t.faceNormal
 		}
+		edge := t.newTerminator(wp, n, t.faceNormal, b1, b2)
 		gbuf[idx] = texelSample{
 			worldPos:   wp,
 			normal:     n,
 			faceNormal: t.faceNormal,
+			bias:       t.rayBias(0),
+			lift:       edge.lift,
+			curved:     edge.curved,
 			chartID:    chartID,
 			priority:   prio,
 		}
@@ -1062,7 +1075,9 @@ func (r *texelRNG) float32() float32 {
 // --- Path Tracer ---
 
 type rayTracer struct {
-	bvh               *BVH
+	bvh *BVH
+	// unready is what is left to do before the host can trace, for a render the device may do alone; see readyHost.
+	unready           func()
 	tris              []bvhTriangle
 	materials         []Material
 	lights            []StaticLight
@@ -1118,22 +1133,46 @@ type rayTracer struct {
 }
 
 const (
-	rayNormalBias    float32 = 1e-3
-	shadowTMin       float32 = 1e-4
+	// maxRayBias and rayBiasScale are those of rayBias; rqCommonWGSL holds copies.
+	maxRayBias       float32 = 1e-3
+	rayBiasScale     float32 = 1.0 / (1 << 17)
 	invPi            float32 = 1.0 / math.Pi
 	maxSampleClamp   float32 = 32.0
 	maxIndirectClamp float32 = 16.0
 )
 
+// rayBias returns how far off its surface a ray starts so as not to meet that surface again, for a point worked out from numbers up to size: the corners of its triangle, and the distance of the ray that found it. Rounding moves such a point by a few parts in 2^24 of size, and the bias is 128 of them, so it shrinks with the scene instead of opening gaps in a small one. rq_ray_bias is its WGSL copy.
+func rayBias(size float32) float32 { return min(size*rayBiasScale, maxRayBias) }
+
+// rayBias is rayBias for a point on t that a ray found at distance dist.
+func (t *bvhTriangle) rayBias(dist float32) float32 {
+	return rayBias(max(dist, maxAbs(t.v0), maxAbs(t.e1), maxAbs(t.e2)))
+}
+
+// closeBias holds bias to a tenth of maxRayBias. It is the distance at which a ray that leaves a surface starts to look, for surfaces the step along the normal does not clear: a strand of fur, whose normal is that of its root, and whatever stands against the edge of a face, in whose plane the texels at that edge lie. Photons and points on no surface use it too.
+func closeBias(bias float32) float32 { return min(bias, 0.1*maxRayBias) }
+
+// endBias returns how far short of something at distance dist a ray stops that started with the given bias: a thousandth of the way, so that a lamp mounted on a surface, or an emissive triangle, does not shadow itself at any angle.
+func endBias(dist, bias float32) float32 { return max(bias, min(dist, 1)*maxRayBias) }
+
+// shadowReach returns how far a shadow ray that started with the given bias looks toward a light at distance dist. It is never 0, which the wavefront shader reads as a camera ray.
+func shadowReach(dist, bias float32) float32 { return max(dist-endBias(dist, bias), bias) }
+
+// emitterReach is shadowReach for a point on emissive triangle t; there is nothing to look for when it is not positive.
+func (t *bvhTriangle) emitterReach(dist, bias float32) float32 {
+	return dist - 2*endBias(dist, max(bias, t.rayBias(dist)))
+}
+
 func (rt *rayTracer) integrateTexel(ts *texelSample, rng *texelRNG) (irr math3d.Vec3, domDir math3d.Vec3, coherence float32) {
 	p := ts.worldPos
 	n := ts.normal
-	fn := ts.faceNormal
+	fn, bias := ts.faceNormal, ts.bias
+	edge := ts.edge()
 	samples := rt.opts.Samples
 	bounces := rt.opts.Bounces
 
 	// Deterministic direct analytical lights (exact, zero variance).
-	directLight, dirSum, lumSum := rt.evalDirectLights(p, n, fn)
+	directLight, dirSum, lumSum := rt.evalDirectLights(p, n, fn, bias, &edge)
 
 	// Stratified 2D sampling for bounce-1 hemisphere rays: exact jittered grid when samples is a
 	// perfect square, and unbiased Cranley-Patterson rotated R2 low-discrepancy sequence otherwise
@@ -1161,7 +1200,7 @@ func (rt *rayTracer) integrateTexel(ts *texelSample, rng *texelRNG) (irr math3d.
 	for s := range samples {
 		// 1. Direct emissive surface NEE.
 		if len(rt.emissives) > 0 {
-			ec, eDir := rt.sampleDirectEmissive(p, n, fn, rng)
+			ec, eDir := rt.sampleDirectEmissive(p, n, fn, bias, &edge, rng)
 			emissiveAccum = emissiveAccum.Add(ec)
 			if rt.opts.Directional {
 				el := luminance(ec)
@@ -1171,7 +1210,7 @@ func (rt *rayTracer) integrateTexel(ts *texelSample, rng *texelRNG) (irr math3d.
 		}
 
 		// 2. Area light NEE: one point on each rectangle per sample.
-		ac, aDir, aLum := rt.sampleAreaLights(p, n, fn, rng)
+		ac, aDir, aLum := rt.sampleAreaLights(p, n, fn, bias, &edge, rng)
 		emissiveAccum = emissiveAccum.Add(ac)
 		indDirSum = indDirSum.Add(aDir)
 		indLumSum += aLum
@@ -1194,12 +1233,14 @@ func (rt *rayTracer) integrateTexel(ts *texelSample, rng *texelRNG) (irr math3d.
 			u2 = float32(f2 - math.Floor(f2))
 		}
 		firstDir := sampleCosineHemisphere(n, u1, u2)
-		if firstDir.Dot(fn) <= 0 {
+		if firstDir.Dot(fn) <= 0 && !edge.curved {
 			firstDir = sampleCosineHemisphere(fn, u1, u2)
 		}
 
-		pathRad := rt.traceIndirectPath(p.Add(fn.Scale(rayNormalBias)), firstDir, bounces, rng)
-		pathRad = clampRadianceMax(pathRad, maxIndirectClamp)
+		var pathRad math3d.Vec3
+		if ray, ok := edge.leave(rt.bvh, p, n, fn, firstDir, bias); ok {
+			pathRad = clampRadianceMax(rt.traceIndirectPath(ray, bounces, rng), maxIndirectClamp)
+		}
 		indirectAccum = indirectAccum.Add(pathRad)
 		if rt.opts.Directional {
 			pl := luminance(pathRad)
@@ -1214,7 +1255,7 @@ func (rt *rayTracer) integrateTexel(ts *texelSample, rng *texelRNG) (irr math3d.
 
 	// Optional extra AO modulation on indirect lighting.
 	if rt.opts.AORadius > 0 && rt.opts.AOStrength > 0 {
-		ao := rt.evalAO(p, n, fn, rng)
+		ao := rt.evalAO(p, n, fn, bias, rng)
 		aoFactor := 1 - rt.opts.AOStrength*(1-ao)
 		indirectTotal = indirectTotal.Scale(aoFactor)
 	}
@@ -1238,13 +1279,13 @@ func (rt *rayTracer) integrateTexel(ts *texelSample, rng *texelRNG) (irr math3d.
 	return irr, domDir, coherence
 }
 
-func (rt *rayTracer) traceIndirectPath(orig, dir math3d.Vec3, bounces int, rng *texelRNG) math3d.Vec3 {
+// traceIndirectPath returns the light that arrives along ray, which leaves a surface, over up to bounces surfaces.
+func (rt *rayTracer) traceIndirectPath(ray Ray, bounces int, rng *texelRNG) math3d.Vec3 {
 	var total math3d.Vec3
 	throughput := math3d.Vec3One()
-	ray := Ray{Origin: orig, Dir: dir}
 
 	for b := 1; b <= bounces; b++ {
-		hit, ok := rt.bvh.Intersect(ray, shadowTMin, float32(math.Inf(1)))
+		hit, ok := rt.bvh.Intersect(ray, ray.start, float32(math.Inf(1)))
 		if !ok {
 			skyRad := rt.sky.eval(ray.Dir)
 			total = total.Add(mulVec3(throughput, skyRad))
@@ -1257,12 +1298,13 @@ func (rt *rayTracer) traceIndirectPath(orig, dir math3d.Vec3, bounces int, rng *
 		}
 
 		// Next-event estimation at hit point: direct static lights + direct emissive surfaces.
-		dl, _, _ := rt.evalDirectLights(hit.Pos, hit.Normal, hit.FaceNormal)
+		edge := rt.terminatorAt(&hit, rt.triangle(hit.TriIdx), hit.Normal)
+		dl, _, _ := rt.evalDirectLights(hit.Pos, hit.Normal, hit.FaceNormal, hit.bias, &edge)
 		if len(rt.emissives) > 0 {
-			ec, _ := rt.sampleDirectEmissive(hit.Pos, hit.Normal, hit.FaceNormal, rng)
+			ec, _ := rt.sampleDirectEmissive(hit.Pos, hit.Normal, hit.FaceNormal, hit.bias, &edge, rng)
 			dl = dl.Add(ec)
 		}
-		ac, _, _ := rt.sampleAreaLights(hit.Pos, hit.Normal, hit.FaceNormal, rng)
+		ac, _, _ := rt.sampleAreaLights(hit.Pos, hit.Normal, hit.FaceNormal, hit.bias, &edge, rng)
 		dl = dl.Add(ac)
 		total = total.Add(mulVec3(throughput, dl))
 
@@ -1270,24 +1312,22 @@ func (rt *rayTracer) traceIndirectPath(orig, dir math3d.Vec3, bounces int, rng *
 			break
 		}
 		nextDir := sampleCosineHemisphere(hit.Normal, rng.float32(), rng.float32())
-		if nextDir.Dot(hit.FaceNormal) <= 0 {
+		if nextDir.Dot(hit.FaceNormal) <= 0 && !edge.curved {
 			nextDir = sampleCosineHemisphere(hit.FaceNormal, rng.float32(), rng.float32())
 		}
-		ray = Ray{
-			Origin: hit.Pos.Add(hit.FaceNormal.Scale(rayNormalBias)),
-			Dir:    nextDir,
+		if ray, ok = edge.leave(rt.bvh, hit.Pos, hit.Normal, hit.FaceNormal, nextDir, hit.bias); !ok {
+			break
 		}
 	}
 	return total
 }
 
-func (rt *rayTracer) evalDirectLights(pos, n, fn math3d.Vec3) (rad math3d.Vec3, dirSum math3d.Vec3, lumSum float32) {
+func (rt *rayTracer) evalDirectLights(pos, n, fn math3d.Vec3, bias float32, edge *terminator) (rad math3d.Vec3, dirSum math3d.Vec3, lumSum float32) {
 	if len(rt.lights) == 0 {
 		return rad, dirSum, lumSum
 	}
-	origin := pos.Add(fn.Scale(rayNormalBias))
 	for i := range rt.lights {
-		toLight, atten, maxT, ok := punctualLight(&rt.lights[i], pos)
+		toLight, atten, maxT, ok := punctualLight(&rt.lights[i], pos, bias)
 		if !ok {
 			continue
 		}
@@ -1300,7 +1340,7 @@ func (rt *rayTracer) evalDirectLights(pos, n, fn math3d.Vec3) (rad math3d.Vec3, 
 		if hasCookie && !(cookie.X > 0 || cookie.Y > 0 || cookie.Z > 0) {
 			continue
 		}
-		if rt.bvh.Occluded(Ray{Origin: origin, Dir: toLight}, shadowTMin, maxT) {
+		if edge.blocked(rt.bvh, pos, n, fn, toLight, bias, maxT) {
 			continue
 		}
 		// Divide by pi so baked lightmap matches render3d.PBRLightmapWGSL's (1-m)*baseColor*lightmap convention.
@@ -1318,8 +1358,8 @@ func (rt *rayTracer) evalDirectLights(pos, n, fn math3d.Vec3) (rad math3d.Vec3, 
 	return rad, dirSum, lumSum
 }
 
-// punctualLight returns the unit direction from pos toward a directional, point or spot light, its distance and cone attenuation, and the shadow ray length; it reports false for an area light, a point or spot light with a Radius (see sampleExtentLight), a directional light with an Angle (see sampleSunLight), a light with no intensity, or a pos the light does not reach.
-func punctualLight(l *StaticLight, pos math3d.Vec3) (toLight math3d.Vec3, atten, maxT float32, ok bool) {
+// punctualLight returns the unit direction from pos toward a directional, point or spot light, its distance and cone attenuation, and the length of a shadow ray that leaves pos with the given bias; it reports false for an area light, a point or spot light with a Radius (see sampleExtentLight), a directional light with an Angle (see sampleSunLight), a light with no intensity, or a pos the light does not reach.
+func punctualLight(l *StaticLight, pos math3d.Vec3, bias float32) (toLight math3d.Vec3, atten, maxT float32, ok bool) {
 	if l.isSphere() || !(l.Intensity > 0) || !isFinite32(l.Intensity) || !isFiniteVec3(l.Color) {
 		return toLight, 0, 0, false
 	}
@@ -1356,7 +1396,7 @@ func punctualLight(l *StaticLight, pos math3d.Vec3) (toLight math3d.Vec3, atten,
 		if !(atten > 0) {
 			return toLight, 0, 0, false
 		}
-		maxT = max(dist-rayNormalBias, shadowTMin)
+		maxT = shadowReach(dist, bias)
 	case LightSpot:
 		if !isFiniteVec3(l.Position) || !isFiniteVec3(l.Direction) {
 			return toLight, 0, 0, false
@@ -1382,7 +1422,7 @@ func punctualLight(l *StaticLight, pos math3d.Vec3) (toLight math3d.Vec3, atten,
 		if !(atten > 0) {
 			return toLight, 0, 0, false
 		}
-		maxT = max(dist-rayNormalBias, shadowTMin)
+		maxT = shadowReach(dist, bias)
 	default:
 		// Area lights are sampled per path by sampleAreaLights.
 		return toLight, 0, 0, false
@@ -1410,7 +1450,7 @@ func spotConeAttenuation(l *StaticLight, spotDir, toLight math3d.Vec3) float32 {
 // sampleAreaLights estimates the irradiance / pi that every LightArea light and every point and spot light with a Radius gives pos with normal n, from one randomly chosen point on each light's shape and a shadow ray to it, and that every directional light with an Angle gives it from one direction inside its cone, and returns it with the luminance-weighted direction sum and luminance sum Directional bakes use. It draws two random numbers per such light, and none when the scene has none, so renders without one keep their random sequence.
 //
 // With the point chosen at density 1 / area and the shape's radiance Intensity / area, the estimate is Color * Intensity * cos(surface) * cos(emitter) / d^2 / pi, the inverse-square law of a point light of the same intensity at that point, times the emitter's cosine; like the rasterizer's area light, the smooth Range window is evaluated at the shape's closest point.
-func (rt *rayTracer) sampleAreaLights(pos, n, fn math3d.Vec3, rng *texelRNG) (rad, dirSum math3d.Vec3, lumSum float32) {
+func (rt *rayTracer) sampleAreaLights(pos, n, fn math3d.Vec3, bias float32, edge *terminator, rng *texelRNG) (rad, dirSum math3d.Vec3, lumSum float32) {
 	for i := range rt.lights {
 		l := &rt.lights[i]
 		if l.Kind == LightDirectional && l.Angle > 0 {
@@ -1422,7 +1462,7 @@ func (rt *rayTracer) sampleAreaLights(pos, n, fn math3d.Vec3, rng *texelRNG) (ra
 			if ndotl <= 0 {
 				continue
 			}
-			if rt.bvh.Occluded(Ray{Origin: pos.Add(fn.Scale(rayNormalBias)), Dir: toLight}, shadowTMin, float32(math.Inf(1))) {
+			if edge.blocked(rt.bvh, pos, n, fn, toLight, bias, float32(math.Inf(1))) {
 				continue
 			}
 			c := l.Color.Scale(l.Intensity * ndotl * invPi)
@@ -1436,7 +1476,7 @@ func (rt *rayTracer) sampleAreaLights(pos, n, fn math3d.Vec3, rng *texelRNG) (ra
 		}
 		if l.isSphere() || l.narrowed() {
 			// Kept out of this loop's body: compilers fuse its arithmetic, and more of it here changes the bits of every bake.
-			c, toLight := rt.sampleShapedLight(i, pos, n, fn, rng)
+			c, toLight := rt.sampleShapedLight(i, pos, n, fn, bias, edge, rng)
 			rad = rad.Add(c)
 			cl := luminance(c)
 			dirSum = dirSum.Add(toLight.Scale(cl))
@@ -1454,7 +1494,7 @@ func (rt *rayTracer) sampleAreaLights(pos, n, fn math3d.Vec3, rng *texelRNG) (ra
 		if cosSurf <= 0 {
 			continue
 		}
-		if rt.bvh.Occluded(Ray{Origin: pos.Add(fn.Scale(rayNormalBias)), Dir: as.toLight}, shadowTMin, max(as.dist-rayNormalBias, shadowTMin)) {
+		if edge.blocked(rt.bvh, pos, n, fn, as.toLight, bias, shadowReach(as.dist, bias)) {
 			continue
 		}
 		c := l.Color.Scale(l.Intensity * as.window * cosSurf * as.cosEmit / max(as.distSq, 1e-4) * invPi)
@@ -1637,7 +1677,7 @@ func (rt *rayTracer) pickEmissive(rng *texelRNG) (et emissiveTri, tri *bvhTriang
 	return et, tri, q, b1, b2
 }
 
-func (rt *rayTracer) sampleDirectEmissive(pos, n, fn math3d.Vec3, rng *texelRNG) (math3d.Vec3, math3d.Vec3) {
+func (rt *rayTracer) sampleDirectEmissive(pos, n, fn math3d.Vec3, bias float32, edge *terminator, rng *texelRNG) (math3d.Vec3, math3d.Vec3) {
 	et, tri, q, b1, b2 := rt.pickEmissive(rng)
 
 	delta := q.Sub(pos)
@@ -1660,9 +1700,7 @@ func (rt *rayTracer) sampleDirectEmissive(pos, n, fn math3d.Vec3, rng *texelRNG)
 		return math3d.Vec3Zero(), math3d.Vec3Zero()
 	}
 
-	origin := pos.Add(fn.Scale(rayNormalBias))
-	maxT := dist - rayNormalBias*2
-	if maxT > shadowTMin && rt.bvh.Occluded(Ray{Origin: origin, Dir: lDir}, shadowTMin, maxT) {
+	if maxT := tri.emitterReach(dist, bias); maxT > closeBias(bias) && edge.blocked(rt.bvh, pos, n, fn, lDir, bias, maxT) {
 		return math3d.Vec3Zero(), math3d.Vec3Zero()
 	}
 
@@ -1671,19 +1709,19 @@ func (rt *rayTracer) sampleDirectEmissive(pos, n, fn math3d.Vec3, rng *texelRNG)
 	return clampRadiance(rt.emissionOn(tri, b1, b2).Scale(weight)), lDir
 }
 
-func (rt *rayTracer) evalAO(pos, n, fn math3d.Vec3, rng *texelRNG) float32 {
+func (rt *rayTracer) evalAO(pos, n, fn math3d.Vec3, bias float32, rng *texelRNG) float32 {
 	count := rt.opts.AOSamples
 	if count <= 0 {
 		return 1
 	}
-	origin := pos.Add(fn.Scale(rayNormalBias))
+	origin := pos.Add(fn.Scale(bias))
 	unoccluded := 0
 	for range count {
 		d := sampleCosineHemisphere(n, rng.float32(), rng.float32())
 		if d.Dot(fn) <= 0 {
 			d = sampleCosineHemisphere(fn, rng.float32(), rng.float32())
 		}
-		if !rt.bvh.Occluded(Ray{Origin: origin, Dir: d}, shadowTMin, rt.opts.AORadius) {
+		if !rt.bvh.Occluded(Ray{Origin: origin, Dir: d}, closeBias(bias), rt.opts.AORadius) {
 			unoccluded++
 		}
 	}

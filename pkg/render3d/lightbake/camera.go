@@ -70,6 +70,8 @@ type CameraRenderOptions struct {
 	// HardwareRayQuery routes Hardware through the native gpu.RayQuery (BLAS/TLAS) compute backend instead of
 	// the fragment-shader BVH path when Hardware.Device().SupportsRayQuery() and SupportsCompute() are true.
 	HardwareRayQuery bool
+	// HardwareWholePaths uses the ray-query device of GPUDevice or HardwareRayQuery only for scenes whose whole paths it can trace, and renders the rest, and any scene the device fails on, on the CPU like a render without a device, with [CameraImage].FallbackReason saying why. Without it such scenes send the device their rays one bounce at a time and shade on the CPU, which costs more than tracing them there too unless the scene is far slower to trace than to shade.
+	HardwareWholePaths bool
 	// AdaptiveError enables early stopping when the estimated standard error of each linear RGB channel is below this fraction of its mean (0 disables, up to 1). Samples remains a hard cap. Rare highlights can be missed.
 	AdaptiveError float64
 	// SamplePlan replays the per-pixel counts of a previous render. Keep the seed, camera, pixel filter, sampler and dimensions identical for paired passes. Mutually exclusive with AdaptiveError.
@@ -221,7 +223,9 @@ type CameraImage struct {
 	// HardwareReadbacks counts completed GPU query batches. HardwareLightSamples counts light samples combined by the GPU shading pass.
 	HardwareReadbacks    int
 	HardwareLightSamples uint64
-	Width, Height        int
+	// FallbackReason explains why a render given a ray-query device (GPUDevice, or Hardware with HardwareRayQuery) did not trace whole paths on it, and is empty when it did, when none was given, and with HardwareWholePaths when the scene has nothing but its sky. Such a render shades on the CPU, and traces its rays there too with HardwareWholePaths.
+	FallbackReason string
+	Width, Height  int
 	// Pix holds linear RGB radiance per pixel in row-major order, top row first.
 	Pix []math3d.Vec3
 	// Alpha holds the coverage of each pixel, in the order of Pix, when a drawn object is a holdout or a shadow catcher or CameraRenderOptions.Panorama is a fisheye or mirror ball, whose image is a circle, and is nil otherwise. Pix is then premultiplied by it, so an image is composited as Pix + (1 - Alpha) * background: holdouts, the sky behind the scene and the area outside the image circle are 0, and a shadow catcher is black with the share of its light that the other objects take away.
@@ -421,6 +425,8 @@ func renderSceneCamera(scene *Scene, cam *scene3d.Camera, opts CameraRenderOptio
 	if cam == nil {
 		return nil, errors.New("lightbake: nil camera")
 	}
+	// Asked before a shutter, hair or volumes, which only the CPU traces, take the device away.
+	wholePaths := opts.HardwareWholePaths && (opts.GPUDevice != nil || opts.Hardware != nil)
 	opts, err := opts.normalized()
 	if err != nil {
 		return nil, err
@@ -531,8 +537,16 @@ func renderSceneCamera(scene *Scene, cam *scene3d.Camera, opts CameraRenderOptio
 			break
 		}
 	}
-	bvh := buildBVH(scene.motion.stillTriangles(tris))
-	sm.attach(bvh)
+	bvh := newBVH(scene.motion.stillTriangles(tris))
+	sm.attachUndecoded(bvh)
+	readyHost := func() {
+		bvh.build()
+		sm.decode()
+	}
+	if !deviceMayTraceAlone(scene, &opts) {
+		readyHost()
+		readyHost = nil
+	}
 	if opts.Hair != nil && len(scene.furs) > 0 {
 		model, err := opts.Hair.model()
 		if err != nil {
@@ -569,6 +583,7 @@ func renderSceneCamera(scene *Scene, cam *scene3d.Camera, opts CameraRenderOptio
 	}
 	rt := &rayTracer{
 		bvh:                     bvh,
+		unready:                 readyHost,
 		tris:                    tris,
 		maps:                    bvh.maps,
 		triData:                 bvh.triData,
@@ -627,11 +642,17 @@ func renderSceneCamera(scene *Scene, cam *scene3d.Camera, opts CameraRenderOptio
 		rt.guide = rt.learnGuide(invVP, opts, &lens)
 	}
 	if dev, wait, lastErr, ok := opts.rayQueryDevice(); ok {
-		return out, rt.renderCameraRayQuery(out, invVP, opts, &lens, dev, wait, lastErr)
-	}
-	if opts.Hardware != nil {
+		if done, err := rt.renderCameraRayQuery(out, invVP, opts, &lens, dev, wait, lastErr); err != nil || done {
+			return out, err
+		}
+	} else if wholePaths {
+		if out.FallbackReason = rt.rayQueryCameraFallbackReason(opts, &lens); out.FallbackReason == "" {
+			out.FallbackReason = "the GPU has no ray queries or compute shaders"
+		}
+	} else if opts.Hardware != nil {
 		return out, rt.renderHardware(out, invVP, opts, &lens)
 	}
+	rt.readyHost()
 	tilesX := (w + cameraTileSize - 1) / cameraTileSize
 	tilesY := (h + cameraTileSize - 1) / cameraTileSize
 	tileCh := make(chan int, tilesX*tilesY)
@@ -660,6 +681,30 @@ func renderSceneCamera(scene *Scene, cam *scene3d.Camera, opts CameraRenderOptio
 	}
 	wg.Wait()
 	return out, nil
+}
+
+// deviceMayTraceAlone reports whether a render with opts may find everything it needs on its ray-query device, so that what only the host's tracing needs, a BVH and decoded textures, can wait until the device turns out not to do. A scene that needs them before its first pixel gets them right away.
+func deviceMayTraceAlone(scene *Scene, opts *CameraRenderOptions) bool {
+	if _, _, _, ok := opts.rayQueryDevice(); !ok {
+		return false
+	}
+	if opts.Caustics != nil || opts.PathGuiding != nil || opts.Hair != nil || opts.Volumes != nil || opts.Passes&^PassDenoise != 0 || opts.LightGroups != nil || scene.motion != nil {
+		return false
+	}
+	for i := range scene.Meshes {
+		if scene.Meshes[i].rays.ShadowCatcher {
+			return false
+		}
+	}
+	return true
+}
+
+// readyHost does what rt still lacks to trace on the host.
+func (rt *rayTracer) readyHost() {
+	if rt.unready != nil {
+		rt.unready()
+		rt.unready = nil
+	}
 }
 
 // cameraVariance tracks Welford moments in linear light. Test each channel so a noisy saturated highlight cannot hide behind a stable luminance.
@@ -848,17 +893,13 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 	}
 	for depth := 0; ; depth++ {
 		rng.nextVertex()
-		tMin := float32(shadowTMin)
-		if depth == 0 {
-			tMin = 0
-		}
 		interreflected = depth > 1
 		var hit Hit
 		var ok bool
 		if query != nil {
-			hit, ok = query.trace(r, tMin, math.MaxFloat32, pathRay)
+			hit, ok = query.trace(r, r.start, math.MaxFloat32, pathRay)
 		} else {
-			hit, ok = rt.bvh.Intersect(r, tMin, float32(math.Inf(1)))
+			hit, ok = rt.bvh.Intersect(r, r.start, float32(math.Inf(1)))
 		}
 		stopped := query.stopped()
 		// far is where a volume stops the path, at a particle of vol: what lies beyond is not reached, which on average attenuates it by the volumes' transmittance.
@@ -910,7 +951,7 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 				if rt.links != nil || !(rt.transmissiveShadows && shadowed) {
 					// With links, link.skips tells which lights were sought through the glass.
 					add(rt.areaLightsAlong(r, tMax, bsdfPdf, &link, &lightCtx))
-					add(rt.shapedLightsAlong(segment, passed-rayNormalBias, passed+tMax, bsdfPdf, &link, &lightCtx))
+					add(rt.shapedLightsAlong(segment, passed, passed+tMax, bsdfPdf, &link, &lightCtx))
 				}
 			}
 		}
@@ -997,7 +1038,7 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 			}
 			throughput = mulVec3(throughput, w)
 			if depth >= bounces {
-				if !shadows.occluded(rt.bvh, next, shadowTMin, float32(math.Inf(1))) {
+				if !shadows.occluded(rt.bvh, next, next.start, float32(math.Inf(1))) {
 					add(rt.throughMedia(rt.sky.eval(next.Dir).Scale(rt.environment.weight(hv.pos, next.Dir, pdf)), next, float32(math.Inf(1)), rng))
 				}
 				break
@@ -1046,8 +1087,8 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 				interreflected = depth > 1 || (depth > 0 && !mat.Unlit)
 				rt.compositeEffect(&hit, tri, r, rng, &throughput, add, addFog, veiled, shadows, ps, diffused)
 			}
-			r = Ray{Origin: hit.Pos.Add(r.Dir.Scale(rayNormalBias)), Dir: r.Dir}
-			passed += hit.T + rayNormalBias
+			r = Ray{Origin: offsetToward(hit.Pos, hit.FaceNormal, r.Dir, hit.bias), Dir: r.Dir, start: closeBias(hit.bias)}
+			passed += hit.T
 			depth--
 			continue
 		}
@@ -1154,7 +1195,7 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 					break
 				}
 				throughput = mulVec3(throughput, tint)
-				r = Ray{Origin: hit.Pos.Add(fn.Scale(rayNormalBias)), Dir: l}
+				r = Ray{Origin: hit.Pos.Add(fn.Scale(hit.bias)), Dir: l, start: closeBias(hit.bias)}
 				shadowed = false
 				unveil()
 			} else {
@@ -1163,7 +1204,7 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 					break
 				}
 				l = t
-				r = Ray{Origin: hit.Pos.Sub(fn.Scale(rayNormalBias)), Dir: l}
+				r = Ray{Origin: hit.Pos.Sub(fn.Scale(hit.bias)), Dir: l, start: closeBias(hit.bias)}
 				shadowed = shadowed || bsdfPdf > 0
 			}
 			query.leavesSolid(l, fn)
@@ -1204,10 +1245,13 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 			matte = diffused && ps.noReflective
 		}
 		// A normal map's normal shades the glossy lobes through a microsurface of the perturbed facet and a tangent facet under n, so light sampling, BSDF sampling and MIS keep the energy a tilted normal's lobe would send below the triangle; the diffuse lobe shades with the normal bent until it reflects v above the triangle, as does every lobe of a normal too steep for the microsurface. Unperturbed normals stay as they were.
+		edge := rt.terminatorAt(&hit, tri, geomN)
 		var ms *microsurface
 		if sp.n != n {
 			if m, ok := newMicrosurface(sm, sp.base, n, fn, sp.n, v); ok && !matte {
 				msBuf = m
+				msBuf.bias = hit.bias
+				msBuf.edge = edge
 				ms = &msBuf
 			} else {
 				n = ensureValidReflection(fn, v, sp.n)
@@ -1218,12 +1262,12 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 			_, useRandomWalk = subsurfaceMFP(sm, &sp)
 		}
 		s := newSurfaceWithSubsurface(sm, sp.base, dotRounded(n, v), useRandomWalk)
-		s.layer = link.layer
+		s.layer, s.bias, s.edge = link.layer, hit.bias, edge
 		if matte {
 			s.dropGlossy()
 		}
-		rt.rec.surface(&hit, &sp, &s, dotRounded(n, v), throughput)
 		last := depth >= bounces || (ps != nil && ps.exhausted(&s, diffused))
+		rt.rec.surface(&hit, &sp, &s, dotRounded(n, v), throughput, last)
 		interreflected = depth > 0
 		if veiled && mat.Transmission > 0 {
 			// What shows through the glass brings the fog of its own distance, so the fog in front covers the rest: at the last vertex all but the sky it gathers, and everything when no refraction may follow.
@@ -1259,7 +1303,7 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 					rng.nextVertex()
 					walkT := mulVec3(throughput, exit.weight.Scale(s.ssEntry))
 					if isFiniteVec3(walkT) && (walkT.X >= 1e-4 || walkT.Y >= 1e-4 || walkT.Z >= 1e-4) {
-						exitSurf := surface{lambertExit: true, pDiffuse: 1, layer: link.layer}
+						exitSurf := surface{lambertExit: true, pDiffuse: 1, layer: link.layer, bias: exit.bias, edge: exit.edge}
 						addWalk := func(c math3d.Vec3, indirect bool) {
 							c = mulVec3(walkT, c)
 							if veiled {
@@ -1285,8 +1329,8 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 							}
 							rng.open(setBSDF, 2)
 							exitDir := sampleCosineHemisphere(exit.n, rng.float32(), rng.float32())
-							next := Ray{Origin: exit.pos.Add(exit.fn.Scale(rayNormalBias)), Dir: exitDir}
-							if exitDir.Dot(exit.fn) > 0 && !shadows.hidesSky(rt.bvh, next, true, exit.fn) {
+							next := Ray{Origin: exit.pos.Add(exit.fn.Scale(exit.bias)), Dir: exitDir, start: closeBias(exit.bias)}
+							if exitSurf.edge.over(exit.n, exit.fn, exitDir) && exitSurf.settle(rt.bvh, exit.pos, exit.n, exit.fn, &next) && !shadows.hidesSky(rt.bvh, next, true, exit.fn) {
 								rt.rec.skyDiffused()
 								w := rt.environment.weight(exit.pos, exitDir, exit.n.Dot(exitDir)*invPi)
 								addWalk(rt.throughMedia(rt.sky.eval(exitDir).Scale(sp.occlusion*w), next, float32(math.Inf(1)), rng), rt.environment == nil)
@@ -1309,7 +1353,7 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 								throughput = mulVec3(throughput, tint)
 							}
 							if t, ok := refractDir(v, h, 1/ior); ok && t.Dot(fn) < 0 {
-								next := Ray{Origin: hit.Pos.Sub(fn.Scale(rayNormalBias)), Dir: t}
+								next := Ray{Origin: hit.Pos.Sub(fn.Scale(hit.bias)), Dir: t, start: closeBias(hit.bias)}
 								if !shadows.hidesSky(rt.bvh, next, false, fn) {
 									w := s.transmissionWeight(v, h).Scale(smithG1Rounded(-n.Dot(t), s.alpha) / s.pTrans * rem)
 									throughput = mulVec3(throughput, w)
@@ -1321,13 +1365,14 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 							}
 						} else {
 							l, diffuse := s.sampleReflect(n, v, u-s.pTrans, u1, u2)
-							if ndotl := n.Dot(l); ndotl > 0 && l.Dot(fn) > 0 {
+							if ndotl := n.Dot(l); ndotl > 0 && s.edge.over(n, fn, l) {
 								if pdf := s.pdfReflect(n, v, l); pdf > 0 {
-									next := Ray{Origin: hit.Pos.Add(fn.Scale(rayNormalBias)), Dir: l}
-									if !shadows.hidesSky(rt.bvh, next, diffuse, fn) {
+									next := Ray{Origin: hit.Pos.Add(fn.Scale(hit.bias)), Dir: l, start: closeBias(hit.bias)}
+									out := s.edge.facing(n, fn, l)
+									if s.settle(rt.bvh, hit.Pos, n, fn, &next) && !shadows.hidesSky(rt.bvh, next, diffuse, out) {
 										throughput = mulVec3(throughput, s.evalReflect(n, v, l).Scale(ndotl/pdf*rem*sp.occlusion))
 										diffused = diffused || (diffuse && rt.environment == nil)
-										rt.rec.leaves(&s, nil, n, fn, v, next.Dir, diffuse, false)
+										rt.rec.leaves(&s, nil, n, out, v, next.Dir, diffuse, false)
 										rt.rec.sky()
 										add(rt.throughMedia(rt.sky.eval(next.Dir).Scale(rt.environment.weight(hit.Pos, next.Dir, pdf/rem)), next, float32(math.Inf(1)), rng))
 									}
@@ -1340,12 +1385,13 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 			}
 			if environment && rt.sky.lightsSurfaces() {
 				// DirectOnly still counts the environment as direct light: one direction sampled from the lobes gathers the ambient term and the sky's image-based lighting if it escapes, and nothing if it hits geometry. Lights and emissive surfaces are never reached this way, so only the sky is weighted against light sampling, with EnvironmentSampling.
-				if next, w, pdf, diffuse, refracted, ok := rt.scatterDispersed(&s, ms, &hit, mat, wave, n, fn, v, sp.occlusion, rng); ok {
-					if !shadows.hidesSky(rt.bvh, next, diffuse, fn) {
+				if next, w, pdf, diffuse, refracted, ok := rt.scatterDispersed(&s, ms, &hit, mat, wave, n, fn, v, sp.occlusion, rng); ok && s.settle(rt.bvh, hit.Pos, n, fn, &next) {
+					out := s.edge.facing(n, fn, next.Dir)
+					if !shadows.hidesSky(rt.bvh, next, diffuse, out) {
 						throughput = mulVec3(throughput, w)
 						diffused = diffused || (diffuse && rt.environment == nil)
-						rt.rec.leaves(&s, ms, n, fn, v, next.Dir, diffuse, refracted)
-						if pdf == 0 && next.Dir.Dot(fn) < 0 {
+						rt.rec.leaves(&s, ms, n, out, v, next.Dir, diffuse, refracted)
+						if pdf == 0 && next.Dir.Dot(out) < 0 {
 							veil = 1
 						}
 						rt.rec.sky()
@@ -1360,7 +1406,7 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 		shadowed = shadowed || bsdfPdf > 0
 		if rt.guide != nil && rt.guide.follows(throughput, rng) {
 			next, w, pdf, diffuse, ok := rt.guide.sample(hit.Pos, n, fn, v, &s, ms, sp.occlusion, rng)
-			if !ok {
+			if !ok || !s.settle(rt.bvh, hit.Pos, n, fn, &next) {
 				break
 			}
 			throughput = mulVec3(throughput, w)
@@ -1369,7 +1415,7 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 			diffused, lobeDiffuse = diffused || diffuse, diffuse
 		} else if ms != nil {
 			next, w, pdf, diffuse, ok := ms.sampleDispersed(&wave, mat, hit.Pos, fn, sp.occlusion, rng)
-			if !ok {
+			if !ok || !s.settle(rt.bvh, hit.Pos, n, fn, &next) {
 				break
 			}
 			throughput = mulVec3(throughput, w)
@@ -1391,7 +1437,7 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 			}
 			w := s.transmissionWeight(v, h).Scale(smithG1Rounded(-n.Dot(t), s.alpha) / s.pTrans)
 			throughput = mulVec3(throughput, w)
-			r = Ray{Origin: hit.Pos.Sub(fn.Scale(rayNormalBias)), Dir: t}
+			r = Ray{Origin: hit.Pos.Sub(fn.Scale(hit.bias)), Dir: t, start: closeBias(hit.bias)}
 			bsdfPdf = 0
 		} else if s.randomWalkSub && s.pSub > 0 && u < s.pTrans+s.pSub {
 			exit := rt.walkSubsurface(&hit, sm, &sp, geomN, n, fn, u1, u2, rng)
@@ -1406,7 +1452,7 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 				break
 			}
 			rng.nextVertex()
-			exitSurf := surface{lambertExit: true, pDiffuse: 1, layer: link.layer}
+			exitSurf := surface{lambertExit: true, pDiffuse: 1, layer: link.layer, bias: exit.bias, edge: exit.edge}
 			rt.rec.carries(diffusePass)
 			lightCtx = makeLightTreeContext(exit.pos, exit.n, exit.fn, &exitSurf, nil)
 			add(rt.directLight(exit.pos, exit.n, exit.fn, exit.n, &exitSurf, nil, true, rng, shadows))
@@ -1421,7 +1467,7 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 			}
 			rng.open(setBSDF, 2)
 			exitDir := sampleCosineHemisphere(exit.n, rng.float32(), rng.float32())
-			if exitDir.Dot(exit.fn) <= 0 {
+			if !exitSurf.edge.over(exit.n, exit.fn, exitDir) {
 				break
 			}
 			pdf := exit.n.Dot(exitDir) * invPi
@@ -1429,12 +1475,15 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 				break
 			}
 			throughput = throughput.Scale(sp.occlusion)
-			r = Ray{Origin: exit.pos.Add(exit.fn.Scale(rayNormalBias)), Dir: exitDir}
+			r = Ray{Origin: exit.pos.Add(exit.fn.Scale(exit.bias)), Dir: exitDir, start: closeBias(exit.bias)}
+			if !exitSurf.settle(rt.bvh, exit.pos, exit.n, exit.fn, &r) {
+				break
+			}
 			bsdfPdf = pdf
 			diffused, lobeDiffuse = true, true
 		} else if s.pSub > 0 && !s.randomWalkSub {
 			next, w, pdf, diffuse, ok := s.scatterSub(hit.Pos, n, fn, v, sp.occlusion, u-s.pTrans, u1, u2)
-			if !ok {
+			if !ok || !s.settle(rt.bvh, hit.Pos, n, fn, &next) {
 				break
 			}
 			throughput = mulVec3(throughput, w)
@@ -1448,7 +1497,7 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 			}
 			l, diffuse := s.sampleReflect(n, v, uReflect, u1, u2)
 			ndotl := n.Dot(l)
-			if ndotl <= 0 || l.Dot(fn) <= 0 {
+			if ndotl <= 0 || !s.edge.over(n, fn, l) {
 				break
 			}
 			pdf := s.pdfReflect(n, v, l)
@@ -1456,13 +1505,17 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 				break
 			}
 			throughput = mulVec3(throughput, s.evalReflect(n, v, l).Scale(ndotl/pdf*sp.occlusion))
-			r = Ray{Origin: hit.Pos.Add(fn.Scale(rayNormalBias)), Dir: l}
+			r = Ray{Origin: hit.Pos.Add(fn.Scale(hit.bias)), Dir: l, start: closeBias(hit.bias)}
+			if !s.settle(rt.bvh, hit.Pos, n, fn, &r) {
+				break
+			}
 			bsdfPdf = pdf
 			diffused, lobeDiffuse = diffused || diffuse, diffuse
 		}
 		// Only a refraction goes on below the surface at no density; a microsurface's later bounces reflect at none.
-		shadowed = shadowed && bsdfPdf == 0 && r.Dir.Dot(fn) < 0
-		if veiled && bsdfPdf == 0 && r.Dir.Dot(fn) < 0 {
+		out := s.edge.facing(n, fn, r.Dir)
+		shadowed = shadowed && bsdfPdf == 0 && r.Dir.Dot(out) < 0
+		if veiled && bsdfPdf == 0 && r.Dir.Dot(out) < 0 {
 			veil = 1
 		} else {
 			unveil()
@@ -1473,10 +1526,10 @@ func (rt *rayTracer) cameraRadiance(r Ray, bounces int, environment bool, rng *t
 		if throughput.X < 1e-4 && throughput.Y < 1e-4 && throughput.Z < 1e-4 && (rt.guide == nil || rt.guide.spent(throughput)) {
 			break
 		}
-		query.leaves(lobeDiffuse, r.Dir, fn)
-		rt.rec.leaves(&s, ms, n, fn, v, r.Dir, lobeDiffuse, bsdfPdf == 0)
+		query.leaves(lobeDiffuse, r.Dir, out)
+		rt.rec.leaves(&s, ms, n, out, v, r.Dir, lobeDiffuse, bsdfPdf == 0)
 		if ps != nil {
-			kind := scatterKind(lobeDiffuse, r.Dir, fn)
+			kind := scatterKind(lobeDiffuse, r.Dir, out)
 			lobePdf := bsdfPdf
 			if rt.guide != nil {
 				// The glossy filter judges the lobes, not how often the guide proposes a direction.
@@ -1531,7 +1584,7 @@ func (rt *rayTracer) compositeEffect(hit *Hit, tri *bvhTriangle, r Ray, rng *tex
 		}
 		sm.Specular, sm.Iridescence = sp.specular, sp.iridescence
 		s := newSurface(&sm, sp.base, sp.n.Dot(v))
-		s.layer = rt.links.layer(hit.MatIdx)
+		s.layer, s.bias, s.edge = rt.links.layer(hit.MatIdx), hit.bias, rt.terminatorAt(hit, tri, n)
 		if diffused && ps != nil && ps.noReflective {
 			s.dropGlossy()
 		}
@@ -1590,7 +1643,7 @@ func (rt *rayTracer) scatter(s *surface, ms *microsurface, hit *Hit, mat *Materi
 			return Ray{}, math3d.Vec3{}, 0, false, false
 		}
 		w := s.transmissionWeight(v, h).Scale(smithG1(-n.Dot(t), s.alpha) / s.pTrans)
-		return Ray{Origin: hit.Pos.Sub(fn.Scale(rayNormalBias)), Dir: t}, w, 0, false, true
+		return Ray{Origin: hit.Pos.Sub(fn.Scale(hit.bias)), Dir: t, start: closeBias(hit.bias)}, w, 0, false, true
 	}
 	if s.pSub > 0 {
 		next, w, pdf, diffuse, ok := s.scatterSub(hit.Pos, n, fn, v, occlusion, u-s.pTrans, u1, u2)
@@ -1598,14 +1651,14 @@ func (rt *rayTracer) scatter(s *surface, ms *microsurface, hit *Hit, mat *Materi
 	}
 	l, diffuse := s.sampleReflect(n, v, u-s.pTrans, u1, u2)
 	ndotl := n.Dot(l)
-	if ndotl <= 0 || l.Dot(fn) <= 0 {
+	if ndotl <= 0 || !s.edge.over(n, fn, l) {
 		return Ray{}, math3d.Vec3{}, 0, false, false
 	}
 	pdf := s.pdfReflect(n, v, l)
 	if !(pdf > 0) {
 		return Ray{}, math3d.Vec3{}, 0, false, false
 	}
-	return Ray{Origin: hit.Pos.Add(fn.Scale(rayNormalBias)), Dir: l}, s.evalReflect(n, v, l).Scale(ndotl / pdf * occlusion), pdf, diffuse, true
+	return Ray{Origin: hit.Pos.Add(fn.Scale(hit.bias)), Dir: l, start: closeBias(hit.bias)}, s.evalReflect(n, v, l).Scale(ndotl / pdf * occlusion), pdf, diffuse, true
 }
 
 // directLight returns the radiance toward v that the lights and emissive surfaces reflect at pos through s's reflection lobes, or through microsurface ms when it is not nil (n is then the unperturbed normal), whose random walk it adds for punctual lights and, when mis is not set, for every light, since no continued path reaches those: punctual lights exactly, and one sample of each area light and of the emissive surfaces, weighted against BSDF sampling by the power heuristic when mis is set (the path goes on from pos).
@@ -1633,6 +1686,7 @@ func (rt *rayTracer) directLight(pos, n, fn, v math3d.Vec3, s *surface, ms *micr
 		}
 		return f.Add(ms.walkEvalCos(walk, l))
 	}
+	outside := func(l math3d.Vec3) bool { return s.edge.over(n, fn, l) }
 	// lit returns the cosine of l to n, or with ms to the larger of n and the diffuse lobe's normal, whichever lets a lobe catch it.
 	lit := func(l math3d.Vec3) float32 {
 		if ms != nil {
@@ -1643,12 +1697,12 @@ func (rt *rayTracer) directLight(pos, n, fn, v math3d.Vec3, s *surface, ms *micr
 	// sub marks a surface with a wrapped/thin subsurface lobe, which also catches light from below it (see surface.evalCos); its lobes are evaluated with the cosine included and its shadow rays leave from the side the light is on. Random-walk subsurface is evaluated volumetrically instead.
 	sub := ms == nil && s.pSub > 0 && !s.randomWalkSub
 	var out math3d.Vec3
-	origin := pos.Add(fn.Scale(rayNormalBias))
+	origin := pos.Add(fn.Scale(s.bias))
 	var batch *directBatch
 	if query != nil && query.batch != nil {
 		batch = query.batch
 		batch.lights = batch.lights[:0]
-		batch.origin, batch.n, batch.v, batch.mat = origin, n, v, s.pbr
+		batch.origin, batch.n, batch.v, batch.mat, batch.start = origin, n, v, s.pbr, closeBias(s.bias)
 		batch.mapped = ms != nil
 		batch.extended = batch.mapped || needsOpticalBRDF(s.pbr)
 		if batch.mapped {
@@ -1662,7 +1716,7 @@ func (rt *rayTracer) directLight(pos, n, fn, v math3d.Vec3, s *surface, ms *micr
 		}
 		batch.sub = sub
 		if batch.extended && !batch.mapped {
-			batch.fn, batch.back, batch.ss, batch.wrap = fn, pos.Sub(fn.Scale(rayNormalBias)), s.ss, s.ssWrap
+			batch.fn, batch.back, batch.ss, batch.wrap = fn, pos.Sub(fn.Scale(s.bias)), s.ss, s.ssWrap
 		}
 	}
 	// Generate a candidate walk on a copy of the stream. Only a visible full-light sample consumes it. Resolve pending visibility before the next area draw so blocked lights cannot shift the random sequence.
@@ -1689,7 +1743,7 @@ func (rt *rayTracer) directLight(pos, n, fn, v math3d.Vec3, s *surface, ms *micr
 			if m.retry {
 				batch.result = math3d.Vec3{}
 				for _, sample := range batch.lights {
-					if !rt.bvh.Occluded(Ray{Origin: origin, Dir: sample.dir}, shadowTMin, sample.limit) {
+					if !rt.bvh.Occluded(Ray{Origin: origin, Dir: sample.dir}, closeBias(s.bias), sample.limit) {
 						batch.result = batch.result.Add(mulVec3(msEval(sample.dir, sample.full), sample.weight))
 					}
 				}
@@ -1703,17 +1757,31 @@ func (rt *rayTracer) directLight(pos, n, fn, v math3d.Vec3, s *surface, ms *micr
 		out = out.Add(batch.result)
 		batch.lights = batch.lights[:0]
 	}
-	reaches := func(l math3d.Vec3) (float32, math3d.Vec3, bool) {
+	// reaches returns the cosine a light from l is weighed by, and whether some lobe catches it.
+	reaches := func(l math3d.Vec3) (float32, bool) {
 		if sub && batch != nil {
 			// Do not evaluate the full BRDF on the CPU just to reject directions outside the lobes.
 			cosine, side := n.Dot(l), fn.Dot(l)
-			return 1, offsetToward(pos, fn, l), (cosine > 0 && side > 0) || (s.ssWrap >= 0 && cosine > -s.ssWrap) || (s.ssWrap < 0 && cosine < 0 && side < 0)
+			return 1, (cosine > 0 && outside(l)) || (s.ssWrap >= 0 && cosine > -s.ssWrap) || (s.ssWrap < 0 && cosine < 0 && side < 0)
 		}
 		if sub {
-			return 1, offsetToward(pos, fn, l), s.evalCos(n, fn, v, l) != (math3d.Vec3{})
+			return 1, s.evalCos(n, fn, v, l) != (math3d.Vec3{})
 		}
 		ndotl := lit(l)
-		return ndotl, origin, ndotl > 0 && l.Dot(fn) > 0
+		return ndotl, ndotl > 0 && outside(l)
+	}
+	// packs reports whether the batch can take a light from l: one whose shadow ray leaves the triangle, on the side that tells the shader which lobes catch it. The others are traced and shaded here.
+	packs := func(l math3d.Vec3, lifted bool) bool {
+		if batch == nil {
+			return false
+		}
+		if !lifted && !(sub && s.edge.curved && n.Dot(l) > 0 && outside(l) != (l.Dot(fn) > 0)) {
+			return true
+		}
+		if ms != nil && !walked && batch.micro.pending {
+			flush()
+		}
+		return false
 	}
 	evalLight := func(i int, pmf float32) {
 		if !rt.links.illuminates(i, s.layer) {
@@ -1729,12 +1797,15 @@ func (rt *rayTracer) directLight(pos, n, fn, v math3d.Vec3, s *surface, ms *micr
 			if !ok {
 				return
 			}
-			ndotl, from, ok := reaches(as.toLight)
+			ndotl, ok := reaches(as.toLight)
 			if !ok {
 				return
 			}
-			limit := max(as.dist-rayNormalBias, shadowTMin)
-			if batch != nil {
+			shadow, limit, lifted, ok := s.shadowRay(rt.bvh, pos, n, fn, as.toLight, shadowReach(as.dist, s.bias))
+			if !ok {
+				return
+			}
+			if packs(as.toLight, lifted) {
 				lightPdf := as.distSq / (as.area * as.cosEmit)
 				if pmf != 1 {
 					lightPdf *= pmf
@@ -1759,7 +1830,7 @@ func (rt *rayTracer) directLight(pos, n, fn, v math3d.Vec3, s *surface, ms *micr
 				batch.add(as.toLight, limit, lc, ms != nil && !mis)
 				return
 			}
-			vis, lit := rt.shadowVisibility(query, Ray{Origin: from, Dir: as.toLight}, shadowTMin, limit, false, i, rng)
+			vis, lit := rt.shadowVisibility(query, shadow, shadow.start, limit, false, i, rng)
 			if !lit {
 				return
 			}
@@ -1793,7 +1864,7 @@ func (rt *rayTracer) directLight(pos, n, fn, v math3d.Vec3, s *surface, ms *micr
 			rt.rec.sampled(i, f, lc, n, fn, v, as.toLight, s, ms)
 			return
 		}
-		toLight, atten, maxT, ok := punctualLight(l, pos)
+		toLight, atten, maxT, ok := punctualLight(l, pos, s.bias)
 		if l.Kind == LightDirectional && l.Angle > 0 {
 			if ms != nil && batch != nil && !walked && batch.micro.pending {
 				flush()
@@ -1805,7 +1876,7 @@ func (rt *rayTracer) directLight(pos, n, fn, v math3d.Vec3, s *surface, ms *micr
 		if !ok {
 			return
 		}
-		ndotl, from, ok := reaches(toLight)
+		ndotl, ok := reaches(toLight)
 		if !ok {
 			return
 		}
@@ -1813,7 +1884,11 @@ func (rt *rayTracer) directLight(pos, n, fn, v math3d.Vec3, s *surface, ms *micr
 		if hasCookie && !(cookie.X > 0 || cookie.Y > 0 || cookie.Z > 0) {
 			return
 		}
-		if batch != nil {
+		shadow, maxT, lifted, ok := s.shadowRay(rt.bvh, pos, n, fn, toLight, maxT)
+		if !ok {
+			return
+		}
+		if packs(toLight, lifted) {
 			if ms != nil {
 				ndotl = 1
 			}
@@ -1828,7 +1903,7 @@ func (rt *rayTracer) directLight(pos, n, fn, v math3d.Vec3, s *surface, ms *micr
 			batch.add(toLight, maxT, w, ms != nil)
 			return
 		}
-		vis, lit := rt.shadowVisibility(query, Ray{Origin: from, Dir: toLight}, shadowTMin, maxT, true, i, rng)
+		vis, lit := rt.shadowVisibility(query, shadow, shadow.start, maxT, true, i, rng)
 		if !lit {
 			return
 		}
@@ -1883,7 +1958,7 @@ func (rt *rayTracer) directLight(pos, n, fn, v math3d.Vec3, s *surface, ms *micr
 		}
 		dist := float32(math.Sqrt(float64(distSq)))
 		lDir := delta.Scale(1 / dist)
-		ndotl, from, ok := reaches(lDir)
+		ndotl, ok := reaches(lDir)
 		cosEmit := -tri.faceNormal.Dot(lDir)
 		if tri.doubleSided {
 			cosEmit = float32(math.Abs(float64(cosEmit)))
@@ -1892,10 +1967,13 @@ func (rt *rayTracer) directLight(pos, n, fn, v math3d.Vec3, s *surface, ms *micr
 			return out
 		}
 		vis := math3d.Vec3One()
-		if maxT := dist - rayNormalBias*2; maxT > shadowTMin {
-			var lit bool
-			vis, lit = rt.shadowVisibility(query, Ray{Origin: from, Dir: lDir}, shadowTMin, maxT, false, -1, rng)
-			if !lit || rt.ownBody(Ray{Origin: from, Dir: lDir}, maxT, tri.matIdx) {
+		if maxT := tri.emitterReach(dist, s.bias); maxT > 0 {
+			shadow, maxT, _, lit := s.shadowRay(rt.bvh, pos, n, fn, lDir, maxT)
+			if !lit {
+				return out
+			}
+			vis, lit = rt.shadowVisibility(query, shadow, shadow.start, maxT, false, -1, rng)
+			if !lit || rt.ownBody(shadow, maxT, tri.matIdx) {
 				return out
 			}
 		}
@@ -1952,9 +2030,9 @@ func (rt *rayTracer) emittersAlong(r Ray, far, bsdfPdf float32, query *rayQuery,
 	var hit Hit
 	var ok bool
 	if query != nil {
-		hit, ok = query.trace(r, shadowTMin, min(far, math.MaxFloat32), emitterRay)
+		hit, ok = query.trace(r, r.start, min(far, math.MaxFloat32), emitterRay)
 	} else {
-		hit, ok = rt.bvh.intersectShadow(r, shadowTMin, far)
+		hit, ok = rt.bvh.intersectShadow(r, r.start, far)
 	}
 	tMax := far
 	if ok {
@@ -1982,7 +2060,7 @@ func areaLightAlong(l *StaticLight, r Ray, tMax, bsdfPdf, pmf float32) (math3d.V
 		return math3d.Vec3{}, 0
 	}
 	t := l.Position.Sub(r.Origin).Dot(dir) / dir.Dot(r.Dir)
-	if !(t > shadowTMin) || t >= tMax {
+	if !(t > 0) || t >= tMax {
 		return math3d.Vec3{}, 0
 	}
 	p := r.Origin.Add(r.Dir.Scale(t))

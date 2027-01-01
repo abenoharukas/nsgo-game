@@ -29,6 +29,10 @@ type surface struct {
 	matte bool
 	// layer is the surface's render layer for light linking, 0 when no light is linked.
 	layer uint32
+	// bias is how far off the surface rays leave it (see rayBias).
+	bias float32
+	// edge tells which side of the vertex reflects light and where rays that skim it start.
+	edge terminator
 	// Lobe sampling probabilities; they sum to 1, or are all 0 for a surface that reflects and transmits nothing.
 	pDiffuse, pSpec, pCoat, pTrans, pSub float32
 }
@@ -149,11 +153,11 @@ func (s *surface) sampleSub(n math3d.Vec3, u1, u2 float32) math3d.Vec3 {
 	return t.Scale(sinT * float32(math.Cos(phi))).Add(b.Scale(sinT * float32(math.Sin(phi)))).Add(n.Scale(mu)).Norm()
 }
 
-// evalCos returns all the light s sends toward v per unit radiance arriving from l, cosine included: the reflection lobes when l is above n and the face normal fn, and the subsurface lobe, through the back of a thin surface (l below n and fn) or around the terminator of a solid one.
+// evalCos returns all the light s sends toward v per unit radiance arriving from l, cosine included: the reflection lobes when l is above n and outside the surface (see terminator.over), and the subsurface lobe, through the back of a thin surface (l below n and fn) or around the terminator of a solid one.
 func (s *surface) evalCos(n, fn, v, l math3d.Vec3) math3d.Vec3 {
 	var f math3d.Vec3
 	ndotl, side := n.Dot(l), l.Dot(fn)
-	if ndotl > 0 && side > 0 {
+	if ndotl > 0 && s.edge.over(n, fn, l) {
 		f = s.evalReflect(n, v, l).Scale(ndotl)
 	}
 	if s.ssWrap >= 0 || (ndotl < 0 && side < 0) {
@@ -183,15 +187,15 @@ func (s *surface) scatterSub(pos, n, fn, v math3d.Vec3, occlusion, u0, u1, u2 fl
 	if f == (math3d.Vec3{}) || !(pdf > 0) {
 		return Ray{}, math3d.Vec3{}, 0, false, false
 	}
-	return Ray{Origin: offsetToward(pos, fn, l), Dir: l}, f.Scale(occlusion / pdf), pdf, diffuse, true
+	return Ray{Origin: offsetToward(pos, fn, l, s.bias), Dir: l, start: closeBias(s.bias)}, f.Scale(occlusion / pdf), pdf, diffuse, true
 }
 
-// offsetToward returns pos moved off the surface with face normal fn to the side direction l leaves on.
-func offsetToward(pos, fn, l math3d.Vec3) math3d.Vec3 {
+// offsetToward returns pos moved by bias off the surface with face normal fn to the side direction l leaves on.
+func offsetToward(pos, fn, l math3d.Vec3, bias float32) math3d.Vec3 {
 	if l.Dot(fn) < 0 {
-		return pos.Sub(fn.Scale(rayNormalBias))
+		return pos.Sub(fn.Scale(bias))
 	}
-	return pos.Add(fn.Scale(rayNormalBias))
+	return pos.Add(fn.Scale(bias))
 }
 
 // evalReflect returns render3d.EvaluatePBR for n, v and l: the diffuse, GGX specular and clearcoat reflection the rasterizer shades a light with, before radiance and n.l. A shading normal facing away from v reflects nothing, as pdfReflect samples nothing there: the rasterizer clamps n.v for such a normal instead (#4121), while the tracer bends normal-mapped normals until they face v (ensureValidReflection, microsurface) and keeps light sampling and BSDF sampling on the same support.

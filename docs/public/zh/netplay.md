@@ -218,7 +218,7 @@ type LinkReporter interface {
 }
 ```
 
-`LinkStats` 报告平滑往返时延（`RTT`）、RFC 6298 RTT 方差（`RTTVar`）、`[0, 1]` 区间内的近期丢包率（`Loss`）、每个对等端的 `BytesSent`、`BytesRecv`、`PacketsSent` 与 `PacketsRecv` 计数，以及节流遥测（字节/秒发送速率 `SendRate`、出站节流队列待发负载字节 `QueuedBytes` 与预计排空时间 `DrainTime`）。当 `peer` 未连接或传输层已关闭时返回 `false`。
+`LinkStats` 报告平滑往返时延（`RTT`，尚未测得时为零）、RFC 6298 RTT 方差（`RTTVar`）、`[0, 1]` 区间内的近期丢包率（`Loss`）、每个对等端的 `BytesSent`、`BytesRecv`、`PacketsSent` 与 `PacketsRecv` 计数，以及节流遥测（字节/秒发送速率 `SendRate`、出站节流队列待发负载字节 `QueuedBytes` 与预计排空时间 `DrainTime`）。当 `peer` 未连接或传输层已关闭时返回 `false`。
 
 - **WebSocket（`WebSocketServer`、`WebSocketTransport`）**：原生端在 WebSocket 控制 `Ping` 帧中发送 8 字节单调递增令牌，并匹配回显的 `Pong` 计算 RTT。浏览器端（`js/wasm`）无法直接访问控制帧，因此会定期发送应用层 ping 帧（`0xFE`），由 `WebSocketServer` 原样回显为 `0xFF` 且不送入 `Recv`。由于 WebSocket 运行在 TCP 之上，`Loss` 始终为 `0`。
 - **UDP（`UDPServer`、`UDPClient`、`UDPTransport`）**：`UDPClient` 在握手 cookie 往返阶段即可采集首个 RTT 样本，随后 `UDPClient` 与 `UDPServer` 在加密的 `udpPing`/`udpPong` 与 `udpServerPing`/`udpClientPong` 数据报中定期交换 8 字节单调令牌，并结合可靠通道 ACK 计时更新估计。丢包率通过接收数据报序列号空洞的 256 包滑动窗口估算。`UDPServer` 与 `UDPClient` 还会从各对等端的节流器填充 `SendRate`、`QueuedBytes` 与 `DrainTime`。
@@ -269,7 +269,7 @@ _ = cli.Reconnect() // cli.Resumed() reports whether it kept its ID
 ```
 
 - `NextEvent` 在被调用时检查宽限期与空闲超时，因此服务端应在每个 tick 与 `Recv` 一起轮询它。排队的生命周期事件（`PeerJoined`、`PeerDropped`、`PeerResumed`、`PeerLeft`）按先进先出顺序以均摊常数时间取出，不会静默丢弃。peer 处于宽限期内时，向它 `Send` 会返回 `ErrDisconnected`，`Peers` 也不会列出它。
-- 客户端调用 `Close` 即为主动告别：服务端立即报告 `PeerLeft`，不再为其保留会话。原生 `WebSocketTransport` 的 `Close` 会继续读取，直到服务端回应它的关闭帧，最多等待一秒，因此仍在向它发送数据的服务端不会把这次告别当成掉线。`Reconnect` 则不算告别，即使连接仍处于打开状态也是如此：浏览器关闭旧连接时会带上一个关闭码，服务端据此将其视为掉线。
+- 客户端调用 `Close` 即为主动告别：服务端立即报告 `PeerLeft`，不再为其保留会话。原生 `WebSocketTransport` 的 `Close` 会继续读取，直到服务端回应它的关闭帧，最多等待一秒，因此仍在向它发送数据的服务端不会把这次告别当成掉线。服务端先结束会话再回应，因此 `Close` 收到回应的客户端可以立即重新连接，不会因为旧的席位、账号或 `MaxActivePerIP` 名额而被拒绝。`Reconnect` 则不算告别，即使连接仍处于打开状态也是如此：浏览器关闭旧连接时会带上一个关闭码，服务端据此将其视为掉线。
 - `WebSocketServer.Kick(peer, reason)` 与 `UDPServer.Kick(peer, reason)` 立即结束指定 peer 的会话，并在 `PeerEvent.Reason` 中携带原因报告 `PeerLeft`：会话的恢复密钥随之销毁，客户端的 `Reconnect` 无法恢复该会话，只有在 `Verify` 再次接受其令牌时才能作为新 peer 加入。已连接的 WebSocket 客户端会先收到此前已发送给它的帧，再收到一个带应用关闭码 4001 和原因的关闭帧，已连接的 UDP 客户端会收到一个加密的踢出数据报（发送三次，因为 UDP 可能丢包）；随后两者的 `Err` 都会返回 `*KickError`（与 `netplay.ErrKicked` 匹配）——在浏览器中同样如此。处于宽限期内的 peer 不会收到消息，它的下一次握手只是无法恢复而已。`Kick` 对没有会话的 ID 返回 `ErrUnknownPeer`。
 - `WebSocketServer.SetDraining(reason, retryAfter)`、`UDPServer.SetDraining(reason, retryAfter)` 与 `WebTransportServer.SetDraining(reason, retryAfter)` 将服务端切入排空模式：新的握手（包括正在 `Verify` 中等待的握手）会以 `RejectMaintenance`、`reason`（为空时默认 `"draining"`）和 `retryAfter` 被拒绝，而已经连接的 peer 保持会话，宽限期内掉线的 peer 仍可恢复。`gameserver.Drain` 在有序关停期间调用它。
 - `WebSocketServer.ExtendGrace(peer, d)` 与 `UDPServer.ExtendGrace(peer, d)` 把一个 peer 的宽限期提高到自掉线起至少 `d`；设置了 `Auth.MaxGracePeriod` 时以其为上限，因此房间可以为排位赛让单个座位保留得比 `Auth.GracePeriod` 更久。在 peer 仍连接时调用，即为它下一次掉线设定窗口；在宽限期内调用则延长当前窗口。它永远不会缩短窗口，对没有会话的 ID 返回 `ErrUnknownPeer`。

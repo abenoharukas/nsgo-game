@@ -31,12 +31,13 @@ Built-in defaults in `tooling/sizecheck` target typical 2D NSGo games and can be
 
 For this repository's CI gates, tighter baseline files (each set to a fresh measurement plus 5% headroom) live in [`tools/benchmarks/`](../../../tools/benchmarks/):
 
-- [`tools/benchmarks/web-budget.json`](../../../tools/benchmarks/web-budget.json): 7.82 MiB raw / 2.09 MiB gzipped `.wasm` for the four-package `./internal/sizeprobe` probe
-- [`tools/benchmarks/caverun-web-budget.json`](../../../tools/benchmarks/caverun-web-budget.json): 29.98 MiB raw / 7.17 MiB gzipped Cave Run `.wasm`
-- [`tools/benchmarks/tap2d-web-budget.json`](../../../tools/benchmarks/tap2d-web-budget.json): 25.74 MiB raw / 6.19 MiB gzipped Tap2D template `.wasm`
+- [`tools/benchmarks/web-budget.json`](../../../tools/benchmarks/web-budget.json): 8.35 MiB raw / 2.29 MiB gzipped `.wasm` for the four-package `./internal/sizeprobe` probe
+- [`tools/benchmarks/web3d-budget.json`](../../../tools/benchmarks/web3d-budget.json): 50.17 MiB raw / 12.12 MiB gzipped `.wasm` for the 3D probe `./internal/sizeprobe3d`
+- [`tools/benchmarks/caverun-web-budget.json`](../../../tools/benchmarks/caverun-web-budget.json): 34.95 MiB raw / 8.50 MiB gzipped Cave Run `.wasm`
+- [`tools/benchmarks/tap2d-web-budget.json`](../../../tools/benchmarks/tap2d-web-budget.json): 33.64 MiB raw / 8.23 MiB gzipped Tap2D template `.wasm`
 - [`tools/benchmarks/caverun-android-aab-budget.json`](../../../tools/benchmarks/caverun-android-aab-budget.json): 8.97 MiB total / 7.72 MiB per ABI Cave Run `.aab`
 - [`tools/benchmarks/android-aab-budget.json`](../../../tools/benchmarks/android-aab-budget.json): 3.10 MiB total `.aab` / 2.21 MiB per ABI for `./internal/sizeprobe`
-- [`tools/benchmarks/ios-ipa-budget.json`](../../../tools/benchmarks/ios-ipa-budget.json): 1.78 MiB total `.ipa` / 1.77 MiB executable for `./internal/sizeprobe`
+- [`tools/benchmarks/ios-ipa-budget.json`](../../../tools/benchmarks/ios-ipa-budget.json): 2.03 MiB total `.ipa` / 2.02 MiB executable for `./internal/sizeprobe`
 
 ## Package categories
 
@@ -78,7 +79,7 @@ go tool game size -kind apk -budget-mb 35 -abi-budget-mb 15 -markdown path/to/ap
 go tool game size -kind ipa -json path/to/app.ipa
 
 # Check the WebAssembly probe against tools/benchmarks/web-budget.json
-go tool game size -kind wasm -budget tools/benchmarks/web-budget.json -markdown
+GOEXPERIMENT=nojsonv2 go tool game size -kind wasm -budget tools/benchmarks/web-budget.json -markdown
 ```
 
 Run the command from a game's module as well as from this repository. The direct form uses the game-layer command package:
@@ -132,14 +133,14 @@ Any omitted or `<= 0` field is left unbounded.
 
 [`.github/workflows/nightly.yml`](../../../.github/workflows/nightly.yml) runs the size budget jobs and the web startup budget job each night on `main`, and on demand on any branch; pull requests do not run them, as each holds a runner for a full release build:
 
-1. **`web-size-budget`** (`ubuntu-24.04`): builds `./internal/sizeprobe` for `GOOS=js GOARCH=wasm` and checks `tools/benchmarks/web-budget.json`.
-2. **`caverun-web-size-budget`** (`ubuntu-24.04`): runs `game release -target web` for `examples/caverun`, then checks its generated `.wasm` against `tools/benchmarks/caverun-web-budget.json`.
-3. **`tap2d-web-size-budget`** (`ubuntu-24.04`): runs `game release -target web` for `template/tap2d/template`, then checks its generated `.wasm` against `tools/benchmarks/tap2d-web-budget.json`.
-4. **`caverun-android-size-budget`** (`ubuntu-24.04`): builds Cave Run's store AAB and checks it against `tools/benchmarks/caverun-android-aab-budget.json`.
-5. **`android-size-budget`** (`ubuntu-24.04`): runs `go tool nsgo build -target android -channel store ./internal/sizeprobe`, inspects the generated `.aab` against `tools/benchmarks/android-aab-budget.json`, and appends the Markdown report to `$GITHUB_STEP_SUMMARY`.
-6. **`macos`** (`macos-15`): after the macOS test suite, runs `go tool nsgo build -target ios ./internal/sizeprobe`, inspects the generated `.ipa` against `tools/benchmarks/ios-ipa-budget.json`, and appends the Markdown report to `$GITHUB_STEP_SUMMARY`, even when the tests failed. The CI workflow's `Test (macOS)` job vets the `ios` and `ios_simulator` targets on every pull request.
-7. **`starburst-web-startup-budget`** (`ubuntu-24.04`): runs `game release -target web` for `examples/starburst`, serves the precompressed bundle over local HTTP, launches headless Chromium throttled to the slow-4G profile in [`tools/benchmarks/startup-budget.json`](../../../tools/benchmarks/startup-budget.json), verifies first frame and first playable timings against the stored budget, and appends the Markdown summary to `$GITHUB_STEP_SUMMARY`.
-8. **`tap2d-web-startup-budget`** (`ubuntu-24.04`): runs `game release -target web` for `template/tap2d/template`, serves the precompressed bundle over local HTTP, launches headless Chromium throttled to the slow-4G profile in [`tools/benchmarks/tap2d-startup-budget.json`](../../../tools/benchmarks/tap2d-startup-budget.json), verifies first frame, first playable and interactive tap timings against the stored budget, and appends the Markdown summary to `$GITHUB_STEP_SUMMARY`.
+1. **`web-size-budget`**: builds `./internal/sizeprobe` for `GOOS=js GOARCH=wasm` and checks `tools/benchmarks/web-budget.json`, then `./internal/sizeprobe3d` against `tools/benchmarks/web3d-budget.json`.
+2. **`caverun-web-size-budget`**: runs `game release -target web` for `examples/caverun`, then checks its generated `.wasm` against `tools/benchmarks/caverun-web-budget.json`.
+3. **`tap2d-web-size-budget`**: runs `game release -target web` for `template/tap2d/template`, then checks its generated `.wasm` against `tools/benchmarks/tap2d-web-budget.json`.
+4. **`caverun-android-size-budget`**: builds Cave Run's store AAB and checks it against `tools/benchmarks/caverun-android-aab-budget.json`.
+5. **`android-size-budget`**: runs `go tool nsgo build -target android -channel store ./internal/sizeprobe`, inspects the generated `.aab` against `tools/benchmarks/android-aab-budget.json`, and appends the Markdown report to `$GITHUB_STEP_SUMMARY`.
+6. **`macos`**: after the macOS test suite, runs `go tool nsgo build -target ios ./internal/sizeprobe`, inspects the generated `.ipa` against `tools/benchmarks/ios-ipa-budget.json`, and appends the Markdown report to `$GITHUB_STEP_SUMMARY`, even when the tests failed. The CI workflow's `Test (macOS)` job vets the `ios` and `ios_simulator` targets on every pull request.
+7. **`starburst-web-startup-budget`**: runs `game release -target web` for `examples/starburst`, serves the precompressed bundle over local HTTP, launches headless Chromium throttled to the slow-4G profile in [`tools/benchmarks/startup-budget.json`](../../../tools/benchmarks/startup-budget.json), verifies first frame and first playable timings against the stored budget, and appends the Markdown summary to `$GITHUB_STEP_SUMMARY`.
+8. **`tap2d-web-startup-budget`**: runs `game release -target web` for `template/tap2d/template`, serves the precompressed bundle over local HTTP, launches headless Chromium throttled to the slow-4G profile in [`tools/benchmarks/tap2d-startup-budget.json`](../../../tools/benchmarks/tap2d-startup-budget.json), verifies first frame, first playable and interactive tap timings against the stored budget, and appends the Markdown summary to `$GITHUB_STEP_SUMMARY`.
 
 ## Startup time budgets
 
@@ -178,6 +179,6 @@ When a budget fails, `game size` still renders the full violation list, delta, c
 
 ## Cave Run budgets
 
-Besides the probe, the nightly workflow builds Cave Run, a real game, and checks its WebAssembly binary against [`tools/benchmarks/caverun-web-budget.json`](../../../tools/benchmarks/caverun-web-budget.json) and its store AAB against [`tools/benchmarks/caverun-android-aab-budget.json`](../../../tools/benchmarks/caverun-android-aab-budget.json), both on `ubuntu-24.04`.
+Besides the probe, the nightly workflow builds Cave Run, a real game, and checks its WebAssembly binary against [`tools/benchmarks/caverun-web-budget.json`](../../../tools/benchmarks/caverun-web-budget.json) and its store AAB against [`tools/benchmarks/caverun-android-aab-budget.json`](../../../tools/benchmarks/caverun-android-aab-budget.json), both.
 
 Release tooling and the editor's Build and Release screen use the same `tooling/sizecheck` package as `game size`: `MeasureBuiltArtifact` measures a built package by category, `EvaluateBudget` checks a WebAssembly measurement against a budget file, and `CheckMobilePackage` checks a mobile archive, returning a `*BudgetExceededError` when it is over budget.

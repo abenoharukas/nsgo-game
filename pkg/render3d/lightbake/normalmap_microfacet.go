@@ -15,13 +15,17 @@ const minMicrosurfaceCos = 0.02
 
 // microsurface shades a normal-mapped camera path vertex. Its glossy lobes (GGX specular, clearcoat and transmission) go through microfacet-based normal mapping (Schüssler et al. 2017, "Microfacet-based Normal Mapping for Robust Monte Carlo Path Tracing"): the surface under the unperturbed normal ng is a microsurface of two facets, the perturbed facet wp, which carries those lobes, and the tangent facet wt, a perfect mirror standing perpendicular to the surface. The view direction v reaches wp directly with probability lambdaP and by way of wt otherwise. What wp reflects upward leaves the surface or, with probability 1 - G1, reflects off wt once and then leaves; what it reflects downward reflects off wt back onto wp, which scatters it again, a random walk the paper truncates and this one follows. Mirroring in wt keeps a direction's height above the surface, so every direction the microsurface returns lies above ng and no energy is lost below the triangle, as it is with a bent normal whose GGX lobe still straddles it.
 //
-// The diffuse lobe shades with nd, wp bent by ensureValidReflection, lit from above nd and the face normal fn, as before. On the microsurface the tangent facets mirror onto each perturbed facet the light it does not catch itself, so a diffuse wp sees the same irradiance whichever way it leans and the normal map's relief disappears, or inverts under a grazing light; normal-mapped diffuse shading stays the rasterizer's, and still loses the part of its cosine lobe around nd that falls below the triangle, a few percent of a rough dielectric's brightness where the map tilts steeply.
+// The diffuse lobe shades with nd, wp bent by ensureValidReflection, lit from above nd and from outside the triangle, as before. On the microsurface the tangent facets mirror onto each perturbed facet the light it does not catch itself, so a diffuse wp sees the same irradiance whichever way it leans and the normal map's relief disappears, or inverts under a grazing light; normal-mapped diffuse shading stays the rasterizer's, and still loses the part of its cosine lobe around nd that falls below the triangle, a few percent of a rough dielectric's brightness where the map tilts steeply.
 //
 // evalCos and pdf cover the diffuse lobe and the glossy paths whose first reflection off wp goes upward, which have closed forms. The glossy paths that reflect downward first have none: sample follows them as a random walk and marks them with a density of 0, so the emitters they hit count in full, and walk draws the same kind of walk for walkEvalCos, which estimates the light its later vertices reflect from a given direction. Light sampling therefore adds walkEvalCos for the lights a continued path cannot reach, punctual lights always and every light at a path's last vertex, and leaves the rest to sample; weighted that way, the two estimate the whole surface without bias.
 type microsurface struct {
 	ng, fn, wp, wt math3d.Vec3
+	// edge tells which side of the triangle reflects light.
+	edge terminator
 	// tanP is tan of the angle between wp and ng; cosP its cosine.
 	cosP, tanP float32
+	// bias is how far off the surface rays leave it (see rayBias).
+	bias float32
 	// v is the view direction, and vt v mirrored in the tangent facet's plane: the direction wp is lit from by the path that reaches it by way of wt.
 	v, vt math3d.Vec3
 	// lambdaP is the share of the microsurface area visible from v that is the perturbed facet.
@@ -120,9 +124,9 @@ func (ms *microsurface) exits(l math3d.Vec3) (esc float32, lt math3d.Vec3, trapp
 	return esc, lt, trapped
 }
 
-// diffuseCos returns the diffuse lobe's cosine to nd for l, or 0 when l is below nd or the face normal, the test a bent normal's diffuse lobe always had. ng does not enter it, so on a smooth-shaded mesh a mapped normal that leans toward a light past the interpolated normal's terminator still catches it.
+// diffuseCos returns the diffuse lobe's cosine to nd for l, or 0 when l is below nd or not outside the triangle. On a smooth-shaded mesh the interpolated normal tells that side, so the light ends along the terminator of the rounded surface however coarse the mesh is, and a mapped normal leaning toward a light beyond it stays dark, as it does on a mesh fine enough for the two normals to agree.
 func (ms *microsurface) diffuseCos(l math3d.Vec3) float32 {
-	if c := ms.nd.Dot(l); c > 0 && l.Dot(ms.fn) > 0 {
+	if c := ms.nd.Dot(l); c > 0 && ms.edge.over(ms.ng, ms.fn, l) {
 		return c
 	}
 	return 0
@@ -163,7 +167,7 @@ func (ms *microsurface) sample(pos, fn math3d.Vec3, ior, occlusion float32, rng 
 			return fail()
 		}
 		d, _ := ms.sp.lobes(ms.nd, ms.v, l)
-		return Ray{Origin: pos.Add(fn.Scale(rayNormalBias)), Dir: l}, d.Scale(math.Pi / ms.pDiffuse * occlusion), ms.pdf(l), true, true
+		return Ray{Origin: pos.Add(fn.Scale(ms.bias)), Dir: l, start: closeBias(ms.bias)}, d.Scale(math.Pi / ms.pDiffuse * occlusion), ms.pdf(l), true, true
 	}
 	s, vi := &ms.sp, ms.v
 	if rng.float32() >= ms.lambdaP {
@@ -186,7 +190,7 @@ func (ms *microsurface) sample(pos, fn math3d.Vec3, ior, occlusion float32, rng 
 				return fail()
 			}
 			w = mulVec3(w, s.transmissionWeight(vi, h).Scale(smithG1(-ms.wp.Dot(t), s.alpha)*g/s.pTrans))
-			return Ray{Origin: pos.Sub(fn.Scale(rayNormalBias)), Dir: t}, w, 0, false, true
+			return Ray{Origin: pos.Sub(fn.Scale(ms.bias)), Dir: t, start: closeBias(ms.bias)}, w, 0, false, true
 		}
 		l, _ := s.sampleReflect(ms.wp, vi, s.pDiffuse+(u-s.pTrans), u1, u2)
 		c := ms.wp.Dot(l)
@@ -207,7 +211,7 @@ func (ms *microsurface) sample(pos, fn math3d.Vec3, ior, occlusion float32, rng 
 				}
 				l = ms.mirror(l)
 			}
-			if l.Dot(fn) <= 0 {
+			if !ms.edge.over(ms.ng, fn, l) {
 				return fail()
 			}
 			var full float32
@@ -217,7 +221,7 @@ func (ms *microsurface) sample(pos, fn math3d.Vec3, ior, occlusion float32, rng 
 					return fail()
 				}
 			}
-			return Ray{Origin: pos.Add(fn.Scale(rayNormalBias)), Dir: l}, w.Scale(occlusion), full, false, true
+			return Ray{Origin: pos.Add(fn.Scale(ms.bias)), Dir: l, start: closeBias(ms.bias)}, w.Scale(occlusion), full, false, true
 		}
 		if bounce+1 >= maxMicrosurfaceBounces || l.Dot(ms.wt) >= 0 || (w.X < 1e-4 && w.Y < 1e-4 && w.Z < 1e-4) {
 			return fail()

@@ -31,12 +31,13 @@ order: 156
 
 针对本仓库的 CI 体积门禁，[`tools/benchmarks/`](../../../tools/benchmarks/) 目录维护了更严格的基线预算文件（均按实测结果加 5% 裕量设定）：
 
-- [`tools/benchmarks/web-budget.json`](../../../tools/benchmarks/web-budget.json)：四包探针 `./internal/sizeprobe` 原始 `.wasm` 7.82 MiB / gzip 后 2.09 MiB
-- [`tools/benchmarks/caverun-web-budget.json`](../../../tools/benchmarks/caverun-web-budget.json)：Cave Run 原始 `.wasm` 29.98 MiB / gzip 后 7.17 MiB
-- [`tools/benchmarks/tap2d-web-budget.json`](../../../tools/benchmarks/tap2d-web-budget.json)：Tap2D 模板原始 `.wasm` 25.74 MiB / gzip 后 6.19 MiB
+- [`tools/benchmarks/web-budget.json`](../../../tools/benchmarks/web-budget.json)：四包探针 `./internal/sizeprobe` 原始 `.wasm` 8.35 MiB / gzip 后 2.29 MiB
+- [`tools/benchmarks/web3d-budget.json`](../../../tools/benchmarks/web3d-budget.json)：3D 探针 `./internal/sizeprobe3d` 原始 `.wasm` 50.17 MiB / gzip 后 12.12 MiB
+- [`tools/benchmarks/caverun-web-budget.json`](../../../tools/benchmarks/caverun-web-budget.json)：Cave Run 原始 `.wasm` 34.95 MiB / gzip 后 8.50 MiB
+- [`tools/benchmarks/tap2d-web-budget.json`](../../../tools/benchmarks/tap2d-web-budget.json)：Tap2D 模板原始 `.wasm` 33.64 MiB / gzip 后 8.23 MiB
 - [`tools/benchmarks/caverun-android-aab-budget.json`](../../../tools/benchmarks/caverun-android-aab-budget.json)：Cave Run `.aab` 总计 8.97 MiB / 每 ABI 7.72 MiB
 - [`tools/benchmarks/android-aab-budget.json`](../../../tools/benchmarks/android-aab-budget.json)：`./internal/sizeprobe` `.aab` 总计 3.10 MiB / 单 ABI 2.21 MiB
-- [`tools/benchmarks/ios-ipa-budget.json`](../../../tools/benchmarks/ios-ipa-budget.json)：`./internal/sizeprobe` `.ipa` 总计 1.78 MiB / 主程序 1.77 MiB
+- [`tools/benchmarks/ios-ipa-budget.json`](../../../tools/benchmarks/ios-ipa-budget.json)：`./internal/sizeprobe` `.ipa` 总计 2.03 MiB / 主程序 2.02 MiB
 
 ## 包内容分类
 
@@ -78,7 +79,7 @@ go tool game size -kind apk -budget-mb 35 -abi-budget-mb 15 -markdown path/to/ap
 go tool game size -kind ipa -json path/to/app.ipa
 
 # 对照 tools/benchmarks/web-budget.json 检查 WebAssembly 探针
-go tool game size -kind wasm -budget tools/benchmarks/web-budget.json -markdown
+GOEXPERIMENT=nojsonv2 go tool game size -kind wasm -budget tools/benchmarks/web-budget.json -markdown
 ```
 
 除了仓库根目录，也可以从游戏自己的模块运行。直接调用时使用 game 层的命令包：
@@ -132,14 +133,14 @@ go run github.com/nsgo-dev/nsgo-game/cmd/game size -kind aab release/MyGame.aab
 
 [`.github/workflows/nightly.yml`](../../../.github/workflows/nightly.yml) 每晚在 `main` 上运行包体积预算任务和 Web 启动预算任务，也可以在任意分支上手动运行；Pull Request 不运行它们，因为每个任务都要占用一台运行器做完整的发布构建：
 
-1. **`web-size-budget`**（`ubuntu-24.04`）：构建 `GOOS=js GOARCH=wasm` 的 `./internal/sizeprobe`，对照 `tools/benchmarks/web-budget.json` 检查体积。
-2. **`caverun-web-size-budget`**（`ubuntu-24.04`）：执行 `game release -target web` 构建 `examples/caverun`，再对照 `tools/benchmarks/caverun-web-budget.json` 检查生成的 `.wasm`。
-3. **`tap2d-web-size-budget`**（`ubuntu-24.04`）：执行 `game release -target web` 构建 `template/tap2d/template`，再对照 `tools/benchmarks/tap2d-web-budget.json` 检查生成的 `.wasm`。
-4. **`caverun-android-size-budget`**（`ubuntu-24.04`）：构建 Cave Run 商店 AAB，对照 `tools/benchmarks/caverun-android-aab-budget.json` 检查体积。
-5. **`android-size-budget`**（`ubuntu-24.04`）：执行 `go tool nsgo build -target android -channel store ./internal/sizeprobe`，对照 `tools/benchmarks/android-aab-budget.json` 检查生成的 `.aab`，并将 Markdown 报告写入 `$GITHUB_STEP_SUMMARY`。
-6. **`macos`**（`macos-15`）：在 macOS 测试套件之后执行 `go tool nsgo build -target ios ./internal/sizeprobe`，对照 `tools/benchmarks/ios-ipa-budget.json` 检查生成的 `.ipa`，并将 Markdown 报告写入 `$GITHUB_STEP_SUMMARY`，即使前面的测试失败也会执行。CI 工作流的 `Test (macOS)` 任务会在每个拉取请求上检查 `ios` 和 `ios_simulator` 两个目标。
-7. **`starburst-web-startup-budget`**（`ubuntu-24.04`）：执行 `game release -target web` 构建 `examples/starburst`，通过本地 HTTP 服务提供预压缩资源，使用无头 Chromium 按 [`tools/benchmarks/startup-budget.json`](../../../tools/benchmarks/startup-budget.json) 中的慢速 4G 网络配置测量首帧与首次可玩时间，对照预算校验并将 Markdown 报告写入 `$GITHUB_STEP_SUMMARY`。
-8. **`tap2d-web-startup-budget`**（`ubuntu-24.04`）：执行 `game release -target web` 构建 `template/tap2d/template`，通过本地 HTTP 服务提供预压缩资源，使用无头 Chromium 按 [`tools/benchmarks/tap2d-startup-budget.json`](../../../tools/benchmarks/tap2d-startup-budget.json) 中的慢速 4G 网络配置测量首帧、首次可玩时间并验证首次点击响应，对照预算校验并将 Markdown 报告写入 `$GITHUB_STEP_SUMMARY`。
+1. **`web-size-budget`**：构建 `GOOS=js GOARCH=wasm` 的 `./internal/sizeprobe`，对照 `tools/benchmarks/web-budget.json` 检查体积，再用 `tools/benchmarks/web3d-budget.json` 检查 `./internal/sizeprobe3d`。
+2. **`caverun-web-size-budget`**：执行 `game release -target web` 构建 `examples/caverun`，再对照 `tools/benchmarks/caverun-web-budget.json` 检查生成的 `.wasm`。
+3. **`tap2d-web-size-budget`**：执行 `game release -target web` 构建 `template/tap2d/template`，再对照 `tools/benchmarks/tap2d-web-budget.json` 检查生成的 `.wasm`。
+4. **`caverun-android-size-budget`**：构建 Cave Run 商店 AAB，对照 `tools/benchmarks/caverun-android-aab-budget.json` 检查体积。
+5. **`android-size-budget`**：执行 `go tool nsgo build -target android -channel store ./internal/sizeprobe`，对照 `tools/benchmarks/android-aab-budget.json` 检查生成的 `.aab`，并将 Markdown 报告写入 `$GITHUB_STEP_SUMMARY`。
+6. **`macos`**：在 macOS 测试套件之后执行 `go tool nsgo build -target ios ./internal/sizeprobe`，对照 `tools/benchmarks/ios-ipa-budget.json` 检查生成的 `.ipa`，并将 Markdown 报告写入 `$GITHUB_STEP_SUMMARY`，即使前面的测试失败也会执行。CI 工作流的 `Test (macOS)` 任务会在每个拉取请求上检查 `ios` 和 `ios_simulator` 两个目标。
+7. **`starburst-web-startup-budget`**：执行 `game release -target web` 构建 `examples/starburst`，通过本地 HTTP 服务提供预压缩资源，使用无头 Chromium 按 [`tools/benchmarks/startup-budget.json`](../../../tools/benchmarks/startup-budget.json) 中的慢速 4G 网络配置测量首帧与首次可玩时间，对照预算校验并将 Markdown 报告写入 `$GITHUB_STEP_SUMMARY`。
+8. **`tap2d-web-startup-budget`**：执行 `game release -target web` 构建 `template/tap2d/template`，通过本地 HTTP 服务提供预压缩资源，使用无头 Chromium 按 [`tools/benchmarks/tap2d-startup-budget.json`](../../../tools/benchmarks/tap2d-startup-budget.json) 中的慢速 4G 网络配置测量首帧、首次可玩时间并验证首次点击响应，对照预算校验并将 Markdown 报告写入 `$GITHUB_STEP_SUMMARY`。
 
 ## 启动时间预算
 
@@ -178,6 +179,6 @@ go run github.com/nsgo-dev/nsgo-game/cmd/game size -kind aab release/MyGame.aab
 
 ## Cave Run 预算
 
-除探针外，每晚工作流还会构建真实游戏 Cave Run，在 `ubuntu-24.04` 上对照 [`tools/benchmarks/caverun-web-budget.json`](../../../tools/benchmarks/caverun-web-budget.json) 检查其 WebAssembly 二进制，对照 [`tools/benchmarks/caverun-android-aab-budget.json`](../../../tools/benchmarks/caverun-android-aab-budget.json) 检查其商店 AAB。
+除探针外，每晚工作流还会构建真实游戏 Cave Run，对照 [`tools/benchmarks/caverun-web-budget.json`](../../../tools/benchmarks/caverun-web-budget.json) 检查其 WebAssembly 二进制，对照 [`tools/benchmarks/caverun-android-aab-budget.json`](../../../tools/benchmarks/caverun-android-aab-budget.json) 检查其商店 AAB。
 
 发布工具和编辑器的 Build and Release 界面与 `game size` 共用 `tooling/sizecheck` 包：`MeasureBuiltArtifact` 按类别测量已构建的包，`EvaluateBudget` 对照预算文件检查 WebAssembly 测量结果，`CheckMobilePackage` 检查移动端归档，超出预算时返回 `*BudgetExceededError`。

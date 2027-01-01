@@ -499,7 +499,7 @@ func TestEnvironmentSamplingWithShutter(t *testing.T) {
 func TestPortalFlushWithSurface(t *testing.T) {
 	scene := quadScene(grey, softSunSky())
 	want := 0.7 * skyIrradiance(&scene.Sky, math3d.Vec3{Z: 1}) / math.Pi
-	for _, z := range []float32{0, -0.5 * rayNormalBias} {
+	for _, z := range []float32{0, -0.5 * maxRayBias} {
 		portal := portalLight(1, 1)
 		portal.Position.Z, portal.Direction = z, math3d.Vec3{Z: 1}
 		scene.Lights = []StaticLight{portal}
@@ -817,7 +817,8 @@ func TestEnvironmentSamplingGPU(t *testing.T) {
 	query := opts
 	query.GPUDevice, query.GPUWaiter = sr.Device(), sr
 	compare("ray query", query)
-	// A plain scene is one the device could trace whole paths of, without light sampling the sky.
+	// A plain scene is one the device could trace whole paths of, with random numbers of its own, if it recorded no pass.
+	query.Passes = PassDepth
 	linked, linkedCPU := scene, cpu
 	scene = quadScene(Material{BaseColor: math3d.Vec3{X: 0.7, Y: 0.7, Z: 0.7}, Roughness: 0.8}, sunSky(3000))
 	cpu = renderShape(t, scene, frontCamera(), opts)
